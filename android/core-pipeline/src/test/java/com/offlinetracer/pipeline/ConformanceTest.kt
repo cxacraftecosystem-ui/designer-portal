@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
@@ -140,7 +141,10 @@ class ConformanceTest {
     private fun params(fixture: JsonObject): TraceParams {
         val style = Styles.byId(fixture["style"]!!.jsonPrimitive.content)
             ?: fail("unknown style ${fixture["style"]}")
-        val base = json.encodeToJsonElement(TraceParams.serializer(), style.params).jsonObject
+        val styled = fixture["subject"]?.jsonPrimitive?.contentOrNull
+            ?.let { (Subjects.byId(it) ?: fail("unknown subject $it")).adjust(style.params) }
+            ?: style.params
+        val base = json.encodeToJsonElement(TraceParams.serializer(), styled).jsonObject
         return json.decodeFromJsonElement(TraceParams.serializer(), merge(base, fixture["overrides"]!!.jsonObject))
     }
 

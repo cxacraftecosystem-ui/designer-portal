@@ -11,7 +11,7 @@ import { VecDocument, type VecPath, type VecShape } from "@/lib/trace/engine/pat
 import { run, stageIds, type StageOutput } from "@/lib/trace/engine/pipeline";
 import { outlineStroke } from "@/lib/trace/engine/strokeStyle";
 import * as Styles from "@/lib/trace/engine/styles";
-import { suggestFor } from "@/lib/trace/engine/subjects";
+import * as Subjects from "@/lib/trace/engine/subjects";
 
 const CONFORMANCE = path.resolve(process.cwd(), "..", "trace-engine", "conformance");
 const FIXTURES_FILE = path.join(CONFORMANCE, "fixtures.json");
@@ -31,6 +31,7 @@ interface Fixture {
   readonly height: number;
   readonly input: string;
   readonly style: string;
+  readonly subject: string | null;
   readonly overrides: TraceParamsInput;
 }
 
@@ -196,7 +197,7 @@ function classifierRecord(profile: SourceProfile | null): Summary | null {
   return {
     kind: profile.kind ?? SourceKind.UNKNOWN,
     confidence: Math.round(confidenceOfProfile(profile) * 1000) / 1000,
-    subject: suggestFor(profile).id,
+    subject: Subjects.suggestFor(profile).id,
   };
 }
 
@@ -329,7 +330,9 @@ function compareSummary(where: string, expected: Summary, actual: Summary, probl
 async function trace(fixture: Fixture): Promise<Expectation> {
   const style = Styles.byId(fixture.style);
   expect(style, `style ${fixture.style}`).not.toBeNull();
-  const params = withOverrides(style!.params, fixture.overrides);
+  const subject = fixture.subject === null ? null : Subjects.byId(fixture.subject);
+  expect(fixture.subject === null || subject !== null, `subject ${fixture.subject}`).toBe(true);
+  const params = withOverrides(subject === null ? style!.params : subject.adjust(style!.params), fixture.overrides);
   const stages: Summary[] = [];
   const result = await run(decodeInput(fixture), params, undefined, undefined, true, (id, output) => {
     stages.push({ id, ...summarise(output) });

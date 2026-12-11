@@ -10,6 +10,7 @@ import zlib
 HERE = pathlib.Path(__file__).resolve().parent
 INPUTS = HERE / "inputs"
 FIXTURES = HERE / "fixtures.json"
+BENCH_SET = HERE.parent / "bench" / "set.json"
 IMAGE_MAGIC = b"TRC1"
 TRUTH_MAGIC = b"TRM1"
 
@@ -414,6 +415,27 @@ FIXTURE_LIST = [
 ]
 
 
+SUBJECT_CASES = [
+    ("line-gauss-20", "jewellery", "no denoise, CLAHE clip 2.5, a 0.8 px stroke and the subject matte"),
+    ("line-gauss-20", "metalwork", "brightness, gamma, unsharp masking and CLAHE clip 2.4"),
+    ("flat-motif", "jewellery", "fine detail kept on flat shapes with the subject matte"),
+    ("flat-motif", "sculpture", "a strong bilateral filter, wide gap bridging and the subject matte"),
+    ("flat-motif", "stone-carving", "anisotropic diffusion, CLAHE clip 3 and the flow field"),
+    ("object-on-backdrop", "pottery", "the subject matte composited over a graded backdrop"),
+    ("texture-wood", "jewellery", "no denoise on grain, tiny blobs kept and a 0.8 px stroke"),
+    ("texture-wood", "metalwork", "brightness, gamma and unsharp masking on grain"),
+    ("texture-wood", "architecture", "no smoothing, simplify 2 and fit error 3 on a dense skeleton"),
+    ("texture-wood", "wood-carving", "anisotropic diffusion and five flow refinements"),
+    ("jpeg-blocking", "architecture", "no smoothing and strong simplification on blocky strokes"),
+]
+
+BENCH_CASES = [
+    ("texture-poisson", "architecture", "a three-pixel skeleton loop through a junction, simplified without smoothing"),
+    ("motif-gauss-10", "pottery", "the subject matte over a bilateral filter at strength 0.6"),
+    ("motif-gauss-5", "wood-carving", "anisotropic diffusion and CLAHE clip 2.5 into the flow field"),
+]
+
+
 def encode(magic, width, height, payload):
     return zlib.compress(magic + struct.pack("<II", width, height) + payload, 9)
 
@@ -443,7 +465,47 @@ def build():
                 "inputSha256": payload_digest(image),
                 "truthSha256": payload_digest(truth),
                 "style": style,
+                "subject": None,
                 "overrides": overrides,
+            }
+        )
+    by_id = {entry["id"]: entry for entry in entries}
+    for base, subject, what in SUBJECT_CASES:
+        entry = by_id[base]
+        entries.append(
+            {
+                "id": f"{base}@{subject}",
+                "description": f"{entry['description']} Traced with the {subject} subject preset: {what}.",
+                "covers": ["subject preset", subject],
+                "width": entry["width"],
+                "height": entry["height"],
+                "input": entry["input"],
+                "truth": entry["truth"],
+                "inputSha256": entry["inputSha256"],
+                "truthSha256": entry["truthSha256"],
+                "style": entry["style"],
+                "subject": subject,
+                "overrides": {},
+            }
+        )
+    bench = {image["id"]: image for image in json.loads(BENCH_SET.read_text(encoding="utf-8"))["images"]}
+    for image_id, subject, what in BENCH_CASES:
+        image = bench[image_id]
+        truth = (HERE.parent / "bench" / image["truth"]).read_bytes()
+        entries.append(
+            {
+                "id": f"bench-{image_id}@{subject}",
+                "description": f"The benchmark image {image_id}, traced with the {subject} subject preset: {what}.",
+                "covers": ["subject preset", subject, "benchmark image"],
+                "width": image["width"],
+                "height": image["height"],
+                "input": f"../bench/{image['input']}",
+                "truth": f"../bench/{image['truth']}",
+                "inputSha256": image["inputSha256"],
+                "truthSha256": payload_digest(truth),
+                "style": "clean-line",
+                "subject": subject,
+                "overrides": {},
             }
         )
     manifest = {"format": "trace-conformance-fixtures@1", "generator": "trace-engine/conformance/generate_inputs.py", "fixtures": entries}
@@ -480,7 +542,7 @@ def main():
     for name, blob in files.items():
         (INPUTS / name).write_bytes(blob)
     FIXTURES.write_text(text, encoding="utf-8", newline="\n")
-    print(f"Wrote {len(files) // 2} fixtures to {INPUTS}.")
+    print(f"Wrote {len(files) // 2} fixture inputs, {len(SUBJECT_CASES)} subject cases and {len(BENCH_CASES)} benchmark cases to {INPUTS}.")
     return 0
 
 

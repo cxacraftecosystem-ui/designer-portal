@@ -1,0 +1,324 @@
+{
+  "format": "trace-conformance-expected@1",
+  "id": "bench-motif-gauss-5@wood-carving",
+  "stageIds": [
+    "orient",
+    "perspective",
+    "downscale",
+    "matte",
+    "crop",
+    "grayscale",
+    "denoise",
+    "contrast",
+    "edge",
+    "binarise",
+    "morphology",
+    "blobs",
+    "skeleton",
+    "prune",
+    "bridge",
+    "distance",
+    "vectorise",
+    "style",
+    "assemble"
+  ],
+  "stages": [
+    {
+      "id": "orient",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 2534400
+    },
+    {
+      "id": "perspective",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "downscale",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "matte",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "crop",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "grayscale",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.733024058573964,
+      "std": 0.23540740186226264,
+      "q": [
+        0.2540235221385956,
+        0.27020391821861267,
+        0.71736079454422,
+        0.8671489953994751,
+        0.8799019455909729,
+        0.8945882320404053,
+        0.9037490487098694
+      ],
+      "peakBytes": 422400
+    },
+    {
+      "id": "denoise",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7330240587229756,
+      "std": 0.23453462214917112,
+      "q": [
+        0.2693583369255066,
+        0.27171117067337036,
+        0.7256355285644531,
+        0.8737363815307617,
+        0.8759637475013733,
+        0.8782758712768555,
+        0.8797503709793091
+      ],
+      "peakBytes": 1689600
+    },
+    {
+      "id": "contrast",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.737080008672889,
+      "std": 0.23500070026103337,
+      "q": [
+        0.2810041606426239,
+        0.2925204932689667,
+        0.6372548937797546,
+        0.8720499277114868,
+        0.8895959854125977,
+        0.9113725423812866,
+        0.9188354015350342
+      ],
+      "peakBytes": 1056000
+    },
+    {
+      "id": "edge",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.9288354979339544,
+      "std": 0.25694825058061055,
+      "q": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 3168000
+    },
+    {
+      "id": "binarise",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 3758,
+      "components": 5,
+      "hash": "7e52a604c2d17891",
+      "peakBytes": 686400
+    },
+    {
+      "id": "morphology",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 3796,
+      "components": 4,
+      "hash": "e76961ec336ac56d",
+      "peakBytes": 633600
+    },
+    {
+      "id": "blobs",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 3796,
+      "components": 4,
+      "hash": "e76961ec336ac56d",
+      "peakBytes": 792000
+    },
+    {
+      "id": "skeleton",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 880,
+      "components": 4,
+      "hash": "5fac8506bbade78a",
+      "peakBytes": 792000
+    },
+    {
+      "id": "prune",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 880,
+      "components": 4,
+      "hash": "5fac8506bbade78a",
+      "peakBytes": 844800
+    },
+    {
+      "id": "bridge",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 880,
+      "components": 4,
+      "hash": "5fac8506bbade78a",
+      "peakBytes": 528000
+    },
+    {
+      "id": "distance",
+      "kind": "none",
+      "peakBytes": 528000
+    },
+    {
+      "id": "vectorise",
+      "kind": "shapes",
+      "paths": 31,
+      "nodes": 68,
+      "length": 1018.9077311713373,
+      "bbox": [
+        33.10442947084084,
+        27.27530813217163,
+        213.65612434223294,
+        194
+      ],
+      "peakBytes": 741376
+    },
+    {
+      "id": "style",
+      "kind": "shapes",
+      "paths": 31,
+      "nodes": 68,
+      "length": 1018.9077311713373,
+      "bbox": [
+        33.10442947084084,
+        27.27530813217163,
+        213.65612434223294,
+        194
+      ],
+      "peakBytes": 479552
+    },
+    {
+      "id": "assemble",
+      "kind": "document",
+      "width": 240,
+      "height": 220,
+      "paths": 31,
+      "nodes": 68,
+      "length": 1018.9077311713373,
+      "bbox": [
+        33.10442947084084,
+        27.27530813217163,
+        213.65612434223294,
+        194
+      ],
+      "peakBytes": 479552
+    }
+  ],
+  "raster": {
+    "width": 240,
+    "height": 220,
+    "bits": "eNrtmLGOnDAQhu0FAQXapSTSKcsjUG51y6PwCJvuikjxozlvsnmDLVKkOIUEjD0znsE65aI0wcUt+AMznrH/GZ9Se9vb3v6gfZmmyUR92fTDXZzt7yemO6Uf1Wn51Y/l50rffig9v6TK9f6VDGyUuswXT2tHaRE9KqXq+aL3PSOi7fw+6ewRvc0GzYMNvqdB1Pr3Bjza2rTxgwVjKmSy8vaGedZAi9ARaA60Cs9ItAnjB3oA2gfbJDqGeRlqKEx3mWygGuja14lUw+cNdRD+Rosot68SaQHeM7Gl4Jcc0yH2eCHSCr4v0BZsN4otrAbmDbR7G+3BPwLtwANvpXzdY9qwqb2H2iQd3kHtX7K5TdLq31ESfU5Fm0fp3SaOfppmSXoQaZ+kjbSPmtj4XKSVRPt4h1biTskl3ehiZWhEmgmKBFQLagZh9foyylRQUUQFBWaRJuqNrmqu/KCia24kWUPH+ahVsra7KfUbWcNN6S7pbsihZiOXLfn3qLbonF1fiGa3OLW/uGIBpOuC6Wn6ToXtJtUiNynv871lJXoUXIWyuPW1i9g+uxneZVou/detCur6UGqymwXWmddXe9vbe9opST/YFO1vKTq2KWqrFDV1AmqTJ2hGNCxuxcam9hqlE7TFusvaZUNMggoN23TYkKmgUX3CGfR4EjsjktbIGVSWOS2C8BjmKtDHm3oI+qqD+U/xuoHEoE1QW6Lc1ptfcld5ZxVcoQ0k21rF4XK3TTDQMlf5yqRRcbgOKIeNLKvkKDveVRyuGo1gVRyuFuVsw8IFhYP7U0lJzvoBKu4qZ6qOzosw+85PPeeucqYeGEVHN4Giw5lAj+gpTlvkbk57VOBwOiLbs7jigGBbyVcGDcIoLKNuvWkFZzhn2YgWZGpx9HNyFBijlVOR53pcqpKv5OvdKLjKOaqOVntHrC+inTKSE7w2dJcN1C+WFIX4K2Yx40l0s3vwSEo3bMOyZkkhpEXzJdonaZukXA0zI4ULZc/z+v8t9czoJ6NuJyeN2Tf22a/TZF2My58sdZRr9MtpeuXJgRrynEzheq9x9vYftl/DgqMT"
+  },
+  "notes": [
+    "Auto-detection was not sure enough to act — its best guess was textured surface at 48% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
+    "Dropped 101 paths shorter than 3 px, and kept 31 paths."
+  ],
+  "classifier": {
+    "kind": "TEXTURED",
+    "confidence": 0.483,
+    "subject": "textile"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 31,
+    "nodes": 827,
+    "length": 2225.237222073441,
+    "bbox": [
+      32.3049400075649,
+      26.475728000711626,
+      214.43706959415024,
+      194.79023977963692
+    ]
+  }
+}

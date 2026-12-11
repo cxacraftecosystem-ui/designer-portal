@@ -1,0 +1,327 @@
+{
+  "format": "trace-conformance-expected@1",
+  "id": "texture-wood@wood-carving",
+  "stageIds": [
+    "orient",
+    "perspective",
+    "downscale",
+    "matte",
+    "crop",
+    "grayscale",
+    "denoise",
+    "contrast",
+    "edge",
+    "binarise",
+    "morphology",
+    "blobs",
+    "skeleton",
+    "prune",
+    "bridge",
+    "distance",
+    "vectorise",
+    "style",
+    "assemble"
+  ],
+  "stages": [
+    {
+      "id": "orient",
+      "kind": "rgba",
+      "width": 256,
+      "height": 256,
+      "mean": 0.47152735890906783,
+      "std": 0.12297606875628181,
+      "q": [
+        0.08758169934640522,
+        0.23006535947712417,
+        0.39477124183006534,
+        0.477124183006536,
+        0.5764705882352941,
+        0.6261437908496732,
+        0.6418300653594772
+      ],
+      "peakBytes": 3145728
+    },
+    {
+      "id": "perspective",
+      "kind": "rgba",
+      "width": 256,
+      "height": 256,
+      "mean": 0.47152735890906783,
+      "std": 0.12297606875628181,
+      "q": [
+        0.08758169934640522,
+        0.23006535947712417,
+        0.39477124183006534,
+        0.477124183006536,
+        0.5764705882352941,
+        0.6261437908496732,
+        0.6418300653594772
+      ],
+      "peakBytes": 262144
+    },
+    {
+      "id": "downscale",
+      "kind": "rgba",
+      "width": 256,
+      "height": 256,
+      "mean": 0.47152735890906783,
+      "std": 0.12297606875628181,
+      "q": [
+        0.08758169934640522,
+        0.23006535947712417,
+        0.39477124183006534,
+        0.477124183006536,
+        0.5764705882352941,
+        0.6261437908496732,
+        0.6418300653594772
+      ],
+      "peakBytes": 262144
+    },
+    {
+      "id": "matte",
+      "kind": "rgba",
+      "width": 256,
+      "height": 256,
+      "mean": 0.47152735890906783,
+      "std": 0.12297606875628181,
+      "q": [
+        0.08758169934640522,
+        0.23006535947712417,
+        0.39477124183006534,
+        0.477124183006536,
+        0.5764705882352941,
+        0.6261437908496732,
+        0.6418300653594772
+      ],
+      "peakBytes": 262144
+    },
+    {
+      "id": "crop",
+      "kind": "rgba",
+      "width": 256,
+      "height": 256,
+      "mean": 0.47152735890906783,
+      "std": 0.12297606875628181,
+      "q": [
+        0.08758169934640522,
+        0.23006535947712417,
+        0.39477124183006534,
+        0.477124183006536,
+        0.5764705882352941,
+        0.6261437908496732,
+        0.6418300653594772
+      ],
+      "peakBytes": 262144
+    },
+    {
+      "id": "grayscale",
+      "kind": "gray",
+      "width": 256,
+      "height": 256,
+      "mean": 0.5020990359635675,
+      "std": 0.13185058937970306,
+      "q": [
+        0.08801960945129395,
+        0.24334901571273804,
+        0.42102745175361633,
+        0.5081372261047363,
+        0.6134706139564514,
+        0.668188214302063,
+        0.6850470304489136
+      ],
+      "peakBytes": 524288
+    },
+    {
+      "id": "denoise",
+      "kind": "gray",
+      "width": 256,
+      "height": 256,
+      "mean": 0.5020990362044131,
+      "std": 0.1222418989116839,
+      "q": [
+        0.12063095718622208,
+        0.20456619560718536,
+        0.4287302494049072,
+        0.5080536603927612,
+        0.6053739786148071,
+        0.6505248546600342,
+        0.6559365391731262
+      ],
+      "peakBytes": 2097152
+    },
+    {
+      "id": "contrast",
+      "kind": "gray",
+      "width": 256,
+      "height": 256,
+      "mean": 0.5490435230669277,
+      "std": 0.24567368548162014,
+      "q": [
+        0.07703450322151184,
+        0.18397192656993866,
+        0.32549020648002625,
+        0.5444048643112183,
+        0.786337673664093,
+        0.8985906839370728,
+        0.9132994413375854
+      ],
+      "peakBytes": 1310720
+    },
+    {
+      "id": "edge",
+      "kind": "gray",
+      "width": 256,
+      "height": 256,
+      "mean": 0.6373138976393172,
+      "std": 0.4797733706297492,
+      "q": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 3932160
+    },
+    {
+      "id": "binarise",
+      "kind": "mask",
+      "width": 256,
+      "height": 256,
+      "count": 23816,
+      "components": 11,
+      "hash": "f22e86afc7d9dca2",
+      "peakBytes": 851968
+    },
+    {
+      "id": "morphology",
+      "kind": "mask",
+      "width": 256,
+      "height": 256,
+      "count": 23993,
+      "components": 6,
+      "hash": "381f4981b12491ea",
+      "peakBytes": 786432
+    },
+    {
+      "id": "blobs",
+      "kind": "mask",
+      "width": 256,
+      "height": 256,
+      "count": 23980,
+      "components": 4,
+      "hash": "5c3d725586011c4d",
+      "peakBytes": 983040
+    },
+    {
+      "id": "skeleton",
+      "kind": "mask",
+      "width": 256,
+      "height": 256,
+      "count": 3110,
+      "components": 4,
+      "hash": "fe72ae0675382139",
+      "peakBytes": 983040
+    },
+    {
+      "id": "prune",
+      "kind": "mask",
+      "width": 256,
+      "height": 256,
+      "count": 3106,
+      "components": 4,
+      "hash": "2e2f603f5fbdeeab",
+      "peakBytes": 1048576
+    },
+    {
+      "id": "bridge",
+      "kind": "mask",
+      "width": 256,
+      "height": 256,
+      "count": 3113,
+      "components": 3,
+      "hash": "2bdd8d81a2bf678a",
+      "peakBytes": 1572864
+    },
+    {
+      "id": "distance",
+      "kind": "none",
+      "peakBytes": 655360
+    },
+    {
+      "id": "vectorise",
+      "kind": "shapes",
+      "paths": 163,
+      "nodes": 358,
+      "length": 3980.3301025761352,
+      "bbox": [
+        -1.320853418088518,
+        2,
+        254.17435160651803,
+        252
+      ],
+      "peakBytes": 928960
+    },
+    {
+      "id": "style",
+      "kind": "shapes",
+      "paths": 163,
+      "nodes": 358,
+      "length": 3980.3301025761352,
+      "bbox": [
+        -1.320853418088518,
+        2,
+        254.17435160651803,
+        252
+      ],
+      "peakBytes": 612736
+    },
+    {
+      "id": "assemble",
+      "kind": "document",
+      "width": 256,
+      "height": 256,
+      "paths": 163,
+      "nodes": 358,
+      "length": 3980.3301025761352,
+      "bbox": [
+        -1.320853418088518,
+        2,
+        254.17435160651803,
+        252
+      ],
+      "peakBytes": 612736
+    }
+  ],
+  "raster": {
+    "width": 256,
+    "height": 256,
+    "bits": "eNq1mb+PHVcVx7/3h+fddYbnG9vFKHryXocIpWMcCraI4tkIQTqWjnJMQ8qtrFTkrm2ZFCkcaNJhqCgojMQfMOsg5DIl5QP+gaVBAVk89pz7Y+7MvvXaQXnSrmbmM/fHOffcc849A/yfvxUAdebpOl9VAISPN/mizVz54nUxxIuabsLlEF/n2w6AmfZKj5rE+8hVahke1el1B0CXnYW+6RF8ccMv98wtAJm6yzepszC2TN1NXg5CmnJuZ14uRHXly0mqYrpu3pmZ8rbk7iy3r8rr7RylIreMfx5353M1kc+fGV9eIP+EH5WGEnqR5aOjqX5Nmkl6dH+6Pk3icf3Fven62jRTH/nDqX1M1NIC4tOpfU3E2gPEJ1P77Ev7Jv55UtjIbXr0ISBsYf/1zCyJt4UNm1ES2lJ4Bqh8E/hktT4BlCs2jJltK+LlhjNTaxINoD4qjL4JM83b1gLqw0JgO106SfzZBdxEgQPXE2togepF3L0kbzM3W7mLa2CxmFhbV7SXzF+fWFtXjP9y/FbpmuhiuYX7xP3FvJ7yn7wKFxdxvDL/rOSk0rop/KjFr0tOj67bIkZY/GorT5u6we9K109NVja+TNyKN+ceq3kZ3kYbD3zi0Zgfxjla8Z25e2SeNoRVb8093tttXHCSwcq35hHjbVcIHLgqbei76zihNnOZ5kj89rqYkJU/ALBMcZoe7TmMm7bVH8QcYJGaHLroPmiOLvM6zeHEFSE28L20PQZAnPThZTXyw8Q9oA6+HJcXfZ14G7tcHDwLL4cBzU/jTPuop+XBXwqfPJiDmHWso54uH7wfeBjQfBlmwu/QkM3BfhSdBzSPgugsDS//4X6QM7iA5lERAWlK7Xo42gxxQkvYR1HaFGrcY++5s44VZ58U0rJlPPadSClWA/s4NFsm9Q9/iDwsMXFq9kZcMeF/751IqVaLNvK/J/X7J5GHDm8GLo6T+vFHb2l+0SZv9qwJJaIOJH4Lq3y2yZsdT0uKKGMl/gazOMOr0BbQ4g7q5ZD5fuA1Mt9Hterm3BDXkYu2n3BLKio41m7knrkl2QN/H+hclu9p4l1Yg4p43+Y9fS/wlrjqAKmovc36J97Qi33Qr5Ilt8wNcRfX597TyMMWvx94x5z+nt4DnM37/TeIQT7xnz0ErM0x6Vowy47Nlfg7D4C6zf7ke4EPbATE33gALFz2Zz8PtufxXnxUPQDEOvMfJX7NsyHsbh5EFlLpHwb34mEG4L+7m5P2z8m1MHnI/wVgHMTxCdD/KbkmJr8suPIdcPx5cm0l9yRThR7ieBlZwxZXpfbaooaDEK/5MZWVkStAN2hO11MKmmgz4xLQBodoUQlzGJgp+peArFmJtTDNyAXbLPcitfBoYURTn+WauCK9NMrq4BFC/5L1qwFVSdrzrbIyWOo4P03vC1lBDXDKihiaUs/Q9C5zoD9Nsfx2XlNnnSJTr2a8IcNcsaGo9tSq5YzT9f09aAivHBo957SeRy1ng8rBaBV5xZJqtoejExgo4nUlcog1mR83MLRUDlrOOdnyvoFBRbySwk857YX9Ggaa0tPT5ts43dRYdOTMuimnvXinAo1wqYMQfgv/tswc3k057fU3BQzsi7jPfLDJ69eZv4PBoMWl4ZR3Nq0/6XfBvugqOjLwS564KbniE89V9KQo5s6kqEMrrf4ReEuKIO6dTjGa49LdwJsKA75F47c6Jg1rjtI3wBHGSAwwawiQjXLLJzy1OgQ/rYTHzmMINDI60AORMhnUqARxCwEjsgMcYv6AGkrcB3YaCNTUODg4WvrvBy7wBbBjWKohJVT0/1aYhPB3gZ16Rft1SEkA+70hesEVsLM4pI3SJyfAMbkPCU5XA6+JgczcpU1M7obiASmuvwFc5ul6lzYpKbjjdHOAe535HtC1IZwYVlPHVvARbOspULdAb4MCw/lpYL6C7QZcZcFbm85XZBvMqyswvo98FSNION95WoBq4XfQ4DrzRUwyObRELoYlauKchSHGXfKpLEqFdQWJ61ikTDHI6DInq8B17PnRQzNX8Yy+ZC4Gn5JX5u3ohSl0rK6wtb+buQ3+lf5+wfkV87uhD+YVcxU0etvDQ2y+CB5ShyOcDAnNAtj9D2lsNykv8ipwsdmcNIQOk3KY12MGJ0DmKYL1JG6mPGyq5hxOs4z5cOLNnMejSOJ2rBHxAYltXiXexkMo70TBYg8hGTNR/+1YEqN/TSicDZm7kbPjV7GuNvImJficwUoerCdekaJ6Xu1LOYPVwHtfoaUbSf10I+fEQwPrFeWuZ7kLu0H5RdiazENykg/SHW0q4XXkA3w+Tid+mhENHHU49fDcbeYDaRyd5LwUoGzblWU9TxqHGznO8BZoBS3DOdwJWA4SxNVW3mA9BC5jYpX4wNxg4zPPJRla2S5w3kfEdYqlSX7mtRhC/101472lyWuFML8utl8m7iwadZZfTry1qCvoquBNOmHwIbPB4jm0jryP+c61XMxqID4g3vOkUqy6lQsp7O61jv6lj/nUzcTrEE4Sd3uB30lcs6Qm85ivHWcezloy8fWsLCjT6bgNPLhRkQ/hHDzoKvin2563hcxnZol4PEj+j9svC94Ea57wJhcJJHW3mvMWI6/ykXfkQ8FVPHwXfJGLELsyhXUXjwY00l488IjNPzeAX0Rhc/3QxQPTx8BigL8SlWVm9fkfUwHq8MqwRI4/qdLJTb4ize/+e/N8Wj/sYhIh5jX4WD8ccj5fFPRDfGTXvtlsfFva+O7mhEkTEpxYdth9Ph6cr2z+BUTXSnHlRo/FuhkPxrF+wwvxV+pjwHN+rHxRlLUkEQdLsdkU+zwV5Fr1JPaokpy6LAg5SU7El18s6lJOV3WxR5XcQ1P6grWO59IUwsLUl3EMylVisTbpgcVfxZcLnsrkotS19JmnGo/oMMpZcFuOEfOlnL8W5a/shpdM9Fae9FDwXOIt9TDjTclDXV7PqvdTbkbu57y9gLuzvL2Au6/Hqwu4fMH41VzkGZdfiw9ZP3K+JJOvWzNutnPxjfH6Aq6nXL+ADyXvp7zc2vlTVOCqLM9u4eJc3kx5Gr+acjWfv94yv1J+/QL5z+Gq5NVUv9V8ffV0fSZbev4pjQ/MhX3b+Waoxya+8MpFPX3y9W3LF8LJR8t1vFmkOewx3yu/PudUyHNhORXr6bfw8ebdsUOTvzPHeQz5w17+nJ0+epv0zbtL374v+LYu8Y3//gfTguYK"
+  },
+  "notes": [
+    "Auto-detection is set to suggest only, so nothing below was actually changed.",
+    "Auto-detection read this as photograph (68% sure) and applied \"Photograph\", which changed the noise filter (bilateral), edge sensitivity and minimum blob area.",
+    "Dropped 2 blobs smaller than 60 px as dust.",
+    "Bridged 1 gap between stroke ends.",
+    "Dropped 364 paths shorter than 3 px, and kept 163 paths."
+  ],
+  "classifier": {
+    "kind": "PHOTOGRAPH",
+    "confidence": 0.683,
+    "subject": "photo"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 163,
+    "nodes": 3915,
+    "length": 8939.281460532831,
+    "bbox": [
+      -2.1191537379615975,
+      1.274785521906383,
+      254.9743130149037,
+      252.71886667800322
+    ]
+  }
+}

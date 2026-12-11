@@ -1,0 +1,324 @@
+{
+  "format": "trace-conformance-expected@1",
+  "id": "flat-motif@stone-carving",
+  "stageIds": [
+    "orient",
+    "perspective",
+    "downscale",
+    "matte",
+    "crop",
+    "grayscale",
+    "denoise",
+    "contrast",
+    "edge",
+    "binarise",
+    "morphology",
+    "blobs",
+    "skeleton",
+    "prune",
+    "bridge",
+    "distance",
+    "vectorise",
+    "style",
+    "assemble"
+  ],
+  "stages": [
+    {
+      "id": "orient",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176468607644746,
+      "std": 0.21193166739318106,
+      "q": [
+        0.26143790849673204,
+        0.35294117647058826,
+        0.5947712418300654,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137
+      ],
+      "peakBytes": 2534400
+    },
+    {
+      "id": "perspective",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176468607644746,
+      "std": 0.21193166739318106,
+      "q": [
+        0.26143790849673204,
+        0.35294117647058826,
+        0.5947712418300654,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "downscale",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176468607644746,
+      "std": 0.21193166739318106,
+      "q": [
+        0.26143790849673204,
+        0.35294117647058826,
+        0.5947712418300654,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "matte",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176468607644746,
+      "std": 0.21193166739318106,
+      "q": [
+        0.26143790849673204,
+        0.35294117647058826,
+        0.5947712418300654,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "crop",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176468607644746,
+      "std": 0.21193166739318106,
+      "q": [
+        0.26143790849673204,
+        0.35294117647058826,
+        0.5947712418300654,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "grayscale",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7330349357290702,
+      "std": 0.23498059729340687,
+      "q": [
+        0.2723137140274048,
+        0.2723137140274048,
+        0.7263333201408386,
+        0.8753803968429565,
+        0.8753803968429565,
+        0.8753803968429565,
+        0.8753803968429565
+      ],
+      "peakBytes": 422400
+    },
+    {
+      "id": "denoise",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7330349363047969,
+      "std": 0.23447743903727397,
+      "q": [
+        0.2723137140274048,
+        0.2723137140274048,
+        0.7263333201408386,
+        0.8753803968429565,
+        0.8753803968429565,
+        0.8753803968429565,
+        0.8753803968429565
+      ],
+      "peakBytes": 1689600
+    },
+    {
+      "id": "contrast",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7388214424376687,
+      "std": 0.23630859596968373,
+      "q": [
+        0.27857398986816406,
+        0.301871657371521,
+        0.6303933262825012,
+        0.875199019908905,
+        0.8898431658744812,
+        0.9170861840248108,
+        0.9242780804634094
+      ],
+      "peakBytes": 1056000
+    },
+    {
+      "id": "edge",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.9304048342396779,
+      "std": 0.25431342606146534,
+      "q": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 3168000
+    },
+    {
+      "id": "binarise",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 3674,
+      "components": 4,
+      "hash": "19c893be48ead632",
+      "peakBytes": 686400
+    },
+    {
+      "id": "morphology",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 3700,
+      "components": 4,
+      "hash": "e857ae37dd513cc1",
+      "peakBytes": 633600
+    },
+    {
+      "id": "blobs",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 3700,
+      "components": 4,
+      "hash": "e857ae37dd513cc1",
+      "peakBytes": 792000
+    },
+    {
+      "id": "skeleton",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 847,
+      "components": 4,
+      "hash": "e5fd20ab2aa61465",
+      "peakBytes": 792000
+    },
+    {
+      "id": "prune",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 842,
+      "components": 4,
+      "hash": "9c7bd8f6edf2b9b8",
+      "peakBytes": 844800
+    },
+    {
+      "id": "bridge",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 842,
+      "components": 4,
+      "hash": "9c7bd8f6edf2b9b8",
+      "peakBytes": 528000
+    },
+    {
+      "id": "distance",
+      "kind": "none",
+      "peakBytes": 528000
+    },
+    {
+      "id": "vectorise",
+      "kind": "shapes",
+      "paths": 37,
+      "nodes": 82,
+      "length": 992.389139541231,
+      "bbox": [
+        32.85496948380023,
+        19.719386018812656,
+        214.16617193818092,
+        193
+      ],
+      "peakBytes": 741824
+    },
+    {
+      "id": "style",
+      "kind": "shapes",
+      "paths": 37,
+      "nodes": 82,
+      "length": 992.389139541231,
+      "bbox": [
+        32.85496948380023,
+        19.719386018812656,
+        214.16617193818092,
+        193
+      ],
+      "peakBytes": 480448
+    },
+    {
+      "id": "assemble",
+      "kind": "document",
+      "width": 240,
+      "height": 220,
+      "paths": 37,
+      "nodes": 82,
+      "length": 992.389139541231,
+      "bbox": [
+        32.85496948380023,
+        19.719386018812656,
+        214.16617193818092,
+        193
+      ],
+      "peakBytes": 480448
+    }
+  ],
+  "raster": {
+    "width": 240,
+    "height": 220,
+    "bits": "eNrtmL2O2zAMxynLkDMYTYYOKnAo8ggeM91l7GP4ETx2KjR0uOGArh37KBrvMfIIGTMcmsKxaVMiTaToTYU1OIZ/DkX+9UHKAGtb2zu17UmDlycFXwAeF2EVAGxcog/95esSvfX5YQHaMF95G/+10LEffprkoblehpt2+KkT+hm2gZp0CT2PzqI7NvfUJ/+hbjkEU39t5unNqMcn1OkOjTVZZHMvHTW4IdEGfD0K1KICJgjU4XUOk9AaLTiJeuy9lOgYRyDPCG0xLi/RI77USHSMYw97gWKUO6L9JhOjd/0o0GJ6EjIJ6JDXhJbsrjQSRSvOgEDRg8JKFBWyhUR3GLdOnURRXVNKdH8f/S7RSXuRTtq/qPRZpa8q/fLeNKo03EdfVfr89zTepZXRqToK8ujrtL1r5lin0aLQZqxTZ7tMcR3VVluDtbhCcf16o639nbgzFJPvUaB20uwoUOwukt2shHz4A9kJy3yPtTTPEHrATW0n0RqvXqIVCrqR6OD0QVJocrqlOYXS3lcTaT4qsyKjAprLKK2wDBFpb7VLFg2l8A22Mdm6kqLBnt7mNJ3lIwB4CmlC94sVUl+CncXq6jq081rAru1/P6Go9FPUaNNqtG00GncKNMEr1GaHiLS5dC9h1Cm0hkKhHowmBtkJBTEWT03jkUyRMgBJKlwqmja4VGQD7LgY89a6/RGYGHNiaJh/NUmYkW2yniSGE6MNSQyBDWY7JwYDbLhIYiiyEyEababgApMKxTpALrkl2aKDXHJH8tAvdsgt53fMnuWcerZveUbyGOlYnmy4VIPnBT8+t7MmBcuiWMUcEZRcyMEEpzh2jUgtcd2xY7sjYRe06qKfEG4GOd0QG5x60r9ltCG+G+bVnkyRW3SlIOSgCqORvhbzWiZQB47ZGJnE+TYbfZvMkWYqBVOphkgO2ax7YIuczuePiX/1UHJxMW7BumwddUnkNhOyTW5NTD8lxXQ82vQzFKH9Mjykn7BCOg+q36DQbBdky22Jlv9AeeqwZ63fx+0bvnf9yQyfoDqRL10AIM4MqRVr3bK2tantDwADflg="
+  },
+  "notes": [
+    "Auto-detection was not sure enough to act — its best guess was flat graphic at 50% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
+    "Dropped 121 paths shorter than 3 px, and kept 37 paths."
+  ],
+  "classifier": {
+    "kind": "FLAT_GRAPHIC",
+    "confidence": 0.505,
+    "subject": "logo"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 37,
+    "nodes": 770,
+    "length": 2196.376733013014,
+    "bbox": [
+      32.055571140926645,
+      18.922213601485883,
+      214.94169565703916,
+      193.71345405093302
+    ]
+  }
+}
