@@ -259,7 +259,14 @@ Sharpening, Edges, Cleanup, Output, Export and Auto-detect.
 
 Four fields are not on either screen, each with its reason in the spec: `edge.modelId`,
 `output.strokeColor`, `auto.subjectId` and `auto.handTuned`. The style sets the stroke colour and there
-is no free colour control yet.
+is no free colour control yet (2026-12-12).
+
+The edge engine choice gains one option the spec alone does not list (2026-12-12): "Learned edges"
+appears on both screens only when `/api/model-artifacts` offers TEED and its runtime with their pinned
+digests and the device passes the gate. Until the files are stored the screens show a one-tap download
+with its size and progress; afterwards the choice sets `edge.engine` to `MODEL` and `edge.modelId` to
+the TEED id. With the switch off nothing about it appears (see "Learned models in the engine and the
+apps").
 
 Presentation that stays per platform, on purpose:
 
@@ -1111,6 +1118,12 @@ followed by the classical Clean photo with denoise `NONE` and no deblocking, so 
 applies. The report keeps the noise figures of the original photo and adds `learnedDenoise`: method
 `NAFNET_SIDD_WIDTH32`, model id, file, SHA-256, backend, tiles, the first tile's time, the estimate,
 the budget and the elapsed time. That record goes into the provenance report.
+
+The Clean photo screens live on `feature/clean-photo` (designer-portal #130, documentation-portal #103,
+open on 2026-12-12), not on this branch. The "Learned denoise" option, its download card, the probe and
+the tile progress are built and unit-tested in all four apps (`components/media/LearnedDenoiseOption.tsx`
+on the web, `DwLearnedDenoiseOption` and its documentation-portal twin on Android) and are mounted beside
+"Even out lighting" when that branch merges.
 
 ### Web worker flow
 
