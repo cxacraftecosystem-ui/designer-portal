@@ -34,23 +34,23 @@ import {
 
 test("the stage table is the engine's own list, in the engine's own order", () => {
   expect(TRACE_STAGES.map((stage) => stage.id)).toEqual(stageIds());
-  expect(TRACE_STAGE_COUNT).toBe(19);
+  expect(TRACE_STAGE_COUNT).toBe(21);
 
   expect(traceStageIndex("orient")).toBe(0);
-  expect(traceStageIndex("edge")).toBe(8);
-  expect(traceStageIndex("assemble")).toBe(18);
+  expect(traceStageIndex("edge")).toBe(10);
+  expect(traceStageIndex("assemble")).toBe(20);
   expect(traceStageIndex("no-such-stage")).toBe(-1);
 });
 
 test("the progress sentence numbers a known stage and refuses to number an unknown one", () => {
-  expect(traceProgressSentence("edge", "Detecting edges")).toBe("Detecting edges. Stage 9 of 19.");
+  expect(traceProgressSentence("edge", "Detecting edges")).toBe("Detecting edges. Stage 11 of 21.");
   expect(traceProgressSentence("mystery", "Doing something new")).toBe("Doing something new");
 });
 
 test("the bar is weighted by what the machine measured, and says so when it has not", () => {
   expect(UNWEIGHTED.measured).toBe(false);
   expect(fractionAt(UNWEIGHTED, "orient", 0)).toBeCloseTo(0, 6);
-  expect(fractionAt(UNWEIGHTED, "edge", 8 / 19)).toBeCloseTo(8 / 19, 6);
+  expect(fractionAt(UNWEIGHTED, "edge", 10 / 21)).toBeCloseTo(10 / 21, 6);
   expect(PROGRESS_UNMEASURED_NOTE).toContain("counts stages, not time");
 
   const weights = progressWeights([
