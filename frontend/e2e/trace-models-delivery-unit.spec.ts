@@ -16,7 +16,7 @@ import {
 } from "@/lib/trace/models/download";
 import { offeredImageModels, parseModelListing } from "@/lib/trace/models/manifest";
 import { modelBackend, modelGateRefusal, probeDevice, wasmThreads, type DeviceProbe } from "@/lib/trace/models/probe";
-import { createImageModelSession, insideWorker } from "@/lib/trace/models/runtime";
+import { createImageModelSession, insideWorker, ortModuleUrl } from "@/lib/trace/models/runtime";
 
 const FRONTEND = join(__dirname, "..");
 const TEED = IMAGE_MODELS.find((entry) => entry.role === "edge")!;
@@ -265,19 +265,26 @@ test("the runtime refuses to start outside a worker", async () => {
   await expect(createImageModelSession(TEED, new Uint8Array(1), probe)).rejects.toThrow("only inside the trace worker");
 });
 
-test("the self-hosted WASM path, the copy script and the pinned package agree", () => {
+test("the self-hosted runtime path, the copy inside next.config.ts and the pinned package agree", () => {
   const pkg = JSON.parse(readFileSync(join(FRONTEND, "package.json"), "utf8"));
   expect(pkg.dependencies["onnxruntime-web"]).toBe(ORT_WEB_VERSION);
   expect(ORT_WASM_BASE).toBe(`/ort/${ORT_WEB_VERSION}/`);
-  expect(pkg.scripts.build.startsWith("node scripts/copy-ort-wasm.mjs && ")).toBe(true);
-  expect(pkg.scripts.dev.startsWith("node scripts/copy-ort-wasm.mjs && ")).toBe(true);
-  expect(JSON.parse(readFileSync(join(FRONTEND, "vercel.json"), "utf8")).buildCommand).toBe("npm run build");
+  expect(ortModuleUrl("wasm")).toBe(`/ort/${ORT_WEB_VERSION}/ort.wasm.min.mjs`);
+  expect(ortModuleUrl("webgpu")).toBe(`/ort/${ORT_WEB_VERSION}/ort.webgpu.min.mjs`);
+  expect(pkg.scripts.build).toBe("next build");
+  expect(pkg.scripts.dev).toBe("next dev");
+  expect(JSON.parse(readFileSync(join(FRONTEND, "vercel.json"), "utf8")).buildCommand).toBe("next build");
 
-  const script = readFileSync(join(FRONTEND, "scripts", "copy-ort-wasm.mjs"), "utf8");
-  for (const name of ORT_WASM_FILES) expect(script).toContain(`"${name}"`);
+  const config = readFileSync(join(FRONTEND, "next.config.ts"), "utf8");
+  for (const name of ORT_WASM_FILES) expect(config).toContain(`"${name}"`);
+  expect(config).toContain("if (phase === PHASE_PRODUCTION_BUILD || phase === PHASE_DEVELOPMENT_SERVER) copyOrtRuntime();");
+  expect(config).toContain('source: "/ort/:path*"');
   expect(readFileSync(join(FRONTEND, ".gitignore"), "utf8")).toMatch(/^public\/ort\/$/m);
-  expect(readFileSync(join(FRONTEND, "next.config.ts"), "utf8")).toContain('source: "/ort/:path*"');
 
   const sw = join(FRONTEND, "public", "sw.js");
-  if (existsSync(sw)) expect(readFileSync(sw, "utf8")).toMatch(/ASSET_PREFIXES = \[[^\]]*"\/ort\/"/);
+  if (existsSync(sw)) {
+    const worker = readFileSync(sw, "utf8");
+    expect(worker).toMatch(/ASSET_PREFIXES = \[[^\]]*"\/ort\/"/);
+    expect(worker, "the service worker precaches on install").not.toMatch(/addEventListener\("install"[^}]*(addAll|cache\.add|caches\.open)/);
+  }
 });

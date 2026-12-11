@@ -1,4 +1,4 @@
-import { ORT_WASM_BASE, type ImageModelEntry } from "@/lib/trace/models/catalogue";
+import { ORT_RUNTIME_MODULES, ORT_WASM_BASE, type ImageModelEntry } from "@/lib/trace/models/catalogue";
 import { modelBackend, wasmThreads, type DeviceProbe } from "@/lib/trace/models/probe";
 
 type OrtModule = typeof import("onnxruntime-web/wasm");
@@ -9,6 +9,14 @@ export type ImageModelSession = {
   ort: OrtModule;
   session: Awaited<ReturnType<OrtModule["InferenceSession"]["create"]>>;
 };
+
+export function ortModuleUrl(backend: "webgpu" | "wasm"): string {
+  return `${ORT_WASM_BASE}${ORT_RUNTIME_MODULES[backend]}`;
+}
+
+function importSelfHosted(url: string): Promise<OrtModule> {
+  return import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url) as Promise<OrtModule>;
+}
 
 let loaded: { backend: "webgpu" | "wasm"; ort: Promise<OrtModule> } | null = null;
 
@@ -22,8 +30,7 @@ async function loadOrt(backend: "webgpu" | "wasm", probe: DeviceProbe): Promise<
     throw new Error(`onnxruntime-web is already loaded with the ${loaded.backend} build in this worker`);
   }
   if (!loaded) {
-    const ort: Promise<OrtModule> =
-      backend === "webgpu" ? import("onnxruntime-web/webgpu") : import("onnxruntime-web/wasm");
+    const ort = importSelfHosted(ortModuleUrl(backend));
     loaded = { backend, ort };
     const runtime = await ort;
     runtime.env.wasm.wasmPaths = ORT_WASM_BASE;

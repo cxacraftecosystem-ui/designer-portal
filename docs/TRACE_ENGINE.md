@@ -969,10 +969,10 @@ populated separately.
 
 ## Learned models: runtime and delivery (Phase 3 groundwork, 2026-12-12)
 
-The learned models are delivered and loaded beside the engine, never inside it. Nothing under `frontend/lib/trace/engine/`, `android/core-*` or `trace-engine/` names a model or a runtime.
+The learned models are delivered and loaded beside the engine, never inside it. Nothing in the web engine (`frontend/lib/trace/engine`), the four Kotlin engine modules or the Python reference (`trace-engine`) names a model or a runtime.
 
 ### Exports
-- `.github/workflows/trace-models-export.yml` (designer-portal) exports TEED (`checkpoints/BIPED/5/5_model.pth`, SHA-256 `0322caf7…`) and NAFNet-SIDD-width32 (SHA-256 `89c70e80…`) to ONNX opset 17. Both checkpoints are hash-checked before `torch.load(weights_only=True)`.
+- designer-portal's `trace-models-export.yml` workflow exports TEED (`checkpoints/BIPED/5/5_model.pth`, SHA-256 `0322caf7…`) and NAFNet-SIDD-width32 (SHA-256 `89c70e80…`) to ONNX opset 17. Both checkpoints are hash-checked before `torch.load(weights_only=True)`.
 - Each export is compared in onnxruntime (CPU, basic optimisation) with PyTorch on fixed inputs, and the run fails outside tolerance.
 - The files, a manifest (bytes, SHA-256, opset, tensor names and shapes, source hash, licence note) and the operator config go to `s3://designrepo-media-626159998512/model-artifacts/<artifactId>/<fileName>`. The manifest is `model-artifacts/trace-models-opset17/manifest.json`.
 - Both checkpoints are mirrored under `model-artifacts/<model>-source/`, so the pinned hashes stay reproducible if Google Drive changes.
@@ -987,27 +987,28 @@ The learned models are delivered and loaded beside the engine, never inside it. 
 The clients offer the first two. The INT8 file lost 0.04 dB PSNR on the fixed synthetic tile, inside the 0.3 dB rule. But that tile is out of distribution for SIDD: the model gains only 0.01 dB on it. The INT8 verdict therefore waits for a real-photo tile.
 
 ### Android runtime
-- `.github/workflows/trace-ort-android.yml` builds onnxruntime 1.32.0 from source:
+- designer-portal's `trace-ort-android.yml` workflow builds onnxruntime 1.32.0 from source:
   - only the operators in `required-operators.config` (generated from the exported models), with ONNX-format loading kept;
-  - ABIs arm64-v8a, armeabi-v7a and x86_64. x86_64 is for emulator tests only; release APKs filter it out.
+  - ABIs arm64-v8a, armeabi-v7a and x86_64.
+- The apps package only arm64-v8a for release. `packaging.jniLibs` drops the armeabi-v7a libraries from every build. A release-only variant filter drops x86_64, which debug builds keep for the emulator tests.
 - It publishes `model-artifacts/onnxruntime-android-reduced-1.32.0/onnxruntime-android-reduced-1.32.0.aar`, with a JSON beside it holding sizes, the release-APK delta and the sherpa-onnx check.
 - Every Android workflow fetches the AAR the way designer-portal fetches sherpa-onnx: `scripts/ci/fetch_trace_runtime.sh` pins its size and SHA-256, reads it with the `MODEL_ARTIFACTS_READ_AWS_*` key, and writes it to the gitignored `android/app/libs/`, where `implementation(":onnxruntime-android-reduced-1.32.0@aar")` picks it up.
 - Sessions must use `OptLevel.BASIC_OPT`. Higher levels add fused contrib operators that the reduced build does not contain.
 - **sherpa-onnx and ONNX Runtime in one process.** The workflow compares the two AARs and records the result in the AAR's JSON.
   - sherpa-onnx 1.13.8 is the static-link build. For arm64-v8a, armeabi-v7a and x86_64 it ships only `libsherpa-onnx-jni.so`, which exports no `Ort*` symbols, so no library name clashes and no symbol is shared.
-  - For 32-bit x86 only, sherpa ships its own `libonnxruntime.so`. The reduced AAR has no x86 build, and release APKs carry only arm64-v8a and armeabi-v7a, so that copy never meets ours. On an x86 device `libonnxruntime4j_jni.so` is absent and the learned path reports itself unavailable; the classical engine stays.
+  - For 32-bit x86 only, sherpa ships its own `libonnxruntime.so`. The reduced AAR has no x86 build, so that copy never meets ours. The gate offers learned models only where `Build.SUPPORTED_ABIS` lists arm64-v8a; everywhere else the classical engine stays.
   - Android loads each JNI library with `RTLD_LOCAL`, so `libonnxruntime4j_jni.so` resolves `OrtGetApiBase` from its own `DT_NEEDED` `libonnxruntime.so`.
-  - The workflow fails if the two AARs ever ship a library under the same ABI path. The instrumented test `DwTraceOrtProbeTest.sherpaAndTheReducedRuntimeShareOneProcess` loads sherpa first and then runs TEED.
+  - The workflow fails if the two AARs ever ship a library under the same ABI path. The instrumented test `DwTraceOrtProbeTest.sherpaAndTheReducedRuntimeShareOneProcess` runs first in its process (name order), so sherpa loads before ONNX Runtime does and TEED runs after both. The other two tests then use the runtime in the same process.
 - Sizes (run 48870812405): the AAR is 14,974,950 B, against 59,335,382 B for the stock 1.32.0 AAR. `libonnxruntime.so` plus the JNI library comes to 13,086,544 B (arm64-v8a), 8,466,416 B (armeabi-v7a) and 13,687,096 B (x86_64). The release-APK delta is at most 21,702,361 B: both release ABIs stored uncompressed, plus 149,401 B of classes before R8. AGP's native strip can only lower it. The stock AAR would add about 62 MB.
 
 ### Web runtime
-- `onnxruntime-web` 1.31.1 is the latest on npm; 1.32.x has not been published there. It loads only through `await import()` in `frontend/lib/trace/models/runtime.ts`, which refuses to run outside a worker. `frontend/e2e/trace-models-runtime-unit.spec.ts` enforces this.
-- The WASM is self-hosted. At dev and build time, `frontend/scripts/copy-ort-wasm.mjs` copies the CPU build (`ort-wasm-simd-threaded`) and the WebGPU build (`ort-wasm-simd-threaded.asyncify`) to `/ort/1.31.1/`, which is long-cached and gitignored.
+- `onnxruntime-web` 1.31.1 is the latest on npm; 1.32.x has not been published there. No bundler sees it. `frontend/lib/trace/models/runtime.ts` names it only as a type and, inside a worker, imports `ort.wasm.min.mjs` or `ort.webgpu.min.mjs` from `/ort/1.31.1/` at run time. The package's default entry points would make Next emit both WASM files (about 44 MB) into `.next/static/media`. `frontend/e2e/trace-models-runtime-unit.spec.ts` enforces this.
+- The runtime is self-hosted. Whenever Next builds or starts its dev server, `frontend/next.config.ts` copies the two module files, the CPU build (`ort-wasm-simd-threaded`) and the WebGPU build (`ort-wasm-simd-threaded.asyncify`) to `/ort/1.31.1/`. So `next build`, `vercel build` in the deploy workflow and every CI build get them with no build-command change. The folder is long-cached and gitignored. designer-portal's service worker caches it on first request and precaches nothing.
 - There is no third-party CDN at runtime. Neither portal is cross-origin isolated, so the WASM runs on one thread.
 
 ### Delivery and the dark switch
 - `/api/model-artifacts` generalises the speech-model route, with the same size and SHA-256 check before the first byte and Range resume. It is served from `MODEL_ARTIFACT_DIR`, which falls back to `ASR_MODEL_DIR` in designer-portal.
 - Clients offer a model only if the listing has it, its size and digest match their pin, and the device passes the gate:
-  - Android: `dwDeviceClass`. TEED needs `SMALL_4GB`; NAFNet needs `MID_6_TO_8GB` and arm64-v8a.
+  - Android: `dwDeviceClass`. TEED needs `SMALL_4GB`; NAFNet needs `MID_6_TO_8GB`. Both need arm64-v8a, the only ABI the apps package the runtime for.
   - Web: a probe. TEED needs WebAssembly and at least 2 GB where `deviceMemory` is reported. NAFNet needs a WebGPU adapter and at least 8 GB where reported.
 - `TRACE_IMAGE_MODELS_ENABLED` (backend, default off) keeps both models out of every listing and answers 404 for them. Turn it on only after the owner confirms the weight licences (PHASE3_MODELS.md R2 and R3). While it is off, no screen shows anything about these models.

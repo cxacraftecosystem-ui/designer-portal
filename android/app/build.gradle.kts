@@ -139,6 +139,15 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            excludes += setOf(
+                "**/armeabi-v7a/libonnxruntime.so",
+                "**/armeabi-v7a/libonnxruntime4j_jni.so",
+            )
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -148,6 +157,15 @@ android {
         unitTests {
             isReturnDefaultValues = true
         }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            "**/x86_64/libonnxruntime.so",
+            "**/x86_64/libonnxruntime4j_jni.so",
+        )
     }
 }
 

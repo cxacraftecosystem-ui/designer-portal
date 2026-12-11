@@ -1,5 +1,7 @@
 package com.designprototype.workshop.data
 
+const val DW_IMAGE_MODEL_RUNTIME_ABI: String = "arm64-v8a"
+
 enum class DwImageModelRole(val wire: String) {
     EDGE("edge"),
 
@@ -62,9 +64,10 @@ fun dwImageModelRefusal(
     val deviceClass = dwDeviceClass(measurement)
     if (deviceClass == DwDeviceClass.UNMEASURED) return DwTierRefusal.FREE_RAM_UNMEASURED
     if (!dwDeviceClassAtLeast(deviceClass, model.minDeviceClass)) return DwTierRefusal.DEVICE_TOO_SMALL
-    if (model.requiredAbis.isNotEmpty()) {
-        if (measurement.abis.isEmpty()) return DwTierRefusal.ABI_UNMEASURED
-        if (model.requiredAbis.none { it in measurement.abis }) return DwTierRefusal.ABI_NOT_BUILT_FOR
+    if (measurement.abis.isEmpty()) return DwTierRefusal.ABI_UNMEASURED
+    if (DW_IMAGE_MODEL_RUNTIME_ABI !in measurement.abis) return DwTierRefusal.ABI_NOT_BUILT_FOR
+    if (model.requiredAbis.isNotEmpty() && model.requiredAbis.none { it in measurement.abis }) {
+        return DwTierRefusal.ABI_NOT_BUILT_FOR
     }
     val free = measurement.freeStorageBytes ?: return DwTierRefusal.FREE_STORAGE_UNMEASURED
     val need = (model.file.bytes - alreadyHereBytes).coerceAtLeast(0L) + DW_MODEL_FREE_STORAGE_MARGIN_BYTES

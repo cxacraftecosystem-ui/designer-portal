@@ -135,14 +135,16 @@ test("nothing the main thread can load, even through its lazy chunks, reaches on
   expect([...mainThreadClosure].map(rel), "the model runtime is reachable from the page").not.toContain(rel(RUNTIME));
 });
 
-test("onnxruntime-web is named only by the model runtime, and only through dynamic import()", () => {
+test("onnxruntime-web reaches no bundle: the runtime names it only as a type and imports it from the self-hosted copy", () => {
   const uses = allSources.flatMap(ortUses);
   const outside = uses.filter((use) => use.file !== rel(RUNTIME));
   expect(outside, "onnxruntime-web is referenced outside lib/trace/models/runtime.ts").toEqual([]);
   expect(uses.filter((use) => use.kind === "static" || use.kind === "require"), "onnxruntime-web is loaded eagerly").toEqual([]);
-  expect(
-    uses.filter((use) => use.kind === "dynamic").map((use) => use.specifier).sort()
-  ).toEqual(["onnxruntime-web/wasm", "onnxruntime-web/webgpu"]);
+  expect(uses.filter((use) => use.kind === "dynamic"), "onnxruntime-web is bundled, which emits its WASM into .next/static/media").toEqual([]);
+  expect(uses.filter((use) => use.kind === "type").map((use) => use.specifier)).toEqual(["onnxruntime-web/wasm"]);
+  const runtime = read(RUNTIME);
+  expect(runtime).toContain("import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)");
+  expect(runtime).toContain("${ORT_WASM_BASE}${ORT_RUNTIME_MODULES[backend]}");
 });
 
 test("only worker code may import the model runtime, and nothing does from the page", () => {

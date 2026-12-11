@@ -16,7 +16,14 @@ export const ORT_WEB_VERSION = "1.31.1";
 
 export const ORT_WASM_BASE = `/ort/${ORT_WEB_VERSION}/`;
 
+export const ORT_RUNTIME_MODULES = {
+  wasm: "ort.wasm.min.mjs",
+  webgpu: "ort.webgpu.min.mjs"
+} as const;
+
 export const ORT_WASM_FILES = [
+  ORT_RUNTIME_MODULES.wasm,
+  ORT_RUNTIME_MODULES.webgpu,
   "ort-wasm-simd-threaded.mjs",
   "ort-wasm-simd-threaded.wasm",
   "ort-wasm-simd-threaded.asyncify.mjs",
