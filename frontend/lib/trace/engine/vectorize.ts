@@ -74,12 +74,14 @@ const WIDTH_SMOOTH_WINDOW = 5;
 function polylineLength(points: readonly VecPoint[], closed: boolean): number {
   let total = 0;
   for (let i = 1; i < points.length; i++) {
-    total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+    const dx = points[i].x - points[i - 1].x;
+    const dy = points[i].y - points[i - 1].y;
+    total += Math.sqrt(dx * dx + dy * dy);
   }
   if (closed && points.length > 1) {
-    const a = points[points.length - 1];
-    const b = points[0];
-    total += Math.hypot(b.x - a.x, b.y - a.y);
+    const dx = points[0].x - points[points.length - 1].x;
+    const dy = points[0].y - points[points.length - 1].y;
+    total += Math.sqrt(dx * dx + dy * dy);
   }
   return total;
 }
@@ -156,7 +158,7 @@ function runCenterline(
       dropped++;
       continue;
     }
-    if (polylineLength(pl.points, pl.closed) < params.minPathLength) {
+    if (polylineLength(pl.points, pl.closed) < Math.fround(params.minPathLength)) {
       dropped++;
       continue;
     }
@@ -257,7 +259,7 @@ function runOutline(mask: Mask, params: VectorizeParams): VecShape[] {
       dropped++;
       continue;
     }
-    if (polylineLength(c.points, true) < params.minPathLength) {
+    if (polylineLength(c.points, true) < Math.fround(params.minPathLength)) {
       dropped++;
       continue;
     }

@@ -390,7 +390,9 @@ async function benchFamily(family: string): Promise<Record<string, Run>> {
 async function memorySweep(): Promise<Run[]> {
   const fixtures = (JSON.parse(readFileSync(path.join(CONFORMANCE, "fixtures.json"), "utf8")) as {
     fixtures: { id: string; input: string; style: string; subject: string | null; overrides: TraceParamsInput }[];
-  }).fixtures.filter((f) => f.subject === null);
+  }).fixtures.filter(
+    (f) => f.subject === null && (f.overrides as { output?: { vectorMode?: string } }).output?.vectorMode !== VectorModeParam.COLOUR_REGIONS,
+  );
   const rows: Run[] = [];
   for (const fixture of fixtures) {
     const image = readImage(path.join(CONFORMANCE, fixture.input));

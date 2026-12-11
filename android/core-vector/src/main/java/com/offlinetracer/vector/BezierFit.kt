@@ -428,14 +428,14 @@ object BezierFit {
             if (!p.x.isFinite() || !p.y.isFinite()) continue
             if (out.isNotEmpty()) {
                 val q = out[out.size - 1]
-                if (abs(p.x - q.x) <= 1e-6f && abs(p.y - q.y) <= 1e-6f) continue
+                if (abs(p.x.toDouble() - q.x) <= 1e-6 && abs(p.y.toDouble() - q.y) <= 1e-6) continue
             }
             out.add(p)
         }
         if (closed && out.size > 1) {
             val a = out[0]
             val b = out[out.size - 1]
-            if (abs(a.x - b.x) <= 1e-6f && abs(a.y - b.y) <= 1e-6f) out.removeAt(out.size - 1)
+            if (abs(a.x.toDouble() - b.x) <= 1e-6 && abs(a.y.toDouble() - b.y) <= 1e-6) out.removeAt(out.size - 1)
         }
         return out
     }
@@ -459,12 +459,12 @@ object BezierFit {
 
     private fun seamTangent(pts: List<VecPoint>): DoubleArray {
         val n = pts.size
-        var ax = (pts[0].x - pts[n - 1].x).toDouble()
-        var ay = (pts[0].y - pts[n - 1].y).toDouble()
+        var ax = pts[0].x.toDouble() - pts[n - 1].x
+        var ay = pts[0].y.toDouble() - pts[n - 1].y
         var la = sqrt(ax * ax + ay * ay)
         if (la < DUP_EPS) { ax = 1.0; ay = 0.0; la = 1.0 }
-        var bx = (pts[1].x - pts[0].x).toDouble()
-        var by = (pts[1].y - pts[0].y).toDouble()
+        var bx = pts[1].x.toDouble() - pts[0].x
+        var by = pts[1].y.toDouble() - pts[0].y
         var lb = sqrt(bx * bx + by * by)
         if (lb < DUP_EPS) { bx = 1.0; by = 0.0; lb = 1.0 }
         var tx = ax / la + bx / lb

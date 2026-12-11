@@ -225,14 +225,16 @@ export class VecPath {
     const pts = this.flatten();
     let total = 0;
     for (let i = 1; i < pts.length; i++) {
-      total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      const dx = pts[i].x - pts[i - 1].x;
+      const dy = pts[i].y - pts[i - 1].y;
+      total += Math.sqrt(dx * dx + dy * dy);
     }
     if (this.closed && pts.length > 1) {
-      const a = pts[pts.length - 1];
-      const b = pts[0];
-      total += Math.hypot(b.x - a.x, b.y - a.y);
+      const dx = pts[0].x - pts[pts.length - 1].x;
+      const dy = pts[0].y - pts[pts.length - 1].y;
+      total += Math.sqrt(dx * dx + dy * dy);
     }
-    return total;
+    return Math.fround(total);
   }
 
   reversed(): VecPath {

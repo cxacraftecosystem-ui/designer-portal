@@ -173,8 +173,8 @@ object Smooth {
         closed: Boolean,
     ): VecPoint {
         val r = kernel.size / 2
-        var sx = 0f
-        var sy = 0f
+        var sx = 0.0
+        var sy = 0.0
         for (j in -r..r) {
             var idx = i + j
             if (closed) {
@@ -185,10 +185,10 @@ object Smooth {
             }
             val p = points[idx]
             val w = kernel[j + r]
-            sx += p.x * w
-            sy += p.y * w
+            sx += p.x.toDouble() * w
+            sy += p.y.toDouble() * w
         }
-        return VecPoint(sx, sy)
+        return VecPoint(sx.toFloat(), sy.toFloat())
     }
 
     private fun gaussianKernel(sigma: Float): FloatArray {

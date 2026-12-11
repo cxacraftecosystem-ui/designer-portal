@@ -152,13 +152,13 @@ data class VecPath(
         if (pts.size < 2) return 0f
         var total = 0.0
         for (i in 1 until pts.size) {
-            val dx = (pts[i].x - pts[i - 1].x).toDouble()
-            val dy = (pts[i].y - pts[i - 1].y).toDouble()
+            val dx = pts[i].x.toDouble() - pts[i - 1].x
+            val dy = pts[i].y.toDouble() - pts[i - 1].y
             total += sqrt(dx * dx + dy * dy)
         }
         if (closed) {
-            val dx = (pts[0].x - pts[pts.size - 1].x).toDouble()
-            val dy = (pts[0].y - pts[pts.size - 1].y).toDouble()
+            val dx = pts[0].x.toDouble() - pts[pts.size - 1].x
+            val dy = pts[0].y.toDouble() - pts[pts.size - 1].y
             total += sqrt(dx * dx + dy * dy)
         }
         return total.toFloat()

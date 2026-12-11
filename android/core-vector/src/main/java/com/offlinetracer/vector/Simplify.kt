@@ -94,14 +94,18 @@ object Simplify {
         for (i in 1 until n - 1) {
             val p = points[i]
             val q = points[i + 1]
-            val dx = (q.x - anchor.x).toDouble()
-            val dy = (q.y - anchor.y).toDouble()
+            val ax = anchor.x.toDouble()
+            val ay = anchor.y.toDouble()
+            val dx = q.x - ax
+            val dy = q.y - ay
             val lenSq = dx * dx + dy * dy
+            val px = p.x - ax
+            val py = p.y - ay
             val keep: Boolean
             if (lenSq < 1e-12) {
-                keep = true
+                keep = px * px + py * py > tolSq
             } else {
-                val cross = (p.x - anchor.x) * dy - (p.y - anchor.y) * dx
+                val cross = px * dy - py * dx
                 keep = cross * cross > tolSq * lenSq
             }
             if (keep) {
@@ -128,12 +132,12 @@ object Simplify {
             if (w > maxW) w = if (maxW < 1) 1 else maxW
         }
 
-        val xs = FloatArray(n)
-        val ys = FloatArray(n)
+        val xs = DoubleArray(n)
+        val ys = DoubleArray(n)
         for (i in 0 until n) {
             val p = points[i]
-            xs[i] = p.x
-            ys[i] = p.y
+            xs[i] = p.x.toDouble()
+            ys[i] = p.y.toDouble()
         }
 
         val cosThreshold = cos(thresholdDegrees.toDouble() * PI / 180.0)
@@ -145,10 +149,10 @@ object Simplify {
             val ib = arm(xs, ys, n, i, 1, w, closed, indexAt(i, -w, n, closed))
             val ia = arm(xs, ys, n, i, -1, w, closed, ib)
             if (ia == ib) continue
-            val ax = (xs[ia] - xs[i]).toDouble()
-            val ay = (ys[ia] - ys[i]).toDouble()
-            val bx = (xs[ib] - xs[i]).toDouble()
-            val by = (ys[ib] - ys[i]).toDouble()
+            val ax = xs[ia] - xs[i]
+            val ay = ys[ia] - ys[i]
+            val bx = xs[ib] - xs[i]
+            val by = ys[ib] - ys[i]
             val la = sqrt(ax * ax + ay * ay)
             val lb = sqrt(bx * bx + by * by)
             if (la < 1e-9 || lb < 1e-9) continue
@@ -255,13 +259,13 @@ object Simplify {
         else if (i + d < 0) 0 else if (i + d > n - 1) n - 1 else i + d
 
     private fun arm(
-        xs: FloatArray, ys: FloatArray, n: Int,
+        xs: DoubleArray, ys: DoubleArray, n: Int,
         i: Int, dir: Int, w: Int, closed: Boolean, stop: Int,
     ): Int {
         var j = indexAt(i, dir * w, n, closed)
         for (e in 1..w) {
-            val dx = (xs[j] - xs[i]).toDouble()
-            val dy = (ys[j] - ys[i]).toDouble()
+            val dx = xs[j] - xs[i]
+            val dy = ys[j] - ys[i]
             if (dx * dx + dy * dy >= MIN_ARM_SQ) break
             val next = indexAt(i, dir * (w + e), n, closed)
             if (next == stop || next == i || next == j) break
