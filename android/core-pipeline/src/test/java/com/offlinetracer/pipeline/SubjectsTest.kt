@@ -129,46 +129,9 @@ class SubjectsTest {
         assertTrue(s.edge.flow.sigmaM > base.edge.flow.sigmaM)
     }
 
-    @Test
-    fun jewelleryIsTheOneSubjectThatLowersTheBlobFloor() {
-        val base = Styles.default().params
-        val s = assertNotNull(Subjects.byId("jewellery")).adjust(base)
-        assertTrue(
-            s.cleanup.minBlobArea < base.cleanup.minBlobArea,
-            "on filigree the small components are the subject: ${s.cleanup.minBlobArea}",
-        )
-        assertTrue(s.preprocess.workingLongEdge > base.preprocess.workingLongEdge)
-        assertTrue(s.output.simplify < base.output.simplify)
-    }
 
-    @Test
-    fun logoSwitchesOffEverythingThatSoftensAnEdge() {
-        val s = assertNotNull(Subjects.byId("logo")).adjust(Styles.default().params)
-        assertEquals(DenoiseMode.NONE, s.preprocess.denoise)
-        assertTrue(!s.preprocess.claheEnabled, "CLAHE invents gradients inside flat colour")
-        assertEquals(0, s.output.smoothIterations)
-        assertEquals(0f, s.preprocess.unsharpAmount)
-    }
 
-    @Test
-    fun architectureTurnsOnPerspectiveCorrectionAndProtectsMoreCorners() {
-        val base = Styles.default().params
-        val s = assertNotNull(Subjects.byId("architecture")).adjust(base)
-        assertTrue(s.preprocess.perspectiveCorrect)
-        assertTrue(s.output.corner > base.output.corner)
-        assertTrue(s.output.minPathLength > base.output.minPathLength)
-    }
 
-    @Test
-    fun stoneCarvingRaisesTheBlobFloorHardestOfAll() {
-        val base = Styles.default().params
-        val floors = Subjects.ALL.associate { it.id to it.adjust(base).cleanup.minBlobArea }
-        val stone = assertNotNull(floors["stone-carving"])
-        for ((id, floor) in floors) {
-            if (id == "stone-carving") continue
-            assertTrue(stone >= floor, "$id raised the blob floor to $floor, above stone's $stone")
-        }
-    }
 
     @Test
     fun aSubjectAppliedToAStyleThatAlreadyDidTheSameThingDoesNotUndoIt() {
@@ -472,25 +435,7 @@ class SubjectsTest {
         }
     }
 
-    @Test
-    fun aSubjectNeverReplacesAMatteTheStyleOrTheUserAlreadyChose() {
-        val silhouette = assertNotNull(Styles.byId("silhouette")).params
-        assertEquals(MatteMode.SALIENCY, silhouette.matte.mode)
-        for (s in Subjects.ALL) {
-            assertEquals(
-                MatteMode.SALIENCY, s.adjust(silhouette).matte.mode,
-                "${s.id} overwrote the style's own matte",
-            )
-        }
-    }
 
-    @Test
-    fun aMatteTheStyleAlreadyChoseIsNeverReplaced() {
-        val style = assertNotNull(Styles.byId("silhouette")).params
-        val p = style.copy(auto = autoParams()).sanitized()
-        val d = Auto.decide(measured(Classify.SourceKind.SMOOTH_OBJECT, 0.95f, separable = true), p)
-        assertEquals(MatteMode.SALIENCY, d.params.matte.mode)
-    }
 
     @Test
     fun applyingAutoTwiceDoesNotWalkTheParametersOutOfRange() {

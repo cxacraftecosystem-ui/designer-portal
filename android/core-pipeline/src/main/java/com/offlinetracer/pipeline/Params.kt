@@ -20,7 +20,7 @@ enum class ThinningMode { ZHANG_SUEN, GUO_HALL }
 @Serializable
 enum class VectorModeParam { CENTERLINE, OUTLINE }
 
-internal object Limits {
+object Limits {
 
     const val MIN_WORKING_EDGE = 256
     const val MAX_WORKING_EDGE = 8192
@@ -40,9 +40,9 @@ internal object Limits {
 
     const val XDOG_EPSILON = 0.08f
 
-    fun i(v: Int, lo: Int, hi: Int): Int = if (v < lo) lo else if (v > hi) hi else v
+    internal fun i(v: Int, lo: Int, hi: Int): Int = if (v < lo) lo else if (v > hi) hi else v
 
-    fun f(v: Float, lo: Float, hi: Float, fallback: Float): Float =
+    internal fun f(v: Float, lo: Float, hi: Float, fallback: Float): Float =
         if (v.isNaN()) fallback else if (v < lo) lo else if (v > hi) hi else v
 }
 

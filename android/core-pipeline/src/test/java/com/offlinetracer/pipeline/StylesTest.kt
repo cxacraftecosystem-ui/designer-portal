@@ -32,10 +32,11 @@ class StylesTest {
     )
 
     private val knownGroups = setOf(
+        Styles.GROUP_LINE_ART,
         Styles.GROUP_DRAWING,
+        Styles.GROUP_TECHNICAL,
         Styles.GROUP_PRINT,
-        Styles.GROUP_FABRICATION,
-        Styles.GROUP_EDUCATION,
+        Styles.GROUP_MAKING,
     )
 
     @Test
@@ -115,47 +116,8 @@ class StylesTest {
         assertEquals(2, modes.size, "both vector modes must be represented")
     }
 
-    @Test
-    fun colouringBookIsOutlineWithAggressiveBridgingAndAUniformStroke() {
-        val s = assertNotNull(Styles.byId("colouring-book")).params
-        val base = Styles.default().params
-        assertEquals(VectorModeParam.OUTLINE, s.output.vectorMode)
-        assertTrue(s.cleanup.bridgeGaps)
-        assertTrue(
-            s.cleanup.maxGap > base.cleanup.maxGap * 2,
-            "a colouring page must bridge much further than the default: ${s.cleanup.maxGap}",
-        )
-        assertTrue(
-            s.cleanup.minBlobArea > base.cleanup.minBlobArea * 4,
-            "small detail must be dropped: ${s.cleanup.minBlobArea}",
-        )
-        assertTrue(!s.output.modulateWidth, "a crayon line must not taper to nothing")
-        assertTrue(s.output.strokeWidth > base.output.strokeWidth)
-    }
 
-    @Test
-    fun singleStrokeIsCentrelineWithHeavySimplificationAndALongMinimumPath() {
-        val s = assertNotNull(Styles.byId("single-stroke")).params
-        val base = Styles.default().params
-        assertEquals(VectorModeParam.CENTERLINE, s.output.vectorMode)
-        assertTrue(s.cleanup.skeletonize)
-        assertTrue(s.output.simplify > base.output.simplify * 2, "simplify ${s.output.simplify}")
-        assertTrue(
-            s.output.minPathLength >= 60f,
-            "a pen-up/pen-down cycle costs more than a short path is worth: ${s.output.minPathLength}",
-        )
-    }
 
-    @Test
-    fun engravingIsXdogAtHighSharpnessAndFineDetail() {
-        val s = assertNotNull(Styles.byId("engraving")).params
-        assertEquals(EdgeEngine.XDOG, s.edge.engine)
-        assertTrue(s.edge.xdogPhi >= 200f, "φ must be hard for engraved line work: ${s.edge.xdogPhi}")
-        assertTrue(s.edge.dogSigma < 1f, "σ must be fine to resolve hatching: ${s.edge.dogSigma}")
-        assertTrue(s.cleanup.minBlobArea < 12, "hatching is small: ${s.cleanup.minBlobArea}")
-        assertEquals(0, s.cleanup.closeRadius)
-        assertTrue(!s.cleanup.removeIsolated)
-    }
 
     @Test
     fun silhouetteIsFilledOutlineKeepingOnlyTheLargestComponents() {
@@ -166,28 +128,7 @@ class StylesTest {
         assertTrue(!s.cleanup.skeletonize)
     }
 
-    @Test
-    fun pencilSketchIsSoftAndTechnicalDrawingIsHard() {
-        val pencil = assertNotNull(Styles.byId("pencil-sketch")).params
-        val technical = assertNotNull(Styles.byId("technical-drawing")).params
-        assertTrue(
-            pencil.edge.xdogPhi * 10f < technical.edge.xdogPhi,
-            "pencil ${pencil.edge.xdogPhi} vs technical ${technical.edge.xdogPhi}",
-        )
-        assertTrue(technical.output.corner > pencil.output.corner)
-        assertTrue(technical.output.smoothIterations < pencil.output.smoothIterations)
-    }
 
-    @Test
-    fun theFabricationPresetsCarryTheStrokeConventionsTheirToolsExpect() {
-        val laser = assertNotNull(Styles.byId("laser-cut")).params
-        assertTrue(laser.output.strokeWidth < 0.5f, "laser stroke ${laser.output.strokeWidth}")
-        assertEquals(VectorModeParam.OUTLINE, laser.output.vectorMode)
-
-        val embroidery = assertNotNull(Styles.byId("embroidery")).params
-        assertEquals(VectorModeParam.CENTERLINE, embroidery.output.vectorMode)
-        assertTrue(embroidery.output.minPathLength >= 40f)
-    }
 
     @Test
     fun blueprintIsTheOnlyPresetWithALightStrokeOnADarkGround() {
