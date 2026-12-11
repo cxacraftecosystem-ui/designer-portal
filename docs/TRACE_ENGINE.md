@@ -294,8 +294,8 @@ Never edit a generated file by hand; the next run overwrites it and `--check` fa
   are compared with a relative tolerance of 1e-5.
 - To regenerate it after a deliberate change, edit the spec and run the generator. The web spec still
   checks that the web engine produces exactly what the golden holds.
-- The conformance suite (below) replays 17 generated fixtures through both engines, stage by
-  stage, under one tolerance contract.
+- The conformance suite (below) replays 17 generated fixtures and 14 subject-preset cases through
+  both engines, stage by stage, under one tolerance contract.
 - designer-portal's pixel-level parity harness (`e2e/trace-parity-unit.spec.ts` with the reference records
   in `e2e/fixtures/trace-parity/`, both under its `frontend`) is unchanged, apart from the manifest it fingerprints.
 
@@ -311,6 +311,9 @@ Never edit a generated file by hand; the next run overwrites it and `--check` fa
   cleanup filter; and a page photographed at an angle. Each fixture also gets a ground-truth ink mask
   for benchmarks. `fixtures.json` names each fixture's style, overrides and the SHA-256 of its pixels,
   and `--check` regenerates everything in memory and compares.
+- **Subject cases.** A fixture may name a subject preset, which is applied to its style before its
+  overrides. 11 cases trace existing inputs with a preset and 3 trace benchmark images, chosen on
+  2026-12-11 to cover the parameter paths that only the presets reach (below).
 - **Expectations.** `expected/<id>.json` is written from the web engine. It summarises every stage:
   dimensions, mean, standard deviation and seven quantiles for colour (luminance) and grey stages;
   ink count, 8-connected components and a hash of every mask; path count, node count, total length and
@@ -446,6 +449,73 @@ double precision. The bilateral filter now does the same in Kotlin (`Denoise.bil
 bilateral sigmas are computed in double. Denoise drift fell to 1.7e-9 and the XDoG pixel agrees. Nothing
 else moved to `Double`. The remaining drift (CLAHE, up to 5.1e-6) is well inside the contract and
 changes no discrete decision on any fixture.
+
+## Clearing the preset drift (2026-12-11)
+
+The benchmark found 28 of its 312 runs where the two engines gave different node or path counts,
+almost all under the jewellery, metalwork and architecture subject presets, which no conformance
+fixture used. Each run was replayed as a conformance case, so the first stage that differed showed
+where to look. There were six causes. In each, the language with the weaker behaviour moved.
+
+- **A loop through a junction (architecture, 4 runs).** When the skeleton walk left a junction and
+  came back to it, the web kept the junction twice, at both ends of the closed loop. Kotlin kept it
+  once, as every other closed loop does. Under architecture's simplify 2 with no smoothing, a
+  three-pixel loop collapsed to nothing on the web and to a short stub in Kotlin. The web's
+  `skeletonTrace.trace` now drops the repeated point.
+- **The contrast stage (metalwork 9, jewellery 11, wood and stone carving).** Five differences, each
+  small, all fed CLAHE's 256 bins, where one pixel moving bin changes a whole tile:
+  - Kotlin's `Px.toByte255` multiplied by 255 in `Float`, which rounds some values to exactly half a
+    level. It now multiplies in `Double`, as the web does.
+  - Kotlin interpolated the CLAHE tiles in `Float`. It now uses `Double`.
+  - The web did not clamp the unsharp mask, so sharpened values ran below 0 and above 1. Both clamp
+    to 0..1, as Kotlin did.
+  - Brightness and contrast used two formulas. Both now stretch about mid-grey and then shift by the
+    brightness, so brightness never scales with contrast, and both clamp contrast to 0.999.
+  - Gamma, brightness, contrast, the unsharp amount and the CLAHE clip came from 64-bit numbers on
+    the web and 32-bit ones in Kotlin. The web now rounds each to 32 bits first (`Math.fround`), as
+    `convolve.ts` and `edgeDog.ts` already did, and both compute in `Double`.
+- **The bilateral sigmas (pottery, sculpture).** The web derived them from the 64-bit denoise
+  strength. It now rounds the strength to 32 bits first, and Kotlin builds the weight tables with
+  `StrictMath.exp`, so both denoise outputs are now identical to the bit.
+- **Background compositing (every preset that separates the subject).** The web blended each
+  channel with the background. Kotlin composited with "over" in `Float`. Both now composite with
+  "over" in `Double`, which also handles a source pixel that is not opaque.
+- **Curve flattening (jewellery outlines).** Kotlin subdivided cubics in `Float`. It now subdivides in
+  `Double`, and the web rounds each flattened point to 32 bits, so both flatten a path to identical
+  points.
+- **The speck filter's working set (jewellery).** When no blob was small enough to drop, the web
+  returned the mask unchanged, so its working set left out the labelling scratch that had been
+  used. The web now builds the filtered mask whenever the filter runs, as Kotlin does.
+
+The rule this adds to the double-precision rule above: a parameter enters arithmetic as its 32-bit
+value, the arithmetic runs in `Double`, and only the result is stored in 32 bits.
+
+**Conformance now covers the presets.** A fixture can name a subject, which is applied to its style
+before its overrides. `generate_inputs.py` adds two kinds of case:
+
+- 11 fixture by subject cases on the existing inputs (`SUBJECT_CASES`, ids such as
+  `texture-wood@metalwork`). They cover every parameter path above: no denoise with a 0.8 px stroke,
+  brightness, gamma and unsharp masking, CLAHE clips of 2.4, 2.5 and 3, anisotropic diffusion with
+  flow refinement, the subject matte, and simplify 2 without smoothing.
+- 3 cases on benchmark images (`BENCH_CASES`, ids such as `bench-texture-poisson@architecture`),
+  for the three causes that need a particular image: the loop through a junction, a pixel on a
+  rounding edge under the subject matte, and anisotropic diffusion into the flow field.
+
+Against the engines as they were, 8 of the 14 cases failed. The suite is now 31 cases, and both
+engines meet every one.
+
+**The benchmark compares the engines.** `TOLERANCES.json` has a `bench` block: nodes, paths and the
+peak working set must match exactly, fidelity and stability within 0.001, PSNR within 1e-4 dB and
+SSIM within 1e-5. SVG bytes are compared per engine only, because the two writers format numbers
+differently. Three gates use it:
+
+- Each runner compares every run with the other engine's run in the committed baseline: the web in
+  Checks, Kotlin in the Android build.
+- `update_baseline.py` refuses to write a baseline where the engines differ.
+- `update_baseline.py --check`, run in Checks, fails when the committed baseline's engines differ.
+
+All 312 runs now agree. The largest differences left are 8.3e-4 in fidelity (`motif-jpeg-70` under
+the sketch preset), 3.9e-5 in stability and 1e-5 dB in PSNR, and SSIM agrees exactly.
 
 ## Changing engine behaviour safely
 
@@ -693,33 +763,37 @@ before the Android additions below.
     for fidelity and stability, 0.05 dB for PSNR, 0.002 for SSIM, 2 % for nodes, paths and bytes, and
     0 % for the peak working set.
   - A change that is better passes. Timings are never gated.
+  - Each runner also compares every run with the other engine's run in the baseline, under the
+    `bench` block of `TOLERANCES.json`: nodes, paths and peak bytes exactly, the scores within a
+    small tolerance. A drift between the engines fails, even when neither got worse.
   - The web gate runs with the unit specs (Checks). The Kotlin gate runs in `:core-pipeline:test`
-    (Android build). The Checks step also runs `generate.py --check` and `update_baseline.py --check`.
+    (Android build). The Checks step also runs `generate.py --check` and `update_baseline.py --check`,
+    which fails when the committed baseline's two engines differ.
   - Both portals run all of these.
 - **Updating the baseline.** Run `python trace-engine/bench/update_baseline.py` from designer-portal.
-  It runs both runners, rewrites `baseline.json`, refits the memory model into `spec.json` and
-  regenerates `spec.generated.ts` and `ResourceSpec.kt`. Commit all of them in the same change as the
-  behaviour change that moved them, then sync to documentation-portal.
+  It runs both runners, refuses to go on if they differ, rewrites `baseline.json`, refits the memory
+  model into `spec.json` and regenerates `spec.generated.ts` and `ResourceSpec.kt`. Commit all of
+  them in the same change as the behaviour change that moved them, then sync to documentation-portal.
 
 Baseline means per family (312 runs per engine, 104 per family):
 
 | Engine | Family | Fidelity | Stability | PSNR in -> out | SSIM in -> out | Nodes | SVG bytes | Peak bytes |
 |---|---|---|---|---|---|---|---|---|
-| web | lines | 0.850 | 0.926 | 33.04 -> 32.23 | 0.810 -> 0.956 | 252.3 | 11,231 | 2,949,120 |
-| web | motif | 0.426 | 0.758 | 35.10 -> 37.11 | 0.761 -> 0.940 | 278.8 | 11,617 | 3,168,000 |
-| web | texture | 0.481 | 0.888 | 33.93 -> 33.41 | 0.863 -> 0.956 | 934.9 | 33,798 | 3,932,160 |
-| kotlin | lines | 0.849 | 0.926 | 33.04 -> 32.23 | 0.810 -> 0.956 | 252.2 | 11,698 | 2,949,120 |
-| kotlin | motif | 0.426 | 0.758 | 35.10 -> 37.11 | 0.761 -> 0.940 | 279.0 | 12,127 | 3,168,000 |
-| kotlin | texture | 0.481 | 0.888 | 33.93 -> 33.41 | 0.863 -> 0.956 | 935.8 | 35,260 | 3,932,160 |
+| web | lines | 0.849 | 0.926 | 33.04 -> 32.23 | 0.810 -> 0.956 | 252.2 | 11,230 | 2,949,120 |
+| web | motif | 0.426 | 0.758 | 35.10 -> 37.11 | 0.761 -> 0.940 | 278.8 | 11,619 | 3,168,000 |
+| web | texture | 0.481 | 0.888 | 33.93 -> 33.41 | 0.863 -> 0.956 | 935.6 | 33,851 | 3,932,160 |
+| kotlin | lines | 0.849 | 0.926 | 33.04 -> 32.23 | 0.810 -> 0.956 | 252.2 | 11,705 | 2,949,120 |
+| kotlin | motif | 0.426 | 0.758 | 35.10 -> 37.11 | 0.761 -> 0.940 | 278.8 | 12,112 | 3,168,000 |
+| kotlin | texture | 0.481 | 0.888 | 33.93 -> 33.41 | 0.863 -> 0.956 | 935.6 | 35,254 | 3,932,160 |
 
 What the bench found:
 
 - **Denoising.** On line drawings and textures, the denoise stage lowers PSNR, although SSIM rises
   everywhere. Fidelity on motifs and textures is low because the default style traces centre lines,
   not region boundaries. Both are Phase 1 and Phase 2 inputs.
-- **Drift outside the fixtures.** 28 of the 312 runs differ between the engines in node or path count.
-  They are mostly the jewellery (11), metalwork (9) and architecture (4) subject presets, which the
-  conformance fixtures do not cover.
+- **Drift outside the fixtures.** 28 of the 312 runs differed between the engines in node or path
+  count, mostly under the jewellery (11), metalwork (9) and architecture (4) subject presets. The
+  causes are fixed (see "Clearing the preset drift"), and the benchmark now fails on any difference.
 - **SVG size.** The two SVG writers format numbers differently, so SVG bytes are compared per engine
   only.
 
@@ -747,9 +821,6 @@ populated separately.
   (gradient-sketch, uneven-light), and Canny at sigma 1.0 reads noise and small frames as texture
   (tiny, large-tiled, object-on-backdrop). Tuning it is a behaviour change for both languages at
   once, measured against these fixtures.
-- **Preset drift outside the fixtures.** 28 of the 312 bench runs differ between the engines in node or
-  path count, mostly the jewellery, metalwork and architecture subject presets. Add conformance
-  fixtures for those presets, then make the two languages agree.
 - **Browser decode.** `createImageBitmap` with a resize can still allocate the full image inside some
   browsers. The header cap bounds how large that allocation can be, but not every browser avoids it.
 ## How this document is kept true
