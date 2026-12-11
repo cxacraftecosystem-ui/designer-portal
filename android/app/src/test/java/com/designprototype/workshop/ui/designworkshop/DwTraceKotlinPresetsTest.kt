@@ -210,7 +210,7 @@ class DwTraceKotlinPresetsTest {
 
         val protectedRun = dwTraceKotlinApplySubject(
             tuned.copy(auto = tuned.auto.copy(handTuned = Knobs.ALL.toSet())),
-            "painting",
+            "textile",
         )
         assertEquals(0.37f, protectedRun.edge.sensitivity, 0f)
         assertEquals(31, protectedRun.cleanup.minBlobArea)
@@ -219,7 +219,7 @@ class DwTraceKotlinPresetsTest {
         assertEquals(2.1f, protectedRun.output.strokeWidth, 0f)
         assertEquals(4.5f, protectedRun.output.minPathLength, 0f)
 
-        val unprotectedRun = dwTraceKotlinApplySubject(tuned, "painting")
+        val unprotectedRun = dwTraceKotlinApplySubject(tuned, "textile")
         assertTrue(
             "with nothing declared hand-tuned the subject must actually move the blob floor",
             unprotectedRun.cleanup.minBlobArea != 31,
