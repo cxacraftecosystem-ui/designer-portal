@@ -182,17 +182,26 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
       ) : null}
       {cleaned ? (
         <div className="grid gap-2">
-          <Reveal1
-            beforeImage={{ src: media.url as string, alt: "The original photo" }}
-            afterImage={{ src: cleaned.url, alt: "The cleaned photo" }}
-            beforeLabel={ORIGINAL_LABEL}
-            afterLabel="Cleaned"
-            initialPosition={50}
-            ariaLabel="Original against cleaned"
-            maxZoom={WIPE_MAX_ZOOM}
-            peekHoldMs={REVEAL_PEEK_HOLD_MS}
-            aspectRatio={cleaned.photo.width > 0 && cleaned.photo.height > 0 ? cleaned.photo.width / cleaned.photo.height : undefined}
-          />
+          <div
+            className="mx-auto w-full"
+            style={
+              cleaned.photo.width > 0 && cleaned.photo.height > 0
+                ? { maxWidth: `calc(62vh * ${(cleaned.photo.width / cleaned.photo.height).toFixed(4)})` }
+                : undefined
+            }
+          >
+            <Reveal1
+              beforeImage={{ src: media.url as string, alt: "The original photo" }}
+              afterImage={{ src: cleaned.url, alt: "The cleaned photo" }}
+              beforeLabel={ORIGINAL_LABEL}
+              afterLabel="Cleaned"
+              initialPosition={50}
+              ariaLabel="Original against cleaned"
+              maxZoom={WIPE_MAX_ZOOM}
+              peekHoldMs={REVEAL_PEEK_HOLD_MS}
+              aspectRatio={cleaned.photo.width > 0 && cleaned.photo.height > 0 ? cleaned.photo.width / cleaned.photo.height : undefined}
+            />
+          </div>
           <p className="text-xs leading-5 text-ink-500">
             {noiseLine(cleaned.photo.report.sigmaY_before, cleaned.photo.report.sigmaY_after)}
             {cleaned.photo.report.flattened ? " · Lighting evened out" : ""}

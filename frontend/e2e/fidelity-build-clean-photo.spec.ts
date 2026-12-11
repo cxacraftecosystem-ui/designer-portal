@@ -181,7 +181,7 @@ for (const [label, size, theme] of [
       await shoot(page, `wipe-${label}`);
 
       await page.goto("/media");
-      await expect(page.getByText("Cleaned copy").first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText("Cleaned copy").locator("visible=true").first()).toBeVisible({ timeout: 60_000 });
       await shoot(page, `list-${label}`);
     } finally {
       console.log(`[clean-photo ${label}] unanswered: ${[...new Set(fake.unanswered)].join(", ")}`);
