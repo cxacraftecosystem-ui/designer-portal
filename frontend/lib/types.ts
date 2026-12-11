@@ -272,6 +272,31 @@ export type MediaFile = {
   transcriptEditedById?: string | null;
   uploadedBy?: User | null;
   createdAt: string;
+  derivedFromId?: string | null;
+  derivation?: MediaDerivation | null;
+  derivedCopyIds?: string[];
+};
+
+export type MediaDerivation = {
+  method: "CLEAN_PHOTO";
+  engineVersion: string;
+  params: Record<string, unknown>;
+  sigmaYBefore: number;
+  sigmaYAfter: number;
+  flattened: boolean;
+  sigmaCb?: number;
+  sigmaCr?: number;
+  blockiness?: number;
+  deblocked?: boolean;
+  width?: number;
+  height?: number;
+  originalUploadedById?: string | null;
+};
+
+export type MediaDerivationUpload = {
+  readonly method: "CLEAN_PHOTO";
+  readonly engineVersion: string;
+  readonly [key: string]: unknown;
 };
 
 export type ProductDocumentation = {
