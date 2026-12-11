@@ -135,13 +135,13 @@ test("a copy sits right after its original when both are listed, and stays put o
   expect(besideOriginals(plain)).not.toBe(plain);
 });
 
-test("the button shows only when the seam hands over an engine, and only for an original image", () => {
-  expect(cleanPhotoOffer(null, ORIGINAL)).toEqual({ visible: false, evenLighting: false });
+test("the button shows on every original image, and the lighting switch only when the engine applies it", () => {
+  expect(cleanPhotoOffer(null, ORIGINAL)).toEqual({ visible: true, evenLighting: false });
   expect(cleanPhotoOffer(engine(false), ORIGINAL)).toEqual({ visible: true, evenLighting: false });
   expect(cleanPhotoOffer(engine(true), ORIGINAL)).toEqual({ visible: true, evenLighting: true });
   expect(cleanPhotoOffer(engine(true), { ...ORIGINAL, derivedFromId: "orig-0" })).toEqual({ visible: false, evenLighting: false });
   expect(cleanPhotoOffer({ evenLighting: true } as unknown as CleanPhotoEngine, ORIGINAL)).toEqual({
-    visible: false,
+    visible: true,
     evenLighting: false
   });
 });
@@ -156,10 +156,11 @@ test("Even out lighting reaches the engine only when the engine applies it", () 
 test("the page bundle never imports the engine: the seam is the one door, and it is lazy", () => {
   const seam = read("lib", "cleanPhotoEngine.ts");
   expect(seam).not.toMatch(/^import (?!type)[^;]*from\s+["']@\/lib\/trace/m);
-  expect(seam).toContain("export async function loadCleanPhoto(): Promise<CleanPhotoEngine | null>");
+  expect(seam).toContain("export function loadCleanPhoto(): Promise<CleanPhotoEngine | null>");
+  expect(seam).toContain('await import("@/lib/trace/cleanPhotoClient")');
   const panel = read("components", "media", "CleanPhotoPanel.tsx");
   expect(panel).toContain("loadCleanPhoto()");
-  expect(panel).toContain("engine.cleanPhotoFile(source, cleanPhotoOptions(offer, flatten), control.signal)");
+  expect(panel).toContain("ready.cleanPhotoFile(source, cleanPhotoOptions(offer, flatten), control.signal)");
   for (const page of [
     ["app", "(protected)", "media", "page.tsx"],
     ["app", "(protected)", "media", "[id]", "page.tsx"],

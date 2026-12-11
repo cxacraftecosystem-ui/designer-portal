@@ -20,6 +20,8 @@ export const CLEANED_PHOTO_MIME = "image/jpeg";
 
 export const CLEAN_PHOTO_OFFLINE = "You're offline. Save again when you reconnect.";
 
+export const CLEAN_PHOTO_UNAVAILABLE = "Couldn't start the photo cleaner. Check your connection and try again.";
+
 type DerivationFields = Pick<MediaFile, "derivedFromId" | "derivedCopyIds">;
 
 export function isCleanedCopy(media: Pick<MediaFile, "derivedFromId">): boolean {
@@ -43,8 +45,8 @@ export function cleanPhotoOffer(
   engine: CleanPhotoEngine | null,
   media: Pick<MediaFile, "mediaType" | "mimeType" | "url" | "derivedFromId">
 ): CleanPhotoOffer {
-  const visible = engine !== null && typeof engine.cleanPhotoFile === "function" && mayCleanPhoto(media);
-  return { visible, evenLighting: visible && engine?.evenLighting === true };
+  const visible = mayCleanPhoto(media);
+  return { visible, evenLighting: visible && typeof engine?.cleanPhotoFile === "function" && engine.evenLighting === true };
 }
 
 export function cleanPhotoOptions(offer: CleanPhotoOffer, evenLighting: boolean): { evenLighting: boolean } {

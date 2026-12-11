@@ -17,6 +17,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import {
   CLEAN_PHOTO_ACTION,
   CLEAN_PHOTO_OFFLINE,
+  CLEAN_PHOTO_UNAVAILABLE,
   EVEN_OUT_LIGHTING_LABEL,
   ORIGINAL_LABEL,
   cleanPhotoOffer,
@@ -89,7 +90,7 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
   }, []);
 
   async function clean() {
-    if (!engine || !media.url || busy !== null) return;
+    if (!media.url || busy !== null) return;
     const control = new AbortController();
     abortRef.current = control;
     dropCleaned();
@@ -97,6 +98,10 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
     setError(null);
     setBusy("cleaning");
     try {
+      const ready = engine ?? (await loadCleanPhoto());
+      if (!ready) throw new Error(CLEAN_PHOTO_UNAVAILABLE);
+      if (!engine) setEngine(ready);
+      if (control.signal.aborted) return;
       let source: Blob;
       try {
         const response = await fetch(media.url, { signal: control.signal });
@@ -106,7 +111,7 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
         throw new Error(READ_FAILED);
       }
       if (control.signal.aborted) return;
-      const photo = await engine.cleanPhotoFile(source, cleanPhotoOptions(offer, flatten), control.signal);
+      const photo = await ready.cleanPhotoFile(source, cleanPhotoOptions(offer, flatten), control.signal);
       if (control.signal.aborted) return;
       const url = URL.createObjectURL(photo.blob);
       urlRef.current = url;

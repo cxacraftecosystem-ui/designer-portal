@@ -46,6 +46,20 @@ export type CleanPhotoEngine = {
   readonly evenLighting: boolean;
 };
 
-export async function loadCleanPhoto(): Promise<CleanPhotoEngine | null> {
-  return null;
+let enginePromise: Promise<CleanPhotoEngine | null> | null = null;
+
+async function importCleanPhotoEngine(): Promise<CleanPhotoEngine> {
+  const client = await import("@/lib/trace/cleanPhotoClient");
+  return { cleanPhotoFile: client.cleanPhotoFile, evenLighting: false };
+}
+
+export function loadCleanPhoto(): Promise<CleanPhotoEngine | null> {
+  if (enginePromise === null) {
+    const started = importCleanPhotoEngine().catch(() => {
+      if (enginePromise === started) enginePromise = null;
+      return null;
+    });
+    enginePromise = started;
+  }
+  return enginePromise;
 }
