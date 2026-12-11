@@ -115,8 +115,8 @@ function webpSize(b: Uint8Array): ImageSize | null {
 function isobmffSize(b: Uint8Array): ImageSize | null {
   let best: ImageSize | null = null;
   let turned = false;
-  for (let at = 4; at + 16 <= b.length; at++) {
-    if (ascii(b, at, "ispe")) {
+  for (let at = 4; at + 5 <= b.length; at++) {
+    if (at + 16 <= b.length && ascii(b, at, "ispe")) {
       const width = u32be(b, at + 8);
       const height = u32be(b, at + 12);
       if (width > 0 && height > 0 && (best === null || width * height > best.width * best.height)) {

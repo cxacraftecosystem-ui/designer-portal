@@ -86,5 +86,5 @@ test("the memory model admits ordinary traces and refuses one that cannot fit, i
   expect(admissionRefusal(1200, 900, {}, 8)).toBeNull();
   const refused = admissionRefusal(16000, 12000, { preprocess: { workingLongEdge: 16000 } }, 0.5);
   expect(refused).not.toBeNull();
-  expect(refused).toMatch(/^This trace needs about \d+ MB of memory and this device can spare about \d+ MB/);
+  expect(refused).toMatch(/^This trace needs about \d+ MB of memory and this device has about \d+ MB free/);
 });
