@@ -39,6 +39,7 @@ from app.services import (
     design_workshop_posts,
     dictation_consent,
     job_supersede,
+    media_derivation,
     media_mime,
     paid_ai_allowance,
     transcribe_choice,
@@ -204,6 +205,7 @@ async def _public(
         out["displayFilename"] = display_filename(
             row, record_type=kind or None, record_name=name or None, fallback=row.id
         )
+    await media_derivation.annotate(items, encoded if many else [encoded])
     return encoded
 
 
@@ -620,6 +622,9 @@ async def complete_media_upload(
         return await _finish_pending_media(existing, processing_requests, current_user.id, settings)
 
     _assert_owns_object(payload.objectKey, current_user)
+    derived = await media_derivation.original_for(payload, current_user)
+    if derived is not None:
+        payload = media_derivation.with_original_links(payload, derived[0])
 
     await design_workshop_posts.refuse_a_holders_media_write(
         _upload_as_filed(payload), current_user
@@ -629,9 +634,11 @@ async def complete_media_upload(
     await _assert_stored_object_within_ceiling(payload.objectKey, settings)
 
     data = clean_data(
-        payload.model_dump(exclude={"processingRequests"} | SERVER_WRITTEN_TRANSCRIPT_FIELDS)
+        payload.model_dump(exclude={"processingRequests", *media_derivation.UPLOAD_FIELDS} | SERVER_WRITTEN_TRANSCRIPT_FIELDS)
     )
     data = await attach_location(data)
+    if derived is not None:
+        media_derivation.apply(data, *derived)
     data["bucket"] = data.get("bucket") or settings.aws_s3_bucket
     data["url"] = public_url_for_key(data["objectKey"])
     data["uploadedById"] = current_user.id
@@ -1143,6 +1150,7 @@ async def delete_media(media_id: str, current_user: Any = Depends(get_current_us
     assert_can_delete(current_user)
     media = await require_record(db.mediafile, media_id)
     await design_workshop_posts.refuse_a_holders_media_write(media, current_user)
+    await media_derivation.refuse_delete_with_copies(media_id)
     object_key = getattr(media, "objectKey", None)
     await db.mediafile.delete(where={"id": media_id})
     if object_key:

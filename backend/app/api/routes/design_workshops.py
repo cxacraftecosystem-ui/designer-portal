@@ -21,7 +21,7 @@ from fastapi import (
 from fastapi.responses import JSONResponse
 from pydantic import model_validator
 
-from app.services import craft_master
+from app.services import craft_master, media_derivation
 from app.services.text_format import by_count, count_noun
 from app.core.config import get_settings
 from app.core import odia_script
@@ -574,6 +574,7 @@ async def decide_identity_photograph(
             "retention": stamp,
         }
 
+    await media_derivation.refuse_delete_with_copies(mediaId)
     object_key = getattr(media, "objectKey", None)
     if object_key:
         shared = await db.mediafile.find_first(
