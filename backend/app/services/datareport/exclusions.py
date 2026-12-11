@@ -50,6 +50,7 @@ FIELDS: dict[str, str] = {
     "MediaFile.objectKey": STORAGE,
     "MediaFile.url": STORAGE,
     "MediaFile.cleanedObjectKey": STORAGE,
+    "MediaFile.derivation": "How a cleaned copy was made: engine version, settings and noise readings. The copy is exported, linked to its original.",
     "AppRelease.objectKey": STORAGE,
     "MediaFile.transcriptSegments": "Provider timings kept for subtitles; the same lines are exported as transcript segments.",
     "TranscriptTurn.words": PLAYER,

@@ -495,6 +495,34 @@ Recordings refused before this rule changed carry the old "Nobody has recorded y
   embeddings (the searcher's own words), grid measurement photos, background removal and
   vectorising, shopping lookups, sign-in (OIDC) and Aadhaar online verification (behind flags).
 
+### Cleaned copies of a photo
+
+"Clean photo" (trace engine Phase 1, spec section 1.7) never alters a photo. It uploads a new
+`MediaFile` beside the original and links it back:
+
+| Column | Meaning |
+|---|---|
+| `derivedFromId` | The original this file was made from. Self-relation `MediaFileDerivedFrom` (`derivedFrom` / `derivedCopies`), indexed, `ON DELETE NO ACTION`. Null on every ordinary upload. |
+| `derivation` | Provenance JSON: `{method: "CLEAN_PHOTO", engineVersion, params, sigmaYBefore, sigmaYAfter, flattened}`, checked by `services/media_derivation.py`, plus `originalUploadedById`, which the server writes. |
+
+- `POST /media/complete` takes `derivedFromId` and `derivation`. The original must exist, not be
+  removed, be readable by the caller, and be an `IMAGE`; the upload must be an image. Otherwise the
+  answer is 404, 403 or 422.
+- The copy takes the original's record links (`linkedRecordType`, `linkedRecordId`, `artisanId`,
+  `craftId`, `workshopId`, `designWorkshopId` where the portal has it, `productId`, `toolId`,
+  `questionnaireInterviewId`); what the client sent for them is overridden. Media URL checks also
+  accept the original's uploader (`derivation.originalUploadedById`), so whoever can open the
+  original can open its cleaned copy.
+- Media list, detail and complete answers carry `derivedFromId`, `derivation` and `derivedCopyIds`
+  (the original's cleaned copies that are not removed, newest first). Clients label a row with
+  `derivedFromId` "Cleaned copy".
+- Deletion: an original that still has a cleaned copy cannot be deleted. `DELETE /media/{id}`
+  answers 409 "Delete its cleaned copy first." and the foreign key refuses as well. Deleting a
+  cleaned copy is always allowed and never touches the original. Soft removal of an original
+  leaves its copies and their link in place.
+- The data report exports `derivedFromId` as "Cleaned copy of" and excludes `derivation`.
+- A cleaned copy downloads with the What `Cleaned-Photo` (`display_filename`).
+
 ---
 
 ## 4. Questionnaire
