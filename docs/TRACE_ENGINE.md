@@ -1040,7 +1040,7 @@ The clients offer the first two. The INT8 file lost 0.04 dB PSNR on the fixed sy
 
 ### Web runtime
 - `onnxruntime-web` 1.31.1 is the latest on npm; 1.32.x has not been published there. No bundler sees it. `frontend/lib/trace/models/runtime.ts` names it only as a type and, inside a worker, imports `ort.wasm.min.mjs` or `ort.webgpu.min.mjs` from `/ort/1.31.1/` at run time. The package's default entry points would make Next emit both WASM files (about 44 MB) into `.next/static/media`. `frontend/e2e/trace-models-runtime-unit.spec.ts` enforces this.
-- The runtime is self-hosted. Whenever Next builds or starts its dev server, `frontend/next.config.ts` copies the two module files, the CPU build (`ort-wasm-simd-threaded`) and the WebGPU build (`ort-wasm-simd-threaded.asyncify`) to `/ort/1.31.1/`. So `next build`, `vercel build` in the deploy workflow and every CI build get them with no build-command change. The folder is long-cached and gitignored. designer-portal's service worker caches it on first request and precaches nothing.
+- The runtime is self-hosted in two parts (2026-12-12). Whenever Next builds or starts its dev server, `frontend/next.config.ts` copies only the four small loader modules (`ort.wasm.min.mjs`, `ort.webgpu.min.mjs`, `ort-wasm-simd-threaded.mjs`, `ort-wasm-simd-threaded.asyncify.mjs`, about 200 KB) to `/ort/1.31.1/`. The two WASM binaries (14,848,852 B for the CPU build, 28,747,738 B for the WebGPU build) are model artifacts instead: `onnxruntime-web-1.31.1` in `model-artifacts/`, listed beside the models behind the same switch, downloaded through the digest-checked route into the same OPFS store, and handed to ONNX Runtime as `env.wasm.wasmBinary` inside the worker. So no deploy uploads them, and once fetched they work offline from the store. The loader folder is long-cached and gitignored; designer-portal's service worker caches it on first request and precaches nothing.
 - There is no third-party CDN at runtime. Neither portal is cross-origin isolated, so the WASM runs on one thread.
 
 ### Delivery and the dark switch
@@ -1049,3 +1049,83 @@ The clients offer the first two. The INT8 file lost 0.04 dB PSNR on the fixed sy
   - Android: `dwDeviceClass`. TEED needs `SMALL_4GB`; NAFNet needs `MID_6_TO_8GB`. Both need arm64-v8a, the only ABI the apps package the runtime for.
   - Web: a probe. TEED needs WebAssembly and at least 2 GB where `deviceMemory` is reported. NAFNet needs a WebGPU adapter and at least 8 GB where reported.
 - `TRACE_IMAGE_MODELS_ENABLED` (backend, default off) keeps both models out of every listing and answers 404 for them. Turn it on only after the owner confirms the weight licences (PHASE3_MODELS.md R2 and R3). While it is off, no screen shows anything about these models.
+
+## Learned models in the engine and the apps (2026-12-12)
+
+Lane P3-engine wires the two models into both engines and all four apps. The classical engines stay the
+default and the fallback everywhere.
+
+### One spec block
+
+`trace-engine/spec.json` has a `learned` block, emitted as `LEARNED` in `spec.generated.ts` and as
+`LearnedSpec` in `core-imaging`:
+
+| | Edges (TEED) | Denoise (NAFNet-SIDD-width32) |
+|---|---|---|
+| Label | Learned edges (the `MODEL` engine) | Learned denoise (Clean photo only) |
+| Artifact | `teed-biped-5-opset17/model.fp32.onnx` | `nafnet-sidd-width32-opset17/model.fp16.onnx` |
+| Tile, overlap, multiple | 512, 32, 8 | 256, 32, 16 |
+| Time budget | none | 20 s on the web, 30 s on Android |
+
+`MODEL` stays `selectable: false` in the enum: no screen lists it from the spec alone. A screen adds
+the "Learned edges" choice only when the listing offers the model with its pinned digest, the device
+passes the gate and the file is downloaded; choosing it sets `edge.engine` to `MODEL` and
+`edge.modelId` to the TEED id.
+
+### The engine stays pure
+
+- The engines keep the `EdgeModel` interface and registry. The TypeScript `infer` may now return a
+  Promise and the web EDGE stage awaits it, because onnxruntime-web runs asynchronously; the Kotlin
+  `infer` stays synchronous. Neither engine imports a runtime.
+- The runtime-specific code lives beside the engine: `frontend/lib/trace/models/` on the web (`tiles.ts`,
+  `teed.ts`, `nafnet.ts`, the worker-only `learned.ts` and `runtime.ts`, and the page-safe `offer.ts`)
+  and the Kotlin module `android/core-models` (`Tiles`, `Teed`/`TeedEdgeModel`, `Nafnet`, `OrtRunner`).
+  `core-models` is synced like the engine modules, so both apps run byte-identical code. It compiles
+  against the ONNX Runtime JVM jar (`compileOnly`, same 1.32.0 API) and the apps supply the classes from
+  the reduced AAR; its tests run on the JVM jar.
+- If the model is missing, not ready, throws, or returns the wrong size, the EDGE stage writes a note and
+  runs FDoG, as before.
+
+### Tiling
+
+Both languages share one plan. An axis no longer than the tile is one tile, padded to the multiple by
+repeating the last row or column. A longer axis gets origins every `tile - overlap` pixels, with the last
+tile flush with the far edge. Each tile's weight along an axis ramps linearly over `overlap` pixels at
+every edge it shares with a neighbour (`(t + 0.5) / overlap`), and the weights are divided by their sum
+at each pixel, so they add up to one whatever the overlap. A pixel's weight is the product of its two
+axis weights, so the normaliser is separable and no weight image is held. The arithmetic rule applies:
+weights and products in double, results stored as 32-bit floats. The denoiser accumulates one band of
+tile rows at a time and flushes the rows no later tile can reach, so a 12 MP photo needs a few MB of
+accumulator, not three full-size float planes.
+
+- TEED input: grey x 255 minus the BIPED mean per channel (B, G, R), in double, stored 32-bit.
+- NAFNet input: each channel / 255; output clamped to 0..1, x 255, rounded half up; alpha is kept.
+
+### The denoiser's time budget
+
+The denoiser is offered only on the high tier (web: WebGPU and 8 GB where reported; Android:
+`MID_6_TO_8GB` and arm64-v8a) and only when a probe passes: one tile is timed and multiplied by the
+photo's tile count. The run times its first real tile again and, if the estimate is over budget, stops
+and runs the classical Clean photo instead (`learnedDenoiseSkipped: BUDGET`). A learned run is NAFNet
+followed by the classical Clean photo with denoise `NONE` and no deblocking, so even lighting still
+applies. The report keeps the noise figures of the original photo and adds `learnedDenoise`: method
+`NAFNET_SIDD_WIDTH32`, model id, file, SHA-256, backend, tiles, the first tile's time, the estimate,
+the budget and the elapsed time. That record goes into the provenance report.
+
+### Web worker flow
+
+- Before every trace the worker checks the params. For `MODEL` with the TEED id it opens (once) an
+  onnxruntime-web session from the OPFS store, after checking the model's and the WASM binary's sizes and
+  digests, and registers the tiled TEED model with the request's cancellation check.
+- `clean` with `learned: true` runs the learned Clean photo and posts `clean-progress` per tile;
+  `probe-denoise` answers `denoise-probe`.
+- Each backend gets its own ONNX Runtime module: TEED runs on the CPU build, NAFNet on the WebGPU build.
+- Main-thread code never imports `runtime.ts` or `learned.ts`; `trace-models-runtime-unit.spec.ts`
+  enforces it.
+
+### Operator note
+
+`model-artifacts/onnxruntime-web-1.31.1/` (published by designer-portal's `trace-ort-web.yml`, run
+48893432944 on 2026-12-12) must be synced into each API's `MODEL_ARTIFACT_DIR` beside the two model
+directories before the switch is turned on, or the web offers neither model (every file of a download
+must be listed).
