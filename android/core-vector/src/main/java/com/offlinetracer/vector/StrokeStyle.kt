@@ -10,9 +10,9 @@ import kotlin.math.sqrt
 
 object StrokeStyle {
 
-    private const val MAX_ARC_STEPS = 64
+    private const val OUTLINE_MAX_ARC_STEPS = 64
 
-    private const val EPS = 1e-6f
+    private const val OUTLINE_EPS = 1e-6
 
     private const val RIBBON_MITER_LIMIT = 2.0
 
@@ -29,56 +29,42 @@ object StrokeStyle {
         flatten: Float = 0.25f,
     ): VecPath {
         val err = if (flatten > 1e-4f && flatten.isFinite()) flatten else 0.25f
-        val half = width * 0.5f
-        if (!half.isFinite() || half <= 0f) return VecPath(path.start, emptyList(), false)
-
-        val pts = dedupe(path.flatten(err))
+        val tolerance = err.toDouble()
+        val half = width.toDouble() * 0.5
+        if (!half.isFinite() || half <= 0.0) return outlineEmpty(path)
+        val pts = cleanOutline(path.flatten(err).map { P(it.x.toDouble(), it.y.toDouble()) })
         if (pts.size < 2) {
-            val c = if (pts.isEmpty()) path.start else pts[0]
-            return if (cap == LineCap.ROUND) circle(c, half, err) else VecPath(c, emptyList(), false)
+            val c = if (pts.isEmpty()) P(path.start.x.toDouble(), path.start.y.toDouble()) else pts[0]
+            return outlineDot(c, half, cap, tolerance, path)
         }
-
-        val limit = if (miterLimit.isFinite() && miterLimit >= 1f) miterLimit else 1f
+        val limit = if (miterLimit.isFinite() && miterLimit >= 1f) miterLimit.toDouble() else 1.0
+        val reversed = pts.reversed()
 
         if (path.closed && pts.size >= 3) {
-            val outerA = offsetSide(pts, half, join, limit, err, true)
-            val outerB = offsetSide(pts.reversed(), half, join, limit, err, true)
-            if (outerA.size < 3 || outerB.size < 3) return VecPath(pts[0], emptyList(), false)
-            val ringOuter: List<VecPoint>
-            val ringInner: List<VecPoint>
-            if (abs(Boolean2D.polygonArea(outerA)) >= abs(Boolean2D.polygonArea(outerB))) {
-                ringOuter = outerA; ringInner = outerB
-            } else {
-                ringOuter = outerB; ringInner = outerA
-            }
-            val combined = ArrayList<VecPoint>(ringOuter.size + ringInner.size + 2)
-            combined.addAll(ringOuter)
-            combined.add(ringOuter[0])
-            combined.addAll(ringInner)
-            combined.add(ringInner[0])
-            return polygonToPath(combined)
+            val a = outlineSide(pts, half, join, limit, tolerance, true)
+            val b = outlineSide(reversed, half, join, limit, tolerance, true)
+            if (a.size < 3 || b.size < 3) return outlineEmpty(path)
+            val aOuter = abs(signedArea(a)) >= abs(signedArea(b))
+            val outer = if (aOuter) a else b
+            val inner = if (aOuter) b else a
+            val ring = ArrayList<P>(outer.size + inner.size + 2)
+            ring.addAll(outer)
+            ring.add(outer[0])
+            ring.addAll(inner)
+            ring.add(inner[0])
+            return outlinePolygon(ring, path)
         }
 
         val n = pts.size
-        val left = offsetSide(pts, half, join, limit, err, false)
-        val right = offsetSide(pts.reversed(), half, join, limit, err, false)
-        if (left.isEmpty() || right.isEmpty()) return VecPath(pts[0], emptyList(), false)
-
-        val out = ArrayList<VecPoint>(left.size + right.size + 8)
+        val left = outlineSide(pts, half, join, limit, tolerance, false)
+        val right = outlineSide(reversed, half, join, limit, tolerance, false)
+        if (left.isEmpty() || right.isEmpty()) return outlineEmpty(path)
+        val out = ArrayList<P>(left.size + right.size + 8)
         out.addAll(left)
-        val eIdx = n - 1
-        var dx = pts[eIdx].x - pts[eIdx - 1].x
-        var dy = pts[eIdx].y - pts[eIdx - 1].y
-        var len = sqrt(dx * dx + dy * dy)
-        if (len < EPS) { dx = 1f; dy = 0f; len = 1f }
-        appendCap(out, pts[eIdx], -dy / len, dx / len, dx / len, dy / len, half, cap, err)
+        outlineCap(out, pts[n - 1], pts[n - 2], half, cap, tolerance, 1.0)
         out.addAll(right)
-        dx = pts[0].x - pts[1].x
-        dy = pts[0].y - pts[1].y
-        len = sqrt(dx * dx + dy * dy)
-        if (len < EPS) { dx = -1f; dy = 0f; len = 1f }
-        appendCap(out, pts[0], -dy / len, dx / len, dx / len, dy / len, half, cap, err)
-        return polygonToPath(out)
+        outlineCap(out, pts[0], pts[1], half, cap, tolerance, -1.0)
+        return outlinePolygon(out, path)
     }
 
     fun variableWidthOutline(path: VecPath, widths: FloatArray, cap: LineCap): VecPath {
@@ -157,28 +143,6 @@ object StrokeStyle {
         return ribbonPath(out, path.id)
     }
 
-    fun taper(widths: FloatArray, headFraction: Float, tailFraction: Float): FloatArray {
-        val n = widths.size
-        if (n == 0) return FloatArray(0)
-        val out = widths.copyOf()
-        if (n == 1) return out
-        val head = clamp01(headFraction)
-        val tail = clamp01(tailFraction)
-        if (head <= 0f && tail <= 0f) return out
-        val last = (n - 1).toFloat()
-        for (i in 0 until n) {
-            val s = i / last
-            var k = 1f
-            if (head > 0f && s < head) k = s / head
-            if (tail > 0f && s > 1f - tail) {
-                val kt = (1f - s) / tail
-                if (kt < k) k = kt
-            }
-            out[i] = widths[i] * k
-        }
-        return out
-    }
-
     fun smoothWidths(widths: FloatArray, window: Int = 5): FloatArray {
         val n = widths.size
         if (n == 0) return FloatArray(0)
@@ -198,53 +162,6 @@ object StrokeStyle {
                 count++
             }
             out[i] = acc / count
-        }
-        return out
-    }
-
-    private fun offsetSide(
-        pts: List<VecPoint>,
-        half: Float,
-        join: LineJoin,
-        miterLimit: Float,
-        err: Float,
-        ring: Boolean,
-    ): MutableList<VecPoint> {
-        val n = pts.size
-        val segCount = if (ring) n else n - 1
-        val out = ArrayList<VecPoint>(segCount * 2 + 8)
-        if (segCount < 1) return out
-
-        val dx = FloatArray(segCount)
-        val dy = FloatArray(segCount)
-        for (i in 0 until segCount) {
-            val a = pts[i]
-            val b = pts[(i + 1) % n]
-            var ex = b.x - a.x
-            var ey = b.y - a.y
-            val len = sqrt(ex * ex + ey * ey)
-            if (len < EPS) { ex = 1f; ey = 0f } else { ex /= len; ey /= len }
-            dx[i] = ex
-            dy[i] = ey
-        }
-
-        for (i in 0 until segCount) {
-            val a = pts[i]
-            val b = pts[(i + 1) % n]
-            val nx = -dy[i]
-            val ny = dx[i]
-            out.add(VecPoint(a.x + nx * half, a.y + ny * half))
-            out.add(VecPoint(b.x + nx * half, b.y + ny * half))
-            val hasNext = ring || i < segCount - 1
-            if (hasNext) {
-                val j = (i + 1) % segCount
-                appendJoin(
-                    out, b, half,
-                    nx, ny, -dy[j], dx[j],
-                    dx[i], dy[i], dx[j], dy[j],
-                    join, miterLimit, err,
-                )
-            }
         }
         return out
     }
@@ -357,118 +274,206 @@ object StrokeStyle {
 
     private fun point(x: Double, y: Double): VecPoint = VecPoint(x.toFloat(), y.toFloat())
 
-    private fun appendJoin(
-        out: MutableList<VecPoint>,
-        v: VecPoint,
-        half: Float,
-        nPrevX: Float, nPrevY: Float, nNextX: Float, nNextY: Float,
-        dPrevX: Float, dPrevY: Float, dNextX: Float, dNextY: Float,
-        join: LineJoin,
-        miterLimit: Float,
-        err: Float,
-    ) {
-        val cross = dPrevX * dNextY - dPrevY * dNextX
-        if (cross > 0f) return
-        when (join) {
-            LineJoin.BEVEL -> return
-            LineJoin.MITER -> {
-                val dot = dPrevX * dNextX + dPrevY * dNextY
-                val s = (1f + dot) * 0.5f
-                if (s <= 1e-12f) return
-                val ratio = 1f / sqrt(s)
-                if (!ratio.isFinite() || ratio > miterLimit) return
-                var mx = nPrevX + nNextX
-                var my = nPrevY + nNextY
-                val ml = sqrt(mx * mx + my * my)
-                if (ml < EPS) return
-                mx /= ml
-                my /= ml
-                out.add(VecPoint(v.x + mx * half * ratio, v.y + my * half * ratio))
-            }
-            LineJoin.ROUND -> {
-                val a1 = atan2(nPrevY.toDouble(), nPrevX.toDouble())
-                val a2 = atan2(nNextY.toDouble(), nNextX.toDouble())
-                var delta = a2 - a1
-                while (delta > Math.PI) delta -= 2.0 * Math.PI
-                while (delta < -Math.PI) delta += 2.0 * Math.PI
-                appendArc(out, v.x, v.y, half, a1, delta, err)
-            }
-        }
-    }
+    private class P(val x: Double, val y: Double)
 
-    private fun appendCap(
-        out: MutableList<VecPoint>,
-        c: VecPoint,
-        nx: Float, ny: Float,
-        dx: Float, dy: Float,
-        half: Float,
-        cap: LineCap,
-        err: Float,
-    ) {
-        if (half <= 0f) return
-        when (cap) {
-            LineCap.BUTT -> return
-            LineCap.SQUARE -> {
-                out.add(VecPoint(c.x + nx * half + dx * half, c.y + ny * half + dy * half))
-                out.add(VecPoint(c.x - nx * half + dx * half, c.y - ny * half + dy * half))
-            }
-            LineCap.ROUND -> {
-                val a1 = atan2(ny.toDouble(), nx.toDouble())
-                appendArc(out, c.x, c.y, half, a1, -Math.PI, err)
-            }
-        }
-    }
+    private fun outlineEmpty(path: VecPath): VecPath = VecPath(path.start, emptyList(), true, path.id)
 
-    private fun appendArc(
-        out: MutableList<VecPoint>,
-        cx: Float, cy: Float, r: Float, a1: Double, delta: Double, err: Float,
-    ) {
-        if (abs(delta) < 1e-6 || r <= 0f) return
-        var sag = (err / r).toDouble()
-        if (sag < 1e-4) sag = 1e-4
-        if (sag > 0.5) sag = 0.5
-        val maxStep = 2.0 * acos(1.0 - sag)
-        var steps = ceil(abs(delta) / maxStep).toInt()
-        if (steps < 1) steps = 1
-        if (steps > MAX_ARC_STEPS) steps = MAX_ARC_STEPS
-        for (i in 1 until steps) {
-            val a = a1 + delta * i / steps
-            out.add(VecPoint((cx + r * cos(a)).toFloat(), (cy + r * sin(a)).toFloat()))
-        }
-    }
-
-    private fun polygonToPath(points: List<VecPoint>): VecPath {
-        val clean = dedupe(points)
-        if (clean.size < 3) return VecPath(if (clean.isEmpty()) VecPoint(0f, 0f) else clean[0], emptyList(), false)
-        val segs = ArrayList<VecSeg>(clean.size - 1)
-        for (i in 1 until clean.size) segs.add(VecSeg.Line(clean[i]))
-        return VecPath(clean[0], segs, true)
-    }
-
-    private fun circle(c: VecPoint, r: Float, err: Float): VecPath {
-        val pts = ArrayList<VecPoint>(MAX_ARC_STEPS)
-        pts.add(VecPoint(c.x + r, c.y))
-        appendArc(pts, c.x, c.y, r, 0.0, 2.0 * Math.PI, err)
-        return polygonToPath(pts)
-    }
-
-    private fun dedupe(points: List<VecPoint>): List<VecPoint> {
-        val out = ArrayList<VecPoint>(points.size)
+    private fun cleanOutline(points: List<P>): MutableList<P> {
+        val out = ArrayList<P>(points.size)
         for (p in points) {
             if (!p.x.isFinite() || !p.y.isFinite()) continue
             if (out.isNotEmpty()) {
                 val q = out[out.size - 1]
-                if (abs(p.x - q.x) <= EPS && abs(p.y - q.y) <= EPS) continue
+                if (abs(p.x - q.x) <= OUTLINE_EPS && abs(p.y - q.y) <= OUTLINE_EPS) continue
             }
             out.add(p)
         }
         if (out.size > 1) {
             val a = out[0]
             val b = out[out.size - 1]
-            if (abs(a.x - b.x) <= EPS && abs(a.y - b.y) <= EPS) out.removeAt(out.size - 1)
+            if (abs(a.x - b.x) <= OUTLINE_EPS && abs(a.y - b.y) <= OUTLINE_EPS) out.removeAt(out.size - 1)
         }
         return out
     }
 
-    private fun clamp01(v: Float): Float = if (!v.isFinite() || v < 0f) 0f else if (v > 1f) 1f else v
+    private fun outlinePolygon(points: List<P>, path: VecPath): VecPath {
+        val clean = cleanOutline(points)
+        if (clean.size < 3) return outlineEmpty(path)
+        val segs = ArrayList<VecSeg>(clean.size - 1)
+        for (i in 1 until clean.size) segs.add(VecSeg.Line(VecPoint(clean[i].x.toFloat(), clean[i].y.toFloat())))
+        return VecPath(VecPoint(clean[0].x.toFloat(), clean[0].y.toFloat()), segs, true, path.id)
+    }
+
+    private fun signedArea(points: List<P>): Double {
+        var area = 0.0
+        var j = points.size - 1
+        for (i in points.indices) {
+            area += points[j].x * points[i].y - points[i].x * points[j].y
+            j = i
+        }
+        return area * 0.5
+    }
+
+    private fun sagArc(
+        out: MutableList<P>,
+        cx: Double,
+        cy: Double,
+        r: Double,
+        a1: Double,
+        delta: Double,
+        err: Double,
+    ) {
+        if (abs(delta) < 1e-6 || r <= 0.0) return
+        var sag = err / r
+        if (sag < 1e-4) sag = 1e-4
+        if (sag > 0.5) sag = 0.5
+        val maxStep = 2 * acos(1 - sag)
+        var steps = ceil(abs(delta) / maxStep).toInt()
+        if (steps < 1) steps = 1
+        if (steps > OUTLINE_MAX_ARC_STEPS) steps = OUTLINE_MAX_ARC_STEPS
+        for (i in 1 until steps) {
+            val a = a1 + delta * i / steps
+            out.add(P(cx + r * cos(a), cy + r * sin(a)))
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun outlineJoin(
+        out: MutableList<P>,
+        v: P,
+        half: Double,
+        prev: Int,
+        next: Int,
+        dx: DoubleArray,
+        dy: DoubleArray,
+        join: LineJoin,
+        miterLimit: Double,
+        err: Double,
+    ) {
+        val cross = dx[prev] * dy[next] - dy[prev] * dx[next]
+        if (cross > 0.0) return
+        val nPrevX = -dy[prev]
+        val nPrevY = dx[prev]
+        val nNextX = -dy[next]
+        val nNextY = dx[next]
+        when (join) {
+            LineJoin.MITER -> {
+                val s = (1 + (dx[prev] * dx[next] + dy[prev] * dy[next])) * 0.5
+                if (s <= 1e-12) return
+                val ratio = 1 / sqrt(s)
+                if (!ratio.isFinite() || ratio > miterLimit) return
+                var mx = nPrevX + nNextX
+                var my = nPrevY + nNextY
+                val ml = sqrt(mx * mx + my * my)
+                if (ml < OUTLINE_EPS) return
+                mx /= ml
+                my /= ml
+                out.add(P(v.x + mx * half * ratio, v.y + my * half * ratio))
+            }
+            LineJoin.ROUND -> {
+                val a1 = atan2(nPrevY, nPrevX)
+                val a2 = atan2(nNextY, nNextX)
+                var delta = a2 - a1
+                while (delta > Math.PI) delta -= 2 * Math.PI
+                while (delta < -Math.PI) delta += 2 * Math.PI
+                sagArc(out, v.x, v.y, half, a1, delta, err)
+            }
+            LineJoin.BEVEL -> return
+        }
+    }
+
+    private fun outlineSide(
+        pts: List<P>,
+        half: Double,
+        join: LineJoin,
+        miterLimit: Double,
+        err: Double,
+        ring: Boolean,
+    ): MutableList<P> {
+        val n = pts.size
+        val segCount = if (ring) n else n - 1
+        val out = ArrayList<P>(segCount * 2 + 8)
+        if (segCount < 1) return out
+        val dx = DoubleArray(segCount)
+        val dy = DoubleArray(segCount)
+        for (i in 0 until segCount) {
+            val a = pts[i]
+            val b = pts[(i + 1) % n]
+            var ex = b.x - a.x
+            var ey = b.y - a.y
+            val len = sqrt(ex * ex + ey * ey)
+            if (len < OUTLINE_EPS) {
+                ex = 1.0
+                ey = 0.0
+            } else {
+                ex /= len
+                ey /= len
+            }
+            dx[i] = ex
+            dy[i] = ey
+        }
+        for (i in 0 until segCount) {
+            val a = pts[i]
+            val b = pts[(i + 1) % n]
+            val nx = -dy[i]
+            val ny = dx[i]
+            out.add(P(a.x + nx * half, a.y + ny * half))
+            out.add(P(b.x + nx * half, b.y + ny * half))
+            if (ring || i < segCount - 1) {
+                outlineJoin(out, b, half, i, (i + 1) % segCount, dx, dy, join, miterLimit, err)
+            }
+        }
+        return out
+    }
+
+    @Suppress("LongParameterList")
+    private fun outlineCap(
+        out: MutableList<P>,
+        tip: P,
+        prev: P,
+        half: Double,
+        cap: LineCap,
+        err: Double,
+        fallbackX: Double,
+    ) {
+        var dx = tip.x - prev.x
+        var dy = tip.y - prev.y
+        var len = sqrt(dx * dx + dy * dy)
+        if (len < OUTLINE_EPS) {
+            dx = fallbackX
+            dy = 0.0
+            len = 1.0
+        }
+        val ux = dx / len
+        val uy = dy / len
+        val nx = -uy
+        val ny = ux
+        when (cap) {
+            LineCap.SQUARE -> {
+                out.add(P(tip.x + nx * half + ux * half, tip.y + ny * half + uy * half))
+                out.add(P(tip.x - nx * half + ux * half, tip.y - ny * half + uy * half))
+            }
+            LineCap.ROUND -> sagArc(out, tip.x, tip.y, half, atan2(ny, nx), -Math.PI, err)
+            LineCap.BUTT -> return
+        }
+    }
+
+    private fun outlineDot(c: P, half: Double, cap: LineCap, err: Double, path: VecPath): VecPath = when (cap) {
+        LineCap.ROUND -> {
+            val pts = ArrayList<P>(OUTLINE_MAX_ARC_STEPS)
+            pts.add(P(c.x + half, c.y))
+            sagArc(pts, c.x, c.y, half, 0.0, 2 * Math.PI, err)
+            outlinePolygon(pts, path)
+        }
+        LineCap.SQUARE -> outlinePolygon(
+            listOf(
+                P(c.x - half, c.y - half),
+                P(c.x + half, c.y - half),
+                P(c.x + half, c.y + half),
+                P(c.x - half, c.y + half),
+            ),
+            path,
+        )
+        LineCap.BUTT -> outlineEmpty(path)
+    }
 }

@@ -1,4 +1,3 @@
-import { Px } from './buffers';
 import {
   DEFAULT_FLATTEN_TOLERANCE,
   LineCap,
@@ -14,20 +13,6 @@ const ARC_STEP = 0.3;
 const DOT_SEGMENTS = 16;
 
 const RIBBON_MITER_LIMIT = 2;
-
-function dedupe(pts: readonly VecPoint[]): VecPoint[] {
-  const out: VecPoint[] = [];
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i];
-    if (out.length === 0) {
-      out.push(p);
-      continue;
-    }
-    const q = out[out.length - 1];
-    if (p.x !== q.x || p.y !== q.y) out.push(p);
-  }
-  return out;
-}
 
 function polygonToPath(pts: readonly VecPoint[], id: string): VecPath {
   if (pts.length === 0) return new VecPath({ x: 0, y: 0 }, [], true, id);
@@ -67,74 +52,200 @@ function pushArc(
   }
 }
 
-function offsetSide(
-  pts: readonly VecPoint[],
-  hw: number,
+const OUTLINE_EPS = 1e-6;
+
+const OUTLINE_MAX_ARC_STEPS = 64;
+
+function outlineEmpty(path: VecPath): VecPath {
+  return new VecPath(path.start, [], true, path.id);
+}
+
+function cleanOutline(points: readonly VecPoint[]): VecPoint[] {
+  const out: VecPoint[] = [];
+  for (const p of points) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    if (out.length > 0) {
+      const q = out[out.length - 1];
+      if (Math.abs(p.x - q.x) <= OUTLINE_EPS && Math.abs(p.y - q.y) <= OUTLINE_EPS) continue;
+    }
+    out.push(p);
+  }
+  if (out.length > 1) {
+    const a = out[0];
+    const b = out[out.length - 1];
+    if (Math.abs(a.x - b.x) <= OUTLINE_EPS && Math.abs(a.y - b.y) <= OUTLINE_EPS) out.pop();
+  }
+  return out;
+}
+
+function outlinePolygon(points: readonly VecPoint[], path: VecPath): VecPath {
+  const clean = cleanOutline(points);
+  if (clean.length < 3) return outlineEmpty(path);
+  return polygonToPath(clean, path.id);
+}
+
+function signedArea(points: readonly VecPoint[]): number {
+  let area = 0;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    area += points[j].x * points[i].y - points[i].x * points[j].y;
+  }
+  return area * 0.5;
+}
+
+function sagArc(
+  out: VecPoint[],
+  cx: number,
+  cy: number,
+  r: number,
+  a1: number,
+  delta: number,
+  err: number,
+): void {
+  if (Math.abs(delta) < 1e-6 || r <= 0) return;
+  let sag = err / r;
+  if (sag < 1e-4) sag = 1e-4;
+  if (sag > 0.5) sag = 0.5;
+  const maxStep = 2 * Math.acos(1 - sag);
+  let steps = Math.ceil(Math.abs(delta) / maxStep);
+  if (steps < 1) steps = 1;
+  if (steps > OUTLINE_MAX_ARC_STEPS) steps = OUTLINE_MAX_ARC_STEPS;
+  for (let i = 1; i < steps; i++) {
+    const a = a1 + (delta * i) / steps;
+    out.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
+  }
+}
+
+function outlineJoin(
+  out: VecPoint[],
+  v: VecPoint,
+  half: number,
+  prev: number,
+  next: number,
+  dx: Float64Array,
+  dy: Float64Array,
   join: LineJoin,
   miterLimit: number,
-  side: number,
+  err: number,
+): void {
+  const cross = dx[prev] * dy[next] - dy[prev] * dx[next];
+  if (cross > 0) return;
+  const nPrevX = -dy[prev];
+  const nPrevY = dx[prev];
+  const nNextX = -dy[next];
+  const nNextY = dx[next];
+  if (join === LineJoin.MITER) {
+    const s = (1 + (dx[prev] * dx[next] + dy[prev] * dy[next])) * 0.5;
+    if (s <= 1e-12) return;
+    const ratio = 1 / Math.sqrt(s);
+    if (!Number.isFinite(ratio) || ratio > miterLimit) return;
+    let mx = nPrevX + nNextX;
+    let my = nPrevY + nNextY;
+    const ml = Math.sqrt(mx * mx + my * my);
+    if (ml < OUTLINE_EPS) return;
+    mx /= ml;
+    my /= ml;
+    out.push({ x: v.x + mx * half * ratio, y: v.y + my * half * ratio });
+  } else if (join === LineJoin.ROUND) {
+    const a1 = Math.atan2(nPrevY, nPrevX);
+    const a2 = Math.atan2(nNextY, nNextX);
+    let delta = a2 - a1;
+    while (delta > Math.PI) delta -= 2 * Math.PI;
+    while (delta < -Math.PI) delta += 2 * Math.PI;
+    sagArc(out, v.x, v.y, half, a1, delta, err);
+  }
+}
+
+function outlineSide(
+  pts: readonly VecPoint[],
+  half: number,
+  join: LineJoin,
+  miterLimit: number,
+  err: number,
+  ring: boolean,
 ): VecPoint[] {
   const n = pts.length;
+  const segCount = ring ? n : n - 1;
   const out: VecPoint[] = [];
-  const tx = new Float64Array(n);
-  const ty = new Float64Array(n);
-  for (let i = 0; i < n - 1; i++) {
-    const dx = pts[i + 1].x - pts[i].x;
-    const dy = pts[i + 1].y - pts[i].y;
-    const len = Math.hypot(dx, dy);
-    tx[i] = len > 0 ? dx / len : 1;
-    ty[i] = len > 0 ? dy / len : 0;
-  }
-  tx[n - 1] = tx[n - 2];
-  ty[n - 1] = ty[n - 2];
-
-  for (let i = 0; i < n; i++) {
-    if (i === 0 || i === n - 1) {
-      const k = i === 0 ? 0 : n - 2;
-      out.push({ x: pts[i].x - side * ty[k] * hw, y: pts[i].y + side * tx[k] * hw });
-      continue;
-    }
-    const t0x = tx[i - 1];
-    const t0y = ty[i - 1];
-    const t1x = tx[i];
-    const t1y = ty[i];
-    const ax = pts[i].x - side * t0y * hw;
-    const ay = pts[i].y + side * t0x * hw;
-    const bx = pts[i].x - side * t1y * hw;
-    const by = pts[i].y + side * t1x * hw;
-    const cross = t0x * t1y - t0y * t1x;
-    const outer = side * cross < 0;
-    if (!outer || Math.abs(cross) < 1e-9) {
-      out.push({ x: ax, y: ay });
-      out.push({ x: bx, y: by });
-      continue;
-    }
-    if (join === LineJoin.MITER) {
-      const u = ((bx - ax) * t1y - (by - ay) * t1x) / cross;
-      const mx = ax + t0x * u;
-      const my = ay + t0y * u;
-      const miterLen = Math.hypot(mx - pts[i].x, my - pts[i].y);
-      if (miterLen <= miterLimit * hw) {
-        out.push({ x: mx, y: my });
-        continue;
-      }
-      out.push({ x: ax, y: ay });
-      out.push({ x: bx, y: by });
-    } else if (join === LineJoin.ROUND) {
-      const a0 = Math.atan2(ay - pts[i].y, ax - pts[i].x);
-      const a1 = Math.atan2(by - pts[i].y, bx - pts[i].x);
-      let delta = a1 - a0;
-      while (delta > Math.PI) delta -= 2 * Math.PI;
-      while (delta < -Math.PI) delta += 2 * Math.PI;
-      out.push({ x: ax, y: ay });
-      pushArc(out, pts[i], hw, a0, delta);
-      out.push({ x: bx, y: by });
+  if (segCount < 1) return out;
+  const dx = new Float64Array(segCount);
+  const dy = new Float64Array(segCount);
+  for (let i = 0; i < segCount; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    let ex = b.x - a.x;
+    let ey = b.y - a.y;
+    const len = Math.sqrt(ex * ex + ey * ey);
+    if (len < OUTLINE_EPS) {
+      ex = 1;
+      ey = 0;
     } else {
-      out.push({ x: ax, y: ay });
-      out.push({ x: bx, y: by });
+      ex /= len;
+      ey /= len;
+    }
+    dx[i] = ex;
+    dy[i] = ey;
+  }
+  for (let i = 0; i < segCount; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const nx = -dy[i];
+    const ny = dx[i];
+    out.push({ x: a.x + nx * half, y: a.y + ny * half });
+    out.push({ x: b.x + nx * half, y: b.y + ny * half });
+    if (ring || i < segCount - 1) {
+      outlineJoin(out, b, half, i, (i + 1) % segCount, dx, dy, join, miterLimit, err);
     }
   }
   return out;
+}
+
+function outlineCap(
+  out: VecPoint[],
+  tip: VecPoint,
+  prev: VecPoint,
+  half: number,
+  cap: LineCap,
+  err: number,
+  fallbackX: number,
+): void {
+  let dx = tip.x - prev.x;
+  let dy = tip.y - prev.y;
+  let len = Math.sqrt(dx * dx + dy * dy);
+  if (len < OUTLINE_EPS) {
+    dx = fallbackX;
+    dy = 0;
+    len = 1;
+  }
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+  if (cap === LineCap.SQUARE) {
+    out.push({ x: tip.x + nx * half + ux * half, y: tip.y + ny * half + uy * half });
+    out.push({ x: tip.x - nx * half + ux * half, y: tip.y - ny * half + uy * half });
+  } else if (cap === LineCap.ROUND) {
+    sagArc(out, tip.x, tip.y, half, Math.atan2(ny, nx), -Math.PI, err);
+  }
+}
+
+function outlineDot(c: VecPoint, half: number, cap: LineCap, err: number, path: VecPath): VecPath {
+  if (cap === LineCap.ROUND) {
+    const pts: VecPoint[] = [{ x: c.x + half, y: c.y }];
+    sagArc(pts, c.x, c.y, half, 0, 2 * Math.PI, err);
+    return outlinePolygon(pts, path);
+  }
+  if (cap === LineCap.SQUARE) {
+    return outlinePolygon(
+      [
+        { x: c.x - half, y: c.y - half },
+        { x: c.x + half, y: c.y - half },
+        { x: c.x + half, y: c.y + half },
+        { x: c.x - half, y: c.y + half },
+      ],
+      path,
+    );
+  }
+  return outlineEmpty(path);
 }
 
 export function outlineStroke(
@@ -145,60 +256,39 @@ export function outlineStroke(
   miterLimit = 4,
   flatten = DEFAULT_FLATTEN_TOLERANCE,
 ): VecPath {
-  const hw = width / 2;
-  if (!(hw > 0)) return new VecPath(path.start, [], true, path.id);
-  let pts = dedupe(path.flatten(flatten));
-  if (pts.length < 2) return dot(pts.length === 1 ? pts[0] : path.start, hw, cap, path.id);
+  const err = flatten > 1e-4 && Number.isFinite(flatten) ? flatten : DEFAULT_FLATTEN_TOLERANCE;
+  const half = width * 0.5;
+  if (!Number.isFinite(half) || half <= 0) return outlineEmpty(path);
+  const pts = cleanOutline(path.flatten(err));
+  if (pts.length < 2) return outlineDot(pts.length === 0 ? path.start : pts[0], half, cap, err, path);
+  const limit = Number.isFinite(miterLimit) && miterLimit >= 1 ? miterLimit : 1;
+  const reversed = pts.slice().reverse();
 
-  let effectiveCap = cap;
-  if (path.closed) {
-    const a = pts[0];
-    const b = pts[pts.length - 1];
-    if (a.x !== b.x || a.y !== b.y) pts = pts.concat([a]);
-    effectiveCap = LineCap.BUTT;
+  if (path.closed && pts.length >= 3) {
+    const a = outlineSide(pts, half, join, limit, err, true);
+    const b = outlineSide(reversed, half, join, limit, err, true);
+    if (a.length < 3 || b.length < 3) return outlineEmpty(path);
+    const aOuter = Math.abs(signedArea(a)) >= Math.abs(signedArea(b));
+    const outer = aOuter ? a : b;
+    const inner = aOuter ? b : a;
+    const ring: VecPoint[] = [];
+    for (const p of outer) ring.push(p);
+    ring.push(outer[0]);
+    for (const p of inner) ring.push(p);
+    ring.push(inner[0]);
+    return outlinePolygon(ring, path);
   }
-  if (pts.length < 2) return dot(pts[0], hw, cap, path.id);
 
-  const left = offsetSide(pts, hw, join, miterLimit, 1);
-  const right = offsetSide(pts, hw, join, miterLimit, -1);
-  const out: VecPoint[] = [];
-  for (let i = 0; i < left.length; i++) out.push(left[i]);
-  appendCap(out, pts, hw, effectiveCap, false, left, right);
-  for (let i = right.length - 1; i >= 0; i--) out.push(right[i]);
-  appendCap(out, pts, hw, effectiveCap, true, left, right);
-  return polygonToPath(out, path.id);
-}
-
-function appendCap(
-  out: VecPoint[],
-  pts: readonly VecPoint[],
-  hw: number,
-  cap: LineCap,
-  atStart: boolean,
-  left: readonly VecPoint[],
-  right: readonly VecPoint[],
-): void {
-  if (cap === LineCap.BUTT) return;
   const n = pts.length;
-  const i = atStart ? 0 : n - 1;
-  const k = atStart ? 0 : n - 2;
-  let dx = pts[k + 1].x - pts[k].x;
-  let dy = pts[k + 1].y - pts[k].y;
-  const len = Math.hypot(dx, dy);
-  if (len === 0) return;
-  dx /= len;
-  dy /= len;
-  const ox = atStart ? -dx : dx;
-  const oy = atStart ? -dy : dy;
-  const from = atStart ? right[0] : left[left.length - 1];
-  const to = atStart ? left[0] : right[right.length - 1];
-  if (cap === LineCap.SQUARE) {
-    out.push({ x: from.x + ox * hw, y: from.y + oy * hw });
-    out.push({ x: to.x + ox * hw, y: to.y + oy * hw });
-    return;
-  }
-  const a0 = Math.atan2(from.y - pts[i].y, from.x - pts[i].x);
-  pushArc(out, pts[i], hw, a0, -Math.PI);
+  const left = outlineSide(pts, half, join, limit, err, false);
+  const right = outlineSide(reversed, half, join, limit, err, false);
+  if (left.length === 0 || right.length === 0) return outlineEmpty(path);
+  const out: VecPoint[] = [];
+  for (const p of left) out.push(p);
+  outlineCap(out, pts[n - 1], pts[n - 2], half, cap, err, 1);
+  for (const p of right) out.push(p);
+  outlineCap(out, pts[0], pts[1], half, cap, err, -1);
+  return outlinePolygon(out, path);
 }
 
 export function variableWidthOutline(
@@ -346,27 +436,6 @@ function appendVariableCap(
   }
   const a0 = Math.atan2(from.y - pts[i].y, from.x - pts[i].x);
   pushArc(out, pts[i], r, a0, -Math.PI);
-}
-
-export function taper(
-  widths: Float32Array,
-  headFraction: number,
-  tailFraction: number,
-): Float32Array {
-  const n = widths.length;
-  const out = new Float32Array(n);
-  out.set(widths);
-  if (n < 2) return out;
-  const head = Px.clamp(headFraction, 0, 0.5);
-  const tail = Px.clamp(tailFraction, 0, 0.5);
-  const headCount = Math.floor(head * (n - 1));
-  const tailCount = Math.floor(tail * (n - 1));
-  for (let i = 0; i < headCount; i++) out[i] *= i / headCount;
-  for (let i = 0; i < tailCount; i++) {
-    const j = n - 1 - i;
-    out[j] *= i / tailCount;
-  }
-  return out;
 }
 
 export function smoothWidths(widths: Float32Array, window = 5): Float32Array {
