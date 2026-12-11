@@ -8,6 +8,11 @@ on:
         required: false
         default: false
         type: boolean
+      rebuild:
+        description: Build from source even when REUSE_RUN names a run whose AAR can be reused
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - feature/trace-models
@@ -30,6 +35,7 @@ env:
   SHERPA_SHA256: b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471
   SHERPA_BYTES: "38691998"
   SHERPA_ASSET_ID: "555212241"
+  REUSE_RUN: "48870812405"
 
 jobs:
   build:
@@ -70,7 +76,19 @@ jobs:
           echo "$want  $RUNNER_TEMP/ops/required-operators.config" | sha256sum -c -
           cat "$RUNNER_TEMP/ops/required-operators.config"
 
+      - name: Reuse the AAR an earlier run of this workflow built from the same tag and operator config
+        if: env.REUSE_RUN != '' && inputs.rebuild != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dist"
+          gh run download "$REUSE_RUN" -R "$GITHUB_REPOSITORY" -n "$AAR_ID" -D "$RUNNER_TEMP/dist"
+          test -f "$RUNNER_TEMP/dist/${AAR_ID}.aar"
+          echo "Reusing ${AAR_ID}.aar from run $REUSE_RUN ($(stat -c%s "$RUNNER_TEMP/dist/${AAR_ID}.aar") bytes)"
+
       - name: Check out onnxruntime at the release tag
+        if: env.REUSE_RUN == '' || inputs.rebuild == true
         run: |
           set -euo pipefail
           git clone --depth 1 --branch "v${ORT_VERSION}" https://github.com/microsoft/onnxruntime.git "$RUNNER_TEMP/onnxruntime"
@@ -86,6 +104,7 @@ jobs:
           cmake --version | head -1
 
       - name: Build the AAR for arm64-v8a, armeabi-v7a and x86_64
+        if: env.REUSE_RUN == '' || inputs.rebuild == true
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/aar-settings.json" <<'JSON'
@@ -132,8 +151,10 @@ jobs:
           unzip -q "$aar" -d "$ours"
           bash scripts/ci/fetch_release_asset.sh k2-fsa/sherpa-onnx v1.13.8 "$SHERPA_AAR" "$RUNNER_TEMP/$SHERPA_AAR" "$SHERPA_SHA256" "$SHERPA_BYTES" "$SHERPA_ASSET_ID"
           unzip -q "$RUNNER_TEMP/$SHERPA_AAR" -d "$theirs"
-          readelf_bin="$(find "$ANDROID_NDK_LATEST_HOME" -name llvm-readelf -type f | head -1)"
-          nm_bin="$(find "$ANDROID_NDK_LATEST_HOME" -name llvm-nm -type f | head -1)"
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          readelf_bin="$bin/llvm-readelf"
+          nm_bin="$bin/llvm-nm"
+          test -x "$readelf_bin" && test -x "$nm_bin"
           (cd "$ours" && find jni -name '*.so' | sort) > "$RUNNER_TEMP/ours.txt"
           (cd "$theirs" && find jni -name '*.so' | sort) > "$RUNNER_TEMP/theirs.txt"
           clashes="$(comm -12 "$RUNNER_TEMP/ours.txt" "$RUNNER_TEMP/theirs.txt" | tr '\n' ' ')"
@@ -152,8 +173,8 @@ jobs:
             --argjson classes "$classes" --argjson apk "$((release_abis + classes))" \
             --arg clashes "$clashes" --arg exports "$sherpa_ort_exports" \
             --arg ours_needed "$ours_needed" --arg sherpa_needed "$sherpa_needed" --arg align "$align" \
-            --arg ourlibs "$(tr '\n' ' ' < "$RUNNER_TEMP/ours.txt")" --arg theirlibs "$(tr '\n' ' ' < "$RUNNER_TEMP/theirs.txt")" \
-            '{artifactId:$id, fileName:($id + ".aar"), key:("model-artifacts/" + $id + "/" + $id + ".aar"), onnxruntime:$ort,
+            --arg built "${REUSE_RUN:-$GITHUB_RUN_ID}"             --arg ourlibs "$(tr '\n' ' ' < "$RUNNER_TEMP/ours.txt")" --arg theirlibs "$(tr '\n' ' ' < "$RUNNER_TEMP/theirs.txt")" \
+            '{builtInRun:$built, artifactId:$id, fileName:($id + ".aar"), key:("model-artifacts/" + $id + "/" + $id + ".aar"), onnxruntime:$ort,
               bytes:$bytes, sha256:$sha, opsConfigSha256:$ops, abis:["arm64-v8a","armeabi-v7a","x86_64"],
               nativeBytes:{"arm64-v8a":$a64, "armeabi-v7a":$a32, "x86_64":$x64}, classesJarBytes:$classes,
               releaseApkDeltaBytes:$apk, releaseApkDeltaNote:"arm64-v8a + armeabi-v7a .so stored uncompressed (minSdk 26) plus classes.jar before R8; x86_64 is filtered out of release APKs",
