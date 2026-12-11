@@ -295,6 +295,25 @@
     "bits": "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"
   },
   "notes": [
+    "Auto-detection is set to suggest only, so nothing below was actually changed.",
+    "Auto-detection read this as line art (64% sure) and applied \"Sketch & drawing\", which changed the noise filter (median), local contrast, now off, simplify, minimum blob area and spur pruning.",
     "Dropped 3 paths shorter than 3 px, and kept 8 paths."
-  ]
+  ],
+  "classifier": {
+    "kind": "LINE_ART",
+    "confidence": 0.641,
+    "subject": "sketch"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 0,
+    "nodes": 0,
+    "length": 0,
+    "bbox": [
+      0,
+      0,
+      0,
+      0
+    ]
+  }
 }

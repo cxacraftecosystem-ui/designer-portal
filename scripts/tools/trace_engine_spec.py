@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -19,6 +20,20 @@ KT_OUT = (
     / "pipeline"
     / "SpecGenerated.kt"
 )
+KT_CLASSIFIER_OUT = (
+    ROOT
+    / "android"
+    / "core-imaging"
+    / "src"
+    / "main"
+    / "java"
+    / "com"
+    / "offlinetracer"
+    / "imaging"
+    / "ClassifierSpec.kt"
+)
+CLASSIFIER_INTS = ("proxyLongEdge", "orientationBins", "flatGraphicMaxColours", "textureRadius")
+SOURCE_KINDS = ("UNKNOWN", "LINE_ART", "FLAT_GRAPHIC", "TEXTURED", "SMOOTH_OBJECT", "PHOTOGRAPH")
 
 GROUP_CLASS = {
     "preprocess": "PreprocessParams",
@@ -156,6 +171,28 @@ def validate(spec):
     for name, target in spec["suggestions"].items():
         if name != "textureColourSplit" and target not in sub_ids:
             fail(f"suggestion {name} names a subject that does not exist")
+    validate_classifier(spec, ids)
+
+
+def validate_classifier(spec, style_ids):
+    classifier = spec.get("classifier")
+    if not isinstance(classifier, dict):
+        fail("the classifier section is missing")
+    styles = classifier.get("styles")
+    if not isinstance(styles, dict) or sorted(styles) != sorted(SOURCE_KINDS):
+        fail("the classifier must suggest a style for every source kind")
+    for kind, style in styles.items():
+        if style not in style_ids:
+            fail(f"the classifier suggests style {style} for {kind}, which does not exist")
+    for name in CLASSIFIER_INTS:
+        value = classifier.get(name)
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            fail(f"classifier.{name} must be a positive whole number")
+    for name, value in classifier.items():
+        if name == "styles" or name in CLASSIFIER_INTS:
+            continue
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
+            fail(f"classifier.{name} must be a non-negative number")
 
 
 def defaults_flat(spec):
@@ -335,6 +372,7 @@ def render_ts(spec):
     out.append("export const SUBJECT_SPECS: readonly SubjectSpec[] = " + ts_object(spec["subjects"], 0) + ";\n")
     out.append(f"export const SUBJECT_BASE_STYLE = {js(spec['subjectBaseStyle'])};\n")
     out.append("export const SUGGESTIONS = " + ts_object(spec["suggestions"], 0) + " as const;\n")
+    out.append("export const CLASSIFIER = " + ts_object(spec["classifier"], 0) + " as const;\n")
     return "\n".join(out)
 
 
@@ -612,11 +650,39 @@ def render_kt(spec):
     return "\n".join(out) + "\n"
 
 
+def kconst(name):
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name).upper()
+
+
+def render_kt_classifier(spec):
+    classifier = spec["classifier"]
+    out = ["package com.offlinetracer.imaging\n", "object ClassifierSpec {"]
+    for name, value in classifier.items():
+        if name == "styles":
+            continue
+        if name in CLASSIFIER_INTS:
+            out.append(f"    const val {kconst(name)} = {int(value)}")
+        else:
+            out.append(f"    const val {kconst(name)} = {kdouble(value)}")
+    out.append("")
+    out.append("    val STYLES: Map<String, String> = mapOf(")
+    for kind, style in classifier["styles"].items():
+        out.append(f"        {kstr(kind)} to {kstr(style)},")
+    out.append("    )")
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def outputs(spec):
     ts = render_ts(spec)
     if not ts.endswith("\n"):
         ts += "\n"
-    return {TS_OUT: ts, KT_OUT: render_kt(spec), GOLDEN: render_golden(spec)}
+    return {
+        TS_OUT: ts,
+        KT_OUT: render_kt(spec),
+        KT_CLASSIFIER_OUT: render_kt_classifier(spec),
+        GOLDEN: render_golden(spec),
+    }
 
 
 def main():

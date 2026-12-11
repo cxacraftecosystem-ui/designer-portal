@@ -7,7 +7,7 @@ import {
   VecPath,
   VecShape,
 } from './path';
-import { outlineStroke } from './strokeStyle';
+import { outlineStroke, variableWidthOutline } from './strokeStyle';
 
 const MAX_SAMPLES = 8;
 
@@ -219,13 +219,11 @@ export function renderShape(target: RgbaImage, shape: VecShape, samples = 4): vo
     composite(target, cov.data, style.fill, style.opacity);
   }
   if (style.stroke !== null && style.strokeWidth > 0) {
-    const outline = outlineStroke(
-      shape.path,
-      style.strokeWidth,
-      style.cap,
-      style.join,
-      style.miterLimit,
-    );
+    const widths = shape.path.strokeWidths;
+    const outline =
+      widths !== null && widths.length > 0
+        ? variableWidthOutline(shape.path, widths, style.cap)
+        : outlineStroke(shape.path, style.strokeWidth, style.cap, style.join, style.miterLimit);
     if (!outline.isEmpty()) {
       const cov = fill([outline], target.width, target.height, FillRule.NONZERO, samples);
       composite(target, cov.data, style.stroke, style.opacity);

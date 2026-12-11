@@ -282,8 +282,26 @@
     "bits": "eNrtWLGO2zAMpazAzmAk3uoCh57Gjh4zHHr+kA7+gA4ZOxxw7tTf0tjP8NjRY4agai05ZzvJo4gOBQqYOOQuZ/mRfKIokkSrrLLKKqusIpe96+OLHlt1iiMRUXRV1hJRF1mk7OWDk+YNj5GD/9zxi9Lw64E3atR0ZFcdZx5AyZd6eX1URUkYxAr0sQrf9LEKm9vljL7ZX4y+CfRWJlt0dP8G2eJVlgQKZzGAFc6flHGquN3J77sBqWJ2Z26JQouS+RdIVg2/ANOh7cswqaK7zNie2NuDfSvPbi4gSDNI3J2zzMf7glDIaEMCRjckYXQZSiYeCzCSr4guBHuDaFiygGhoOE/us3D9Fbx7/0BvWSOBR/djtGCpAzyXAkKJ2khKYxLp6PZjxwXW+GqmTxyjoxU9nRlGR0Jf/A9idCT06U858BXHaCD0A13KAYUjdD8A6hbGaDEVAjmE0s6dSduLb+50F8oMCeQnkTtT9n2ojFoU7Iqyng70zqJw914XqifqAyMQSg9cKZsTC2X2vpCpWajUFx5VCqPPB1998Ntk0Hn2ULkvmnINoYbX9TfPaFMi2j3U8RDctBxUGpLyIUcOeqdsE0KsQVwN/OQh5PMEQW08RggGazioIkClPNT4pK7Q8fJQwfVUoZM6vKlHFk3BQZkQvAkLlfxzqHIG1SAHR648VBKhPUAZSHsdg3p1rvdx9fhLOec6ZBW1n4nIUV2im3dQtd280P5EG81xRbZ5dQOi4bgKAUXlDl2E/k1ThVRjuRDV4QwH9uHBKfMp+HCSsZU/GRWbGVL/6JDChOyhqp3PV5bNDKo9DKn9AV68JmT1jlSXWrTN4d5tdK96+gGhirBUuZ7et/Dymi5ubSKXl9+2L7BWCwRm0+VU4yt1uAdVF7udPxGpHpdO47Y+t1nPVGH20vdbpgrbkKSgq0lQG6YkKTPN39RXhaRUA1Xf66JPcJ2gjAZQ12fOxLslWN3XJGgUZBWykRTbiaRgvWIUtABX/wat3pbpw5CxonYJTRqMpInTon6wEPRUV9HQSHrnjagNt/HhBzONqAQsCOcM2/iJuLK9EQxumFFRJTB98eSjYDKFWV/YjqdcSbRzXtqeROad/LBlMcRkhlyTQm4EOT3jZn07ydjwbUrCjjx1S4Lp6e7GUzzSjc2HO8m0djSLH/yO5mSRcfQTSYbWx7hRI8qLZJT+KbZoaJ6fSbBKsIiyM62yyiqr/LfyG7gft8E="
   },
   "notes": [
+    "Auto-detection was not sure enough to act — its best guess was textured surface at 45% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Subject matting removed 74% of the frame.",
     "That matte removed most of the frame. If part of your artwork is missing, that is where it went, so lower the matte tolerance or turn matting off.",
     "Dropped 183 paths shorter than 3 px, and kept 55 paths."
-  ]
+  ],
+  "classifier": {
+    "kind": "TEXTURED",
+    "confidence": 0.446,
+    "subject": "textile"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 55,
+    "nodes": 1014,
+    "length": 3205.691865243978,
+    "bbox": [
+      80.42213017519659,
+      41.674053224678524,
+      218.90512836017245,
+      208.1592321459703
+    ]
+  }
 }

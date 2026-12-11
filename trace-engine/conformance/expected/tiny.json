@@ -281,5 +281,24 @@
     "height": 9,
     "bits": "eNpjYAABOUYwxQAAAQUAIA=="
   },
-  "notes": []
+  "notes": [
+    "Auto-detection was not sure enough to act — its best guess was textured surface at 53% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right."
+  ],
+  "classifier": {
+    "kind": "TEXTURED",
+    "confidence": 0.529,
+    "subject": "stone-carving"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 1,
+    "nodes": 6,
+    "length": 10.850038719930666,
+    "bbox": [
+      2.241053361559589,
+      3.241053361559589,
+      6.7589466384404115,
+      5.7589466384404115
+    ]
+  }
 }

@@ -282,6 +282,25 @@
     "bits": "eNrtmMGK5DYQhn/ZwuOAM23Yi0MGWqfsMcptcmo/ihfyAHNcQthVyIuZBPIc/Qh97MOwk5FkSVVSywsht4xgZtz+RnKp/r8kuYG39tbe2v+otV/hndnn/foVPu/zSe3zUe9zPe5zNe3zZdjns9zna1feeyTXpin5L+lSGFHyvwmHKAX4g8lX8t/TrQYoBTKJd8BS8tRFAoVAgnSRgC556tIDY8k15X1pyaTZBBQCNaTL6ELIeeqi3RQzS5Mu6kYFSNJlseEWPGm6ohRoINygFKBPj3Rjz3XebDHwkklFKbc58pJBN6f0lgKMGJaUXiCvEIVJp/SVAimMrsvpub3EIBjXtotY776Mm8d4SUHZLgcDHOMkGV9sl19taM8oBVgxN0Br06rvTCmAgWmBez/UGUWFmNeiM75I/R8ugCtJ41QTfpgls68A1tb4yFvkFSLs7bkLM19zARrLlwfvFDf4VHKlgzI6F6Czw6olyFNUiLSCjHNwzpAL4LkJzutyAQbLv1s3d9sJtpk9JfCNCe4WJhOot0MeorvtIIbbrwEeTORzViGOu/jaUIJMIG25NtE4KhNAufyZaLwxqxDP12jcMRNosXGpGSGvUybQHHl/cwnzXMXC6rMKMZGPW765QJ7rWNiSC2TzbaDG6DvJBRJuCNVH30peQRsfou8lr6DWcxkXLskrqPG8i3dv8yaOKnmF+Y9KxKgq3IRZDbwCfeAaJmSl5xXYOz5iDlmt8CWoMvElcnJ8gg5lNXI+Ot5jDKprzrV73IAp3FR8iVXuR2IIrlz4Eqs2i3Yh6JnzxfEWbUiKAVsBPLeL2Bz8wgw4+2esYZdvcZMvmA3i6i3BdjRlzzgfTNSDGnTjA34ih6GMu135+xQv4WLLsTD3/vPKT6mB49yQ86so+WOyC+VN4H54fKxxt79sjycFEjme7K8DmVXakceIHutcnMPwdy8v55LbzdHtMvgZ+A03dvQX8ynE+MMtjhc/PIB3pn4isFvR8UxPBJxbn377SOyfbUhuKR2q3M2x66onCqdg0xL7c+56tkGBkg9ewJXYqefHJSfgkuzNuZ+Z0TWugJPBOqbJcr5AnC9YJiJ0th+0ePALcjBSz9M34A5aEiP2fD+YIMzUEbtnfATWvkn2ZFz4ch6alMycL4CWbbJfzmeg7wQpp5LLhkae8RXoNgGnW9wAr91Ncl7ev3nV33N98/kCYuPq3/Clff1NXoo4N9D3xRGH5f943eeyPEKBL7jZEazkXZ2r8gze5+WbVWxZH1OdD+U7RlmfT9kRkzS7/OBcf4O2xhB73yKsN97haHvyS1i1PQCXKvxkV/q76pcch78M8Pm5GvvVRlf/DuUzcC1fcFJqVuD9c527Vf/9pca3sI9/0tX0mq4/hiiutNMl6w60B5qfw5ftgvQ6Uv3eeXCgSTvRR9xvqaHtR3rEPPvUsEb//QSc1uKtm6SdbJhv7b9r/wCDbLIv"
   },
   "notes": [
+    "Auto-detection is set to suggest only, so nothing below was actually changed.",
+    "Auto-detection read this as line art (59% sure) and applied \"Sketch & drawing\", which changed local contrast, now off, simplify, minimum blob area and spur pruning.",
     "Dropped 67 paths shorter than 3 px, and kept 30 paths."
-  ]
+  ],
+  "classifier": {
+    "kind": "LINE_ART",
+    "confidence": 0.593,
+    "subject": "sketch"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 30,
+    "nodes": 1140,
+    "length": 2785.068935552925,
+    "bbox": [
+      17.299944370490792,
+      31.118152926513467,
+      232.9600420411983,
+      182.38866958816087
+    ]
+  }
 }

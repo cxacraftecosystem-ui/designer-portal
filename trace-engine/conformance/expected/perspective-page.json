@@ -282,8 +282,26 @@
     "bits": "eNrtVztyhDAMlUPhVDgHYOAKKSkYyJEoUlBkAkcjJ8gVKFO6pGCWzC7Y6EOgy2+sgl1s+SNb7+kBECxYsGC/2aq5O+zPIOqP+nV37KAGgOhoieI6iX8bRL/xj6vluwsAxG47coGX2zMRC6geLQCQAvEDv+1o2DZKY9HL/2Z9XX5rfDh45rUrBu6gexy96nn0ypJYGxJd7CN0Dhm74A63KCuuS8/v+H5GeBRHTEa0l4Ca/21mtsf9/Q5OKSeoU044crgmtHdQX3CCR6LkhGWsc0CckPskR/jFwdSEDLTgBLBkZCw4YZnMQzZFg3A4HrIJYQjvsEE2IQzh4IhaSswQy+4saSk5ZwDM44iPsyt3aXk7zzmA4m9be3KDE5hDHVDsllaKyG2GRiJyQKihNRANcQ477JES3OXAFcMKCC1lwAAYkUbqjIHsORaQXxwyshPdcYcNkQkIRFrSUpCavRLSPJHTrvgFTndYlb2dyLZofApJ/5stmsfDfmV3UEQzhkhNYa+47uhuR9hjoMoau+RzA7IEAgZUA7wExkR3O4eaVe8NULWgBANEFlsAphcMqbGLw8gUCGYhywvajSBiAmDGf/S7Rk3VzI5IW4LxCh74CZ2oqGDfauoEcGbknCzxkJ+I2i3ljHR4xrJqp8IlRHc1/DPU1bRClNAV3C5dC4qezWHE0k59cLhASbRfIwR11mGHVChu02OdzShH2xYjqDUcT3AhCDL9fcjZYMF+wD4BU0+Wlg=="
   },
   "notes": [
+    "Auto-detection was not sure enough to act — its best guess was flat graphic at 52% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Perspective corrected to a 261x194 page.",
     "Dropped 1 blob smaller than 24 px as dust.",
     "Dropped 120 paths shorter than 3 px, and kept 110 paths."
-  ]
+  ],
+  "classifier": {
+    "kind": "FLAT_GRAPHIC",
+    "confidence": 0.523,
+    "subject": "logo"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 110,
+    "nodes": 1028,
+    "length": 2958.8299905302224,
+    "bbox": [
+      42.24105336155959,
+      35.519519839538596,
+      227.73846153846154,
+      166.82672962148575
+    ]
+  }
 }

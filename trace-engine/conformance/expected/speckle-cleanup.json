@@ -282,9 +282,28 @@
     "bits": "eNrtmL2u2zYUxw8/IhOFYHMUUKNXj6BuHvrBR+HYoUPQKUCLhmiXPhbRoa9R9w08egiuWlIkdXhE+Q5pkCERglxbP5Miz//Pw0MBfL4+3Wv8wHx6gev35MMLXH1g3n/k56v3jE8zvsw95gdfPl6aQTGP9R/sY//o9a5tmm7t1be4WUftWtyrxkzR5YqqrDUR5uSW/7hyAd36MV9/rZwDXz/m6zfMxaZ/9vvKJbqdx8/QTCS67cpAHPaMo/HjKJIKhXUs3GJPGRqyDimpG7JKFMCpYQuJnDo2bIe5bdi6RyvRNJaFAok90295hz0jt+uI45jz7TpiWDPxgPPKN4ULV0LZ8OUI3OOU0+AWL3m/5RPmVEALPMf03lqXBniK2emP1rrO/BdxV6284YF/ERr//QynWyMvOeAHAPgJFJzPjbzmoXsFIUYDTKKRdx1I7uAYBubhuhGQOZDgYQJ2ZS4MngjIQgsDHliQ7rwRcOFRlS7+IwKKwEee5GGOCsgjlzn8ngq48BI5SwWUoV+tc+QvVEAZIqannDF7KmAfuc3KSyqgiv3b7BxOBVShjfbZmYIKOKw8hVvRbaaDJ19WhicC6vBMbUpGNETAqfAu25WWIWzhMn0XxN6B22KciQgYWrppLMbTREAT5hS5zuN1tT1BmEkXPhABXRh45GOOpyFcglaYj2RD7kH3ZeGqWkAWb+kOc13bM3BeEoeqBeQLF5irLWclMal6BXaJuxxWVa/AhU/gsiyqXoEycZ/vEt4nbnKWVvUKVInb/FRdp9CFaxjzqHWdQofEpzzrqU6hOvLwC7Vui6aucgMfctRtXbqMaQdSmZs6xY5pB5L5pqtTrI1clF02zk1TzsouLUhpaBbuRBp0R0pXn3Z95vy6xcjKnoFbsG7dQroNv8DXqFjidT0ZLfMlqupEZd/wuENI4OG7r2srUfrh6PsqcHnSdflzJLUfJ9XqhdSOZSbHqhuz4SI2OQDha6TehP++oXyN9MkBiFuqoW2jiJ/n+TkK++08X9tFfqxu2RXV3sO2pg9DPu8U8VNqctwp0q9JocO7ZpEe5hAVkl2TqxyoTuwW8TGEPCu45cdFZk8CWa7zYhC7xy+LQca9Q8APy/1pjy89er3HPcDbG1i1d4hwwPwxbejbYi+0OIBwU7/Ho2f8IPf5AGBVRw4ZiIciu+fkkIF4KKKlwFxW+4UB6DuG7S+r9h5AcoaB/ArzsOOJmv9MOE+HlmRv+c+GA+avvKu5SDzZ/+AMiq/v/jsTVfbvKn1sV+I6bo/yDqa+cLvlJlSprD5DyYofblmXbA9Z1yMl7gK2fEID5g2uG+8eJD32q33eN9IG3bBp2pCkoKBpQ9I3CPbBewe/d3ZP1+uW7esJdo/48YVXM8K98GrqNdsd3jw7gKd5Dz85mF1j0eUnh/T/dp9/F+N33+Ns2RVOf+Iu36Gnp7/fP+N0ey8fb7mNmFHaOt1Qci/zbPzgTRUIoD84VKmQ3fAP7vlsidL4r3iQM8z7L5pCd7P7/ML2f7/+BcE9uVs="
   },
   "notes": [
+    "Auto-detection is set to suggest only, so nothing below was actually changed.",
+    "Auto-detection read this as line art (60% sure) and applied \"Sketch & drawing\", which changed the noise filter (median), local contrast, now off, simplify, minimum blob area and spur pruning.",
     "Dropped 48 blobs smaller than 30 px as dust.",
     "Kept the 4 largest of 26 shapes and discarded the rest.",
     "Bridged 1 gap between stroke ends.",
     "Dropped 107 paths shorter than 3 px, and kept 50 paths."
-  ]
+  ],
+  "classifier": {
+    "kind": "LINE_ART",
+    "confidence": 0.602,
+    "subject": "sketch"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 50,
+    "nodes": 1167,
+    "length": 3074.729205919765,
+    "bbox": [
+      13.337502268449231,
+      14.23373897182308,
+      245.76626102817693,
+      181.94171126128512
+    ]
+  }
 }

@@ -31,8 +31,7 @@ class ClassifyTest {
         val p = Classify.profile(penDrawing())
         assertTrue(p.bimodality > 0.75f, "bimodality was ${p.bimodality}")
         assertTrue(p.isLineArt, "a pure black-on-white drawing must classify as line art")
-        assertTrue(p.suggestion.isNotEmpty())
-        assertTrue(p.suggestion.contains("Ink Scan"), "the suggestion must name a preset: ${p.suggestion}")
+        assertEquals(ClassifierSpec.STYLES.getValue("LINE_ART"), p.suggestion)
     }
 
     @Test
@@ -92,12 +91,10 @@ class ClassifyTest {
     }
 
     @Test
-    fun theSuggestionIsASentenceThatNamesAPreset() {
+    fun theSuggestionIsTheStyleTheSpecNamesForTheClass() {
         for (img in listOf(penDrawing(), texture(), RgbaImage(32, 32).fill(opaque(9, 9, 9)))) {
-            val s = Classify.profile(img).suggestion
-            assertTrue(s.length > 20, "the suggestion must be readable, got '$s'")
-            assertTrue(s.contains("preset"), "the suggestion must name a preset, got '$s'")
-            assertTrue(s.trim().endsWith("."), "the suggestion must be a sentence, got '$s'")
+            val p = Classify.profile(img)
+            assertEquals(ClassifierSpec.STYLES.getValue(p.kind.name), p.suggestion)
         }
     }
 
@@ -293,12 +290,13 @@ class ClassifyTest {
     }
 
     @Test
-    fun theSuggestionStatesItsOwnConfidence() {
+    fun theConfidenceIsTheMarginFormulaOverTheScores() {
         val p = Classify.profile(penDrawing())
-        assertTrue(
-            p.suggestion.contains("% confident"),
-            "the sentence gets pasted into bug reports, so it has to carry the confidence: " +
-                p.suggestion,
-        )
+        val top = p.scores.of(p.kind).toDouble()
+        val second = Classify.SourceKind.values()
+            .filter { it != p.kind && it != Classify.SourceKind.UNKNOWN }
+            .maxOf { p.scores.of(it).toDouble() }
+        val expected = 0.55 * top + 0.45 * ((top - second) / top).coerceIn(0.0, 1.0)
+        assertEquals(expected.toFloat(), p.confidence, 1e-6f)
     }
 }
