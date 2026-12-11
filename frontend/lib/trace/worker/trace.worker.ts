@@ -1,4 +1,4 @@
-import { CancellationToken, CancelledError, Pipeline, RgbaImage } from '../engine';
+import { CLEAN_PHOTO_JPEG_QUALITY, CancellationToken, CancelledError, Pipeline, RgbaImage, cleanPhoto } from '../engine';
 import type { TraceResult, VecShape, VecStyle } from '../engine';
 import { VERB_CUBIC, VERB_LINE, VERB_QUAD, transfersOfResult } from './protocol';
 import type { FromWorker, SerializedGeometry, SerializedTraceResult, ToWorker } from './protocol';
@@ -28,6 +28,11 @@ scope.addEventListener('message', (event: MessageEvent) => {
   if (msg.type === 'cancel') {
     if (active !== null && active.id === msg.requestId) active.token.cancel();
     if (pending !== null && pending.requestId === msg.requestId) pending = null;
+    return;
+  }
+
+  if (msg.type === 'clean') {
+    void runClean(msg);
     return;
   }
 
@@ -94,6 +99,75 @@ async function runOne(msg: Extract<ToWorker, { type: 'trace' }>): Promise<void> 
     scope.postMessage({ type: 'error', requestId: msg.requestId, message: sentenceFor(err) });
   } finally {
     active = null;
+  }
+}
+
+async function pixelsOfFile(file: Blob): Promise<RgbaImage> {
+  if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
+    throw new Error('This browser cannot open photos in the background, so the photo was not cleaned.');
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    if (context === null) throw new Error('This browser cannot draw the photo, so it was not cleaned.');
+    context.drawImage(bitmap, 0, 0);
+    return RgbaImage.fromImageData(context.getImageData(0, 0, bitmap.width, bitmap.height));
+  } finally {
+    bitmap.close();
+  }
+}
+
+function bytesOf(image: RgbaImage): Uint8ClampedArray<ArrayBuffer> {
+  const px = image.pixels;
+  const bytes = new Uint8ClampedArray(new ArrayBuffer(px.length * 4));
+  for (let i = 0; i < px.length; i++) {
+    const v = px[i];
+    const o = i * 4;
+    bytes[o] = (v >>> 16) & 0xff;
+    bytes[o + 1] = (v >>> 8) & 0xff;
+    bytes[o + 2] = v & 0xff;
+    bytes[o + 3] = (v >>> 24) & 0xff;
+  }
+  return bytes;
+}
+
+async function jpegOf(image: RgbaImage): Promise<Blob> {
+  const canvas = new OffscreenCanvas(image.width, image.height);
+  const context = canvas.getContext('2d');
+  if (context === null) throw new Error('This browser cannot draw the photo, so it was not cleaned.');
+  context.putImageData(new ImageData(bytesOf(image), image.width, image.height), 0, 0);
+  return canvas.convertToBlob({ type: 'image/jpeg', quality: CLEAN_PHOTO_JPEG_QUALITY / 100 });
+}
+
+async function runClean(msg: Extract<ToWorker, { type: 'clean' }>): Promise<void> {
+  try {
+    const src =
+      msg.file !== null
+        ? await pixelsOfFile(msg.file)
+        : msg.image !== null
+          ? decode(msg.image.width, msg.image.height, msg.image.data)
+          : null;
+    if (src === null) throw new Error('No photo was given, so there is nothing to clean.');
+    const { image, report } = cleanPhoto(src, msg.options);
+    if (msg.encode) {
+      const blob = await jpegOf(image);
+      scope.postMessage({ type: 'cleaned', requestId: msg.requestId, image: null, blob, report });
+      return;
+    }
+    const data = bytesOf(image).buffer as ArrayBuffer;
+    scope.postMessage(
+      {
+        type: 'cleaned',
+        requestId: msg.requestId,
+        image: { width: image.width, height: image.height, data },
+        blob: null,
+        report,
+      },
+      { transfer: [data] },
+    );
+  } catch (err) {
+    scope.postMessage({ type: 'error', requestId: msg.requestId, message: sentenceFor(err) });
   }
 }
 

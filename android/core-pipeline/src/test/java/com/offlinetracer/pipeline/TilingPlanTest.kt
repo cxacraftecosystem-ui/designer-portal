@@ -5,6 +5,7 @@ import com.offlinetracer.imaging.Denoise
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
 import com.offlinetracer.imaging.Morphology
+import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.Px
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.imaging.SeShape
@@ -128,11 +129,14 @@ class TilingPlanTest {
         val token = CancellationToken()
 
         for (mode in DenoiseMode.entries) {
-            val p = PreprocessParams(denoise = mode, denoiseStrength = 0.7f, medianRadius = 3)
-            val whole = StageOps.denoise(gray, p, tiled = false, notes = notes, cancel = token)
-            val tiled = StageOps.denoise(gray, p, tiled = true, notes = notes, cancel = token)
-            assertIdentical(whole, tiled, "denoise($mode)")
+            for (sigma in doubleArrayOf(3.0, 9.0, 20.0)) {
+                val plan = Noise.plan(mode.name, 1f, sigma, 3)
+                val whole = StageOps.denoise(gray, plan, tiled = false, cancel = token)
+                val tiled = StageOps.denoise(gray, plan, tiled = true, cancel = token)
+                assertIdentical(whole, tiled, "denoise($mode, sigma $sigma)")
+            }
         }
+        assertTrue(notes.isEmpty())
     }
 
     @Test

@@ -78,6 +78,7 @@ export interface PreprocessParams {
   readonly workingLongEdge: number;
   readonly denoise: DenoiseMode;
   readonly denoiseStrength: number;
+  readonly deblock: boolean;
   readonly medianRadius: number;
   readonly claheEnabled: boolean;
   readonly claheClip: number;

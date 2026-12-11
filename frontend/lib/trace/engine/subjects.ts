@@ -112,6 +112,8 @@ function matteMode(params: TraceParams, auto: AutoParams, profile: SourceProfile
 
 function denoiseName(mode: DenoiseMode): string {
   switch (mode) {
+    case DenoiseMode.AUTO:
+      return 'automatic';
     case DenoiseMode.NONE:
       return 'off';
     case DenoiseMode.BILATERAL:

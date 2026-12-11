@@ -77,7 +77,7 @@ class ParamsTest {
     fun sanitizeClampsEveryPreprocessField() {
         val p = outOfRange().sanitized().preprocess
         assertEquals(8192, p.workingLongEdge)
-        assertEquals(1f, p.denoiseStrength)
+        assertEquals(2f, p.denoiseStrength)
         assertEquals(0, p.medianRadius)
         assertEquals(1f, p.claheClip)
         assertEquals(1, p.claheTiles)
@@ -160,7 +160,7 @@ class ParamsTest {
             output = OutputParams(strokeWidth = Float.NaN, minPathLength = Float.NaN),
         ).sanitized()
         assertEquals(1f, p.preprocess.gamma)
-        assertEquals(0.5f, p.preprocess.denoiseStrength)
+        assertEquals(1f, p.preprocess.denoiseStrength)
         assertEquals(0.5f, p.edge.sensitivity)
         assertEquals(20f, p.edge.xdogPhi)
         assertEquals(1.6f, p.output.strokeWidth)

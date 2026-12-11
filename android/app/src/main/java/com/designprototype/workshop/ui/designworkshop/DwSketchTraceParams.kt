@@ -409,12 +409,8 @@ fun dwTraceInactiveReason(control: DwTraceControl, values: DwTraceValues): Strin
             values.number("preprocess.unsharpAmount")
                 ?.takeIf { it <= 0.0 }
                 ?.let { "“Sharpen amount” is 0." }
-        "preprocess.denoiseStrength" -> when (values.choice("preprocess.denoise")) {
-            "NONE" -> "The noise filter is set to None."
-            "MEDIAN" ->
-                "The median filter works from a fixed radius set under “Median radius”, not from this."
-            else -> null
-        }
+        "preprocess.denoiseStrength" ->
+            if (values.choice("preprocess.denoise") == "NONE") "Noise removal is set to None." else null
         else -> null
     }
 }

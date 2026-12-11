@@ -210,6 +210,7 @@ object Auto {
     }
 
     private fun denoiseName(mode: DenoiseMode): String = when (mode) {
+        DenoiseMode.AUTO -> "automatic"
         DenoiseMode.NONE -> "off"
         DenoiseMode.BILATERAL -> "bilateral"
         DenoiseMode.MEDIAN -> "median"

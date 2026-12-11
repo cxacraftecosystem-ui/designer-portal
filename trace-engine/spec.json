@@ -1,6 +1,7 @@
 {
   "format": "trace-engine-spec@1",
-  "stages": ["orient", "perspective", "downscale", "matte", "crop", "grayscale", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
+  "engineVersion": "1.1.0",
+  "stages": ["orient", "perspective", "downscale", "noise", "matte", "crop", "grayscale", "deblock", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
   "enums": {
     "AutoMode": [
       {
@@ -17,6 +18,10 @@
       }
     ],
     "DenoiseMode": [
+      {
+        "value": "AUTO",
+        "label": "Auto"
+      },
       {
         "value": "NONE",
         "label": "None"
@@ -200,9 +205,9 @@
       "name": "denoise",
       "type": "enum",
       "enum": "DenoiseMode",
-      "default": "BILATERAL",
-      "label": "Noise filter",
-      "help": "Bilateral keeps edges, median kills speckle, anisotropic flattens woven texture.",
+      "default": "AUTO",
+      "label": "Noise removal",
+      "help": "Auto measures the noise in the photo and picks the filter and its strength from it. Bilateral keeps edges, median kills speckle, anisotropic flattens woven texture.",
       "uiGroup": "Source",
       "control": "choice",
       "tier": "advanced"
@@ -212,17 +217,29 @@
       "group": "preprocess",
       "name": "denoiseStrength",
       "type": "float",
-      "default": 0.5,
+      "default": 1.0,
       "min": 0.0,
-      "max": 1.0,
-      "label": "Noise reduction",
-      "help": "How hard the chosen filter smooths before edges are looked for. Too much erases the thinnest lines.",
+      "max": 2.0,
+      "label": "Noise removal strength",
+      "help": "Multiplies the noise that was measured. 1 removes what was measured, 0 turns noise removal off, 2 treats the photo as twice as noisy.",
       "uiGroup": "Source",
       "control": "slider",
       "tier": "advanced",
       "uiMin": 0.0,
-      "uiMax": 1.0,
-      "step": 0.01
+      "uiMax": 2.0,
+      "step": 0.05
+    },
+    {
+      "key": "preprocess.deblock",
+      "group": "preprocess",
+      "name": "deblock",
+      "type": "bool",
+      "default": true,
+      "label": "Remove JPEG blocks",
+      "help": "Softens the 8-pixel block edges that heavy JPEG compression leaves, only where the photo shows them.",
+      "uiGroup": "Source",
+      "control": "toggle",
+      "tier": "advanced"
     },
     {
       "key": "preprocess.medianRadius",
@@ -1309,7 +1326,7 @@
         "output.smoothIterations": 2,
         "output.strokeWidth": 1.2,
         "output.widthScale": 0.8,
-        "preprocess.denoiseStrength": 0.4
+        "preprocess.denoiseStrength": 0.8
       }
     },
     {
@@ -1674,7 +1691,7 @@
       "separatesSubject": false,
       "overrides": {
         "preprocess.denoise": "BILATERAL",
-        "preprocess.denoiseStrength": 0.7,
+        "preprocess.denoiseStrength": 1.4,
         "preprocess.claheClip": 1.6,
         "edge.flow.sigmaM": 4,
         "cleanup.minBlobArea": 48
@@ -1687,7 +1704,7 @@
       "separatesSubject": true,
       "overrides": {
         "preprocess.denoise": "BILATERAL",
-        "preprocess.denoiseStrength": 0.6,
+        "preprocess.denoiseStrength": 1.2,
         "edge.flow.sigmaM": 5,
         "cleanup.minBlobArea": 64,
         "cleanup.maxGap": 20,
@@ -1701,7 +1718,7 @@
       "separatesSubject": false,
       "overrides": {
         "preprocess.denoise": "ANISOTROPIC",
-        "preprocess.denoiseStrength": 0.85,
+        "preprocess.denoiseStrength": 1.7,
         "preprocess.claheClip": 1.4,
         "edge.sensitivity": 0.4,
         "edge.flow.sigmaM": 5,
@@ -1736,7 +1753,7 @@
       "separatesSubject": true,
       "overrides": {
         "preprocess.denoise": "BILATERAL",
-        "preprocess.denoiseStrength": 0.6,
+        "preprocess.denoiseStrength": 1.2,
         "edge.sensitivity": 0.45,
         "edge.flow.sigmaM": 5,
         "cleanup.minBlobArea": 120,
@@ -1753,7 +1770,7 @@
       "separatesSubject": false,
       "overrides": {
         "preprocess.denoise": "BILATERAL",
-        "preprocess.denoiseStrength": 0.35,
+        "preprocess.denoiseStrength": 0.7,
         "edge.blurSigma": 1.4,
         "cleanup.minBlobArea": 48,
         "cleanup.maxGap": 32,
@@ -1808,7 +1825,7 @@
       "separatesSubject": false,
       "overrides": {
         "preprocess.denoise": "BILATERAL",
-        "preprocess.denoiseStrength": 0.5,
+        "preprocess.denoiseStrength": 1.0,
         "preprocess.claheEnabled": true,
         "edge.sensitivity": 0.5,
         "cleanup.minBlobArea": 32
@@ -1821,7 +1838,7 @@
       "separatesSubject": false,
       "overrides": {
         "preprocess.denoise": "ANISOTROPIC",
-        "preprocess.denoiseStrength": 0.75,
+        "preprocess.denoiseStrength": 1.5,
         "preprocess.claheClip": 2.5,
         "edge.sensitivity": 0.45,
         "edge.flow.sigmaM": 4.5,
@@ -1840,7 +1857,7 @@
       "separatesSubject": false,
       "overrides": {
         "preprocess.denoise": "ANISOTROPIC",
-        "preprocess.denoiseStrength": 0.8,
+        "preprocess.denoiseStrength": 1.6,
         "preprocess.claheEnabled": true,
         "preprocess.claheClip": 3,
         "edge.sensitivity": 0.45,
@@ -1859,7 +1876,7 @@
       "separatesSubject": true,
       "overrides": {
         "preprocess.denoise": "BILATERAL",
-        "preprocess.denoiseStrength": 0.7,
+        "preprocess.denoiseStrength": 1.4,
         "preprocess.brightness": -0.1,
         "preprocess.gamma": 1.15,
         "preprocess.claheClip": 2.4,
@@ -1902,6 +1919,31 @@
       "PHOTOGRAPH": "clean-line"
     }
   },
+  "noise": {
+    "edgePercentile": 0.9,
+    "gradientBins": 2048,
+    "noneBelow": 1.5,
+    "bilateralBelow": 6.0,
+    "anisotropicBelow": 14.0,
+    "bilateralSpaceBase": 1.0,
+    "bilateralSpacePerSigma": 0.25,
+    "bilateralRangePerSigma": 2.5,
+    "anisotropicIterationsBase": 4.0,
+    "anisotropicIterationsPerSigma": 0.5,
+    "anisotropicKappaPerSigma": 2.0,
+    "strongMedianRadius": 1,
+    "strongSigmaCap": 14.0,
+    "deblockGrid": 8,
+    "deblockAbove": 1.3,
+    "deblockStepPerSigma": 2.5,
+    "deblockStepBase": 4.0,
+    "despeckleReferenceEdge": 1024.0,
+    "despeckleNoiseKnee": 4.0,
+    "despeckleNoiseSpan": 8.0,
+    "cleanBandRows": 256,
+    "cleanJpegQuality": 92,
+    "cleanBytesPerPixel": 20
+  },
   "resources": {
     "decode": {
       "maxSourcePixels": 100000000,
@@ -1922,9 +1964,11 @@
         "orient": "assemble",
         "perspective": "downscale",
         "downscale": "crop",
+        "noise": "noise",
         "matte": "crop",
         "crop": "grayscale",
         "grayscale": "denoise",
+        "deblock": "denoise",
         "denoise": "contrast",
         "contrast": "assemble",
         "edge": "binarise",
@@ -1943,9 +1987,11 @@
         "orient": "proxy",
         "perspective": "source",
         "downscale": "scaled",
+        "noise": "scaled",
         "matte": "scaled",
         "crop": "scaled",
         "grayscale": "working",
+        "deblock": "working",
         "denoise": "working",
         "contrast": "working",
         "edge": "working",
@@ -1978,7 +2024,8 @@
         "denoise": {
           "BILATERAL": 8,
           "MEDIAN": 8,
-          "ANISOTROPIC": 20
+          "ANISOTROPIC": 20,
+          "MEDIAN_BILATERAL": 12
         },
         "contrast": {
           "on": 8

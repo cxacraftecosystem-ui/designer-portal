@@ -236,7 +236,7 @@ export class Tracer {
     }
     this.inFlight.delete(message.requestId);
     if (message.type === "done") entry.resolve(message.result);
-    else entry.reject(new Error(message.message));
+    else if (message.type === "error") entry.reject(new Error(message.message));
   }
 
   private failAll(sentence: string): void {

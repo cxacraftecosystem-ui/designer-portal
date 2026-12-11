@@ -24,9 +24,11 @@ class StagesTest {
         "orient",
         "perspective",
         "downscale",
+        "noise",
         "matte",
         "crop",
         "grayscale",
+        "deblock",
         "denoise",
         "contrast",
         "edge",
@@ -43,8 +45,8 @@ class StagesTest {
     )
 
     @Test
-    fun thereAreNineteenStagesInTheDocumentedOrder() {
-        assertEquals(19, Stages.ALL.size)
+    fun thereAreTwentyOneStagesInTheDocumentedOrder() {
+        assertEquals(21, Stages.ALL.size)
         assertEquals(expectedIds, Stages.ids())
     }
 
