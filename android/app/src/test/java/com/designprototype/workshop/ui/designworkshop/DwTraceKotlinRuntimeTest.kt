@@ -370,16 +370,16 @@ class DwTraceKotlinRuntimeTest {
     }
 
     @Test
-    fun `the engine's stage list is twenty-one and is the surface table`() {
+    fun `the engine's stage list is twenty-three and is the surface table`() {
         assertEquals(Stages.ALL.size, DW_TRACE_KOTLIN_STAGES.size)
-        assertEquals(21, DW_TRACE_KOTLIN_STAGES.size)
+        assertEquals(23, DW_TRACE_KOTLIN_STAGES.size)
         assertEquals(Pipeline.stageIds(), DW_TRACE_KOTLIN_STAGES.map { it.id })
         assertEquals(Stages.ALL.map { it.label }, DW_TRACE_KOTLIN_STAGES.map { it.label })
         assertEquals("both engines report the same stages", DW_TRACE_STAGES, DW_TRACE_KOTLIN_STAGES)
 
         val skeleton = DwTraceProgress("skeleton", "Thinning", 0.5f)
         assertEquals(
-            "Thinning. Stage ${DW_TRACE_KOTLIN_STAGES.indexOfFirst { it.id == "skeleton" } + 1} of 21.",
+            "Thinning. Stage ${DW_TRACE_KOTLIN_STAGES.indexOfFirst { it.id == "skeleton" } + 1} of 23.",
             dwTraceProgressSentence(skeleton, DW_TRACE_KOTLIN_STAGES),
         )
         assertEquals(

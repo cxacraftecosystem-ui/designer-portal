@@ -4,6 +4,7 @@ import com.offlinetracer.pipeline.AutoMode
 import com.offlinetracer.pipeline.AutoParams
 import com.offlinetracer.pipeline.CleanupParams
 import com.offlinetracer.pipeline.DenoiseMode
+import com.offlinetracer.pipeline.LightingMode
 import com.offlinetracer.pipeline.EdgeEngine
 import com.offlinetracer.pipeline.EdgeParams
 import com.offlinetracer.pipeline.FlowSettings
@@ -102,6 +103,7 @@ private fun dwTracePreprocessOf(base: PreprocessParams, p: DwTraceLeaves) = Prep
     denoiseStrength = p.num("preprocess.denoiseStrength", base.denoiseStrength),
     deblock = p.flag("preprocess.deblock", base.deblock),
     medianRadius = p.int("preprocess.medianRadius", base.medianRadius),
+    evenLighting = p.pick("preprocess.evenLighting", base.evenLighting, LightingMode.AUTO, LightingMode.entries),
     claheEnabled = p.flag("preprocess.claheEnabled", base.claheEnabled),
     claheClip = p.num("preprocess.claheClip", base.claheClip),
     claheTiles = p.int("preprocess.claheTiles", base.claheTiles),
