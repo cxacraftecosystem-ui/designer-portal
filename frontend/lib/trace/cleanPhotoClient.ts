@@ -13,6 +13,7 @@ import {
 import type { FromWorker, ToWorker, TransferableImage } from "./worker/protocol";
 
 export type { CleanPhotoOptions, CleanPhotoParams, CleanPhotoReport } from "./engine/cleanPhoto";
+export { CLEAN_PHOTO_CAPABILITIES, type CleanPhotoCapabilities } from "./engine/cleanPhotoCapabilities";
 export type { TransferableImage } from "./worker/protocol";
 export { TraceCancelledError, TraceRefusedError, TraceUnavailableError } from "./traceClient";
 

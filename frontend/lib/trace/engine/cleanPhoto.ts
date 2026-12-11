@@ -1,5 +1,7 @@
 import { GrayF, RgbaImage } from './buffers';
+import * as Chroma from './chroma';
 import * as Color from './color';
+import * as Flatten from './flatten';
 import * as Noise from './noise';
 import { CancellationToken } from './pipeline';
 import { DenoiseMode, ENGINE_VERSION, NOISE } from './spec.generated';
@@ -39,6 +41,8 @@ export interface CleanPhotoResult {
   readonly image: RgbaImage;
   readonly report: CleanPhotoReport;
 }
+
+export { CLEAN_PHOTO_CAPABILITIES, type CleanPhotoCapabilities } from './cleanPhotoCapabilities';
 
 export const CLEAN_PHOTO_JPEG_QUALITY: number = NOISE.cleanJpegQuality;
 
@@ -108,7 +112,13 @@ export function cleanPhoto(
   const blockiness = deblock ? Noise.blockiness(image) : 0;
   const deblocked = deblock && Noise.shouldDeblock(blockiness);
   const plan = Noise.plan(mode, strength, before.sigmaY, NOISE.strongMedianRadius);
-  let cleaned = image;
+  let source = image;
+  if (Chroma.applies(before.sigmaCb, before.sigmaCr)) {
+    source = Chroma.denoiseBands(image, Chroma.radius(before.sigmaCb, before.sigmaCr), NOISE.cleanBandRows, () =>
+      cancel.throwIfCancelled(),
+    );
+  }
+  let cleaned = source;
   if (plan.mode !== Noise.PLAN_NONE || deblocked) {
     const out = new Uint32Array(w * h);
     const halo = plan.support + 1;
@@ -117,7 +127,7 @@ export function cleanPhoto(
       cancel.throwIfCancelled();
       const y1 = Math.min(h, y0 + rows);
       cleanBand(
-        image,
+        source,
         out,
         Math.max(0, y0 - halo),
         Math.min(h, y1 + halo),
@@ -130,6 +140,10 @@ export function cleanPhoto(
     cleaned = new RgbaImage(w, h, out);
   }
   cancel.throwIfCancelled();
+  if (evenLighting) {
+    cleaned = Flatten.applyRgba(cleaned, Flatten.measureRgba(cleaned), cleaned !== image);
+    cancel.throwIfCancelled();
+  }
   const after = cleaned === image ? before : Noise.estimate(cleaned);
   return {
     image: cleaned,
@@ -150,7 +164,7 @@ export function cleanPhoto(
       sigmaCr: before.sigmaCr,
       blockiness,
       deblocked,
-      flattened: false,
+      flattened: evenLighting,
       width: w,
       height: h,
     },

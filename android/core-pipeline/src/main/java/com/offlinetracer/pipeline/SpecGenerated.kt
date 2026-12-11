@@ -9,6 +9,9 @@ enum class AutoMode { OFF, SUGGEST, APPLY }
 enum class DenoiseMode { AUTO, NONE, BILATERAL, MEDIAN, ANISOTROPIC }
 
 @Serializable
+enum class LightingMode { AUTO, ON, OFF }
+
+@Serializable
 enum class EdgeEngine { CANNY, XDOG, FDOG, ADAPTIVE, LOG, MODEL }
 
 @Serializable
@@ -61,6 +64,7 @@ data class PreprocessParams(
     val denoiseStrength: Float = 1.0f,
     val deblock: Boolean = true,
     val medianRadius: Int = 1,
+    val evenLighting: LightingMode = LightingMode.AUTO,
     val claheEnabled: Boolean = true,
     val claheClip: Float = 2.0f,
     val claheTiles: Int = 8,
@@ -79,6 +83,7 @@ data class PreprocessParams(
             denoiseStrength = Limits.f(denoiseStrength, 0.0f, 2.0f, 1.0f),
             deblock = deblock,
             medianRadius = Limits.i(medianRadius, 0, 32),
+            evenLighting = evenLighting,
             claheEnabled = claheEnabled,
             claheClip = Limits.f(claheClip, 1.0f, 16.0f, 2.0f),
             claheTiles = Limits.i(claheTiles, 1, 64),
@@ -275,6 +280,7 @@ internal fun TraceParams.withLeaves(leaves: Map<String, Any?>): TraceParams {
             "preprocess.denoiseStrength" -> p.copy(preprocess = p.preprocess.copy(denoiseStrength = (v as Number).toFloat()))
             "preprocess.deblock" -> p.copy(preprocess = p.preprocess.copy(deblock = v as Boolean))
             "preprocess.medianRadius" -> p.copy(preprocess = p.preprocess.copy(medianRadius = (v as Number).toInt()))
+            "preprocess.evenLighting" -> p.copy(preprocess = p.preprocess.copy(evenLighting = LightingMode.valueOf(v as String)))
             "preprocess.claheEnabled" -> p.copy(preprocess = p.preprocess.copy(claheEnabled = v as Boolean))
             "preprocess.claheClip" -> p.copy(preprocess = p.preprocess.copy(claheClip = (v as Number).toFloat()))
             "preprocess.claheTiles" -> p.copy(preprocess = p.preprocess.copy(claheTiles = (v as Number).toInt()))
@@ -386,7 +392,7 @@ data class SpecSubject(
 )
 
 object Spec {
-    val STAGE_IDS: List<String> = listOf("orient", "perspective", "downscale", "noise", "matte", "crop", "grayscale", "deblock", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble")
+    val STAGE_IDS: List<String> = listOf("orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble")
 
     val UI_GROUPS: List<String> = listOf("Source", "Sharpening", "Edges", "Cleanup", "Output", "Export", "Auto-detect")
 
@@ -395,6 +401,7 @@ object Spec {
     val ENUM_OPTIONS: Map<String, List<SpecOption>> = mapOf(
         "AutoMode" to listOf(SpecOption("OFF", "Off", true), SpecOption("SUGGEST", "Suggest only", true), SpecOption("APPLY", "Apply automatically", true)),
         "DenoiseMode" to listOf(SpecOption("AUTO", "Auto", true), SpecOption("NONE", "None", true), SpecOption("BILATERAL", "Bilateral", true), SpecOption("MEDIAN", "Median", true), SpecOption("ANISOTROPIC", "Anisotropic", true)),
+        "LightingMode" to listOf(SpecOption("AUTO", "Auto", true), SpecOption("ON", "On", true), SpecOption("OFF", "Off", true)),
         "EdgeEngine" to listOf(SpecOption("CANNY", "Canny (straight geometric edges)", true), SpecOption("XDOG", "XDoG (drawn look, tunable hardness)", true), SpecOption("FDOG", "Flow (long coherent strokes)", true), SpecOption("ADAPTIVE", "Adaptive threshold (already line art)", true), SpecOption("LOG", "Laplacian (thinnest, most delicate)", true), SpecOption("MODEL", "Learned model", false)),
         "MatteMode" to listOf(SpecOption("NONE", "None", true), SpecOption("BORDER_FLOOD", "Flood from the border", true), SpecOption("SALIENCY", "Keep the salient subject", true), SpecOption("SUBJECT", "Separate the subject (set by a material)", false)),
         "ThinningMode" to listOf(SpecOption("ZHANG_SUEN", "Zhang–Suen", true), SpecOption("GUO_HALL", "Guo–Hall", true)),
@@ -524,6 +531,24 @@ object Spec {
             uiMin = 0.0,
             uiMax = 8.0,
             step = 1.0,
+            scale = null,
+            whenOn = null,
+            hiddenReason = null,
+        ),
+        SpecField(
+            key = "preprocess.evenLighting",
+            type = "enum",
+            enumName = "LightingMode",
+            min = null,
+            max = null,
+            control = "choice",
+            label = "Even out lighting",
+            help = "Evens out shadows and lamp falloff across the page. Auto does this only when the light is measurably uneven.",
+            uiGroup = "Source",
+            tier = "advanced",
+            uiMin = null,
+            uiMax = null,
+            step = null,
             scale = null,
             whenOn = null,
             hiddenReason = null,

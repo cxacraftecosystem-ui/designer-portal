@@ -400,6 +400,41 @@ def fixture_perspective_page():
     return c
 
 
+def fixture_motif_colour_noise():
+    c = Canvas(240, 220, (236, 222, 196))
+    motif(c, 10, 5, 1.0)
+    rng = Rng(61)
+
+    def tint(x, y, r, g, b):
+        cb = 8.0 * rng.gauss()
+        cr = 8.0 * rng.gauss()
+        return (r + 1.402 * cr, g - 0.344136 * cb - 0.714136 * cr, b + 1.772 * cb)
+
+    c.each(tint)
+    return c
+
+
+def shaded_lines(seed, low):
+    c = line_drawing(seed)
+    c.each(lambda x, y, r, g, b: tuple(v * (1.0 - (1.0 - low) * x / 255.0) for v in (r, g, b)))
+    return c
+
+
+def fixture_uneven_gradient():
+    return shaded_lines(71, 0.5)
+
+
+def fixture_uneven_just_below():
+    return shaded_lines(73, 0.9)
+
+
+def fixture_light_on_dark():
+    c = Canvas(256, 192, (0, 0, 0))
+    c.each(lambda x, y, r, g, b: (24 + 70 * x / 255.0, 26 + 72 * x / 255.0, 32 + 76 * x / 255.0))
+    sketch(c, width=2.6, colour=(238, 236, 226))
+    return c
+
+
 FIXTURE_LIST = [
     ("line-clean", fixture_line_clean, "A clean line drawing: open strokes, an ellipse, a spiral and a thick underline.", ["line drawing"], "clean-line", {}),
     ("line-gauss-5", fixture_line_gauss(5.0), "The line drawing with Gaussian noise, sigma 5.", ["noise"], "clean-line", {}),
@@ -423,6 +458,10 @@ FIXTURE_LIST = [
     ("jpeg-blocking-auto", fixture_jpeg, "The DCT-quantised drawing under automatic removal: blockiness is measured on the 8-pixel grid and the grid softened first.", ["jpeg blocking", "deblock", "noise estimate"], "clean-line", {}),
     ("jpeg-blocking-heavy", fixture_jpeg_heavy, "A drawing after coarse 8x8 quantisation at twice the noise removal strength.", ["jpeg blocking", "deblock"], "clean-line", {"preprocess": {"denoiseStrength": 2.0}}),
     ("jpeg-blocking-off", fixture_jpeg_heavy, "The coarsely quantised drawing with JPEG deblocking switched off.", ["jpeg blocking"], "clean-line", {"preprocess": {"deblock": False}}),
+    ("motif-colour-noise", fixture_motif_colour_noise, "The flat-colour motif with noise added to Cb and Cr only, sigma 8, so colour noise removal runs and brightness is kept.", ["colour noise", "chroma"], "clean-line", {"edge": {"engine": "ADAPTIVE", "useSauvola": True, "adaptiveRadius": 25}, "output": {"vectorMode": "OUTLINE", "fillClosed": True}}),
+    ("uneven-gradient", fixture_uneven_gradient, "Dark lines on paper lit from the left, falling to half the light on the right, which automatic even lighting flattens with a closing.", ["uneven illumination", "flatten"], "clean-line", {}),
+    ("light-on-dark", fixture_light_on_dark, "Light lines on a dark ground that brightens to the right, flattened with an opening.", ["uneven illumination", "flatten", "light on dark"], "clean-line", {}),
+    ("uneven-just-below", fixture_uneven_just_below, "Lines on paper losing a tenth of the light across the page, just under the unevenness threshold, so automatic even lighting leaves it alone.", ["uneven illumination", "flatten"], "clean-line", {}),
     ("perspective-page", fixture_perspective_page, "A page photographed at an angle on a dark table, rectified before tracing.", ["perspective"], "clean-line", {"preprocess": {"perspectiveCorrect": True}}),
 ]
 
@@ -445,6 +484,7 @@ BENCH_CASES = [
     ("texture-poisson", "architecture", "a three-pixel skeleton loop through a junction, simplified without smoothing"),
     ("motif-gauss-10", "pottery", "the subject matte over a bilateral filter at strength 0.6"),
     ("motif-gauss-5", "wood-carving", "anisotropic diffusion and CLAHE clip 2.5 into the flow field"),
+    ("motif-clean", "logo", "even lighting flattening the flat-colour regions, then XDoG with no denoise and no CLAHE"),
 ]
 
 

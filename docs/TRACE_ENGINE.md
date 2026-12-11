@@ -558,6 +558,61 @@ Every Canny step now follows the arithmetic rule in both languages:
 
 Every Canny buffer on `thin-strokes` is now bit-identical. The same blur also serves contrast, the DoG, flow and LoG edge engines, geometry, matting and thresholding, so the benchmark rechecked every preset. That run found one more instance of the same cause. On `motif-clean` under the pottery, sculpture, metalwork and jewellery subjects, one matte pixel differed, and PSNR moved by 1.4e-4 dB, against a tolerance of 1e-4. Kotlin's `boxBlur`, which feeds the guided filter, took the difference between the entering and leaving samples in `Float` before it added that difference to its `Double` sum. It now takes the difference in `Double`, and the matte is bit-identical.
 
+## Colour noise removal and even lighting (2026-12-12)
+
+Two more stages join the pipeline: `chroma` after `crop` and `flatten` after `denoise` (23 stages, engine 1.2.0). Their constants are in the `noise` block of `trace-engine/spec.json` (`chroma*` and `flatten*`). Both follow the arithmetic rule: parameters enter as 32-bit values, sums, filters and percentiles run in double, and only results are stored in 32 bits.
+
+**Colour noise (`chroma`, `Chroma` in both languages).** It is skipped when sigmaCb and sigmaCr, measured by `noise`, are both below 2. Otherwise:
+
+- Y, Cb and Cr (BT.601, full range, in 0..1 with Cb and Cr offset by 0.5) are box-averaged over 2x2 cells.
+- Cb and Cr each go through the existing guided filter (`Matte.guidedFilter`), guided by the half-size Y, with r = max(2, round(max(sigmaCb, sigmaCr) / 2)) and eps = 0.05^2.
+- They are upsampled bilinearly (centres at x/2 - 0.25) and recomposed with the original Y, rounded per channel. Brightness moves only by that rounding.
+- The stage is tile-local. Its halo is 2r + 2 half-size cells, so 2(2r + 2) pixels, which is even, so a tile keeps the 2x2 grid of the whole frame. The Kotlin engine runs it through `TilingPlan.runRgba` above the tiling threshold. Clean photo runs it in bands of `cleanBandRows` with the same halo.
+
+**Even lighting (`flatten`, `Flatten` in both languages).** The setting is `preprocess.evenLighting` ("Even out lighting", enum `LightingMode`: Auto, On, Off; default Auto).
+
+- Off skips the stage.
+- Otherwise the background B is estimated. Y is box-averaged over 4x4 cells. Then a separable van Herk/Gil-Werman closing (max, then min) with rb = max(4, round(shortSide / 4 / 40)) is applied, or an opening for light-on-dark content. A Gaussian blur with sigma rb/2 follows, and B is upsampled bilinearly, one row at a time and never stored at full size.
+- Polarity: the image is light-on-dark when the median is nearer the 5th percentile of Y than the 95th, that is P50 - P5 < P95 - P50. The longer tail holds the minority, which is the content. A midpoint test against mid-grey called a vignetted page light-on-dark; the tail test reads every fixture correctly.
+- Percentiles use a 4096-bin histogram over 0..256 and take the centre of the first bin whose running count reaches p x n.
+- u = (P95(B) - P5(B)) / max(P95(B), 1). Auto flattens when u > 0.12; On always does.
+- Output: Y' = clamp(Y / max(B, 8) x 235). For light-on-dark content the same formula runs on the inverse, Y' = 255 - clamp((255 - Y) / max(255 - B, 8) x 235), so the ground becomes 20 and the light strokes keep their contrast.
+- The stage is global (`isTileLocal = false`), so `TilingPlan` never tiles it, and it runs on the whole working image.
+- When it flattens, the run gets one note with u as a percentage.
+
+**Clean photo.** `cleanPhoto` now runs colour noise removal (subject to the skip rule) before luma denoising, and flattens when `evenLighting` is true. Flattening multiplies each channel by the same factor as Y, which keeps the hue. `report.flattened` is true exactly when flattening ran. The signature is unchanged. The apps can tell the option is live from `CLEAN_PHOTO_CAPABILITIES = { evenLighting: true }`, exported by `engine/cleanPhoto.ts`, `engine/index.ts` and `cleanPhotoClient.ts`; the value lives in the dependency-free `engine/cleanPhotoCapabilities.ts`, so the client chunk stays small. In Kotlin it is `CleanPhoto.CAPABILITIES.evenLighting`. `noise.cleanBytesPerPixel` rises from 20 to 25: 4 for the colour-cleaned copy and 1 for the quarter-size background.
+
+**Working set.** The `chroma` scratch is 14 bytes per working pixel: the three half-size planes, the guided filter's ten planes and one filtered plane, each a quarter of a pixel at 4 bytes. The `flatten` scratch is 1 byte per working pixel, for four quarter-size planes at a sixteenth of a pixel each. Its output is counted when it flattens. `crop` is now last read by `chroma`, and `denoise` by `flatten`.
+
+**The flow engine had to agree to the bit.** Auto flattens the flat-colour motif: its large shapes are wider than the closing, so u is 0.65. Flattening leaves wide, nearly uniform regions, where the structure tensor and edge tangent flow decide ties at the noise floor. The first benchmark run then found 11 metrics that differed between the engines, all on `motif-*` under the logo subject (clean-line FDoG with no denoise and no CLAHE). `motif-clean` traced 2 paths on the web and 1 in Kotlin. The case is now `bench-motif-clean@logo` in conformance, and hashing every buffer found the cause in Kotlin's `EdgeFlow`:
+
+- The gradient magnitude was a `Float` square root, normalised by a `Float` reciprocal of a maximum taken over rounded values. Both are now `Double`, with the maximum over the unrounded magnitudes, as on the web.
+- The tangent came from a different eigenvector rule, the larger of two candidates. It now uses the web's rule: (b, lmin - a) when |b| > 1e-12, otherwise the axis.
+- The flow refinement weighted neighbours with `exp(2m) / (exp(2m) + exp(2m0))` in `Float` and summed in `Float`. It now uses the web's `(1 + tanh(m - m0)) / 2` (`StrictMath.tanh`, the fdlibm function V8 also ports), sums in `Double`, and stops at a length of 1e-20.
+
+Mathematically each pair is the same function. After the change, the tensor, the flow field and the FDoG output on that image are bit-identical. The web engine did not change, so its earlier benchmark numbers stand.
+
+**Fixtures.** `motif-colour-noise` adds Cb/Cr-only noise (sigma 8) to the flat motif. `uneven-gradient` has dark lines under light falling to half across the page. `light-on-dark` has light lines on a dark ground that brightens to the right. `uneven-just-below` loses a tenth of the light, so u is under 0.12 and Auto leaves it alone; `trace-noise-unit` checks that u. The benchmark adds `chroma-10` (Cb/Cr noise, sigma 10) and `light-gradient` (light falling to half) to each family.
+
+**Benchmark (390 runs, both engines agree on every one).** PSNR and SSIM are taken at `denoise`, before `flatten`, so even lighting moves only stability, fidelity and the vector counts. Means over the 312 runs that existed before, then the new variants:
+
+| Family | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR |
+|---|---|---|---|---|---|
+| lines, before | 35.056 | 0.9546 | 0.9130 | 0.8479 | 9 of 104 |
+| lines, after | 35.053 | 0.9546 | 0.9092 | 0.8466 | 9 of 104 |
+| motif, before | 39.366 | 0.9447 | 0.7473 | 0.5218 | 0 |
+| motif, after | 39.362 | 0.9449 | 0.8297 | 0.5241 | 0 |
+| texture, before | 36.431 | 0.9562 | 0.8546 | 0.4420 | 0 |
+| texture, after | 36.429 | 0.9562 | 0.8585 | 0.4447 | 0 |
+| lines-chroma-10 | 38.335 (in 36.087) | 0.9850 | 0.9562 | 0.8636 | 1 of 13 |
+| motif-chroma-10 | 41.387 (in 41.050) | 0.9819 | 0.9205 | 0.6212 | 0 |
+| texture-chroma-10 | 57.239 (in 57.239) | 0.9995 | 0.9624 | 0.4637 | 0 |
+| lines-light-gradient | 11.063 | 0.9114 | 0.9505 | 0.8613 | 0 |
+| motif-light-gradient | 14.999 | 0.9265 | 0.8906 | 0.5656 | 0 |
+| texture-light-gradient | 16.410 | 0.9045 | 0.8638 | 0.4594 | 0 |
+
+The 9 runs that lose PSNR are the same 9 as before, and each loses no more: lines-gauss-10 under metalwork goes from -3.765 to -3.754 dB, and the jpeg runs under sketch are unchanged. Lines stability fell by 0.0038 and lines fidelity by 0.0013, because colour noise removal now runs on the noisy line variants and moves the grey image by rounding. Single runs moved further where Auto flattens a motif. The largest drops are fidelity -0.18 on motif-gauss-10 under sculpture and stability -0.27 on motif-jpeg-50 under logo. That is the auto trigger at work on flat colour, which the tuning lane owns. The memory sweep's fit did not move (44 per proxy pixel; 40 or 56 per working pixel), so the memory model's constants stand.
+
 ## Changing engine behaviour safely
 
 1. Change both engines in the same pull request.

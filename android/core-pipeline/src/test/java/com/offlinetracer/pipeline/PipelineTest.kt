@@ -502,7 +502,7 @@ class PipelineTest {
 
     @Test
     fun theStageListIsStableUniqueAndFullyLabelled() {
-        assertEquals(21, Stages.ALL.size)
+        assertEquals(23, Stages.ALL.size)
         assertEquals(Stages.ALL.map { it.id }, Pipeline.stageIds())
         assertEquals(Stages.ALL.size, Stages.ALL.map { it.id }.toSet().size)
         for (s in Stages.ALL) {
@@ -524,6 +524,8 @@ class PipelineTest {
         assertTrue(Stages.VECTORISE in global, "contour tracing needs global connectivity")
         assertTrue(Stages.MATTE in global, "a border flood and an FFT are both whole-image")
         assertTrue(Stages.DENOISE in local, "a noise filter is exactly what tiling is for")
+        assertTrue(Stages.CHROMA in local, "the colour filter reaches only its halo")
+        assertTrue(Stages.FLATTEN in global, "the background estimate needs the whole frame")
     }
 
     @Test

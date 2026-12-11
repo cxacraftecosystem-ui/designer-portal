@@ -26,7 +26,7 @@ class DwSketchTraceStagesTest {
     }
 
     @Test
-    fun `the twenty-one stages are the engine's own, in the engine's own order`() {
+    fun `the twenty-three stages are the engine's own, in the engine's own order`() {
         val pipeline = vendored("engine/pipeline.ts")
         val declared = Regex("\\{ id: '([a-z]+)', label: '([^']+)' }")
             .findAll(pipeline)
@@ -34,10 +34,10 @@ class DwSketchTraceStagesTest {
             .toList()
 
         assertEquals(
-            "the vendored pipeline should declare twenty-one stages; it declares ${declared.size}. If a " +
+            "the vendored pipeline should declare twenty-three stages; it declares ${declared.size}. If a " +
                 "newer upstream copy added one, decide here what the progress bar does about it — the " +
                 "surface keys its rows on these ids (`pipeline.ts:210`).",
-            21,
+            23,
             declared.size,
         )
         assertEquals(
@@ -45,7 +45,7 @@ class DwSketchTraceStagesTest {
             declared,
             DW_TRACE_STAGES,
         )
-        assertEquals(21, DW_TRACE_STAGE_COUNT)
+        assertEquals(23, DW_TRACE_STAGE_COUNT)
         assertEquals(
             "the stage ids must be unique; the weights are keyed by them",
             DW_TRACE_STAGES.size,
@@ -59,7 +59,7 @@ class DwSketchTraceStagesTest {
     @Test
     fun `the progress sentence names the stage and its position`() {
         assertEquals(
-            "Detecting edges. Stage 11 of 21.",
+            "Detecting edges. Stage 13 of 23.",
             dwTraceProgressSentence(DwTraceProgress("edge", "Detecting edges", 0.5f)),
         )
         assertEquals(
@@ -75,8 +75,8 @@ class DwSketchTraceStagesTest {
         val weights = DwTraceProgressWeights.Unweighted
         assertFalse("nothing has been measured yet, and the panel says so", weights.measured)
         assertEquals(0f, weights.fractionAt("orient", 0f), 1e-6f)
-        assertEquals(10f / 21f, weights.fractionAt("edge", 0f), 1e-6f)
-        assertEquals(20f / 21f, weights.fractionAt("assemble", 0f), 1e-6f)
+        assertEquals(12f / 23f, weights.fractionAt("edge", 0f), 1e-6f)
+        assertEquals(22f / 23f, weights.fractionAt("assemble", 0f), 1e-6f)
         assertTrue(
             "the engine's fraction never reaches 1.0 — the last event is 0.917 and then the result " +
                 "arrives, so the surface has to snap to complete rather than wait for a full bar",
@@ -93,9 +93,11 @@ class DwSketchTraceStagesTest {
             DwTraceStageTiming("noise", "Estimating noise", 0L),
             DwTraceStageTiming("matte", "Separating the background", 0L),
             DwTraceStageTiming("crop", "Cropping to the subject", 0L),
+            DwTraceStageTiming("chroma", "Removing colour noise", 0L),
             DwTraceStageTiming("grayscale", "Converting to greyscale", 30L),
             DwTraceStageTiming("deblock", "Softening JPEG blocks", 0L),
             DwTraceStageTiming("denoise", "Removing noise", 400L),
+            DwTraceStageTiming("flatten", "Evening out the lighting", 0L),
             DwTraceStageTiming("contrast", "Enhancing local contrast", 300L),
             DwTraceStageTiming("edge", "Detecting edges", 13037L),
             DwTraceStageTiming("binarise", "Binarising", 0L),

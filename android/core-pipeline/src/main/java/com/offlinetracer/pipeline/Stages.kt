@@ -1,5 +1,6 @@
 package com.offlinetracer.pipeline
 
+import com.offlinetracer.imaging.Chroma
 import com.offlinetracer.imaging.Classify
 import com.offlinetracer.imaging.Color
 import com.offlinetracer.imaging.Components
@@ -11,6 +12,7 @@ import com.offlinetracer.imaging.EdgeDog
 import com.offlinetracer.imaging.EdgeFlow
 import com.offlinetracer.imaging.EdgeLog
 import com.offlinetracer.imaging.EdgeModelRegistry
+import com.offlinetracer.imaging.Flatten
 import com.offlinetracer.imaging.Geometry
 import com.offlinetracer.imaging.GradientOp
 import com.offlinetracer.imaging.GrayF
@@ -50,6 +52,8 @@ object Stages {
     const val DOWNSCALE = "downscale"
     const val NOISE = "noise"
     const val DEBLOCK = "deblock"
+    const val CHROMA = "chroma"
+    const val FLATTEN = "flatten"
     const val GRAYSCALE = "grayscale"
     const val DENOISE = "denoise"
     const val CONTRAST = "contrast"
@@ -74,9 +78,11 @@ object Stages {
         Stage(NOISE, "Estimating noise", false),
         Stage(MATTE, "Separating the background", false),
         Stage(CROP, "Cropping to the subject", false),
+        Stage(CHROMA, "Removing colour noise", true),
         Stage(GRAYSCALE, "Converting to greyscale", true),
         Stage(DEBLOCK, "Softening JPEG blocks", false),
         Stage(DENOISE, "Removing noise", true),
+        Stage(FLATTEN, "Evening out the lighting", false),
         Stage(CONTRAST, "Enhancing local contrast", false),
         Stage(EDGE, "Detecting edges", false),
         Stage(BINARISE, "Binarising", false),
@@ -194,6 +200,32 @@ internal object StageOps {
         return TilingPlan.runGray(Stages.required(Stages.DENOISE), tiling, plan.support, gray) { patch ->
             Noise.apply(patch, plan)
         }
+    }
+
+    fun chroma(working: RgbaImage, report: Noise.Report, tiled: Boolean, notes: MutableList<String>): RgbaImage {
+        if (!Chroma.applies(report.sigmaCb, report.sigmaCr)) return working
+        val r = Chroma.radius(report.sigmaCb, report.sigmaCr)
+        val tiling = TilingPlan.decide(working.width, working.height)
+        val out = if (tiled && tiling.tiled) {
+            TilingPlan.runRgba(Stages.required(Stages.CHROMA), tiling, Chroma.halo(r), working) { patch ->
+                Chroma.denoise(patch, r)
+            }
+        } else {
+            Chroma.denoise(working, r)
+        }
+        notes.add(Chroma.describe(report.sigmaCb, report.sigmaCr))
+        return out
+    }
+
+    internal class FlattenOutcome(val image: GrayF, val variant: String)
+
+    fun flatten(gray: GrayF, mode: LightingMode, notes: MutableList<String>): FlattenOutcome {
+        if (mode == LightingMode.OFF) return FlattenOutcome(gray, "off")
+        val lighting = Flatten.measureGray(gray)
+        val forced = mode == LightingMode.ON
+        if (!forced && !Flatten.uneven(lighting)) return FlattenOutcome(gray, "measured")
+        notes.add(Flatten.describe(lighting, forced))
+        return FlattenOutcome(Flatten.applyGray(gray, lighting), "on")
     }
 
     fun contrast(gray: GrayF, p: PreprocessParams, cancel: CancellationToken): GrayF {

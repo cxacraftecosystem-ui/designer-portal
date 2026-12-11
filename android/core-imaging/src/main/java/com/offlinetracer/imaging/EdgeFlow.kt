@@ -8,6 +8,8 @@ import kotlin.math.sqrt
 
 object EdgeFlow {
 
+    private const val ETF_ETA = 1.0
+
     class FlowField(
         @JvmField val width: Int,
         @JvmField val height: Int,
@@ -56,17 +58,17 @@ object EdgeFlow {
                 exx[i] = a * a
                 exy[i] = a * b
                 eyy[i] = b * b
-                mag[i] = sqrt(a * a + b * b)
+                mag[i] = sqrt(a.toDouble() * a + b.toDouble() * b).toFloat()
             }
         }
-        var maxMag = 0f
+        var maxMag = 0.0
         for (i in 0 until n) {
-            val m = mag[i]
+            val m = sqrt(gx[i].toDouble() * gx[i] + gy[i].toDouble() * gy[i])
             if (m > maxMag) maxMag = m
         }
-        val inv = if (maxMag > 1e-20f) 1f / maxMag else 0f
+        val inv = if (maxMag > 0.0) 1 / maxMag else 0.0
         Parallel.chunks(n, Parallel.PIXELS_MAP) { from, to ->
-            for (i in from until to) mag[i] = mag[i] * inv
+            for (i in from until to) mag[i] = (mag[i] * inv).toFloat()
         }
 
         val s = if (sigma < 0f) 0f else sigma
@@ -83,22 +85,21 @@ object EdgeFlow {
                 val c = jyy[i].toDouble()
                 val diff = a - c
                 val disc = sqrt(diff * diff + 4.0 * b * b)
-                val lmin = 0.5 * (a + c - disc)
-
-                var vx = b
-                var vy = lmin - a
-                val n1 = vx * vx + vy * vy
-                val ux = lmin - c
-                val uy = b
-                val n2 = ux * ux + uy * uy
-                var norm = n1
-                if (n2 > n1) {
-                    vx = ux
-                    vy = uy
-                    norm = n2
+                val lmin = (a + c - disc) * 0.5
+                val vx: Double
+                val vy: Double
+                if (kotlin.math.abs(b) > 1e-12) {
+                    vx = b
+                    vy = lmin - a
+                } else if (a <= c) {
+                    vx = 1.0
+                    vy = 0.0
+                } else {
+                    vx = 0.0
+                    vy = 1.0
                 }
-                if (norm > 1e-30) {
-                    val len = sqrt(norm)
+                val len = sqrt(vx * vx + vy * vy)
+                if (len > 1e-20) {
                     var nx = vx / len
                     var ny = vy / len
                     if (ny < 0.0 || (ny == 0.0 && nx < 0.0)) {
@@ -145,10 +146,6 @@ object EdgeFlow {
             }
         }
 
-        val expMag = FloatArray(n)
-        Parallel.chunks(n, Parallel.PIXELS_MAP) { from, to ->
-            for (i in from until to) expMag[i] = exp(2f * mag[i])
-        }
 
         var curX = field.tx.copyOf()
         var curY = field.ty.copyOf()
@@ -169,10 +166,10 @@ object EdgeFlow {
                         val i = row + x
                         val t0x = srcX[i]
                         val t0y = srcY[i]
-                        val e0 = expMag[i]
+                        val cg = mag[i].toDouble()
                         val interior = rowInterior && x >= r && x < w - r
-                        var sx = 0f
-                        var sy = 0f
+                        var sx = 0.0
+                        var sy = 0.0
                         var j = 0
                         while (j < count) {
                             val q: Int
@@ -188,19 +185,18 @@ object EdgeFlow {
                             j++
                             val t1x = srcX[q]
                             val t1y = srcY[q]
-                            val dot = t0x * t1x + t0y * t1y
-                            val wd = if (dot < 0f) -dot else dot
-                            if (wd <= 0f) continue
-                            val e1 = expMag[q]
-                            val wm = e1 / (e1 + e0)
-                            val ww = if (dot >= 0f) wm * wd else -(wm * wd)
-                            sx += t1x * ww
-                            sy += t1y * ww
+                            val dot = t0x.toDouble() * t1x + t0y.toDouble() * t1y
+                            val wd = if (dot < 0.0) -dot else dot
+                            if (wd == 0.0) continue
+                            val wm = (1 + StrictMath.tanh(ETF_ETA * (mag[q] - cg))) * 0.5
+                            val weight = (if (dot >= 0.0) 1.0 else -1.0) * wm * wd
+                            sx += t1x * weight
+                            sy += t1y * weight
                         }
                         val len = sqrt(sx * sx + sy * sy)
-                        if (len > 1e-12f) {
-                            outX[i] = sx / len
-                            outY[i] = sy / len
+                        if (len > 1e-20) {
+                            outX[i] = (sx / len).toFloat()
+                            outY[i] = (sy / len).toFloat()
                         } else {
                             outX[i] = t0x
                             outY[i] = t0y
