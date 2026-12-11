@@ -306,7 +306,7 @@ class DwSketchTraceParamsTest {
         assertEquals("sketch", dwTraceSubjectFor("APPAREL"))
         assertEquals("jewellery", dwTraceSubjectFor("JEWELLERY"))
         assertEquals("textile", dwTraceSubjectFor(" SAREE "))
-        assertEquals("carving", dwTraceSubjectFor("DECORATIVE"))
+        assertEquals("wood-carving", dwTraceSubjectFor("DECORATIVE"))
     }
 
     private val panelSource: String by lazy {

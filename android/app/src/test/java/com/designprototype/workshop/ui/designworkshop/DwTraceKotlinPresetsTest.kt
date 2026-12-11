@@ -6,7 +6,6 @@ import com.offlinetracer.pipeline.Styles
 import com.offlinetracer.pipeline.Subjects
 import com.offlinetracer.pipeline.TraceParams
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,7 +52,7 @@ class DwTraceKotlinPresetsTest {
         val rows = subjectCall.findAll(vendored("engine/subjects.ts"))
             .map { it.groupValues[1] to it.groupValues[2] }
             .toList()
-        assertEquals("subjects.ts should declare ten subjects", 10, rows.size)
+        assertEquals("subjects.ts should declare twelve subjects", 12, rows.size)
         return rows
     }
 
@@ -88,89 +87,36 @@ class DwTraceKotlinPresetsTest {
     }
 
     @Test
-    fun `exactly one style name and fourteen style groups differ from the portal's`() {
+    fun `every style name and group is the portal's`() {
         val portal = portalStyles().associateBy { it.id }
-        val differingNames = Styles.ALL.filter { portal.getValue(it.id).name != it.name }.map { it.id }
-        val differingGroups = Styles.ALL.filter { portal.getValue(it.id).group != it.group }.map { it.id }
-
-        assertEquals(listOf("comic"), differingNames)
-        assertEquals("Comic ink", Styles.ALL.first { it.id == "comic" }.name)
-        assertEquals("Comic", portal.getValue("comic").name)
-
-        assertEquals(14, differingGroups.size)
+        assertEquals(portal.values.map { it.name }, Styles.ALL.map { it.name })
+        assertEquals(portal.values.map { it.group }, Styles.ALL.map { it.group })
         assertEquals(
-            setOf("Drawing", "Print & relief", "Fabrication", "Education"),
-            Styles.ALL.map { it.group }.toSet(),
-        )
-        assertEquals(
-            setOf("Line art", "Drawing", "Technical", "Print & relief", "Making"),
-            portal.values.map { it.group }.toSet(),
+            listOf("Line art", "Drawing", "Technical", "Print & relief", "Making"),
+            Styles.groups(),
         )
     }
 
     @Test
-    fun `the subject registers differ by exactly the rows this adapter names`() {
-        val engine = Subjects.ALL.map { it.id }
-        val portal = portalSubjects().map { it.first }
-        assertEquals(12, engine.size)
-        assertEquals(10, portal.size)
-
-        assertEquals(
-            DW_TRACE_SUBJECTS_ONLY_ON_THIS_ENGINE,
-            engine.filter { it !in portal },
-        )
-        assertEquals(
-            DW_TRACE_SUBJECTS_ONLY_ON_THE_PORTAL,
-            portal.filter { it !in engine },
-        )
+    fun `the subject register is the portal's, row for row`() {
+        assertEquals(portalSubjects(), Subjects.ALL.map { it.id to it.name })
         assertEquals(
             listOf(
-                "painting", "pottery", "textile", "jewellery", "sculpture",
-                "architecture", "logo", "sketch", "photo",
+                "painting", "pottery", "textile", "jewellery", "sculpture", "architecture",
+                "logo", "sketch", "photo", "wood-carving", "stone-carving", "metalwork",
             ),
-            engine.filter { it in portal },
+            Subjects.ALL.map { it.id },
         )
-        assertEquals(engine.filter { it in portal }, portal.filter { it in engine })
     }
 
-    @Test
-    fun `every unmatched subject row carries a divergence sentence and no other row does`() {
-        assertEquals(
-            DW_TRACE_SUBJECTS_ONLY_ON_THIS_ENGINE,
-            DW_TRACE_SUBJECT_DIVERGENCE_NOTES.keys.toList(),
-        )
-        val rows = dwTraceKotlinPresetTables().subjects.associateBy { it.id }
-        assertEquals(12, rows.size)
-        rows.values.forEach { row ->
-            val note = DW_TRACE_SUBJECT_DIVERGENCE_NOTES[row.id]
-            if (note == null) {
-                assertTrue(
-                    "\"${row.id}\" has a portal counterpart and should not claim otherwise",
-                    DW_TRACE_SUBJECT_DIVERGENCE_NOTES.values.none { row.description.contains(it) },
-                )
-            } else {
-                assertTrue(
-                    "\"${row.id}\" has no portal counterpart and must say so on screen",
-                    row.description.endsWith(note),
-                )
-            }
-        }
-    }
 
     @Test
-    fun `every subject row opens with the engine's own hint and states that adjusting compounds`() {
+    fun `every subject row is the engine's own name and hint`() {
         val rows = dwTraceKotlinPresetTables().subjects
         assertEquals(Subjects.ALL.map { it.id }, rows.map { it.id })
         assertEquals(Subjects.ALL.map { it.name }, rows.map { it.name })
-        rows.forEachIndexed { index, row ->
-            val hint = Subjects.ALL[index].hint
-            assertTrue("\"${row.id}\" does not open with the engine's own hint", row.description.startsWith(hint))
-            assertTrue(
-                "\"${row.id}\" does not say that adjusting again compounds",
-                row.description.contains(DW_TRACE_SUBJECT_COMPOUNDS_NOTE),
-            )
-            assertEquals("subjects are a flat list, so there is no group to fold in", "", row.group)
-        }
+        assertEquals(Subjects.ALL.map { it.hint }, rows.map { it.description })
+        rows.forEach { assertEquals("subjects are a flat list, so there is no group to fold in", "", it.group) }
     }
 
     @Test
@@ -287,23 +233,20 @@ class DwTraceKotlinPresetsTest {
     }
 
     @Test
-    fun `applying a subject twice adjusts twice, unlike the portal's idempotent tables`() {
+    fun `applying a subject twice is the same as applying it once, as on the portal`() {
         val base = Styles.byId("clean-line")!!.params.sanitized()
-        assertEquals("the engine default this arithmetic starts from", 24, base.cleanup.minBlobArea)
-
-        val once = dwTraceKotlinApplySubject(base, "painting")
-        val twice = dwTraceKotlinApplySubject(once, "painting")
-
-        assertEquals(60, once.cleanup.minBlobArea)
-        assertEquals(150, twice.cleanup.minBlobArea)
-        assertNotEquals(once, twice)
-        assertEquals(twice, twice.sanitized())
+        Subjects.ALL.forEach { subject ->
+            val once = dwTraceKotlinApplySubject(base, subject.id)
+            assertEquals(subject.id, once, dwTraceKotlinApplySubject(once, subject.id))
+        }
+        assertEquals(48, dwTraceKotlinApplySubject(base, "painting").cleanup.minBlobArea)
     }
 
     @Test
-    fun `the portal's own carving id is refused with the remedy named`() {
-        assertEquals("carving", dwTraceSubjectFor("DECORATIVE"))
-        assertNull("this register really does not carry it", Subjects.byId("carving"))
+    fun `the retired carving id is refused with the remedy named`() {
+        assertEquals("wood-carving", dwTraceSubjectFor("DECORATIVE"))
+        assertEquals(listOf("carving"), DW_TRACE_RETIRED_SUBJECT_IDS)
+        assertNull("neither engine carries it any more", Subjects.byId("carving"))
 
         val failure = runCatching { dwTraceKotlinApplySubject(TraceParams(), "carving") }.exceptionOrNull()
         assertTrue("expected a refusal", failure is IllegalArgumentException)

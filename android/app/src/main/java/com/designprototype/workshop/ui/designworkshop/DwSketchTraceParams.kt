@@ -685,7 +685,7 @@ val DW_TRACE_SUBJECT_FOR_CATEGORY: Map<String, String> = mapOf(
     "YARDAGE" to "textile",
     "FLOOR_COVERING" to "textile",
     "TABLE_LINEN" to "textile",
-    "DECORATIVE" to "carving",
+    "DECORATIVE" to "wood-carving",
 )
 
 fun dwTraceSubjectFor(category: String?): String =
