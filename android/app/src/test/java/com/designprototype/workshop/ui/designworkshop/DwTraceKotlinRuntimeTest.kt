@@ -22,7 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -376,31 +375,20 @@ class DwTraceKotlinRuntimeTest {
     }
 
     @Test
-    fun `the engine's stage list is nineteen and overlaps the surface table in seven ids`() {
+    fun `the engine's stage list is nineteen and is the surface table`() {
         assertEquals(Stages.ALL.size, DW_TRACE_KOTLIN_STAGES.size)
         assertEquals(19, DW_TRACE_KOTLIN_STAGES.size)
         assertEquals(Pipeline.stageIds(), DW_TRACE_KOTLIN_STAGES.map { it.id })
         assertEquals(Stages.ALL.map { it.label }, DW_TRACE_KOTLIN_STAGES.map { it.label })
-        assertEquals("the surface table is still the TypeScript's twelve", 12, DW_TRACE_STAGES.size)
-
-        val shared = DW_TRACE_KOTLIN_STAGES.map { it.id }.filter { dwTraceStageIndex(it) >= 0 }
-        assertEquals("seven ids appear in both engines' lists: $shared", 7, shared.size)
-        val misplaced = shared.filter { id ->
-            dwTraceStageIndex(id) != DW_TRACE_KOTLIN_STAGES.indexOfFirst { it.id == id }
-        }
-        assertEquals(
-            "five of them sit at a different position, which is what the fix below exists for: $misplaced",
-            5,
-            misplaced.size,
-        )
+        assertEquals("both engines report the same stages", DW_TRACE_STAGES, DW_TRACE_KOTLIN_STAGES)
 
         val skeleton = DwTraceProgress("skeleton", "Thinning", 0.5f)
         assertEquals(
             "Thinning. Stage ${DW_TRACE_KOTLIN_STAGES.indexOfFirst { it.id == "skeleton" } + 1} of 19.",
             dwTraceProgressSentence(skeleton, DW_TRACE_KOTLIN_STAGES),
         )
-        assertNotEquals(
-            "the twelve-row table would speak a different number for this same event",
+        assertEquals(
+            "both tables speak the same number for the same event",
             dwTraceProgressSentence(skeleton, DW_TRACE_KOTLIN_STAGES),
             dwTraceProgressSentence(skeleton),
         )

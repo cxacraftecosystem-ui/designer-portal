@@ -34,39 +34,39 @@ import {
 
 test("the stage table is the engine's own list, in the engine's own order", () => {
   expect(TRACE_STAGES.map((stage) => stage.id)).toEqual(stageIds());
-  expect(TRACE_STAGE_COUNT).toBe(12);
+  expect(TRACE_STAGE_COUNT).toBe(19);
 
-  expect(traceStageIndex("prepare")).toBe(0);
-  expect(traceStageIndex("edge")).toBe(6);
-  expect(traceStageIndex("document")).toBe(11);
+  expect(traceStageIndex("orient")).toBe(0);
+  expect(traceStageIndex("edge")).toBe(8);
+  expect(traceStageIndex("assemble")).toBe(18);
   expect(traceStageIndex("no-such-stage")).toBe(-1);
 });
 
 test("the progress sentence numbers a known stage and refuses to number an unknown one", () => {
-  expect(traceProgressSentence("edge", "Detecting edges")).toBe("Detecting edges. Stage 7 of 12.");
+  expect(traceProgressSentence("edge", "Detecting edges")).toBe("Detecting edges. Stage 9 of 19.");
   expect(traceProgressSentence("mystery", "Doing something new")).toBe("Doing something new");
 });
 
 test("the bar is weighted by what the machine measured, and says so when it has not", () => {
   expect(UNWEIGHTED.measured).toBe(false);
-  expect(fractionAt(UNWEIGHTED, "prepare", 0)).toBeCloseTo(0, 6);
-  expect(fractionAt(UNWEIGHTED, "edge", 6 / 12)).toBeCloseTo(6 / 12, 6);
+  expect(fractionAt(UNWEIGHTED, "orient", 0)).toBeCloseTo(0, 6);
+  expect(fractionAt(UNWEIGHTED, "edge", 8 / 19)).toBeCloseTo(8 / 19, 6);
   expect(PROGRESS_UNMEASURED_NOTE).toContain("counts stages, not time");
 
   const weights = progressWeights([
-    { id: "prepare", millis: 5 },
+    { id: "orient", millis: 5 },
     { id: "edge", millis: 90 },
-    { id: "vectorize", millis: 4 },
-    { id: "document", millis: 1 }
+    { id: "vectorise", millis: 4 },
+    { id: "assemble", millis: 1 }
   ]);
   expect(weights.measured).toBe(true);
-  expect(fractionAt(weights, "prepare", 0)).toBeCloseTo(0, 6);
+  expect(fractionAt(weights, "orient", 0)).toBeCloseTo(0, 6);
   expect(fractionAt(weights, "edge", 0.25)).toBeCloseTo(0.05, 6);
-  expect(fractionAt(weights, "vectorize", 0.5)).toBeCloseTo(0.95, 6);
-  expect(fractionAt(weights, "document", 0.75)).toBeCloseTo(0.99, 6);
+  expect(fractionAt(weights, "vectorise", 0.5)).toBeCloseTo(0.95, 6);
+  expect(fractionAt(weights, "assemble", 0.75)).toBeCloseTo(0.99, 6);
 
   expect(progressWeights([])).toBe(UNWEIGHTED);
-  expect(progressWeights([{ id: "prepare", millis: 0 }])).toBe(UNWEIGHTED);
+  expect(progressWeights([{ id: "orient", millis: 0 }])).toBe(UNWEIGHTED);
 
   expect(fractionAt(weights, "cleanup", 0.4)).toBeCloseTo(0.4, 6);
   expect(fractionAt(weights, "cleanup", Number.NaN)).toBe(0);

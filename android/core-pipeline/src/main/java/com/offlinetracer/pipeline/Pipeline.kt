@@ -55,6 +55,10 @@ class CancellationToken {
     }
 }
 
+fun interface StageObserver {
+    fun onStage(stageId: String, output: Any?)
+}
+
 class CancelledException : RuntimeException("The trace was cancelled before it finished.")
 
 object Pipeline {
@@ -67,6 +71,7 @@ object Pipeline {
         progress: ProgressListener? = null,
         cancel: CancellationToken = CancellationToken(),
         classify: Boolean = true,
+        observer: StageObserver? = null,
     ): TraceResult {
         val requested = params.sanitized()
         val notes = ArrayList<String>()
@@ -74,7 +79,7 @@ object Pipeline {
         val stageCount = Stages.ALL.size
         var finished = 0
 
-        fun <T> stage(id: String, body: () -> T): T {
+        fun <T> stage(id: String, view: (T) -> Any? = { it }, body: () -> T): T {
             val spec = Stages.byId(id) ?: Stage(id, id, false)
             cancel.throwIfCancelled()
             progress?.onProgress(spec.id, spec.label, finished.toFloat() / stageCount)
@@ -83,6 +88,7 @@ object Pipeline {
             stages.add(StageResult(spec.id, spec.label, (System.nanoTime() - started) / 1_000_000L))
             finished++
             progress?.onProgress(spec.id, spec.label, finished.toFloat() / stageCount)
+            observer?.onStage(spec.id, view(result))
             return result
         }
 
@@ -97,7 +103,10 @@ object Pipeline {
         val p = decision.params
 
         val frame = stage(Stages.PERSPECTIVE) { StageOps.perspective(oriented, p.preprocess, notes) }
-        val working = stage(Stages.DOWNSCALE) { StageOps.downscale(frame, p.preprocess, notes) }
+        val scaled = stage(Stages.DOWNSCALE) { StageOps.downscale(frame, p.preprocess, notes) }
+        val matted = stage(Stages.MATTE) { StageOps.matte(scaled, p.matte, notes) }
+        val crop = stage<StageOps.CropOutcome>(Stages.CROP, { it.image }) { StageOps.cropToSubject(matted, p, notes) }
+        val working = crop.image
 
         val tiled = max(working.width, working.height) > StageOps.TILE_THRESHOLD
 
@@ -105,14 +114,11 @@ object Pipeline {
         val denoised = stage(Stages.DENOISE) {
             StageOps.denoise(gray, p.preprocess, tiled, notes, cancel)
         }
-        val enhanced = stage(Stages.CONTRAST) { StageOps.contrast(denoised, p.preprocess, cancel) }
-        val matted = stage(Stages.MATTE) {
-            StageOps.matte(working, enhanced, p.matte, notes)
-        }
-        val crop = stage(Stages.CROP) { StageOps.cropToSubject(working, matted, p, notes) }
-        val processedGray = crop.gray
+        val processedGray = stage(Stages.CONTRAST) { StageOps.contrast(denoised, p.preprocess, cancel) }
 
-        val edge = stage(Stages.EDGE) { StageOps.edges(processedGray, p.edge, notes, cancel) }
+        val edge = stage<EdgeOutcome>(Stages.EDGE, { it.mask ?: it.response }) {
+            StageOps.edges(processedGray, p.edge, notes, cancel)
+        }
         if (edge.engine != p.edge.engine && p.edge.engine != EdgeEngine.MODEL) {
             notes.add(
                 "The ${p.edge.engine} edge engine was requested but ${edge.engine} ran instead."
@@ -122,39 +128,41 @@ object Pipeline {
         val binary = stage(Stages.BINARISE) { StageOps.binarise(edge, p.edge) }
         val cleaned = stage(Stages.MORPHOLOGY) { StageOps.morphology(binary, p.cleanup, cancel) }
         val filtered = stage(Stages.BLOBS) { StageOps.blobFilter(cleaned, p.cleanup, notes, cancel) }
-        val bridged = stage(Stages.BRIDGE) { StageOps.bridge(filtered, p.cleanup, notes, cancel) }
 
-        val centreline = p.output.vectorMode == VectorModeParam.CENTERLINE
+        val skeletonise = p.output.vectorMode == VectorModeParam.CENTERLINE && p.cleanup.skeletonize
         val thinned = stage(Stages.SKELETON) {
-            if (centreline && p.cleanup.skeletonize) {
-                StageOps.thin(bridged, p.cleanup)
+            if (skeletonise) {
+                StageOps.thin(filtered, p.cleanup)
             } else {
-                if (!centreline && p.cleanup.skeletonize) {
+                if (p.cleanup.skeletonize) {
                     notes.add(
                         "Outline mode traces region boundaries, so skeletonisation and spur pruning " +
                             "were skipped — a skeleton would delete the boundary this mode exists to " +
                             "trace."
                     )
                 }
-                bridged
+                filtered
             }
         }
         val pruned = stage(Stages.PRUNE) {
-            if (centreline && p.cleanup.skeletonize) StageOps.prune(thinned, p.cleanup) else thinned
+            if (skeletonise) StageOps.prune(thinned, p.cleanup) else thinned
+        }
+        val bridged = stage(Stages.BRIDGE) {
+            StageOps.bridge(pruned, p.cleanup, notes, cancel, skeletonise)
         }
 
         val dt = stage(Stages.DISTANCE) {
-            if (p.output.modulateWidth) StageOps.distance(bridged) else null
+            if (p.output.modulateWidth) StageOps.distance(filtered) else null
         }
 
         val traced = stage(Stages.VECTORISE) {
-            StageOps.vectorise(pruned, p.output, dt, notes, cancel)
+            StageOps.vectorise(bridged, p.output, dt, notes, cancel)
         }
         val styled = stage(Stages.STYLE) { StageOps.style(traced, p.output) }
         val document = stage(Stages.ASSEMBLE) {
             StageOps.assemble(
                 styled,
-                working.width, working.height,
+                scaled.width, scaled.height,
                 frame.width, frame.height,
                 p.output,
                 crop.offsetX, crop.offsetY,
@@ -163,7 +171,7 @@ object Pipeline {
 
         if (styled.isEmpty()) {
             notes.add(
-                if (pruned.countTrue() == 0) {
+                if (bridged.countTrue() == 0) {
                     "No ink survived the cleanup stages, so the drawing is empty — raise the " +
                         "sensitivity or lower the minimum blob area."
                 } else {
@@ -175,12 +183,12 @@ object Pipeline {
 
         return TraceResult(
             document = document,
-            preview = pruned,
+            preview = bridged,
             processedGray = processedGray,
             distanceTransform = dt,
             stages = stages.toList(),
-            workingWidth = processedGray.width,
-            workingHeight = processedGray.height,
+            workingWidth = working.width,
+            workingHeight = working.height,
             sourceWidth = frame.width,
             sourceHeight = frame.height,
             profile = profile,

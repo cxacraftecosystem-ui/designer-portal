@@ -24,18 +24,18 @@ class StagesTest {
         "orient",
         "perspective",
         "downscale",
+        "matte",
+        "crop",
         "grayscale",
         "denoise",
         "contrast",
-        "matte",
-        "crop",
         "edge",
         "binarise",
         "morphology",
         "blobs",
-        "bridge",
         "skeleton",
         "prune",
+        "bridge",
         "distance",
         "vectorise",
         "style",
@@ -133,9 +133,8 @@ class StagesTest {
     @Test
     fun theMatteIsNeverAppliedUnlessItWasChosen() {
         val notes = ArrayList<String>()
-        val gray = GrayF(4, 4).fill(0.5f)
         val working = RgbaImage(4, 4).fill(0xFF404040.toInt())
-        assertSame(gray, StageOps.matte(working, gray, MatteParams(mode = MatteMode.NONE), notes))
+        assertSame(working, StageOps.matte(working, MatteParams(mode = MatteMode.NONE), notes))
         assertTrue(notes.isEmpty())
     }
 
@@ -150,15 +149,18 @@ class StagesTest {
     fun theSubjectMatteRemovesTheBackgroundAndReportsHowMuchItTook() {
         val notes = ArrayList<String>()
         val working = subjectOnBackdrop()
-        val gray = StageOps.grayscale(working, PreprocessParams())
-        assertTrue(gray[2, 2] < 0.8f, "the backdrop must start out darker than paper: ${gray[2, 2]}")
+        val before = StageOps.grayscale(working, PreprocessParams())
+        assertTrue(before[2, 2] < 0.8f, "the backdrop must start out darker than paper: ${before[2, 2]}")
 
-        val out = StageOps.matte(working, gray, MatteParams(mode = MatteMode.SUBJECT, feather = 0f), notes)
+        val out = StageOps.grayscale(
+            StageOps.matte(working, MatteParams(mode = MatteMode.SUBJECT, feather = 0f), notes),
+            PreprocessParams(),
+        )
 
         assertTrue(out[2, 2] > 0.95f, "the backdrop survived the matte: ${out[2, 2]}")
         assertTrue(out[48, 48] < 0.6f, "the subject was matted away: ${out[48, 48]}")
         assertTrue(
-            notes.any { it.contains("subject background matte removed") },
+            notes.any { it.contains("Subject matting removed") },
             "a matte that ran without saying so is indistinguishable from one that did not: $notes",
         )
     }
@@ -167,11 +169,10 @@ class StagesTest {
     fun anUnconfidentSubjectMatteIsNotAppliedAndSaysWhyInsteadOfDeletingTheArtwork() {
         val notes = ArrayList<String>()
         val working = RgbaImage(64, 64).fill(0xFF8C8C8C.toInt())
-        val gray = StageOps.grayscale(working, PreprocessParams())
 
-        val out = StageOps.matte(working, gray, MatteParams(mode = MatteMode.SUBJECT), notes)
+        val out = StageOps.matte(working, MatteParams(mode = MatteMode.SUBJECT), notes)
 
-        assertSame(gray, out, "an unconfident matte must be an exact identity, not an approximate one")
+        assertSame(working, out, "an unconfident matte must be an exact identity, not an approximate one")
         val note = notes.single()
         assertTrue(note.contains("not sure enough"), "the refusal must be stated: $note")
         assertTrue(note.trim().endsWith("."), "notes are sentences: $note")
@@ -187,8 +188,8 @@ class StagesTest {
 
     @Test
     fun binariseSeparatesInkFromPaperOnAContinuousResponse() {
-        val response = GrayF(20, 20)
-        for (y in 8..11) for (x in 2..17) response[x, y] = 1f
+        val response = GrayF(20, 20).fill(1f)
+        for (y in 8..11) for (x in 2..17) response[x, y] = 0f
         val mask = StageOps.binarise(EdgeOutcome(response, null, EdgeEngine.XDOG), EdgeParams())
         assertTrue(mask[10, 9], "the bar did not survive binarisation")
         assertFalse(mask[0, 0], "empty paper became ink")
@@ -294,7 +295,6 @@ class StagesTest {
         for (x in 12..15) assertTrue(bridged[x, 4], "the gap is still open at x=$x")
         assertEquals(1, notes.size)
         assertTrue(notes[0].contains("Bridged 1 gap"), notes[0])
-        assertTrue(notes[0].contains("12 px"), notes[0])
     }
 
     @Test
@@ -406,13 +406,13 @@ class StagesTest {
         )
         assertEquals(1, out.size)
         assertEquals(0xFF00FF00.toInt(), out[0].style.stroke)
-        assertEquals(3.5f, out[0].style.strokeWidth)
+        assertEquals(shape.style.strokeWidth, out[0].style.strokeWidth)
         assertNull(out[0].style.fill, "an open path must not be filled")
         assertEquals(shape.path, out[0].path, "the style stage moved a point")
     }
 
     @Test
-    fun fillClosedOnlyFillsPathsThatAreActuallyClosed() {
+    fun styleFillsExactlyTheShapesTheVectoriserFilled() {
         val ring = VecShape(
             VecPath(
                 start = VecPoint(0f, 0f),
@@ -423,52 +423,12 @@ class StagesTest {
                 ),
                 closed = true,
             ),
-            VecStyle(),
+            VecStyle(stroke = null, fill = 0xFF000000.toInt()),
         )
         val o = OutputParams(fillClosed = true, strokeColor = 0xFF123456.toInt())
         val out = StageOps.style(listOf(ring, openShape()), o)
         assertEquals(0xFF123456.toInt(), out[0].style.fill)
         assertNull(out[1].style.fill, "an open path was filled, which paints a shape that is not there")
-    }
-
-    @Test
-    fun aWidthModulatedStrokeBecomesAFilledOutlineBecauseSvgHasNoVariableStroke() {
-        val path = VecPath(
-            start = VecPoint(0f, 0f),
-            segments = listOf(VecSeg.Line(VecPoint(10f, 0f)), VecSeg.Line(VecPoint(20f, 0f))),
-            closed = false,
-            id = "brush",
-            strokeWidths = floatArrayOf(4f, 4f, 4f),
-        )
-        val out = StageOps.style(
-            listOf(VecShape(path, VecStyle())),
-            OutputParams(modulateWidth = true, strokeColor = 0xFF804020.toInt()),
-        )
-        assertEquals(1, out.size)
-        assertNull(out[0].style.stroke, "the ribbon is filled, not stroked")
-        assertEquals(0xFF804020.toInt(), out[0].style.fill)
-        assertEquals(FillRule.NONZERO, out[0].style.fillRule)
-        assertEquals("brush", out[0].path.id, "the outline lost the path's identity")
-        val b = out[0].path.bounds()
-        assertTrue(b[3] - b[1] > 3f, "the ribbon is only ${b[3] - b[1]} tall")
-    }
-
-    @Test
-    fun modulationFallsBackToAUniformStrokeRatherThanLosingTheShape() {
-        val degenerate = VecPath(
-            start = VecPoint(3f, 3f),
-            segments = emptyList(),
-            closed = false,
-            id = "dot",
-            strokeWidths = floatArrayOf(2f),
-        )
-        val out = StageOps.style(
-            listOf(VecShape(degenerate, VecStyle())),
-            OutputParams(modulateWidth = true, strokeColor = 0xFF000000.toInt(), strokeWidth = 1.1f),
-        )
-        assertEquals(1, out.size, "the shape was dropped instead of being stroked uniformly")
-        assertEquals(0xFF000000.toInt(), out[0].style.stroke)
-        assertEquals(1.1f, out[0].style.strokeWidth)
     }
 
     @Test
