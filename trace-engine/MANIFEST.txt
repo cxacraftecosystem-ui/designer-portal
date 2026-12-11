@@ -63,6 +63,8 @@ a28388641dedd6dfe070961c76e5aceb40d0922d46f77014fe88fd5a99ce89d8  android/core-i
 c915ef86a5fd0fcb3e3a64a767a7bd846045a1dc750564df2da4a3faa5608155  android/core-imaging/src/main/java/com/offlinetracer/imaging/Geometry.kt
 4bb4f7e281d09afeacc800d24c8d56b8851fe029e38d2fe44526f1d93d0680c1  android/core-imaging/src/main/java/com/offlinetracer/imaging/Matte.kt
 6b0e11b2bc98d0100d5ed8ece265c0189e131ffb53f16b6ff32d1457b63fe3c5  android/core-imaging/src/main/java/com/offlinetracer/imaging/Morphology.kt
+6d9603b6ea552227b435688557d50598a92fb3968f2821a32bcd2b8ac8ec9e6d  android/core-imaging/src/main/java/com/offlinetracer/imaging/PageCornerGuess.kt
+f462e0a1936b80ec833bb1ee9e0c2e21eb40a78b0f27220b05c987b9efab3f2f  android/core-imaging/src/main/java/com/offlinetracer/imaging/PageRectify.kt
 1fc704ecb5d55d36eeb7983ac5ea4eb7fb4079bbf98498232650650492097ecb  android/core-imaging/src/main/java/com/offlinetracer/imaging/Parallel.kt
 4328bc2384b24dd1c7666da6cd09049c344f72ca6604e6e377fa31177616d682  android/core-imaging/src/main/java/com/offlinetracer/imaging/Resample.kt
 7e775506b32f48a9c1bc146ec752536120049a045417665318040fca422cad8e  android/core-imaging/src/main/java/com/offlinetracer/imaging/Thinning.kt

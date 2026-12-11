@@ -16,7 +16,7 @@ The portal glue sits outside the engine and may differ between portals: `traceCl
 
 Both copies run the same 19 stages in the same order, under the same ids and labels. `stageIds()` on
 the web and `Stages.ALL` in Kotlin both list them, and so do the progress tables
-(`frontend/components/sketches/upload/traceStages.ts`, `DW_TRACE_STAGES` in the Android app).
+(`traceStages.ts` beside each portal's web trace panel, `DW_TRACE_STAGES` in designer-portal's Android app and `TraceStages.kt` in documentation-portal's).
 
 | # | id | What it does | Output |
 |---|---|---|---|
@@ -277,8 +277,10 @@ Presentation that stays per platform, on purpose:
 2. Run `python scripts/tools/trace_engine_spec.py`. It validates the spec, then rewrites the three
    outputs.
 3. Run `python scripts/tools/trace_engine_manifest.py`, recapture the parity records with
-   `TRACE_PARITY_CAPTURE=1 npx playwright test e2e/trace-parity-unit.spec.ts` in `frontend`, and commit the
+   `TRACE_PARITY_CAPTURE=1 npx playwright test e2e/trace-parity-unit.spec.ts` in designer-portal's `frontend`, and commit the
    spec and all outputs together.
+4. Run `python scripts/sync_trace_engine.py --to <documentation-portal checkout>` and commit the copy
+   there too (see [Shared by both portals](#shared-by-both-portals)).
 
 Never edit a generated file by hand; the next run overwrites it and `--check` fails until it matches.
 
@@ -294,8 +296,8 @@ Never edit a generated file by hand; the next run overwrites it and `--check` fa
   checks that the web engine produces exactly what the golden holds.
 - The conformance suite (below) replays 17 generated fixtures through both engines, stage by
   stage, under one tolerance contract.
-- The pixel-level parity harness (`frontend/e2e/trace-parity-unit.spec.ts` with the reference records
-  in `frontend/e2e/fixtures/trace-parity/`) is unchanged, apart from the manifest it fingerprints.
+- designer-portal's pixel-level parity harness (`e2e/trace-parity-unit.spec.ts` with the reference records
+  in `e2e/fixtures/trace-parity/`, both under its `frontend`) is unchanged, apart from the manifest it fingerprints.
 
 ## The conformance suite
 
@@ -408,6 +410,71 @@ two stage lists differ, when a fixture has no input or expectation or an expecta
 other stages, when the inputs no longer match their generator, and when a pull request adds known
 drift.
 
+## Shared by both portals
+
+designer-portal holds the one engine. documentation-portal (the Field Repository) runs a byte-for-byte
+copy of it, made by `python scripts/sync_trace_engine.py --to <documentation-portal checkout>` run from
+designer-portal. Nobody edits the copy: a change is made in designer-portal and synced.
+
+The copy covers:
+
+| Part | Paths |
+|---|---|
+| Web engine and worker | `frontend/lib/trace/**`, including the client glue `traceClient.ts`, `imageEdit.ts`, `imageEdit.worker.ts` and `imageEditClient.ts` |
+| Kotlin engine and its tests | `android/core-imaging`, `android/core-vector`, `android/core-pipeline`, `android/core-export` (sources, tests and `build.gradle.kts`) |
+| Spec, golden and conformance | `trace-engine/**` (spec, presets golden, `MANIFEST.txt`, fixtures, expectations, tolerances, generators) and `docs/fixtures/*.json`, which the Kotlin parity test reads |
+| Tools | `scripts/tools/trace_engine_spec.py`, `trace_engine_manifest.py`, `trace_engine_pairing.py` and `scripts/sync_trace_engine.py` itself |
+| Web runners | `frontend/e2e/trace-conformance-unit.spec.ts`, `trace-engine-presets-unit.spec.ts`, `trace-engine-unit.spec.ts` |
+| Parity test and this document | `backend/tests/test_trace_engine_parity.py`, `docs/TRACE_ENGINE.md` |
+
+The client glue is shared too. The two portals' copies differed only in seven user-facing sentences,
+each pinned by that portal's tests; designer-portal's wording was kept and documentation-portal's tests
+now expect it.
+
+`shared/trace-engine.sha256` pins every copied file by SHA-256 (line endings normalised to LF) and is
+identical in both repositories. The sync rewrites it in both, deletes files under the shared directories
+that designer-portal doesn't have, and checks the copy against it before returning. It can be run again
+at any time; the engine will keep changing, and the last sync happens at release.
+
+Drift fails CI in both repositories:
+
+- `Shared-file manifests` runs `scripts/sync_trace_engine.py --check`, which fails when a listed file
+  differs, is missing, or a new file appears under a shared directory.
+- `backend/tests/test_trace_engine_parity.py` checks the same in the backend suite and, in
+  `Questionnaire parity (both portals)`, compares the manifest with the other portal's checkout.
+  `scripts/ci/peer_checkout.sh` already fails when a file under `shared/` differs from the peer's, so
+  the parity step only warns when the peer's checkout has no manifest yet (a pull request into a
+  feature branch is compared with the other portal's `main`).
+- Both repositories run the manifest and pairing checks, the generated-file check, both conformance
+  runners and the presets golden in their Checks and Android build workflows.
+
+Each portal keeps its own screens. Both read the generated spec, so every setting appears on all four
+clients with the same labels, groups and ranges:
+
+| | designer-portal | documentation-portal |
+|---|---|---|
+| Web settings and stages, under `frontend` | `components/sketches/upload/traceParamTable.ts`, `traceStages.ts` | `components/trace/traceParamTable.ts`, `traceStages.ts`, `TracePanel.tsx` |
+| Android settings and stages, under the app's `ui` package | `designworkshop/DwSketchTraceParams.kt`, `DwSketchTraceStages.kt`, `DwTraceKotlinPresets.kt` | `trace/TraceEngineParams.kt`, `TraceStages.kt`, `TracePresets.kt`, `TraceEnginePresets.kt` |
+
+### Page straightening
+
+Straightening a photographed sheet is engine code in `com.offlinetracer.imaging`, so both Android apps
+run one copy:
+
+- `PageCornerGuess.guess(PageGrey)` finds the sheet's four corners on a small preview, or returns
+  nothing when the bright region doesn't fill its quad, is too small, lacks edge support or contrast.
+- `PageRectify` orders the corners, solves the homography, warps the plane to the sheet's size
+  (`rectifyPlane`) and, for designer-portal's plate, binarises it with Sauvola (`makePlate`, which
+  answers `Done`, `NotASheet` or `Collinear`).
+
+The engine holds no user-facing wording. designer-portal's sketch rectify field keeps its own types and
+sentences: `DwSketchRectify` and `dwGuessSheetCorners` convert to the engine's types and delegate, with
+behaviour unchanged (the engine tests repeat the app tests' numbers). documentation-portal's Android
+trace crop panel offers "Straighten the page": the engine guesses the corners on the preview, the
+straightened page replaces the photograph for the crop and the trace, "Undo straightening" returns to
+the original, and the trace notes record the straightened size. The pipeline's own `perspective` stage
+is separate and unchanged.
+
 ## Manifest
 
 The two vendoring manifests, UPSTREAM-MANIFEST.txt beside the web engine and
@@ -417,7 +484,7 @@ expectations and tolerances. Line endings are normalised to LF
 before hashing, so a Windows checkout and CI agree. Write it with
 `python scripts/tools/trace_engine_manifest.py` and verify it with `--check`. Its own SHA-256 is the
 `engineManifestSha256` that every parity record carries. Recapture the records after an engine change
-with `TRACE_PARITY_CAPTURE=1 npx playwright test e2e/trace-parity-unit.spec.ts`.
+with `TRACE_PARITY_CAPTURE=1 npx playwright test e2e/trace-parity-unit.spec.ts` in designer-portal's `frontend`.
 
 ## Reconciliation decisions (2026-12-11)
 

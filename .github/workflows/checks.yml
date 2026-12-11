@@ -974,6 +974,16 @@ jobs:
           fi
           exit "$status"
 
+      - name: The trace engine manifest, in both portals
+        run: |
+          set -uo pipefail
+          status=0
+          python -m pytest -rs tests/test_trace_engine_parity.py | tee trace-engine-parity.log || status=1
+          if grep -q '^SKIPPED' trace-engine-parity.log; then
+            echo "::warning::the other portal's checkout has no shared/trace-engine.sha256 yet, so the cross-portal comparison was skipped."
+          fi
+          exit "$status"
+
   questionnaire-unify:
     name: Questionnaire unify migration
     needs: changes
@@ -1195,6 +1205,7 @@ jobs:
           python3 scripts/sync_data_report.py --check
           python3 scripts/sync_field_voices.py --check
           python3 scripts/sync_questionnaire.py --check
+          python3 scripts/sync_trace_engine.py --check
 
   comment-stripper:
     name: Comment stripper
