@@ -253,7 +253,10 @@ export function inactiveReason(key: string, params: TraceParams): string | null 
     case "matte.feather":
       return params.matte.mode === "NONE" ? "The background matte is None." : null;
     case "output.widthScale":
-      return params.output.modulateWidth ? null : "“Vary width with the stroke” is off.";
+      if (outline) return "Outline mode traces the edge of a region, so there is no centre line to vary.";
+      return params.output.modulateWidth ? null : "“Pen pressure (variable width)” is off.";
+    case "output.modulateWidth":
+      return outline ? "Outline mode traces the edge of a region, so there is no centre line to vary." : null;
     case "cleanup.skeletonize":
       return outline ? "Outline mode traces the edge of a region, so nothing is thinned." : null;
     case "cleanup.pruneSpurs":

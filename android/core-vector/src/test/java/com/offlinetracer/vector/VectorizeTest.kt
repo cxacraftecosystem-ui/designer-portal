@@ -154,7 +154,7 @@ class VectorizeTest {
     }
 
     @Test
-    fun modulatedWidthFollowsTheDistanceTransform() {
+    fun penPressureOutlinesFollowTheDistanceTransform() {
         val m = Mask(21, 21)
         hLine(m, 4, 2, 18)
         hLine(m, 15, 2, 18)
@@ -166,35 +166,60 @@ class VectorizeTest {
         val params = VectorizeParams(mode = VectorMode.CENTERLINE, modulateWidth = true)
         val shapes = Vectorize.run(m, params, dt)
         assertEquals(2, shapes.size)
-
-        val thick = pathNear(shapes, 4f)
-        val thin = pathNear(shapes, 15f)
-        val thickWidths = assertNotNull(thick.strokeWidths, "modulation produced no widths")
-        val thinWidths = assertNotNull(thin.strokeWidths, "modulation produced no widths")
-        assertEquals(thick.points().size, thickWidths.size, "widths are per anchor")
-        assertEquals(thin.points().size, thinWidths.size, "widths are per anchor")
-
-        for (w in thickWidths) assertEquals(8f, w, 0.2f)
-        for (w in thinWidths) assertEquals(2f, w, 0.2f)
-        assertTrue(thickWidths[0] > thinWidths[0], "the thick bar did not come out thicker")
+        for (s in shapes) {
+            assertNull(s.path.strokeWidths, "pen pressure is drawn as a filled outline, not a width array")
+            assertNotNull(s.style.fill, "the outline is filled")
+            assertNull(s.style.stroke, "the outline is not stroked")
+            assertTrue(s.path.closed, "the outline is a closed ring")
+        }
+        val thick = shapes.minByOrNull { kotlin.math.abs(meanY(it.path) - 4f) }!!.path
+        val thin = shapes.minByOrNull { kotlin.math.abs(meanY(it.path) - 15f) }!!.path
+        assertEquals(8f, heightOf(thick), 1f)
+        assertEquals(2f, heightOf(thin), 1f)
+        assertTrue(heightOf(thick) > heightOf(thin), "the thick bar did not come out thicker")
     }
 
     @Test
-    fun modulatedWidthIsClampedAndScaled() {
+    fun penPressureWidthIsClampedAndScaled() {
         val m = Mask(21, 9)
         hLine(m, 4, 2, 18)
         val dt = GrayF(21, 9)
         for (y in 3..5) for (x in 0 until 21) dt[x, y] = 4f
 
         val base = VectorizeParams(mode = VectorMode.CENTERLINE, modulateWidth = true)
-        val capped = assertNotNull(Vectorize.run(m, base.copy(maxWidth = 5f), dt)[0].path.strokeWidths)
-        for (w in capped) assertEquals(5f, w, 1e-3f)
+        assertEquals(5f, heightOf(Vectorize.run(m, base.copy(maxWidth = 5f), dt)[0].path), 1f)
+        val floored = Vectorize.run(m, base.copy(widthScale = 0f, minWidth = 0.4f), dt)
+        assertTrue(floored.isNotEmpty(), "a stroke floored at minWidth still draws")
+        assertTrue(heightOf(floored[0].path) < 1.5f, "width ${heightOf(floored[0].path)} ignored the scale of 0")
+        assertEquals(4f, heightOf(Vectorize.run(m, base.copy(widthScale = 0.5f), dt)[0].path), 1f)
+    }
 
-        val floored = assertNotNull(Vectorize.run(m, base.copy(widthScale = 0f, minWidth = 0.4f), dt)[0].path.strokeWidths)
-        for (w in floored) assertTrue(w >= 0.4f, "width $w fell below minWidth")
+    private fun meanY(p: VecPath): Float {
+        val pts = p.points()
+        var sum = 0.0
+        for (q in pts) sum += q.y
+        return (sum / pts.size).toFloat()
+    }
 
-        val halved = assertNotNull(Vectorize.run(m, base.copy(widthScale = 0.5f), dt)[0].path.strokeWidths)
-        for (w in halved) assertEquals(4f, w, 0.2f)
+    private fun heightOf(p: VecPath): Float {
+        var lo = p.start.y
+        var hi = p.start.y
+        var from = p.start
+        for (seg in p.segments) {
+            for (k in 1..20) {
+                val t = k / 20f
+                val u = 1f - t
+                val y = when (seg) {
+                    is VecSeg.Line -> from.y + (seg.to.y - from.y) * t
+                    is VecSeg.Quad -> u * u * from.y + 2f * u * t * seg.c.y + t * t * seg.to.y
+                    is VecSeg.Cubic -> u * u * u * from.y + 3f * u * u * t * seg.c1.y + 3f * u * t * t * seg.c2.y + t * t * t * seg.to.y
+                }
+                if (y < lo) lo = y
+                if (y > hi) hi = y
+            }
+            from = seg.to
+        }
+        return hi - lo
     }
 
     @Test

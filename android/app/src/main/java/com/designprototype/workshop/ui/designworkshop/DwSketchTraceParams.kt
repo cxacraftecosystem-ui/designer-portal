@@ -409,8 +409,13 @@ fun dwTraceInactiveReason(control: DwTraceControl, values: DwTraceValues): Strin
                 ?.let { "Only the salient-subject matte reads this." }
         "matte.feather" ->
             if (values.choice("matte.mode") == "NONE") "The background matte is None." else null
-        "output.widthScale" ->
-            if (values.flag("output.modulateWidth") == false) "“Vary width with the stroke” is off." else null
+        "output.widthScale" -> when {
+            outline -> "Outline mode traces the edge of a region, so there is no centre line to vary."
+            values.flag("output.modulateWidth") == false -> "“Pen pressure (variable width)” is off."
+            else -> null
+        }
+        "output.modulateWidth" ->
+            if (outline) "Outline mode traces the edge of a region, so there is no centre line to vary." else null
         "cleanup.skeletonize" ->
             if (outline) "Outline mode traces the edge of a region, so nothing is thinned." else null
         "cleanup.pruneSpurs" -> when {

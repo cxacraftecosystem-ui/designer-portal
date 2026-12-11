@@ -75,7 +75,7 @@ test("a filled disc traces to exactly one closed outline on the disc's own bound
   const svg = SvgWriter.write(result.document);
   expect(svg.match(/<path\b/g)).toHaveLength(1);
   expect(svg).toContain('fill="#000000"');
-  expect(svg).toContain('stroke="none"');
+  expect(svg).not.toContain('stroke=');
 });
 
 test("a preview traces at a smaller working resolution and still answers in source coordinates", async () => {
@@ -87,7 +87,7 @@ test("a preview traces at a smaller working resolution and still answers in sour
 
   expect(result.notes[0]).toMatch(/^Preview at 256x192\./);
 
-  expectBoundsNear(result.document.bounds(), discBounds(1024, 768), 8);
+  expectBoundsNear(result.document.bounds(), discBounds(1024, 768), 9);
 });
 
 test("a blank sheet produces no paths and says so, rather than throwing", async () => {

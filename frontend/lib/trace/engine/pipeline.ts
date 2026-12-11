@@ -2,6 +2,7 @@ import { GrayF, Mask, RgbaImage } from './buffers';
 import { SourceProfile, profile as profileSource } from './classify';
 import * as Chroma from './chroma';
 import * as Color from './color';
+import { curveReport } from './bezierFit';
 import * as ColourRegions from './colourRegions';
 import * as Components from './components';
 import * as Contrast from './contrast';
@@ -599,6 +600,8 @@ async function traceColour(
     longEdge,
   );
   for (const note of ColourRegions.describe(regions)) ctx.note(note);
+  const curves = curveReport(regions.shapes);
+  if (curves !== null) ctx.note(curves);
   ctx.end(STAGE_VECTORISE, regions.shapes, 'colour');
   await ctx.begin(STAGE_STYLE);
   const styled = regions.shapes.slice();
@@ -723,7 +726,7 @@ async function traceLines(
 
   await ctx.begin(STAGE_DISTANCE);
   let dt: GrayF | null = null;
-  if (p.output.modulateWidth) {
+  if (!outlineMode) {
     dt = Distance.euclidean(preSkeletonMask, true);
   }
   ctx.end(STAGE_DISTANCE, dt, dt !== null ? 'on' : 'off');
@@ -761,6 +764,8 @@ async function traceLines(
             'the minimum path length.',
     );
   }
+  const curves = curveReport(shapes);
+  if (curves !== null) ctx.note(curves);
   ctx.end(STAGE_VECTORISE, shapes, 'on');
 
   await ctx.begin(STAGE_STYLE);

@@ -325,7 +325,8 @@
     "Auto-detection read this as flat graphic (65% sure) and applied \"Logo & flat graphic\", which changed the noise filter (off), local contrast, now off, the curve fitting tolerance and centreline thinning.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed.",
     "The lighting across the light background varied by 29%, so it was evened out before tracing.",
-    "Colour regions: 4 colours (chosen automatically), 9 regions and 28 borders, each border traced once and shared by the regions on either side."
+    "Colour regions: 4 colours (chosen automatically), 9 regions and 28 borders, each border traced once and shared by the regions on either side.",
+    "Fitted 9 paths with 58 nodes, 6.4 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",

@@ -310,8 +310,21 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 1080
+      "kind": "gray",
+      "width": 12,
+      "height": 9,
+      "mean": 0.5164747381651843,
+      "std": 0.721311917815948,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        2.2360680103302
+      ],
+      "peakBytes": 2808
     },
     {
       "id": "vectorise",
@@ -325,7 +338,7 @@
         10,
         4
       ],
-      "peakBytes": 1576
+      "peakBytes": 2008
     },
     {
       "id": "style",
@@ -339,7 +352,7 @@
         10,
         4
       ],
-      "peakBytes": 1100
+      "peakBytes": 1532
     },
     {
       "id": "assemble",
@@ -355,7 +368,7 @@
         10,
         4
       ],
-      "peakBytes": 1100
+      "peakBytes": 1532
     }
   ],
   "raster": {
@@ -366,7 +379,8 @@
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was textured surface at 53% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 13.3 on 0 to 255 (effective 13.3), so it was smoothed with anisotropic diffusion.",
-    "Dropped 1 path shorter than 3 px, and kept 1 path."
+    "Dropped 1 path shorter than 3 px, and kept 1 path.",
+    "Fitted 1 path with 2 nodes, 2.0 nodes per path."
   ],
   "classifier": {
     "kind": "TEXTURED",

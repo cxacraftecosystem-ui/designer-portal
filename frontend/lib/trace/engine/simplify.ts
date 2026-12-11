@@ -99,14 +99,18 @@ export function detectCorners(
   thresholdDegrees = 100,
   window = 3,
   closed = false,
+  windows: Int32Array | null = null,
 ): Int32Array {
   const n = points.length;
   if (n < 3) return new Int32Array(0);
 
-  let k = Math.max(1, window | 0);
-  if (closed) {
-    const maxK = Math.floor(n / 3);
-    if (k > maxK) k = maxK < 1 ? 1 : maxK;
+  const base = Math.max(1, window | 0);
+  const maxK = Math.floor(n / 3);
+  const ks = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    let k = windows === null ? base : Math.max(1, windows[i] | 0);
+    if (closed && k > maxK) k = maxK < 1 ? 1 : maxK;
+    ks[i] = k;
   }
 
   const cosT = Math.cos((Math.fround(thresholdDegrees) * Math.PI) / 180);
@@ -115,8 +119,8 @@ export function detectCorners(
   const lo = closed ? 0 : 1;
   const hi = closed ? n - 1 : n - 2;
   const at = (i: number, d: number): number =>
-    closed ? (i + d + n) % n : Math.max(0, Math.min(n - 1, i + d));
-  const arm = (i: number, d: number, stop: number): number => {
+    closed ? (((i + d) % n) + n) % n : Math.max(0, Math.min(n - 1, i + d));
+  const arm = (i: number, d: number, k: number, stop: number): number => {
     let j = at(i, d * k);
     const c0 = points[i];
     for (let e = 1; e <= k; e++) {
@@ -130,8 +134,9 @@ export function detectCorners(
     return j;
   };
   for (let i = lo; i <= hi; i++) {
-    const ib = arm(i, 1, at(i, -k));
-    const ia = arm(i, -1, ib);
+    const k = ks[i];
+    const ib = arm(i, 1, k, at(i, -k));
+    const ia = arm(i, -1, k, ib);
     if (ia === ib) continue;
     const c = points[i];
     const ax = points[ia].x - c.x;
@@ -148,10 +153,11 @@ export function detectCorners(
   const outIdx: number[] = [];
   for (let i = 0; i < n; i++) {
     if (isCorner[i] === 0) continue;
+    const k = ks[i];
     let best = true;
     for (let j = -(k - 1); j <= k - 1; j++) {
       if (j === 0) continue;
-      const m = closed ? (i + j + n) % n : i + j;
+      const m = closed ? (((i + j) % n) + n) % n : i + j;
       if (m < 0 || m >= n || isCorner[m] === 0) continue;
       if (score[m] > score[i]) {
         best = false;

@@ -310,36 +310,49 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 449202
+      "kind": "gray",
+      "width": 161,
+      "height": 147,
+      "mean": 0.20076871512129305,
+      "std": 0.5618852887387917,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        2.2360680103302
+      ],
+      "peakBytes": 827874
     },
     {
       "id": "vectorise",
       "kind": "shapes",
       "paths": 32,
-      "nodes": 71,
-      "length": 859.6929420412504,
+      "nodes": 74,
+      "length": 867.5616523610828,
       "bbox": [
-        6.920989145699423,
-        7.073959395289421,
-        151.30636024475098,
+        8,
+        -3.1263010799884796,
+        151,
         142
       ],
-      "peakBytes": 546142
+      "peakBytes": 640906
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 32,
-      "nodes": 71,
-      "length": 859.6929420412504,
+      "nodes": 74,
+      "length": 867.5616523610828,
       "bbox": [
-        6.920989145699423,
-        7.073959395289421,
-        151.30636024475098,
+        8,
+        -3.1263010799884796,
+        151,
         142
       ],
-      "peakBytes": 430079
+      "peakBytes": 524939
     },
     {
       "id": "assemble",
@@ -347,21 +360,21 @@
       "width": 320,
       "height": 240,
       "paths": 32,
-      "nodes": 71,
-      "length": 859.6929420412504,
+      "nodes": 74,
+      "length": 867.5616523610828,
       "bbox": [
-        92.92098914569942,
-        53.07395939528942,
-        237.30636024475098,
+        94,
+        42.87369892001152,
+        237,
         188
       ],
-      "peakBytes": 430079
+      "peakBytes": 524939
     }
   ],
   "raster": {
     "width": 320,
     "height": 240,
-    "bits": "eNrtmDuO2zAQhocmIakQvCpVGGsdQaWKAOuj6Agp0odFDsZjpNQRXKYIoGD5XHt3HgsYSRH+sC0J+CByOMOZoQGqqqqqqqqqqh4htdt4t++/Ce4JruHmu4XW4tw3OPnr2QHAhg/roPWDemREuQZAWQDt0hOi10FdBjTKzeFrIocasoVZRU5Z3AyA3n+8HML5gRqALj5fEK6Ns+e4Y5xVWrgV4cK8LAzxeUK4MY7GcXMcjeOmSHPcKuTCOgyZmxHORmsSN5Bcx3FKyqXVnkWcyXYi3EHI6Qe/r0kXhjPptX+Z64Vc97n3Se01D+dmITeI/NsLOTae9T03kfE8sPvXCjn3qXwgzUN8Xhvi6KI8qUo+JfOuLtwFiA3XAMv5RHTkOb+Ao4B7nfhSOLQOLuGdI8cdQ43rOE5beC4bVOF9xOb7jZ7lXnz/Yri6H0O/AaaPgJvG4MS2T759OV9Z7osMg/YKuwADOO+2Nq9V/0ZfhdxP4Rnkh4zTBxnXaBnXK9ke6kHGjXi+veuiVxG3on3ufdIfRcvs8jmF5gQJMmZbkUMaMjHfFM3okLOllzk1CtsviltSAdThvAREkzCF0xc5z0s6ePTh3MfUYP+zEctsU4FbgAoIlTvBGaiAOOTKtlIn6oDoaFBHuiNO0pHcmI22QAXYkhoPVQo23rNNLJfOjt4WQ7vDz/JAcjH0eiFnOE7n1aa55mYzGdodfnja3jGbrYDyx5KjWgHl36lcLcWt5WjuqPhzZZ4rEc85Nfe+3Kws13iTHOMOf3PC/9ApGc1nwZZzW3CIe0Y589bwF7y1694tJO1ejps/uKPcC0wNudwHInnSA3pLAui9iKkd7zyN/f9305Mjun6wA2gzqqqqqqqqqv5j/QF/Zms7"
+    "bits": "eNrtmD1urDAQgMcYGQqUR0mxynIEyhSRwlE4Qop3AB8gh/JNskfYMq/iCdvYC4tnplgpkeIpsovyLcz/jAHIkiVLlixZfqy887Dz54V5u1cOJgxUmsFJAOA8WAFAx+AaAKgYXOd0JGVgurAHnoLjakzScbP9sKpJxIN/nNt0pI/lr42X0EQuCGO1Eu7qhMVhuZc0gBtyclqpGOW0f4fIJQ2+OPd6Tui0GTYHSn+dcox9kIrcmOAqrz3FPXmtGn89Iem5aFXfpk0iPZe7UNzg/0txvacpzundktzouW6jx71ob03rr1uUqylOcLnV2zyupLiCyckH369Yi47HFb+MUw/2c/mofGFzmpend/WRqkvD5MZdXVL9oGX2l5bZr1pm/6O42lvdcvqu0IEbkTVjqWKKkx6mOBvghubW+dZu4p1w4HvcNDQxf2uKq9wsrDd5e2TIBZ7D/EI4eJuvEOZleu77klMA1EJ0uxicyP3KLkXnK8m98jCorjAzMIDzzFl3s2T5RvniYeKDx0nF45TkcY3g1VADPK5L99tdU51Y3JTcc/dTuGO52YTzAs4xGqTvtgUrHKExP1FnaR+QfxfqLG3ctEPtfonn34Y6S/fujCups/TgxoLAw+EHZgdY4qyz2ipq0HD4ATcAljhFmGwTYImjwqQcnY+IHcYq1+LhcAZolHtZNyaBv7ro178C4kKR3BUHZ0uNh8M+sEC5sBvzuJLiZPA2zqlNMdV4OOzjcXu7YLaIv0qGY0kC3M99/NQYN8WN0WDxNVFPLE9Da27sAjqRnMLrSN58OaVf6MSOZrtgRYXNBcQ8J7ny1vC39GpX3zkSDy/FDQffsPBSbxPHfSKiJ8et5UfhmKNQ72GBeAm339Sx4XE9qADcjCxZsmTJkiXLL5b/06trQw=="
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was textured surface at 47% and it needs 99% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
@@ -371,7 +384,8 @@
     "Colour speckle (about 3 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
     "The lighting across the light background varied by 67%, so it was evened out before tracing.",
     "Dropped 1 blob smaller than 2 px as dust.",
-    "Dropped 120 paths shorter than 3 px, and kept 32 paths."
+    "Dropped 120 paths shorter than 3 px, and kept 32 paths.",
+    "Fitted 32 paths with 74 nodes, 2.3 nodes per path."
   ],
   "classifier": {
     "kind": "TEXTURED",
@@ -381,12 +395,12 @@
   "outline": {
     "kind": "outline",
     "paths": 32,
-    "nodes": 692,
-    "length": 1900.6626622195286,
+    "nodes": 664,
+    "length": 1914.787780363291,
     "bbox": [
-      92.12170873542418,
-      52.275326886212184,
-      238.10594505964707,
+      93.20517386187488,
+      42.07461768505656,
+      237.79991075732434,
       188.7754663225486
     ]
   }

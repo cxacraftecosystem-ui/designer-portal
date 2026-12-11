@@ -43,7 +43,7 @@ class PipelineTest {
         assertTrue(result.totalMillis >= 0)
         assertEquals(128, result.preview.width)
         assertEquals(128, result.processedGray.width)
-        assertNull(result.distanceTransform)
+        assertNotNull(result.distanceTransform, "centre lines take their local width from the distance transform")
     }
 
     @Test

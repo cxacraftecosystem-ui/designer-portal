@@ -310,12 +310,12 @@
       "kind": "shapes",
       "paths": 5,
       "nodes": 25,
-      "length": 1060.9789974194873,
+      "length": 1062.4556695518704,
       "bbox": [
-        32.276358391623944,
-        26.272586116567254,
-        215.4821990802884,
-        195.65257927030325
+        31.265407697763294,
+        25.86448261514306,
+        216.43410873413086,
+        195.0186353586614
       ],
       "peakBytes": 740000
     },
@@ -324,12 +324,12 @@
       "kind": "shapes",
       "paths": 5,
       "nodes": 25,
-      "length": 1060.9789974194873,
+      "length": 1062.4556695518704,
       "bbox": [
-        32.276358391623944,
-        26.272586116567254,
-        215.4821990802884,
-        195.65257927030325
+        31.265407697763294,
+        25.86448261514306,
+        216.43410873413086,
+        195.0186353586614
       ],
       "peakBytes": 476800
     },
@@ -340,12 +340,12 @@
       "height": 220,
       "paths": 5,
       "nodes": 25,
-      "length": 1060.9789974194873,
+      "length": 1062.4556695518704,
       "bbox": [
-        32.276358391623944,
-        26.272586116567254,
-        215.4821990802884,
-        195.65257927030325
+        31.265407697763294,
+        25.86448261514306,
+        216.43410873413086,
+        195.0186353586614
       ],
       "peakBytes": 476800
     }
@@ -353,13 +353,14 @@
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrtmMFq3DAQhseW8Lpgsjq6UIgfQdBLDoUa+iKiT5BjDqUxtNBX6OOIPkCfYR8hxxxKtrElj6TVaOiSpZTiOXjDfl5Zmvn1axyALbbYIo77JwburDiU6TuAmyKsDgC78sDzHdPz449rxNN4M1/M82Vav6kjejtfdInadQCKLo+EpkCb5SoKtMMRKNrj0ymq3cdIU+M+BppaHIKi/jtF0ipMjqAiLIygjf+UJJXhLoJ24RuCtiztw9wJqliqQ5kJOoScnU1NqAZBx/DHhall6RSmx9Fho3+FmvMreBHlWFaxF98L+gU7tA/ec7YztKznSNavGtbr6j/yyYLHTqx7T1gNio7sqTGwJ45iT6seuJOuw3soKoA7Yd2CD6Xzd9admEp07heuoERncleklYWdLVL4DJ+gTMXRMnQN7EaOFJ22bvEfiAcOvr/minQAppvdcd3svGO6Mu2DwxChg4cQYVhl2djosx57io3+NERs1lk0sR1Tyw2GSy2XSYeK7TiLobj5lmT8AiZZH77Z0NRm8XN+M6hKqfye2t1JIh+WfNgCtcuURuDqUKbzsIat/8BqZylhdZzoQizZ3pO7ovX0zr1QQXruSF9Hm0l3chVqXSkEoTnhaJNlVPhbOi8Qm2sOpkUcKpPulU+W9CrRuSLBLNREfUZ83GmsYirsG6/L2s83FfatH6H2i+tOPMM9vfbKk6cvucu61jwlqRSjz0nlFZ/IvrY+nySVPq80fbW2FZWfUFKk16gdl+p0y7zFlFH0I6aboj+wkAStvqIICCokCmjMaYNppajEgo2jS3FMW6RmdGmKqUKqPY1zNaBQ1Jjn2aDI+sH9LPlPA9J2cI9MuiSk3eB0JeNtglT6xlHG20TH1Kaa7IJdzNSkeu4D7Qa3j1TsJkhb7yw6diKkvXJ7yMQuhlQpN18bu0JCReLEAlJaJZ5TR1SrZUNGfiVPfgv7L4fEFVIKT6kr4PJUT5xTmBrdEsaL1LTEKYbjWYq2mBhqZImJyejeRi8r+Ql8j/8o6/ePTKtz/bh1ilv8p/EbleCsig=="
+    "bits": "eNrtmEuO1DAQhu3YSgcpmskySAh8hEhsegU5SsQJRmKLNFkgcQkO4xVcI0eYJQtEILZTLrfLxYAaIUFqMd2dL/Hjr5cnQhx22P9mz1j6dmHgrX3F0AehbBGqWYhzkbZCiHr7su72DdFBCCHnH9/m/UqFqJtzKlD3mBuAogomp2jr/tYF2sMIFB1gdopOsHKKWriJouGaIakMnx1JVVw6Qeu4bYLq+EnQNo5B0CZeIWgXV8dQSdKBpSZqRtCJpWP0BkfHX6fzNai5MpU8FQe9Np1YL/y5yCHj2T4uF1gqZy4H+Qzlc5+uG/2jao5mq1nLVsKeraJ0jZVsff5Jbef7At9T+H5Us71MzfvBoNxhSz3Ud/WlRG/24Um6HRieixIV77ZDRZGe1lWUaRb4v0HhNLKyzx72F+2Bg69fcE5aBHPYPXHn1a1wtGXaxRpC2BBrCGETG1kWl+NLc7VnKp7A8YEpswqX1Mw0LqmZNfgImFmPCy4lRiH5nBhfBSPW5w8Wd9QLMT6KO9xRL8SY3LpK1Dr/2WJkqLIbtJ90FJwPJ9b/ho0dp5haF1rqzhfdM+2mzo9x6avRr7v3q1NEnau8l+V8qaj7qTzNNVPhljYESKpKHYbXIUrSfd8EsXSIkj77j3ETS4fnmjzmxOBmGLPwO4ckrcJ601y9CyNUcetJzfCzV3HrSIwl7EuFuEyCU41BE7kLkySgDXrKMGVCdVA9UuyGJ+HHJKOo0Z5C7MxBCExfgmQUfQNyU/QTOJKg8j0EAUGVhgAac1pDhFJUg7NHgjZAp0CxVh2Ekdkp2pDp4L7RK4npBLQ3uY8s0MZ4/yqcJgOiMnsPYTCd05isI22Nj1iNEwGoNj7aG5wICTVpHg1o5MFXB4MrUVxVl+WvTWlytNy2kFCViKHQNH3nxqqTTgS061y69kl5BTps9FYuSVUwqS/XtCoAnXqiaYOPbEMUXngVMWfURFmloGgDW6dG1uDpJn/lBtpoogPfw4uy0/0X5qgj7XFSPOwfte/snKpR"
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was flat graphic at 50% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
     "The lighting across the light background varied by 65%, so it was evened out before tracing.",
-    "Dropped 1 path shorter than 3 px, and kept 5 paths."
+    "Dropped 1 path shorter than 3 px, and kept 5 paths.",
+    "Fitted 5 paths with 25 nodes, 5.0 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",

@@ -310,36 +310,49 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 528000
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.1528708805572806,
+      "std": 0.5480870663100544,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1.4142135381698608,
+        3
+      ],
+      "peakBytes": 1372800
     },
     {
       "id": "vectorise",
       "kind": "shapes",
       "paths": 41,
-      "nodes": 93,
-      "length": 1094.22899352678,
+      "nodes": 94,
+      "length": 1094.423870209911,
       "bbox": [
         34.53765367018059,
         23.740339040756226,
         212.94049448147416,
         195.52579700946808
       ],
-      "peakBytes": 742176
+      "peakBytes": 953408
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 41,
-      "nodes": 93,
-      "length": 1094.22899352678,
+      "nodes": 94,
+      "length": 1094.423870209911,
       "bbox": [
         34.53765367018059,
         23.740339040756226,
         212.94049448147416,
         195.52579700946808
       ],
-      "peakBytes": 481152
+      "peakBytes": 692416
     },
     {
       "id": "assemble",
@@ -347,21 +360,21 @@
       "width": 240,
       "height": 220,
       "paths": 41,
-      "nodes": 93,
-      "length": 1094.22899352678,
+      "nodes": 94,
+      "length": 1094.423870209911,
       "bbox": [
         34.53765367018059,
         23.740339040756226,
         212.94049448147416,
         195.52579700946808
       ],
-      "peakBytes": 481152
+      "peakBytes": 692416
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrtmE2u0zAQgMdxSSIR3suOLBDtEbJk8UR7FC9ZdotU6VniQhzB4iS5AWXXBXqFJLU9Ho9NVSFQpcwirfxZtmc8mZ8ALLLIncv2JQcH+TMJ5QBQmRT9OD4+JKAYxudjglbzHLK0Pci7+WcfHvTLaf7Tzz8d2e2tnv4N80BDdztO0/RFL0zH3d5P1C6mEX0ap48DlR3FdLCPBzuyQ4fS9rjuNArZVlstHO09LZ0WNUNrp4WzQutp63Z3g8hYl2UMorWnymnB0cFN2jBUuw0Yao3aslT6czK08lTF9JWnu5g2foShtZ+VoSuWtlfRMkuLG+jmKir+RPV/oTpH4R/T3p/KpG9BZO/o79POvxMZnyxuoE3WJ1dXUd7byywtslRm30GRfX9tVOEjQz7m2DvvszQR65SbxNHebc/RzqnN0dI9OSrdRXJUuJzC0VmlfYoqO2XDZI1JJRmkoZbk0IdgsCX5d5+kcIJnA4lMB/B4/hY4IM6hEDkRsNWKLTSkZquRJ1TPMLXKlPXWQ6qAOgKcj8kSan0+66UEXeQuZJ2ln7OOPJgMFEZlqNR9hlZhqU/kISz1iTQuM3HShY0Akd7lHk5U2CZQYyQCkYtRaXOMy6bNIWnnE0hJO59AVjiKMqbyaTzu6joUY6vvOjKVT7YHGCJTueZAfI10M75rkibSzfiIX2l6mb7BmjpNyaWEzionYlPZlNORrs62cyuXq3YBrdEK+ygjdWh3Q7MZKg3mPdvYVJfD6OiqB2QTTbK300DZ5evYVJebopkft18MLZHaMV0h/4kpKjkZikpdhqLyPEOBpQo5UEwNmhbZyr/XPWNnEVTx9AZl4COG0DIwiyK+0QTzFPGrsF7uvTeQemo8fUdoHzhJ8/tF23Gmmg5cAZQ4dO2CiVLDGx373GUTcYTXrCHnIx2C2CSJcltzQiMFNcxWMz4XGjU2JDABvkuckPmqZOKUULB2s81mwdrcLoYoja/ibGX8VveJ/Vo2F8MaDkxYt/IC2Sz8Q9+e/RdZ5G7lF8Daj1Y="
+    "bits": "eNrtmL2O2zAMx+mP2h6MnLdqKJo8gscOQZtH8ditWQsUOAF9qY5Cn8SPkG43HJLCH5IokhKCDAccYA5O4J8jiX8xJGWAzTZ75/btmoJj8RqFxQhQmxj9Ol2+RGA2TtenCK2XZ8jQdiGflo9zuNDfL8uXfvlQZLaPev42LjdaOttlfkyvfmE6zfZ5pnYwjehxeny6Udu7mI72srN3TmhR2i7XrWZA2mrrhaO9p5XzohFo47xwKnSedm52dxOJtQ5jEG08HZwXEh3dQweBajeBQK2onUgLv06B1p4OnH7w9MRp6+8ItPFPJWiJaAtUcUxLRqskzR+gh7tohmglURfG+VtSnaJwNy2SNLuT9n5VhtNOUPItqPI+nuh/y8dk/gBthZj0tLyLliKtkjRP0kL4D/LdamSqeWbgFOcclL4Nz1ec4lyXsTxpZNq76SWqnNsSrdz1wKN9/dpimtOKoyJ0cemMaQXEJYNpCaFLRVCGWlJDd0EZakj9PQc0KN4v8GwgUukAnm5/w8UcxE6FbBtpRgyuucyOqJ8RepW56u3HWAN1Abhdoi3U/nbTWwu62buwfZL+TAbyaBIwM0OCFrpP0DrMFsR2YatPrA0yHDUVHgSI9TgrMxvCYwIVI5KIXI6KyzENG5ejoMkzsIqefAIrSUqnUkFCLIVybHblUvli+6MwTCpXWLM/zHPjT03FyHwzvtjWmvrmD1jzSTOXSoJao4RuZoWqlAK6mTtUcjpWVRo0whnoZio0u6HVDLUGiyYdl2oVS7OtHpEmmtRY17oMdviGS7XuFK3P+Pgl0Aq5zWmJ4odT1HIKFLW6AkXteYKCSAcUQJwa9BjTyodCL+gcdvF0B4sgRgyhVSDLQGKjDZ4bSFyFZ+XeRwM5/U+rVyRi+yBIWoDgLzoEulToTQd5nzHMc++EmFsnyYx9dcPeo6j59xdRqsW5YzBtToSpX6WYAzFntZFZeOvJU7gSw8T7mIu62cY0FzW3gyFK35plN2tTbv0uvi1bmmENv4S0bu0KySr8Tz9e/Tfb7N3af4N+k1w="
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was textured surface at 47% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
@@ -370,7 +383,8 @@
     "That matte removed most of the frame. If part of your artwork is missing, that is where it went, so lower the matte tolerance or turn matting off.",
     "Colour speckle (about 7 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
     "The lighting across the light background varied by 67%, so it was evened out before tracing.",
-    "Dropped 186 paths shorter than 3 px, and kept 41 paths."
+    "Dropped 186 paths shorter than 3 px, and kept 41 paths.",
+    "Fitted 41 paths with 94 nodes, 2.3 nodes per path."
   ],
   "classifier": {
     "kind": "TEXTURED",
@@ -380,8 +394,8 @@
   "outline": {
     "kind": "outline",
     "paths": 41,
-    "nodes": 874,
-    "length": 2426.73097927852,
+    "nodes": 894,
+    "length": 2427.054585755859,
     "bbox": [
       33.843625213315896,
       22.941574814124017,

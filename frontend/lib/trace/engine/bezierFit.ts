@@ -1,4 +1,4 @@
-import { CubicSeg, VecPath, VecPoint, VecSeg } from './path';
+import { CubicSeg, VecPath, VecPoint, VecSeg, VecShape } from './path';
 import { detectCorners } from './simplify';
 
 const DUP_EPS = 1e-7;
@@ -160,11 +160,40 @@ function fitInternal(
   return out;
 }
 
+export type WidthAt = (x: number, y: number) => number;
+
+const CONTOUR_WIDTH = 2;
+
+const EPS_FLOOR = 0.5;
+
+const EPS_PER_WIDTH = 0.15;
+
+const WINDOW_PER_WIDTH = 0.6;
+
+const MIN_WINDOW = 3;
+
+const MAX_DEPTH = 24;
+
+const JOIN_EPS = 1e-9;
+
+interface Piece {
+  readonly first: number;
+  readonly last: number;
+  readonly t1x: number;
+  readonly t1y: number;
+  readonly t2x: number;
+  readonly t2y: number;
+  readonly b: Float64Array;
+}
+
 export function fitPath(
   points: readonly VecPoint[],
   error: number,
   closed: boolean,
-  cornerThresholdDegrees = 100,
+  cornerThresholdDegrees = 135,
+  widthAt: WidthAt | null = null,
+  floorFromError = true,
+  widthWindows = true,
 ): VecPath {
   const clean = dedupe(points, closed);
   if (clean.length === 0) return new VecPath({ x: 0, y: 0 }, [], closed);
@@ -174,7 +203,19 @@ export function fitPath(
   }
 
   const n = clean.length;
-  const corners = normaliseCorners(detectCorners(clean, cornerThresholdDegrees, 3, closed), n, closed);
+  const widths = new Float64Array(n + 1);
+  const windows = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const w = widthAt === null ? CONTOUR_WIDTH : widthAt(clean[i].x, clean[i].y);
+    widths[i] = w > 0 && Number.isFinite(w) ? w : 0;
+    windows[i] = widthWindows ? Math.max(MIN_WINDOW, Math.floor(WINDOW_PER_WIDTH * widths[i] + 0.5)) : MIN_WINDOW;
+  }
+  const floor = floorFromError && error > 0 && Number.isFinite(error) ? Math.fround(error) : 0;
+  const corners = normaliseCorners(
+    detectCorners(clean, cornerThresholdDegrees, MIN_WINDOW, closed, windows),
+    n,
+    closed,
+  );
 
   if (!closed) {
     const segs: CubicSeg[] = [];
@@ -182,36 +223,275 @@ export function fitPath(
     for (let i = 0; i < corners.length; i++) {
       const c = corners[i];
       if (c <= from || c >= n - 1) continue;
-      pushAll(segs, fit(clean.slice(from, c + 1), error));
+      emitPieces(segs, fitRun(clean, widths, from, c, floor, null), false);
       from = c;
     }
-    pushAll(segs, fit(clean.slice(from, n), error));
+    emitPieces(segs, fitRun(clean, widths, from, n - 1, floor, null), false);
     return new VecPath(clean[0], segs, false);
   }
 
   if (corners.length === 0) {
     const run = clean.slice();
     run.push(clean[0]);
+    widths[n] = widths[0];
     const t = seamTangent(clean);
-    const segs = fitInternal(run, error, 24, Float64Array.of(t[0], t[1], -t[0], -t[1]));
+    const segs: CubicSeg[] = [];
+    emitPieces(segs, fitRun(run, widths, 0, n, floor, Float64Array.of(t[0], t[1], -t[0], -t[1])), true);
     return new VecPath(clean[0], segs, true);
   }
 
   const pivot = corners[0];
   const rotated: VecPoint[] = [];
-  for (let i = 0; i < n; i++) rotated.push(clean[(pivot + i) % n]);
+  const rotatedWidths = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    rotated.push(clean[(pivot + i) % n]);
+    rotatedWidths[i] = widths[(pivot + i) % n];
+  }
   rotated.push(clean[pivot]);
+  rotatedWidths[n] = widths[pivot];
 
   const segs: CubicSeg[] = [];
   let from = 0;
   for (let k = 1; k < corners.length; k++) {
     const c = corners[k] - pivot;
     if (c <= from || c >= n) continue;
-    pushAll(segs, fit(rotated.slice(from, c + 1), error));
+    emitPieces(segs, fitRun(rotated, rotatedWidths, from, c, floor, null), false);
     from = c;
   }
-  pushAll(segs, fit(rotated.slice(from, n + 1), error));
+  emitPieces(segs, fitRun(rotated, rotatedWidths, from, n, floor, null), false);
   return new VecPath(rotated[0], segs, true);
+}
+
+export function curveReport(shapes: readonly VecShape[]): string | null {
+  const paths = shapes.length;
+  if (paths === 0) return null;
+  let nodes = 0;
+  for (let i = 0; i < paths; i++) nodes += 1 + shapes[i].path.segments.length;
+  const tenths = Math.floor((20 * nodes + paths) / (2 * paths));
+  const whole = Math.floor(tenths / 10);
+  return (
+    `Fitted ${paths} ${paths === 1 ? 'path' : 'paths'} with ${nodes} nodes, ` +
+    `${whole}.${tenths - whole * 10} nodes per path.`
+  );
+}
+
+function fitRun(
+  points: readonly VecPoint[],
+  widths: Float64Array,
+  from: number,
+  to: number,
+  floor: number,
+  override: Float64Array | null,
+): Piece[] {
+  let sum = 0;
+  for (let i = from; i <= to; i++) sum += widths[i];
+  const w = sum / (to - from + 1);
+  const eps = Math.max(EPS_FLOOR, Math.max(EPS_PER_WIDTH * w, floor));
+  const err2 = eps * eps;
+  const poly = toPoly(points.slice(from, to + 1));
+  const pieces = fitPieces(poly, err2, override);
+  mergePieces(poly, pieces, err2);
+  for (let j = 1; j < pieces.length; j++) alignJoin(pieces[j - 1].b, pieces[j].b);
+  return pieces;
+}
+
+function emitPieces(into: CubicSeg[], pieces: readonly Piece[], seam: boolean): void {
+  if (seam && pieces.length > 0) alignJoin(pieces[pieces.length - 1].b, pieces[0].b);
+  for (let i = 0; i < pieces.length; i++) {
+    const b = pieces[i].b;
+    emit(into, b[2], b[3], b[4], b[5], b[6], b[7]);
+  }
+}
+
+function alignJoin(a: Float64Array, b: Float64Array): void {
+  const px = a[6];
+  const py = a[7];
+  const ax = px - a[4];
+  const ay = py - a[5];
+  const bx = b[2] - px;
+  const by = b[3] - py;
+  const la = Math.sqrt(ax * ax + ay * ay);
+  const lb = Math.sqrt(bx * bx + by * by);
+  if (la < JOIN_EPS || lb < JOIN_EPS) return;
+  let tx = ax / la + bx / lb;
+  let ty = ay / la + by / lb;
+  const lt = Math.sqrt(tx * tx + ty * ty);
+  if (lt < JOIN_EPS) return;
+  tx /= lt;
+  ty /= lt;
+  a[4] = px - tx * la;
+  a[5] = py - ty * la;
+  b[2] = px + tx * lb;
+  b[3] = py + ty * lb;
+}
+
+function fitPieces(poly: Poly, err2: number, override: Float64Array | null): Piece[] {
+  const n = poly.n;
+  const out: Piece[] = [];
+  if (n < 2) return out;
+  const xs = poly.xs;
+  const ys = poly.ys;
+
+  let t1x: number;
+  let t1y: number;
+  let t2x: number;
+  let t2y: number;
+  if (override !== null && override.length >= 4) {
+    t1x = override[0];
+    t1y = override[1];
+    t2x = override[2];
+    t2y = override[3];
+  } else {
+    const tan = new Float64Array(4);
+    const third = n > 2;
+    endpointTangent(
+      xs[0], ys[0], xs[1], ys[1],
+      third ? xs[2] : 0, third ? ys[2] : 0, third, tan, 0,
+    );
+    endpointTangent(
+      xs[n - 1], ys[n - 1], xs[n - 2], ys[n - 2],
+      third ? xs[n - 3] : 0, third ? ys[n - 3] : 0, third, tan, 2,
+    );
+    t1x = tan[0];
+    t1y = tan[1];
+    t2x = tan[2];
+    t2y = tan[3];
+  }
+
+  const stack: Frame[] = [{ first: 0, last: n - 1, t1x, t1y, t2x, t2y, depth: 0 }];
+  const splitOut = new Int32Array(1);
+
+  while (stack.length > 0) {
+    const task = stack.pop() as Frame;
+    const first = task.first;
+    const last = task.last;
+    const count = last - first + 1;
+
+    if (count < 2) continue;
+
+    if (count === 2) {
+      const dist = distance(xs[first], ys[first], xs[last], ys[last]) / 3;
+      out.push({
+        first, last, t1x: task.t1x, t1y: task.t1y, t2x: task.t2x, t2y: task.t2y,
+        b: Float64Array.of(
+          xs[first], ys[first],
+          xs[first] + task.t1x * dist, ys[first] + task.t1y * dist,
+          xs[last] + task.t2x * dist, ys[last] + task.t2y * dist,
+          xs[last], ys[last],
+        ),
+      });
+      continue;
+    }
+
+    const u = chordLengthParameterize(xs, ys, first, last);
+    let bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y);
+    let maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+
+    if (maxErr > err2) {
+      let previousErr = maxErr;
+      for (let i = 0; i < NEWTON_ITERATIONS; i++) {
+        reparameterize(xs, ys, first, last, u, bez);
+        bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y);
+        maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+        if (maxErr <= err2) break;
+        if (maxErr >= previousErr) break;
+        previousErr = maxErr;
+      }
+    }
+    if (maxErr <= err2) {
+      out.push({ first, last, t1x: task.t1x, t1y: task.t1y, t2x: task.t2x, t2y: task.t2y, b: bez });
+      continue;
+    }
+
+    if (task.depth >= MAX_DEPTH) {
+      for (let i = first; i < last; i++) {
+        const ax = xs[i];
+        const ay = ys[i];
+        const bx = xs[i + 1];
+        const by = ys[i + 1];
+        let tx = bx - ax;
+        let ty = by - ay;
+        const tl = Math.sqrt(tx * tx + ty * ty);
+        if (tl < DUP_EPS) {
+          tx = 1;
+          ty = 0;
+        } else {
+          tx /= tl;
+          ty /= tl;
+        }
+        out.push({
+          first: i, last: i + 1, t1x: tx, t1y: ty, t2x: -tx, t2y: -ty,
+          b: Float64Array.of(
+            ax, ay,
+            ax + (bx - ax) / 3, ay + (by - ay) / 3,
+            ax + ((bx - ax) * 2) / 3, ay + ((by - ay) * 2) / 3,
+            bx, by,
+          ),
+        });
+      }
+      continue;
+    }
+
+    let split = splitOut[0];
+    if (split <= first) split = first + 1;
+    if (split >= last) split = last - 1;
+
+    let cx = xs[split - 1] - xs[split + 1];
+    let cy = ys[split - 1] - ys[split + 1];
+    let clen = Math.sqrt(cx * cx + cy * cy);
+    if (clen < DUP_EPS) {
+      cx = xs[split] - xs[split - 1];
+      cy = ys[split] - ys[split - 1];
+      clen = Math.sqrt(cx * cx + cy * cy);
+      if (clen < DUP_EPS) {
+        cx = 1;
+        cy = 0;
+        clen = 1;
+      }
+    }
+    cx /= clen;
+    cy /= clen;
+
+    stack.push({
+      first: split, last, t1x: -cx, t1y: -cy, t2x: task.t2x, t2y: task.t2y, depth: task.depth + 1,
+    });
+    stack.push({
+      first, last: split, t1x: task.t1x, t1y: task.t1y, t2x: cx, t2y: cy, depth: task.depth + 1,
+    });
+  }
+  return out;
+}
+
+function mergePieces(poly: Poly, pieces: Piece[], err2: number): void {
+  const xs = poly.xs;
+  const ys = poly.ys;
+  const splitOut = new Int32Array(1);
+  let i = 0;
+  while (i < pieces.length - 1) {
+    const a = pieces[i];
+    const c = pieces[i + 1];
+    const first = a.first;
+    const last = c.last;
+    const u = chordLengthParameterize(xs, ys, first, last);
+    let bez = generateBezier(xs, ys, first, last, u, a.t1x, a.t1y, c.t2x, c.t2y);
+    let maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+    if (maxErr > err2) {
+      let previousErr = maxErr;
+      for (let k = 0; k < NEWTON_ITERATIONS; k++) {
+        reparameterize(xs, ys, first, last, u, bez);
+        bez = generateBezier(xs, ys, first, last, u, a.t1x, a.t1y, c.t2x, c.t2y);
+        maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+        if (maxErr <= err2) break;
+        if (maxErr >= previousErr) break;
+        previousErr = maxErr;
+      }
+    }
+    if (maxErr <= err2) {
+      pieces.splice(i, 2, { first, last, t1x: a.t1x, t1y: a.t1y, t2x: c.t2x, t2y: c.t2y, b: bez });
+    } else {
+      i++;
+    }
+  }
 }
 
 function pushAll(into: CubicSeg[], more: readonly CubicSeg[]): void {

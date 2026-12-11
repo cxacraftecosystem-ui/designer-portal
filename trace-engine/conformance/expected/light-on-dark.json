@@ -310,36 +310,49 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 491520
+      "kind": "gray",
+      "width": 256,
+      "height": 192,
+      "mean": 0.4582431284967849,
+      "std": 0.8181609981506549,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        2.2360680103302,
+        3
+      ],
+      "peakBytes": 1277952
     },
     {
       "id": "vectorise",
       "kind": "shapes",
       "paths": 103,
-      "nodes": 229,
-      "length": 3710.900015730001,
+      "nodes": 231,
+      "length": 3715.4579378773165,
       "bbox": [
         4,
         0,
         246,
         191
       ],
-      "peakBytes": 695456
+      "peakBytes": 892128
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 103,
-      "nodes": 229,
-      "length": 3710.900015730001,
+      "nodes": 231,
+      "length": 3715.4579378773165,
       "bbox": [
         4,
         0,
         246,
         191
       ],
-      "peakBytes": 457024
+      "peakBytes": 653760
     },
     {
       "id": "assemble",
@@ -347,27 +360,28 @@
       "width": 256,
       "height": 192,
       "paths": 103,
-      "nodes": 229,
-      "length": 3710.900015730001,
+      "nodes": 231,
+      "length": 3715.4579378773165,
       "bbox": [
         4,
         0,
         246,
         191
       ],
-      "peakBytes": 457024
+      "peakBytes": 653760
     }
   ],
   "raster": {
     "width": 256,
     "height": 192,
-    "bits": "eNrt2L9v5MYVB/Dv/DB3nBC7FBIEk+QizQUuUk7g5grFGl2uSJkyJZMAQYoUagK4EHxv5SBwkSJ/Qv6UgW24Tety/wSVKgRv9r0huUOurGuMVFZxutWHXJLz3rw3Q2D+o2afNBzN/hCuqw8v9ff+vf9fPb7Du+/ADT3vTX7e2/559+EdHp/32D3vwX+7+2ugd9/u7hpI7/BsT/1V5dsn/M3RlWpO/ava9YmrT4c/tQlamVMfy5ZlVyduFE1un3CNo7dqPPjoDdLkboUnvJ/cbygv3bowefcip6W3Lk4eu74/dT95CDEs3Tk3ed/7E/eunTwl1y29c3byTO0TPsTEJWzJ+qVHN8TEJ7VF45Ye3DDmXVIGul36ISXLmMZkNJRderpEGdM+6Qbqnyf+0RCglKwF7pae/4wyJhmtBb448WtIABSBR+p66bSlbuiO3gF/XLiiTH7w6IBICwel4Zll9nVLV5TKM1/ts+dRnLtRCDJpNrvDyRKFmWuFlxwg9cAhmCrQ5I3GGQdgwx8+BmyYuz34lsosNv8Fmrjw5nDLBInBWmWYbu5tA5czJAccbqD8wi1c6jEMwQuoz+buWrgUJQQqYwX8a+7ewfUeOx4gCdKbuXcONrSGsNnzMT3+snAPG5pPYB6QVEbEL+ceO9jOZJwDaXWLFh/OPUR28A2kF4YanM29D7CdlsaRInYG79PMU4D1GmvOtBtERe3Ce1inZfgpoUW2eea5OEeVMhebJs09sRs+iQiGogkzp8y+4uHlMOdOzVwRwfqGM0xqa+/Uv2cOgu2sOKdZbPH1zJU4Z7Dhg7zF72o3ilNOvOEcaDX+Vrs2k1tX0vGD2hstzpdufUn3n9Rujy6lzSj8bOYNe8vexdIN3q+9FZcSJaVVgd6j2i3QFpfSrEBN7Vwy3ME5/EnKAUksRueS4ULLJS5LYIlUqrwTtzy9qJSbrHa1e34w7kGqlElKuK+cFwSu4/wY+hwl/L7yENkN4mHkSrlMXAUm7wPgO4UOdvJXlacAdJ0ij1aei/3Htffi9y1cScxEPJUmz+xe3TbwbvQf1J6A7pX60qDz/eCbyrmfxl+ZRiFEGd9M4AANzumL8FetFfUhDUluK+dBC2+MRk7iZiuNbnIlrjT6LPHjfNX95PwR4St8gZckzvmow+Ra5swd/o4PSVo7Z5ruJufDkT7FL3AujwrXANpPLombtvghWkXsnQVMe/RGhoQUWSVLi0MqSY8cnNMX15SRrZH84BbCE3V0nlhb9OiLK+5lPNEHl7XBFhHRyjqIE0UGZXBOX2zh4Q93wtNhLESDd8VbtMUj/lNycHQv3qCRKY4sawEKo3P6KgUFY/lOVmUBTt3oYbidrL7kK12Cn3e/86Nz+nKMe9w6QN1zB1zhD3b0NLjH5jPpgTfc6Vo9eV+8hX4LPEib26ExOCvO6csDZwC138tvQ9Aqq8HTsIAcln1rXg9CYTc4x0z8BuNaWfpjLC7pK74uO3DOdv7P+eAQT+PGZCXLmKsd3qM7cTV6ucAlR9jkSyDL+ZK+ZQH7gpM789Oc89f04pK+Vnz1ADzK0TfcZaO4pG9xbPj5Ac/3mOHFbfG+3qVJxsIVb8RDvctbi7fi7aknj6td6pri9sQpmt3FzmtxSd/Rk6whqG95zWnEJX1tGVKJNQczAtGW8e2KlyVNyqW/cIwaJeMbfeXXshwy/LStgXjoakdZDmVwLf2cvY+Vv5YlUqtotWtA1+ycnnP3zmAdDXKqvKypX6thNe6+VpR6dk7PufuuwU//wdWQnZ5wi59r5FA8Vf5b8djiSiFF9u3Mr9ldcIcaSn3XsUvanzgyhcHpSe9T8M956IMTl5bUnHoIbfHhRVXlXXFeM7mtOXEvHgfXT7itzpfNhpm5b7hpBs1Ot2Xh74/xd9wAch/Mo+RX8To/7KHaUQq6mfa/iirnMmqQgjHH/TfFozcGeQ1KWt1NnsMxP7Wi39wrShpHT2V+JtlOIK/4n9r7dHTFhaQB1R5y5bzZaRWdVf5rOjpowzUCtf8IlWeVcW9mvh4c2H+DhNuVrLLvlu8fgLdk9pkrlX3SN3yfj2UjcqZO/UFKaJZ90pkq/X1/PGZTfnEhPXSdrfg59tPb0fvy+1J2GSjnR6jH+emyT8ujJ2C1m53O+7z9fnS+mQuqTx8PLvEXepydLj8X9/roq/vDl/B/9vvx9ZQ+19P389FyExeEj8YvMHelfw5fx5cwO8BMl/m89P/qmnLuxfjpT+Lr6p7lOWUbKtWmjO9xeM+H4aHasZt8vPLtzK/GZ5rGZxjP19P8eCtnfnwcGzre//SHVZUL3xyfv/x8Uq46tjHzCKzr91/mkVMrpukW9vuH2fsxbp4Iafb6/PT95nftWM6Pxfv75380/gdi9vzq"
+    "bits": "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"
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was photograph at 45% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 0.5 on 0 to 255 (effective 0.5), so no smoothing was needed.",
     "The lighting across the dark background varied by 68%, so it was evened out before tracing.",
-    "Dropped 163 paths shorter than 3 px, and kept 103 paths."
+    "Dropped 163 paths shorter than 3 px, and kept 103 paths.",
+    "Fitted 103 paths with 231 nodes, 2.2 nodes per path."
   ],
   "classifier": {
     "kind": "PHOTOGRAPH",
@@ -377,8 +391,8 @@
   "outline": {
     "kind": "outline",
     "paths": 103,
-    "nodes": 2378,
-    "length": 8002.399242243097,
+    "nodes": 2346,
+    "length": 8010.976939900912,
     "bbox": [
       3.2,
       -0.8,

@@ -275,11 +275,11 @@
       "kind": "shapes",
       "paths": 11,
       "nodes": 59,
-      "length": 2112.3919214724256,
+      "length": 2106.8666124806255,
       "bbox": [
         0,
         0,
-        180.5415003299713,
+        180,
         140
       ],
       "peakBytes": 2421088
@@ -289,11 +289,11 @@
       "kind": "shapes",
       "paths": 11,
       "nodes": 59,
-      "length": 2112.3919214724256,
+      "length": 2106.8666124806255,
       "bbox": [
         0,
         0,
-        180.5415003299713,
+        180,
         140
       ],
       "peakBytes": 205376
@@ -305,11 +305,11 @@
       "height": 140,
       "paths": 11,
       "nodes": 59,
-      "length": 2112.3919214724256,
+      "length": 2106.8666124806255,
       "bbox": [
         0,
         0,
-        180.5415003299713,
+        180,
         140
       ],
       "peakBytes": 205376
@@ -318,14 +318,15 @@
   "raster": {
     "width": 180,
     "height": 140,
-    "bits": "eNrtlq1u3EAQx2ftrb2VrMTQoKoMCgINw86qAgIK+giGhYEFUbutCvJYC/MY9wgHD1RytfO5vlgqq1QpB5zV5Of9z87Xel33fmfY/cVda3iF/yl8WPfgb3CdXsJfAdr0An4HAHW8hJv8aHH5fV3XI8EuyRvQ5ddOBD/g8zYDiKUoBAAcAWDC3RBmqVo0YEDDQnB+Z8bVc7FFFiAlH1UE//LyBkSEXupxUUUVQYUK1E8WgWxbZDPTgx48LYZNdBIkgxexNhLgUG4Bk/gZzeW86g2eFO5qS0pjyVhGg2e1Vo3BpgfTrLDpgftlcF+kOSlcFzXxbPBoVh8VLpzLBSUwSh/OklqGMS7vqT56gyPVVq4MZ/BAga01R5RhTm0nCaWk9BzqRbKvcD56vYVHDnVW+KBwJdWRAJp5A8/8rzuy1gR37Ipn+AZhJyXJcBXx1Z5P5ReFZ4lNAviocC40DLUH8BzzLwg3XLcCe4JnrluB79FE9ToC/NyFwwamopkU7gimHjf4CeHAHSFw+Ds8XcJp64YLuz73FGfxuZsVHgv4bgMvPK04KTXB1OqzwiPBE88HhquAJid1+Ulhx9WSH1z8TaCkJi7xe4Jnght2jmHP8ER5zQllWKdB0k7pgo2OwaZC5E5Z6DgMh0A75qGUQLs0cg921DsF3NAAvbJB7bS7j20WeMMBDRy3esV0fTa4mBtvo8KuGAVPPNUjxw2K2Q5j2NxjruPRuzu+xotZ5w2uDJ6prZaLKUqExyAXFx0Rc4DSu8EZDHov1kwgbMNuIf8JVsGO/U+hvKldJP8DWryej7eLobjwsm00uLabxhWwOD3wkmBxuhVtghvdgrQZvhUvWJtg3uNKtBluQe9qGstBvxX4IyDhTIigZ8Haas858AQjx6qPBueSewT5Tqnk7myP8FsOf/iRJJj1etIcXJ9ePwL/I/gPk2ujdw=="
+    "bits": "eNrtlr2O1EAMxz0fZFNEeylTIC7llSm3QLrohO4ZKPMAFFtSIAhUFDzUlDzGSrzAllucFPDH2BM2FDRISBdpk2zyG/s/tseTZdk6LrB5zJtP62f4n8K3y3kDvgf3dA2/AoD3V/ANnk6/wwFfhoS3n5blKcPE7fDUoJuZ4QOdXwKAQ2zP8J7tTQAwEEWwY0N4qegu0YOBYRwz4k2ssxN5y56m2UzglW99XZjAQS3d9PiyyvOawIPBozz1LFDg7A9aiAYHTUGCZPCUn1YijmA1AYPoRNipCTe3BrcW9QAKe0vG2Bus/qCqDDZ/MIwGW9W4aHBncJcUdkVNfAWNM8UzUMYbNodJIXHxB41+KyJnFre77LQ8GEbXLlFl5PQgnPgvjgkGo+wooSrgmWfTrGGcSSdBOUg5zzSTID/Pmuuaw9xLad8pHNgf1UKVFO6BBeJE3yjs88oYAOK4gnNJruFW1pLAbU1anZQRPHJuYCYJBEeA2Cs85umOAA8ruN+EfYa/XMMVQL0B95uwV3jYhL3A0xruGY5/A//BcpbRbMMP13Cl0eg5zhqNR1mhRVKiJmXkDGpSOINR4G6dwbGoDUt3hivuGiU8SB3j63cKu9zAJi3RUUq0kd+dwQLiNRicm9JRVwrCpGzPfVhWyihrEA68KguYdF6owwuc6twtF1oNR9kOZgkyHy9YBnb+UPSN7wa3xV5isCs60jeDi02vHRXW9gzgo8GVwdNksKmL3uBCXRoMthbYOYOlr1MwOoPN4cQdleG800Aj7Zf3wVlbPOtnOGp7FnMMT7p5sH6Gg+00roCz6E6rcgYTHbJvhrONk/gWuFMT7Fv27lNWweME5mJzSQY4gXlLP2bfrUyZGvBr6v0XXE6S1LN9BHww2J1+bRESqo/gMxzOcJuTcP855WC6ZdEc3JyfPwL/I/gnqtOp/Q=="
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
     "Auto-detection read this as line art (59% sure) and applied \"Sketch & drawing\", which changed the noise filter (median), local contrast, now off, background separation, simplify, minimum blob area and spur pruning.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
     "The lighting across the light background varied by 50%, so it was evened out before tracing.",
-    "Colour regions: 4 colours (chosen automatically), 8 regions and 18 borders, each border traced once and shared by the regions on either side."
+    "Colour regions: 4 colours (chosen automatically), 8 regions and 18 borders, each border traced once and shared by the regions on either side.",
+    "Fitted 11 paths with 59 nodes, 5.4 nodes per path."
   ],
   "classifier": {
     "kind": "LINE_ART",

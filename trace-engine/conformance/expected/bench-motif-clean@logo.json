@@ -310,8 +310,21 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 475200
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.10315373840431373,
+      "std": 0.40219971318526343,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2
+      ],
+      "peakBytes": 1320000
     },
     {
       "id": "vectorise",
@@ -325,7 +338,7 @@
         109,
         196
       ],
-      "peakBytes": 739328
+      "peakBytes": 950528
     },
     {
       "id": "style",
@@ -339,7 +352,7 @@
         109,
         196
       ],
-      "peakBytes": 475456
+      "peakBytes": 686656
     },
     {
       "id": "assemble",
@@ -355,7 +368,7 @@
         109,
         196
       ],
-      "peakBytes": 475456
+      "peakBytes": 686656
     }
   ],
   "raster": {
@@ -367,7 +380,8 @@
     "Auto-detection was not sure enough to act — its best guess was flat graphic at 50% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
     "The lighting across the light background varied by 65%, so it was evened out before tracing.",
-    "Dropped 11584 paths shorter than 3 px, and kept 2 paths."
+    "Dropped 11584 paths shorter than 3 px, and kept 2 paths.",
+    "Fitted 2 paths with 4 nodes, 2.0 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",

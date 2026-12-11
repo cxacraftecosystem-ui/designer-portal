@@ -145,8 +145,16 @@ class DwTraceGeometry(
     val closed: ByteArray,
     val styleTable: List<DwTraceStyle>,
     val styleIndex: IntArray,
+    val runStart: IntArray? = null,
 ) {
     val shapeCount: Int get() = closed.size
+
+    fun runEnd(shape: Int): Int {
+        val runs = runStart ?: return shape + 1
+        var end = shape + 1
+        while (end < shapeCount && end < runs.size && runs[end] == shape) end++
+        return end
+    }
 
     fun isClosed(shape: Int): Boolean = closed[shape].toInt() != 0
 

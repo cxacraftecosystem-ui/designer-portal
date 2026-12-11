@@ -145,7 +145,7 @@ already holds them as `Int`.
 | | colourCount | AUTO, K2 … K16 | AUTO | |
 | | simplify | float | 1 | 0–64 |
 | | fitError | float | 1.6 | 0.01–64 |
-| | corner | float | 100 | 0–180 |
+| | corner | float | 135 | 0–180 |
 | | smoothIterations | int | 1 | 0–8 |
 | | strokeWidth | float | 1.6 | 0.01–64 |
 | | modulateWidth | bool | false | |
@@ -507,8 +507,8 @@ engines meet every one.
 
 **The benchmark compares the engines.** `TOLERANCES.json` has a `bench` block: nodes, paths and the
 peak working set must match exactly, fidelity and stability within 0.001, PSNR within 1e-4 dB and
-SSIM within 1e-5. SVG bytes are compared per engine only, because the two writers format numbers
-differently. Three gates use it:
+SSIM within 1e-5. SVG bytes were compared per engine only until 2026-12-12, because the two writers
+formatted numbers differently; they now write the same bytes and are compared exactly. Three gates use it:
 
 - Each runner compares every run with the other engine's run in the committed baseline: the web in
   Checks, Kotlin in the Android build.
@@ -588,7 +588,7 @@ All 2530 edges now fit identically, and all 320 benchmark runs then in the set a
 - **Invariant.** `trace-colour-unit.spec.ts` and `ColourRegionsTest.kt` check on the three colour fixtures (`colour-hole`, `colour-junction`, `colour-photo`) that every internal edge is referenced exactly twice with opposite orientation and every border edge once, that each ring closes, that each region's rings enclose exactly its pixel count, and that a scanline fill of the crack rings covers every pixel exactly once, by its own region.
 - **Bench.** The motif family is also traced in colour mode (`<image>|colour`, 10 runs per engine) against a truth label map (`set/motif.labels.z`, written by the conformance canvas). `regionIoU` is the mean over truth labels of the IoU with the fill colour that overlaps it most; `deltaE` is the mean CIEDE2000 between each painted pixel's fill and the clean image. Both rasterise the document at working size with the engine's own even-odd fill. Over the 10 runs, both engines give a mean region IoU of 0.8946, a mean fill difference of 3.924 (CIEDE2000), 191.8 nodes and 31.2 paths. Colour noise removal does most of that work. Before it joined, the 8 runs then in the set gave 0.8501, 3.927, 6148.9 nodes and 899.3 paths, and gauss-10 alone gave 7778 nodes against 319 now. The weakest run is `motif-light-gradient` (IoU 0.8414, fill difference 13.72): even lighting flattens only the grey image, so the fills keep the gradient.
 - **Chaikin.** The first colour bench found one run whose node count differed (motif-gauss-10, 7772 against 7778). Kotlin's open-polyline Chaikin dropped the cut points next to each end, the web's keeps them; a dump of every edge showed the two point lists differ on every open edge. Kotlin now keeps both cuts and computes each one as a weighted sum in double, as the web does, on open and closed polylines alike. The two fits that still differed after this were a corner tie (see "Curve corners on colour loops").
-- **Not yet.** The memory model is fitted per edge engine and has no colour-mode row. The memory sweep leaves the three colour fixtures out, because their colour scratch (88 bytes per working pixel) would raise every edge engine's fit from 40 or 56 to 93. Admission still predicts from the uncapped working edge. True-scale DXF (0.1 mm) waits for the true-scale lane, and the curve fit is the existing one until the 2.2 lane upgrades it.
+- **Not yet.** The memory model is fitted per edge engine and has no colour-mode row. The memory sweep leaves the three colour fixtures out, because their colour scratch (88 bytes per working pixel) would raise every edge engine's fit from 40 or 56 to 93. Admission still predicts from the uncapped working edge. True-scale DXF (0.1 mm) waits for the true-scale lane. Each edge is fitted once by the 2.2 fitter (see "Curves, pen pressure and compact SVG").
 
 ## Colour noise removal and even lighting (2026-12-12)
 
@@ -644,6 +644,60 @@ Mathematically each pair is the same function. After the change, the tensor, the
 | texture-light-gradient | 16.410 | 0.9045 | 0.8638 | 0.4594 | 0 |
 
 The 9 runs that lose PSNR are the same 9 as before, and each loses no more: lines-gauss-10 under metalwork goes from -3.765 to -3.754 dB, and the jpeg runs under sketch are unchanged. Lines stability fell by 0.0038 and lines fidelity by 0.0013, because colour noise removal now runs on the noisy line variants and moves the grey image by rounding. Single runs moved further where Auto flattens a motif. The largest drops are fidelity -0.18 on motif-gauss-10 under sculpture and stability -0.27 on motif-jpeg-50 under logo. That is the auto trigger at work on flat colour, which the tuning lane owns. The memory sweep's fit did not move (44 per proxy pixel; 40 or 56 per working pixel), so the memory model's constants stand.
+
+## Curves, pen pressure and compact SVG (2026-12-12)
+
+Phase 2 sections 2.2, 2.3 and 2.5, in both languages, line for line alike. Each formula is written the same way in `bezierFit.ts` / `BezierFit.kt`, `strokeStyle.ts` / `StrokeStyle.kt`, `svgPathData.ts` / `SvgPathData.kt` and `svgWriter.ts` / `SvgWriter.kt`. Parameters enter as their 32-bit values, the arithmetic is in double, and only points are stored in 32 bits. No step uses `Math.hypot` or a transcendental function whose last bit can differ between JavaScript engines and the JVM: corner thresholds use `StrictMath.cos` in Kotlin (fdlibm, as V8's `Math.cos`), and round caps use the rational parametrisation of the circle, so they need no sine or cosine at all.
+
+### Curve fitting (`fitPath`, 2.2)
+
+- **Local width.** Every fitted point has a width w. On centre lines it is the width the pen would draw there, `clamp(2 DT(round x, round y) · widthScale, 0.4, 12)`, so the distance stage now runs whenever the output mode is centre lines, not only when pen pressure is on. Contours and colour-region edges use w = 2.
+- **Corners.** A point is a corner when the line turns by more than 180° minus `output.corner` across a window of `max(3, floor(0.6 w + 0.5))` samples on each side (`Simplify.detectCorners` takes a window per point; a closed ring caps it at a third of its points). Pen-pressure outlines are sampled every pixel, so there the window grows with the stroke. Centre lines and contours are fitted on Douglas-Peucker vertices several pixels apart, where 0.6 w vertices span far more than 0.6 w pixels: measured on the bench, that window smoothed real corners away (motif fidelity -0.020, stability -0.023 against the old fitter), so those fits keep the 3-sample window, the specification's minimum (`widthWindows = false`). `output.corner` now defaults to 135, which is the specification's 45° turn; the technical styles keep 140 and 150. Non-maximum suppression keeps a corner unless a neighbour inside its own window scores strictly higher, so two neighbours with exactly equal scores both stay.
+- **Tolerance.** Each run between corners is fitted to `eps = max(0.5, 0.15 w̄, fitError)` px, where w̄ is the mean width of the run's points. `output.fitError` is now a distance in pixels, as its help text always said; it was compared against a squared distance before, so the old default of 1.6 meant 1.26 px. Pen-pressure outlines use the specification's `max(0.5, 0.15 w̄)` alone.
+- **Fit.** Schneider's method as before (chord-length parameters, four Newton steps, split at the worst point with a shared centre tangent, straight thirds past depth 24), with `<=` against eps².
+- **Node reduction.** Adjacent cubics of a run are merged left to right: the pair is refitted as one cubic over all their points, with the first cubic's start tangent and the second's end tangent, and replaced when the refit error stays at or below eps². The merged cubic is then tried against the next one. Ties do not arise: the scan order alone decides.
+- **G1.** At every join inside a run, and at the seam of a closed ring with no corner, both handles are turned to the normalised average of their two directions, keeping their lengths. A join with a zero-length handle, or with handles pointing exactly opposite, is left alone. Corners keep their kink.
+- **Report.** The vectorise stage adds a note in both engines: "Fitted N paths with M nodes, X.Y nodes per path." X.Y is rounded half up with integer arithmetic.
+- **Colour regions.** Each planar-map edge is still fitted exactly once and stored once (contour width 2), so neighbouring regions share the same curve; `trace-colour-unit.spec.ts` and `ColourRegionsTest.kt` check that invariant unchanged.
+
+### Pen pressure (`penOutline`, 2.3)
+
+`output.modulateWidth` is the style option, relabelled "Pen pressure (variable width)" in the spec (no new key, so both settings screens and every key count stay as they were). It is off by default and on in the Pencil sketch and Calligraphy styles and the Sketch subject. It applies to centre lines only, and both settings screens grey it out in outline and colour modes.
+
+- The fitted centre line is sampled at most 1 px apart: each segment is split into `ceil(L)` equal parameter steps, L its control-polygon length.
+- w(t) = `clamp(2 DT · widthScale, 0.4, 12)` at each sample, stored in 32 bits, then smoothed by `StrokeStyle.smoothWidths`, now a 5-tap binomial Gaussian (1 4 6 4 1)/16, clamped at open ends and wrapped on rings.
+- Each sample is offset by w/2 along the normal of its central difference (the previous normal is kept where the difference vanishes). An open stroke becomes one ring, left side forward, a round cap, the right side backward and a round cap; each cap is two quarter circles of `ceil(πr/2)` steps from (1 - u²)/(1 + u²) and 2u/(1 + u²). A closed stroke becomes two rings that share the path id, so the nonzero rule leaves the hole open.
+- Each ring is fitted by `fitPath` with w̄ the mean smoothed width.
+- The web preview draws them as filled paths. The Android preview plate now draws the rings of one id as one path (`DwTraceGeometry.runStart`), as the web preview already did, so a closed stroke keeps its hole.
+
+### Compact SVG (2.5)
+
+Both writers were rewritten to write the same bytes.
+
+- Coordinates are quantised once, `q = round(v · 10^p)` in double, with p = 1 (0.1 px) by default. `SvgOptions.mmPerPx` is the hook for true scale: when it is set, p is the smallest number of decimals whose step is at most 0.01 mm.
+- Paths use relative commands (`M` first, then `m`, `c`, `l`, `q`, `z`). Each relative value is the difference of two quantised integers, so rounding never accumulates, and each number is written from the integer: the shortest decimal of the rounded value, no exponent, no trailing zeros, never "-0". A number starting with a minus sign needs no space before it, and a repeated command is not written again.
+- Consecutive stroke-only paths with the same style (opaque stroke, opacity 1, no width array) are merged into one `<path>`; the rings of one compound path (same id) are merged as before. Filled paths are not merged by style, because merging two filled paths can change what their overlap paints.
+- Defaults are left out: `stroke="none"`, `fill-rule="nonzero"`, a butt cap, a miter join and a miter limit of 4. Colours are lowercase hex. Layers with nothing to draw are dropped, so no empty `<g>` is written. An id is written only when every path in the run has the same one.
+- `ExportOptions.precision` defaults to 1 in both languages.
+
+### Fixtures and results
+
+Three conformance fixtures cover it: `brush-stroke` (two strokes that swell and thin, traced in the Calligraphy style as filled outlines), `corners-curves` (a star and a zigzag beside an ellipse and a gentle wave) and `tight-turns` (five-pixel hairpins, a tightening spiral and a fine sawtooth). `regenerate.py` wrote 48 expectations, which both engines meet.
+
+The benchmark (400 runs per engine, means per family; before is the baseline this change replaced):
+
+| Engine | Family | Nodes | Paths | SVG bytes | Fidelity | Stability |
+|---|---|---|---|---|---|---|
+| web | lines | 211.6 -> 136.3 | 51.7 -> 51.7 | 9,692 -> 2,725 | 0.8498 -> 0.8491 | 0.9190 -> 0.9182 |
+| web | motif | 194.5 -> 134.9 | 54.9 -> 54.9 | 9,780 -> 2,550 | 0.5379 -> 0.5355 | 0.8465 -> 0.8382 |
+| web | texture | 785.0 -> 471.8 | 184.0 -> 184.0 | 33,650 -> 8,303 | 0.4480 -> 0.4513 | 0.8706 -> 0.8737 |
+| web | colour | 191.8 -> 190.6 | 31.2 -> 31.2 | 7,841 -> 5,517 | IoU 0.8946 -> 0.8963 | dE 3.924 -> 3.916 |
+| kotlin | lines | 211.6 -> 136.3 | 51.7 -> 51.7 | 10,092 -> 2,725 | 0.8498 -> 0.8491 | 0.9190 -> 0.9182 |
+| kotlin | motif | 194.5 -> 134.9 | 54.9 -> 54.9 | 10,235 -> 2,550 | 0.5379 -> 0.5355 | 0.8465 -> 0.8382 |
+| kotlin | texture | 785.0 -> 471.8 | 184.0 -> 184.0 | 35,246 -> 8,303 | 0.4480 -> 0.4513 | 0.8706 -> 0.8737 |
+| kotlin | colour | 191.8 -> 190.6 | 31.2 -> 31.2 | 7,427 -> 5,517 | IoU 0.8946 -> 0.8963 | dE 3.924 -> 3.916 |
+
+Both engines agree on every run, SVG bytes included. Nodes fall by about a third to two fifths, mostly from node reduction and the tolerance read as pixels, and SVG bytes by about three quarters, mostly from relative commands at 0.1 px and merged strokes.
 
 ## Changing engine behaviour safely
 
@@ -892,7 +946,7 @@ before the Android additions below.
     0 % for the peak working set.
   - A change that is better passes. Timings are never gated.
   - Each runner also compares every run with the other engine's run in the baseline, under the
-    `bench` block of `TOLERANCES.json`: nodes, paths and peak bytes exactly, the scores within a
+    `bench` block of `TOLERANCES.json`: nodes, paths, SVG bytes and peak bytes exactly, the scores within a
     small tolerance. A drift between the engines fails, even when neither got worse.
   - The web gate runs with the unit specs (Checks). The Kotlin gate runs in `:core-pipeline:test`
     (Android build). The Checks step also runs `generate.py --check` and `update_baseline.py --check`,
@@ -922,8 +976,8 @@ What the bench found:
 - **Drift outside the fixtures.** 28 of the 312 runs differed between the engines in node or path
   count, mostly under the jewellery (11), metalwork (9) and architecture (4) subject presets. The
   causes are fixed (see "Clearing the preset drift"), and the benchmark now fails on any difference.
-- **SVG size.** The two SVG writers format numbers differently, so SVG bytes are compared per engine
-  only.
+- **SVG size.** Both SVG writers write the same bytes since 2026-12-12, so SVG bytes are compared
+  across the engines exactly.
 
 ### Private corpus (designer-portal only)
 

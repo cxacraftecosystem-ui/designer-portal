@@ -26,6 +26,7 @@ import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.imaging.SeShape
 import com.offlinetracer.imaging.Thinning
 import com.offlinetracer.imaging.Threshold
+import com.offlinetracer.vector.BezierFit
 import com.offlinetracer.vector.FillRule
 import com.offlinetracer.vector.LineCap
 import com.offlinetracer.vector.LineJoin
@@ -589,7 +590,7 @@ internal object StageOps {
             fillRegions = o.fillClosed,
         )
         val counter = IntArray(1)
-        val kept = ribbons(Vectorize.run(mask, params, dt, counter), params.modulateWidth)
+        val kept = Vectorize.run(mask, params, dt, counter)
         cancel.throwIfCancelled()
         val dropped = counter[0]
         val total = kept.size + dropped
@@ -610,29 +611,8 @@ internal object StageOps {
                 }
             )
         }
+        BezierFit.curveReport(kept)?.let { notes.add(it) }
         return kept
-    }
-
-    private fun ribbons(shapes: List<VecShape>, modulated: Boolean): List<VecShape> {
-        if (!modulated || shapes.isEmpty()) return shapes
-        val out = ArrayList<VecShape>(shapes.size)
-        for (shape in shapes) {
-            val widths = shape.path.strokeWidths
-            if (widths != null && widths.size >= 2) {
-                val outline = StrokeStyle.variableWidthOutline(shape.path, widths, LineCap.ROUND)
-                if (!outline.isEmpty()) {
-                    out.add(
-                        VecShape(
-                            outline.copy(id = shape.path.id),
-                            VecStyle(stroke = null, fill = 0xFF000000.toInt(), fillRule = FillRule.NONZERO),
-                        )
-                    )
-                    continue
-                }
-            }
-            out.add(shape)
-        }
-        return out
     }
 
     fun style(shapes: List<VecShape>, o: OutputParams): List<VecShape> {
