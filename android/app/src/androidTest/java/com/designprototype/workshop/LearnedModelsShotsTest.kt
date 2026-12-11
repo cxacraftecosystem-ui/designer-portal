@@ -1,4 +1,4 @@
-package com.designprototype.workshop.explorer.shots
+package com.designprototype.workshop
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
