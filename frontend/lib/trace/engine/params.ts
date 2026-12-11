@@ -57,7 +57,7 @@ export const Limits = {
 
 export const AUTO_THRESHOLD = -1;
 
-const XDOG_EPSILON_DEFAULT = 0.08;
+export const XDOG_EPSILON_DEFAULT = 0.08;
 
 function f(v: unknown, lo: number, hi: number, fallback: number): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;

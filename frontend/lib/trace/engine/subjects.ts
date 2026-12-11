@@ -3,12 +3,10 @@ import {
   AutoMode,
   AutoParams,
   DenoiseMode,
-  EdgeEngine,
   KNOB_NAMES,
   MatteMode,
   TraceParams,
   TraceParamsInput,
-  VectorModeParam,
   knobsChangedBetween,
   restoreHandTuned,
   sanitizeTraceParams,
@@ -19,6 +17,8 @@ export interface SubjectPreset {
   readonly id: string;
   readonly name: string;
   readonly hint: string;
+  readonly overrides: TraceParamsInput;
+  readonly separatesSubject: boolean;
   readonly adjust: (p: TraceParams) => TraceParams;
 }
 
@@ -33,6 +33,8 @@ function subject(
     id,
     name,
     hint,
+    overrides: over,
+    separatesSubject: separates,
     adjust: (p: TraceParams): TraceParams => {
       const next = withOverrides(p, { ...over, styleId: p.styleId });
       return separates && next.matte.mode === MatteMode.NONE
@@ -49,7 +51,7 @@ export const ALL: readonly SubjectPreset[] = [
     'Suppresses canvas weave and brush texture so the drawn forms survive, not the surface.',
     {
       preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.7, claheClip: 1.6 },
-      edge: { engine: EdgeEngine.FDOG, flow: { sigmaM: 4 } },
+      edge: { flow: { sigmaM: 4 } },
       cleanup: { minBlobArea: 48 },
     },
   ),
@@ -60,7 +62,7 @@ export const ALL: readonly SubjectPreset[] = [
       'away whatever the pot was standing on.',
     {
       preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.6 },
-      edge: { engine: EdgeEngine.FDOG, flow: { sigmaM: 5 } },
+      edge: { flow: { sigmaM: 5 } },
       cleanup: { minBlobArea: 64, maxGap: 20, closeRadius: 2 },
     },
     true,
@@ -72,7 +74,7 @@ export const ALL: readonly SubjectPreset[] = [
       'detector can trace it.',
     {
       preprocess: { denoise: DenoiseMode.ANISOTROPIC, denoiseStrength: 0.85, claheClip: 1.4 },
-      edge: { engine: EdgeEngine.FDOG, sensitivity: 0.4, flow: { sigmaM: 5, tensorSigma: 3 } },
+      edge: { sensitivity: 0.4, flow: { sigmaM: 5, tensorSigma: 3 } },
       cleanup: { minBlobArea: 160, pruneSpurs: 6 },
     },
   ),
@@ -83,7 +85,7 @@ export const ALL: readonly SubjectPreset[] = [
       'cloth or tray underneath separated away.',
     {
       preprocess: { denoise: DenoiseMode.NONE, claheClip: 2.5 },
-      edge: { engine: EdgeEngine.LOG, logSigma: 1.1, logSlope: 0.012 },
+      edge: { logSigma: 1.1, logSlope: 0.012 },
       cleanup: { minBlobArea: 6, closeRadius: 0, pruneSpurs: 2, removeIsolated: false },
       output: { simplify: 0.5, strokeWidth: 0.8, minPathLength: 2 },
     },
@@ -96,7 +98,7 @@ export const ALL: readonly SubjectPreset[] = [
       'gallery wall behind the piece separated away.',
     {
       preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.6 },
-      edge: { engine: EdgeEngine.FDOG, sensitivity: 0.45, flow: { sigmaM: 5 } },
+      edge: { sensitivity: 0.45, flow: { sigmaM: 5 } },
       cleanup: { minBlobArea: 120, maxGap: 24, closeRadius: 2 },
       output: { smoothIterations: 2, simplify: 1.6 },
     },
@@ -108,7 +110,7 @@ export const ALL: readonly SubjectPreset[] = [
     'Straight-line bias with corners protected and long bridges across mortar joints and glazing bars.',
     {
       preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.35 },
-      edge: { engine: EdgeEngine.CANNY, blurSigma: 1.4 },
+      edge: { blurSigma: 1.4 },
       cleanup: { minBlobArea: 48, maxGap: 32, maxBridgeAngle: 35, pruneSpurs: 6 },
       output: { corner: 150, smoothIterations: 0, simplify: 2, fitError: 3 },
     },
@@ -120,9 +122,9 @@ export const ALL: readonly SubjectPreset[] = [
       'trace both sides of every one and double it.',
     {
       preprocess: { denoise: DenoiseMode.NONE, claheEnabled: false },
-      edge: { engine: EdgeEngine.ADAPTIVE, useSauvola: true, adaptiveRadius: 21 },
+      edge: { useSauvola: true, adaptiveRadius: 21 },
       cleanup: { minBlobArea: 24, skeletonize: false, closeRadius: 1 },
-      output: { vectorMode: VectorModeParam.OUTLINE, fillClosed: true, simplify: 1, fitError: 1.2 },
+      output: { simplify: 1, fitError: 1.2 },
     },
   ),
   subject(
@@ -131,7 +133,7 @@ export const ALL: readonly SubjectPreset[] = [
     'Scanned pencil or ink: no denoise, no local contrast, and the strokes taken as they are.',
     {
       preprocess: { denoise: DenoiseMode.MEDIAN, medianRadius: 1, claheEnabled: false },
-      edge: { engine: EdgeEngine.ADAPTIVE, useSauvola: true, adaptiveRadius: 15, adaptiveC: 0.02 },
+      edge: { useSauvola: true, adaptiveRadius: 15, adaptiveC: 0.02 },
       cleanup: { minBlobArea: 16, pruneSpurs: 3 },
       output: { simplify: 0.8, modulateWidth: true, widthScale: 0.9 },
     },
@@ -142,26 +144,67 @@ export const ALL: readonly SubjectPreset[] = [
     'A general photograph: sensor noise removed, local contrast raised, coherent lines only.',
     {
       preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.5, claheEnabled: true },
-      edge: { engine: EdgeEngine.FDOG, sensitivity: 0.5 },
+      edge: { sensitivity: 0.5 },
       cleanup: { minBlobArea: 32 },
     },
   ),
   subject(
-    'carving',
-    'Wood & stone carving',
-    'Grain and tool marks are texture; the incised line is not. Diffusion first, then flow-based edges.',
+    'wood-carving',
+    'Wood carving',
+    'Grain runs one way and reads as parallel edges, so diffusion flattens it and the flow field is ' +
+      'refined harder along the cut lines.',
     {
       preprocess: { denoise: DenoiseMode.ANISOTROPIC, denoiseStrength: 0.75, claheClip: 2.5 },
-      edge: { engine: EdgeEngine.FDOG, sensitivity: 0.55, flow: { sigmaM: 4, tensorSigma: 2.5 } },
-      cleanup: { minBlobArea: 100, closeRadius: 2, pruneSpurs: 5 },
+      edge: { sensitivity: 0.45, flow: { sigmaM: 4.5, tensorSigma: 2.5, etfIterations: 5 } },
+      cleanup: { minBlobArea: 60, closeRadius: 2, pruneSpurs: 5 },
+      output: { simplify: 1.15 },
     },
+  ),
+  subject(
+    'stone-carving',
+    'Stone carving',
+    'Stone is low in contrast and heavy in surface texture, so local contrast rises, small blobs ' +
+      'are dropped and gaps are bridged further.',
+    {
+      preprocess: {
+        denoise: DenoiseMode.ANISOTROPIC,
+        denoiseStrength: 0.8,
+        claheEnabled: true,
+        claheClip: 3,
+      },
+      edge: { sensitivity: 0.45, flow: { sigmaM: 4, tensorSigma: 2.5 } },
+      cleanup: { minBlobArea: 100, closeRadius: 2, maxGap: 18, pruneSpurs: 6 },
+    },
+  ),
+  subject(
+    'metalwork',
+    'Metalwork',
+    'Polished or hammered metal turns every light into a false edge, so highlights are pulled down ' +
+      'first, and the surface the piece was set on is separated away.',
+    {
+      preprocess: {
+        denoise: DenoiseMode.BILATERAL,
+        denoiseStrength: 0.7,
+        brightness: -0.1,
+        gamma: 1.15,
+        claheClip: 2.4,
+        unsharpAmount: 0.2,
+      },
+      edge: { sensitivity: 0.47 },
+      cleanup: { minBlobArea: 48 },
+    },
+    true,
   ),
 ];
 
 const BY_ID = new Map<string, SubjectPreset>(ALL.map((s) => [s.id, s]));
 
 export function byId(id: string): SubjectPreset | null {
-  return BY_ID.get(id) ?? null;
+  return BY_ID.get(id.trim()) ?? null;
+}
+
+export function defaultSubject(): SubjectPreset {
+  return byId('photo') ?? ALL[0];
 }
 
 const TEXTURE_COLOUR_SPLIT = 0.12;
@@ -174,7 +217,7 @@ export function suggestFor(profile: SourceProfile): SubjectPreset {
       return byId('logo') ?? ALL[6];
     case SourceKind.TEXTURED:
       return profile.saturationSpread < TEXTURE_COLOUR_SPLIT
-        ? byId('carving') ?? ALL[9]
+        ? byId('stone-carving') ?? ALL[10]
         : byId('textile') ?? ALL[2];
     case SourceKind.SMOOTH_OBJECT:
       return byId('pottery') ?? ALL[1];
@@ -239,6 +282,9 @@ function describeChanges(before: TraceParams, after: TraceParams): string[] {
   if (before.preprocess.workingLongEdge !== after.preprocess.workingLongEdge) {
     out.push(`the working resolution (${after.preprocess.workingLongEdge} px)`);
   }
+  if (before.preprocess.perspectiveCorrect !== after.preprocess.perspectiveCorrect) {
+    out.push('perspective correction');
+  }
   if (before.matte.mode !== after.matte.mode) out.push('background separation');
   out.push(...knobsChangedBetween(before, after));
   if (before.output.smoothIterations !== after.output.smoothIterations) out.push('path smoothing');
@@ -251,10 +297,8 @@ function describeChanges(before: TraceParams, after: TraceParams): string[] {
   }
   if (before.cleanup.pruneSpurs !== after.cleanup.pruneSpurs) out.push('spur pruning');
   if (before.cleanup.skeletonize !== after.cleanup.skeletonize) out.push('centreline thinning');
-  if (
-    before.edge.flow.sigmaM !== after.edge.flow.sigmaM ||
-    before.edge.flow.tensorSigma !== after.edge.flow.tensorSigma
-  ) {
+  const flowKeys = Object.keys(before.edge.flow) as (keyof TraceParams['edge']['flow'])[];
+  if (flowKeys.some((k) => before.edge.flow[k] !== after.edge.flow[k])) {
     out.push('the flow field');
   }
   return out;
