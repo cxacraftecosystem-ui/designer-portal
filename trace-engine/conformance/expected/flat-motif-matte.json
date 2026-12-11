@@ -282,8 +282,26 @@
     "bits": "eNrtmEFu4zAMRakosL0QWi8FTNDmCF4NsiiQOYoPMIscwQeYQ+kYXfoIWXZVT21RdlpU/FzMZgJ9oDbcvCgiRYmkiYqKioqKioruU/U0vWu4NyJ7VQw3ENGTAJhpnG+n+WKHPPdML/NtgemS5y5Uz6PGkXwWm38qfNzi00OWq+Kv1fFpl+UORPS6DmSyXEdEv4kcc1mDZzt/rgZkxzOBiH6w+wRu8ewjUQ+4muEAuAee/QC4w3INBnHRzj59biT3EXWQi3a2Ss5DLii5aGeD7OXPHfIf/3//rzibghpwuzReUHK/7oKrlNyOjnfBVYizyX9HZfxpuU61P/bUqvabg1yM40bJecjFOGkh1/Op1arOtR5ynpMD4hwnB8RVfN4jbknjNUHOhpjuEWfm/PaCObrGP8idiOyo4A4fuWvAeXW29bREDODMuJjsEEfn9xjRt/uKxPJErEuSpkVvpW4tKvqmGdDpVYeZPzrOVjqusjrOmUHFNaleA/KpDwDqUp4G6oVG63N2bVRuHtJ5CjjOX3A5FAcuJ0M+wM+iv91aoIyj7GYuKMzgZTdzobCT7elToVCJnfLC+RgPJojLwQnOp746X4w5nmgnupkXpJc678hZrqIacTl4QQaRc+skZc4no82WiDOlRLQBcMd0tTLHvWisuvfyciyzlLm1dwSc/RTUeW7tGQBXrcPK3M2rjYGEjew3s8V16zY3ivFy2Xgx/tLR14J4Dts8T5Q/MNej2c3FZX6/2Rs/OuHFT33zhWp7+v4NDE/AhgNajmjQ+QqXI/U2mJNzSPtln8i76HahEdeK3POUdKWioqKioqKiov9bfwF5rWZ6"
   },
   "notes": [
+    "Auto-detection was not sure enough to act — its best guess was textured surface at 47% and it needs 99% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Border flood matting removed 58% of the frame.",
     "Cropped the working image to the detected subject: 161x147 px at (86, 46) inside the 320x240 frame, so the background no longer pulls the automatic thresholds. The exported coordinates are still in the original frame.",
     "Dropped 139 paths shorter than 3 px, and kept 29 paths."
-  ]
+  ],
+  "classifier": {
+    "kind": "TEXTURED",
+    "confidence": 0.474,
+    "subject": "textile"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 29,
+    "nodes": 670,
+    "length": 1897.1087102362187,
+    "bbox": [
+      93.2756773453628,
+      49.22392296823342,
+      238.11410319556512,
+      183.8
+    ]
+  }
 }

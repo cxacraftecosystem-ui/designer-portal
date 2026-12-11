@@ -322,8 +322,13 @@ Never edit a generated file by hand; the next run overwrites it and `--check` fa
   within 1e-3 px, and the rasters' IoU at least 0.999. The largest measured drift on 2026-12-11 was
   5.1e-6 (a CLAHE quantile), 2.1e-6 (an edge standard deviation) and none at all in geometry.
 - **Notes.** Each expectation also holds the notes the web engine wrote, and both runners require the
-  same notes word for word. Notes that start with "Auto-detection" are left out, because the two
-  classifiers still score photos differently (see Still open).
+  same notes word for word, the "Auto-detection" notes included.
+- **Classifier.** Each expectation holds the auto-detection result: the class, the confidence rounded
+  to 0.001 and the subject it suggests. Both runners require all three exactly.
+- **Outline.** Each expectation holds the constant-width outline (`outlineStroke`) of every stroked
+  shape in the document, drawn with the shape's own width, cap, join and miter limit, as the PNG
+  rasteriser draws it. Path and node counts must match exactly; lengths and bounding boxes are held
+  to the same tolerances as the document.
 - **Known drift.** `knownDrift` names a fixture and the first stage where the engines are known to
   differ, with the reason. The Kotlin runner compares that fixture up to the stage and fails if the
   drift has gone, so a fixed entry must be removed. `trace_engine_pairing.py --base` fails a pull
@@ -377,6 +382,59 @@ enough, and a learned edge model that is missing, not ready, failing or the wron
 Kotlin now also says which model drew the edges. Three Kotlin-only notes are gone: the tiling note
 (tiling is internal and changes no result), the skeleton note in outline mode (the settings screen
 already says it), and a note about an engine swap that cannot happen.
+
+## One classifier and one stroke outline (2026-12-11)
+
+Three differences were left after the drift was cleared. None remains.
+
+**Auto-detection.** `classify.ts` and `Classify.kt` computed different features from the same photo:
+Canny at sigma 1.0 on the web and 1.2 in Kotlin, orientation from blurred Scharr gradients on the web
+and from unblurred gradients above half the mean magnitude in Kotlin, the Otsu class means exactly on
+the web and from a 256-bin histogram in Kotlin, and a flat-graphic rule that needed low saturation on
+the web but not "not high texture" in Kotlin. The class scores and the confidence formula were already
+the same. Over the 17 fixtures the two gave the same class every time and were right 9 times out of
+17, but Kotlin was more confident when both were wrong (uneven-light 73% against 41%, gradient-sketch
+69% against 60%). With the default 55% floor, Kotlin would apply a wrong subject on three fixtures
+and the web on two. Both now run one profile:
+
+- Features, from a 512 px proxy: Otsu separability; the means of the two Otsu classes, computed
+  exactly; the share of pixels Canny marks at sigma 1.0; the orientation entropy of Scharr gradients
+  after a Gaussian blur at sigma 1.0, weighted by magnitude in 36 bins; the standard deviation of HSV
+  saturation; the 4-bit palette size and the share of its four largest bins; the border ring's
+  uniformity and the share of pixels unlike it; the stroke-width consistency from the distance
+  transform; and the share of pixels whose 7x7 standard deviation exceeds 0.06. The blur and the
+  gradients for the entropy are computed inside the classifier, in double precision, so the two
+  languages cannot differ through their image libraries.
+- Flags: line art needs separability above 0.75, a dark class below 0.35, a light class above 0.65
+  and stroke consistency of at least 0.6. High texture is an edge share above 0.18. A flat graphic is
+  neither of those, with orientation entropy below 0.72 and at most 16 colours. The web's saturation
+  cap is gone: it refused a colourful logo, and saturation already chooses between the stone and
+  textile subjects.
+- Scores and decision: unchanged. Each class is a weighted sum of ramps over the features, the flags
+  set floors (line art 0.9, texture and flat graphic 0.75) and the highest score wins, photograph
+  winning a tie.
+- Confidence: 0.55 x the winning score + 0.45 x (winning - runner-up) / winning, published as a
+  32-bit float in both languages, so a whole-percent note and the minimum-confidence test see the
+  same number. Kotlin's percentages are rounded in double, as the web's are.
+- The suggested style is a style id from the spec (single-stroke, stencil, minimal, silhouette or
+  clean-line). Kotlin used to answer with a sentence naming presets that no longer exist, so the
+  Android runtime now passes the id on as the web does.
+
+The thresholds, the proxy size, the sigmas, the ring constants and the suggested styles are the
+`classifier` section of `trace-engine/spec.json`. The generator writes them to `CLASSIFIER` in
+`spec.generated.ts` and to `ClassifierSpec.kt` in core-imaging, which `Classify.kt` reads; core-imaging
+cannot see the pipeline's `SpecGenerated.kt`. The score weights stay in code, identical in both
+languages, and the classifier records in the conformance expectations hold them in place.
+
+**`outlineStroke`.** The web closed a ring with butt caps and no join where it closed, stepped arcs
+every 0.3 rad and rejoined the two sides into one polygon. Kotlin built a ring with a join at every
+corner, the seam included, stepped arcs by the flattening tolerance and used the half-angle miter
+test. Kotlin's algorithm is kept in both languages and computed in double precision, with two
+details from the web: a single point with a square cap draws a square, and the outline keeps the
+path's id. The web rasteriser also draws width-modulated paths with `variableWidthOutline`, as the
+Kotlin rasteriser did.
+
+**`taper`** was called by nothing in either language and is deleted from both.
 
 ## Double-precision accumulation
 
@@ -524,13 +582,11 @@ There were four copies: web and Kotlin in each portal.
 
 ## Still open
 
-- **Auto-detection scores.** The two classifiers give different confidences for the same photo
-  (for example 41% on the web and 73% in Kotlin for `uneven-light`), so their "Auto-detection" notes
-  differ and the runners skip those notes. In suggest-only mode nothing changes; in apply mode the
-  two could choose different subjects. `classify.ts` and `Classify.kt` need one profile.
-- **Constant-width outlines.** `outlineStroke` still differs (the web closes a ring with butt caps
-  and steps arcs every 0.3 rad; Kotlin builds two rings and steps arcs by sag). The document
-  rasters agree within the IoU contract. `taper` also differs, but no stage calls it.
+- **Classifier accuracy.** The two languages now agree, but the shared classifier names the right
+  class for 9 of the 17 fixtures. A global Otsu threshold misses strokes under uneven light
+  (gradient-sketch, uneven-light), and Canny at sigma 1.0 reads noise and small frames as texture
+  (tiny, large-tiled, object-on-backdrop). Tuning it is a behaviour change for both languages at
+  once, measured against these fixtures.
 - **The documentation-portal** still runs its own copies. Lane B1 shares this engine with it.
 ## How this document is kept true
 

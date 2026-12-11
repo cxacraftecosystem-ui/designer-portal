@@ -6,9 +6,12 @@ import { deflateSync, inflateSync } from "node:zlib";
 
 import { GrayF, Mask, RgbaImage } from "@/lib/trace/engine/buffers";
 import { withOverrides, type TraceParamsInput } from "@/lib/trace/engine/params";
+import { SourceKind, confidenceOfProfile, type SourceProfile } from "@/lib/trace/engine/classify";
 import { VecDocument, type VecPath, type VecShape } from "@/lib/trace/engine/path";
 import { run, stageIds, type StageOutput } from "@/lib/trace/engine/pipeline";
+import { outlineStroke } from "@/lib/trace/engine/strokeStyle";
 import * as Styles from "@/lib/trace/engine/styles";
+import { suggestFor } from "@/lib/trace/engine/subjects";
 
 const CONFORMANCE = path.resolve(process.cwd(), "..", "trace-engine", "conformance");
 const FIXTURES_FILE = path.join(CONFORMANCE, "fixtures.json");
@@ -57,6 +60,8 @@ interface Expectation {
   readonly stages: readonly Summary[];
   readonly raster: Raster;
   readonly notes: readonly string[];
+  readonly classifier: Summary | null;
+  readonly outline: Summary;
 }
 
 const fixtures = (JSON.parse(readFileSync(FIXTURES_FILE, "utf8")) as { fixtures: Fixture[] }).fixtures;
@@ -153,16 +158,16 @@ function samples(p: VecPath): number[] {
   return out;
 }
 
-function geometry(shapes: readonly VecShape[]): Summary {
+function geometry(paths: readonly VecPath[]): Summary {
   let nodes = 0;
   let length = 0;
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  for (const shape of shapes) {
-    nodes += 1 + shape.path.segments.length;
-    const pts = samples(shape.path);
+  for (const p of paths) {
+    nodes += 1 + p.segments.length;
+    const pts = samples(p);
     for (let i = 0; i < pts.length; i += 2) {
       minX = Math.min(minX, pts[i]);
       minY = Math.min(minY, pts[i + 1]);
@@ -171,8 +176,28 @@ function geometry(shapes: readonly VecShape[]): Summary {
       if (i >= 2) length += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]);
     }
   }
-  const bbox = shapes.length === 0 ? [0, 0, 0, 0] : [minX, minY, maxX, maxY];
-  return { paths: shapes.length, nodes, length, bbox };
+  const bbox = paths.length === 0 ? [0, 0, 0, 0] : [minX, minY, maxX, maxY];
+  return { paths: paths.length, nodes, length, bbox };
+}
+
+function outlineSummary(doc: VecDocument): Summary {
+  const outlines: VecPath[] = [];
+  for (const shape of documentShapes(doc)) {
+    const style = shape.style;
+    if (style.stroke === null || !(style.strokeWidth > 0)) continue;
+    const outline = outlineStroke(shape.path, style.strokeWidth, style.cap, style.join, style.miterLimit);
+    if (!outline.isEmpty()) outlines.push(outline);
+  }
+  return { kind: "outline", ...geometry(outlines) };
+}
+
+function classifierRecord(profile: SourceProfile | null): Summary | null {
+  if (profile === null) return null;
+  return {
+    kind: profile.kind ?? SourceKind.UNKNOWN,
+    confidence: Math.round(confidenceOfProfile(profile) * 1000) / 1000,
+    subject: suggestFor(profile).id,
+  };
 }
 
 function documentShapes(doc: VecDocument): VecShape[] {
@@ -273,9 +298,9 @@ function summarise(output: StageOutput): Summary {
     };
   }
   if (output instanceof VecDocument) {
-    return { kind: "document", width: output.width, height: output.height, ...geometry(documentShapes(output)) };
+    return { kind: "document", width: output.width, height: output.height, ...geometry(documentShapes(output).map((s) => s.path)) };
   }
-  return { kind: "shapes", ...geometry(output) };
+  return { kind: "shapes", ...geometry(output.map((s: VecShape) => s.path)) };
 }
 
 function withinTolerance(key: string, expected: number, actual: number): boolean {
@@ -315,7 +340,9 @@ async function trace(fixture: Fixture): Promise<Expectation> {
     stageIds: stageIds(),
     stages,
     raster: packRaster(rasterise(result.document)),
-    notes: result.notes.filter((note) => !note.startsWith("Auto-detection")),
+    notes: result.notes,
+    classifier: classifierRecord(result.profile),
+    outline: outlineSummary(result.document),
   };
 }
 
@@ -355,6 +382,10 @@ for (const fixture of fixtures) {
     if (JSON.stringify(actual.notes) !== JSON.stringify(expected.notes)) {
       problems.push(`${fixture.id}.notes: ${JSON.stringify(actual.notes)} differ from ${JSON.stringify(expected.notes)}`);
     }
+    if (JSON.stringify(actual.classifier) !== JSON.stringify(expected.classifier)) {
+      problems.push(`${fixture.id}.classifier: ${JSON.stringify(actual.classifier)} differs from ${JSON.stringify(expected.classifier)}`);
+    }
+    compareSummary(`${fixture.id}.outline`, expected.outline, actual.outline, problems);
     const overlap = iou(expected.raster, actual.raster);
     if (overlap < tolerances.raster.minIoU) {
       problems.push(`${fixture.id}.raster: IoU ${overlap.toFixed(4)} is below ${tolerances.raster.minIoU}`);

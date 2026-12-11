@@ -1,11 +1,13 @@
 package com.offlinetracer.pipeline
 
+import com.offlinetracer.imaging.Classify
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.vector.VecDocument
 import com.offlinetracer.vector.VecPath
 import com.offlinetracer.vector.VecSeg
+import com.offlinetracer.vector.StrokeStyle
 import com.offlinetracer.vector.VecShape
 import java.io.File
 import java.security.MessageDigest
@@ -102,9 +104,19 @@ class ConformanceTest {
                 }
             }
             val expectedNotes = expected["notes"]?.jsonArray?.map { it.jsonPrimitive.content }
-            val notes = result.notes.filterNot { it.startsWith("Auto-detection") }
+            val notes = result.notes
             if (from < 0 && expectedNotes != notes) {
                 problems.add("$id.notes: $notes differ from $expectedNotes")
+            }
+            if (from < 0) {
+                val classifier = classifierRecord(result.profile)
+                val wanted = expected["classifier"] ?: JsonNull
+                if (wanted is JsonObject && classifier is JsonObject) {
+                    compare("$id.classifier", wanted, classifier, problems, LinkedHashMap())
+                } else if (wanted != classifier) {
+                    problems.add("$id.classifier: $classifier differs from $wanted")
+                }
+                compare("$id.outline", expected["outline"]!!.jsonObject, outlineSummary(result.document), problems, drift)
             }
             val overlap = iou(expected["raster"]!!.jsonObject, result.document)
             if (from >= 0) {
@@ -217,7 +229,7 @@ class ConformanceTest {
             }
         }
         is VecDocument -> {
-            val g = geometry(output.layers.flatMap { it.shapes })
+            val g = geometry(output.layers.flatMap { it.shapes }.map { it.path })
             buildJsonObject {
                 put("kind", "document")
                 put("width", output.width.toDouble())
@@ -226,7 +238,7 @@ class ConformanceTest {
             }
         }
         is List<*> -> {
-            val g = geometry(output.filterIsInstance<VecShape>())
+            val g = geometry(output.filterIsInstance<VecShape>().map { it.path })
             buildJsonObject {
                 put("kind", "shapes")
                 for ((k, v) in g) put(k, v)
@@ -321,16 +333,16 @@ class ConformanceTest {
         return out.toDoubleArray()
     }
 
-    private fun geometry(shapes: List<VecShape>): Map<String, JsonElement> {
+    private fun geometry(paths: List<VecPath>): Map<String, JsonElement> {
         var nodes = 0
         var length = 0.0
         var minX = Double.POSITIVE_INFINITY
         var minY = Double.POSITIVE_INFINITY
         var maxX = Double.NEGATIVE_INFINITY
         var maxY = Double.NEGATIVE_INFINITY
-        for (shape in shapes) {
-            nodes += 1 + shape.path.segments.size
-            val pts = samples(shape.path)
+        for (path in paths) {
+            nodes += 1 + path.segments.size
+            val pts = samples(path)
             var i = 0
             while (i < pts.size) {
                 minX = min(minX, pts[i])
@@ -341,13 +353,36 @@ class ConformanceTest {
                 i += 2
             }
         }
-        val bbox = if (shapes.isEmpty()) listOf(0.0, 0.0, 0.0, 0.0) else listOf(minX, minY, maxX, maxY)
+        val bbox = if (paths.isEmpty()) listOf(0.0, 0.0, 0.0, 0.0) else listOf(minX, minY, maxX, maxY)
         return linkedMapOf(
-            "paths" to JsonPrimitive(shapes.size),
+            "paths" to JsonPrimitive(paths.size),
             "nodes" to JsonPrimitive(nodes),
             "length" to JsonPrimitive(length),
             "bbox" to JsonArray(bbox.map { JsonPrimitive(it) }),
         )
+    }
+
+    private fun outlineSummary(doc: VecDocument): JsonObject {
+        val outlines = ArrayList<VecPath>()
+        for (shape in doc.layers.flatMap { it.shapes }) {
+            val style = shape.style
+            if (style.stroke == null || !(style.strokeWidth > 0f)) continue
+            val outline = StrokeStyle.outlineStroke(shape.path, style.strokeWidth, style.cap, style.join, style.miterLimit)
+            if (outline.segments.isNotEmpty()) outlines.add(outline)
+        }
+        return buildJsonObject {
+            put("kind", "outline")
+            for ((k, v) in geometry(outlines)) put(k, v)
+        }
+    }
+
+    private fun classifierRecord(profile: Classify.SourceProfile?): JsonElement {
+        if (profile == null) return JsonNull
+        return buildJsonObject {
+            put("kind", profile.kind.name)
+            put("confidence", Math.round(profile.confidence.toDouble() * 1000.0) / 1000.0)
+            put("subject", Subjects.suggestFor(profile).id)
+        }
     }
 
     private fun rasterise(doc: VecDocument, width: Int, height: Int): ByteArray {
