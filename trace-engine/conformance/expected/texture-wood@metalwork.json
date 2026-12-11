@@ -217,16 +217,16 @@
       "kind": "gray",
       "width": 256,
       "height": 256,
-      "mean": 0.7646250143597545,
-      "std": 0.19393907437560726,
+      "mean": 0.7711922909416113,
+      "std": 0.19040804387616733,
       "q": [
-        0.031063532456755638,
-        0.268554151058197,
-        0.764995276927948,
-        0.835422158241272,
-        0.8780618906021118,
-        0.9045589566230774,
-        0.9127517342567444
+        0.06586840748786926,
+        0.27924662828445435,
+        0.7814545035362244,
+        0.8454306125640869,
+        0.8779453039169312,
+        0.9005321860313416,
+        0.9100570678710938
       ],
       "peakBytes": 1310720
     },
@@ -235,8 +235,8 @@
       "kind": "gray",
       "width": 256,
       "height": 256,
-      "mean": 0.8807658476842904,
-      "std": 0.32382800940960965,
+      "mean": 0.9056426462555076,
+      "std": 0.29204204865791883,
       "q": [
         0,
         0,
@@ -253,9 +253,9 @@
       "kind": "mask",
       "width": 256,
       "height": 256,
-      "count": 7817,
-      "components": 17,
-      "hash": "3c25564cb1628f04",
+      "count": 6191,
+      "components": 6,
+      "hash": "87b386143cc44599",
       "peakBytes": 851968
     },
     {
@@ -263,9 +263,9 @@
       "kind": "mask",
       "width": 256,
       "height": 256,
-      "count": 7870,
-      "components": 16,
-      "hash": "c74ef16631fe6d79",
+      "count": 6265,
+      "components": 6,
+      "hash": "391853c65933bfe0",
       "peakBytes": 786432
     },
     {
@@ -273,9 +273,9 @@
       "kind": "mask",
       "width": 256,
       "height": 256,
-      "count": 7691,
-      "components": 12,
-      "hash": "c25f025593421e2a",
+      "count": 6190,
+      "components": 4,
+      "hash": "2375abfc15894fa4",
       "peakBytes": 983040
     },
     {
@@ -283,9 +283,9 @@
       "kind": "mask",
       "width": 256,
       "height": 256,
-      "count": 1801,
-      "components": 12,
-      "hash": "d442496488d57655",
+      "count": 1387,
+      "components": 4,
+      "hash": "e1d573c9999347e3",
       "peakBytes": 983040
     },
     {
@@ -293,9 +293,9 @@
       "kind": "mask",
       "width": 256,
       "height": 256,
-      "count": 1801,
-      "components": 12,
-      "hash": "d442496488d57655",
+      "count": 1387,
+      "components": 4,
+      "hash": "e1d573c9999347e3",
       "peakBytes": 1048576
     },
     {
@@ -303,9 +303,9 @@
       "kind": "mask",
       "width": 256,
       "height": 256,
-      "count": 1801,
-      "components": 12,
-      "hash": "d442496488d57655",
+      "count": 1387,
+      "components": 4,
+      "hash": "e1d573c9999347e3",
       "peakBytes": 655360
     },
     {
@@ -316,52 +316,52 @@
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 91,
-      "nodes": 199,
-      "length": 2071.2163044694134,
+      "paths": 77,
+      "nodes": 167,
+      "length": 1649.096922877487,
       "bbox": [
-        0.503637856716523,
-        1,
-        227.13427045941353,
-        253
+        28,
+        37,
+        225.44172540307045,
+        202.99737761169672
       ],
-      "peakBytes": 923872
+      "peakBytes": 922848
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 91,
-      "nodes": 199,
-      "length": 2071.2163044694134,
+      "paths": 77,
+      "nodes": 167,
+      "length": 1649.096922877487,
       "bbox": [
-        0.503637856716523,
-        1,
-        227.13427045941353,
-        253
+        28,
+        37,
+        225.44172540307045,
+        202.99737761169672
       ],
-      "peakBytes": 602560
+      "peakBytes": 600512
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 256,
       "height": 256,
-      "paths": 91,
-      "nodes": 199,
-      "length": 2071.2163044694134,
+      "paths": 77,
+      "nodes": 167,
+      "length": 1649.096922877487,
       "bbox": [
-        0.503637856716523,
-        1,
-        227.13427045941353,
-        253
+        28,
+        37,
+        225.44172540307045,
+        202.99737761169672
       ],
-      "peakBytes": 602560
+      "peakBytes": 600512
     }
   ],
   "raster": {
     "width": 256,
     "height": 256,
-    "bits": "eNrdmb+O5DQcx7+OrYyFfLsuXSy3RhRQukJToLtIvACPECREvXRXIK33kI4O8Qg8wj2CJSRKREk5jzDlFccNa8f2JE4yXpg7ATfanZ3sJ5n8/PvvX4B/9GIV3lZ4U+G0wkmN28oJNe4qvKvwvsL1mdxUuHzPuTlTf/2Z9q34B6lwas/z/02FX1S4OIObinm6M7l9C9xUuH7H93+fuXsL9ufvmKtKapBn8P40J7vTnL6M/rkSYxsZZVDLGe9CRhnUckYTMurALGe0KxltaJYzmpKxfPbLFdXImJ765YyVuVvmHR/ag6JE547BbQfVFCkya8t+Nyy9aCGuspxfD7xdVh/Br8PB1TJvyPNhadvp8vdJTkIBb+Kb5YLFGjKE0O/LXLTEhqXbFc5gyUIHk7jicM28A9onLq/QzTnJAWMU+jlvsnq1Qc9m6m1zw9cbmHbGWdZ2fwPTzHk+dD1UM6twIotjHeRcPp7VYR0UnfOszjt3f/ICT954F29W8hQeXwBsrn+Vvb0BWupK+8lcUVqA/NBn3qXr9ahz/k3m8NDpejPiz1S+0iTvVKM4kDxzmXLW53klgBI5PFXin+WVAJzlO/OUPD4e+dmcd/jIHuOALXDtOT0cZLL2hDtov943wNPEzZF76+nuvquxwFc7oGnyykTmGngc04MPschZ8g5tgGfebI+XOKBlaMqI3dg5p4BWoami/ixa8gbQPGSMxgf+5m6Bi5ARmNfw5S9T+VULaBYsLvzPB99kHtYvGaCb4HHc30I8WeI0mo9YrgouAE3bZD7HRbZ84IYDmojkbx3n2TLhXQceFKDDoSi48vylFz4UlmD/MZf+wp0/CMV3xIMUnedk7w987uMjHlbRaS//T/7AUkA0S7xRkCDeAKxpp9z1/nqeeEsbO+G289cLSDSeN9R7QslbFngL0IIT67z9Wkgwb2BC7G7cghAf65o1R+6Db8YJJHjkN2NOveW1IJaDh/xBrBnz4K73NrI8SOi/b7vEHYcZuFMTHsJRoBPQA+/EbDeumf/pfV4m6MWsNmsGw9D5vEmGCjCdBmjm87b1eZMGh59zFVzceQens9quG3BCQiqiQwYeZ2dvXzBfemHQoplm38AJWvIiHDDQafOhArcNfoy3I7Yra6v2rvdHOt32c+6I/TLxTpcdo763ue1DUvs0VMkZN3C9jo2TMWXrpn2NGb7WAUqVrZtGC92ZWJnEAqcw3u6hsjaibO00iFVWRGsSsbAj2j3yyXHYO7YLfLsJGXxbchL5RfCNofCMDGxI1AG9O259R1wnjm+PW9eRA4R2JfAP/Ydn/u36z6MDdJmHBO5CldocuWsT92HtUysuhxYuro7lQnyLy128R39c3ZGTw6u0u98eo1uUAwcvx5Nj48tL7pd4bXPwzXhoX48Nhyq59wJqcnDKkvdjC7M5Dyp6kYPPFHxofb7PwaULTlMjFXlf8ME3nE2L6QougFuHzqXgKvkViNuOuCu4L1QX6PukDDvjAtTqPgVfySUUiNM6ud+cS6CXZuyeY+5DGUbG1ksucO0jWE3UNeOcT2ahJedcnOaCneSCtWsDMQ1DwVizzlUL1tB1LgRY0UFP+OYVeNFBj/g25uw1fvVA7lb4RUrSp4Zncp2TOEHqT01A+hNDpH44Z5VvhyyoT0zvLk8NqagLOlwfct0e9qeHEHp1yLM5HN7EWy99P3kdfvXajPVpkG+/xi8Hm13/vDKDfRX/vh5PLGj6L67Th0/ceMCwOdjpJj3IMZqR8tvw5/FoHa/GR6GuAfvjvXG535frHmrK9fMoy3SDTg+HYQt2s/rIZPeQJxOnJrdeiBA8m92yX9zEurY2WnKx+q54xqOFZFL2Waem57wyPZeV6bmsPJ15KCc1jgdzU+H6X+Y1+eR/nKsK5/9Lbk9zPJyLM69XFS7P5Iv+OYp/XXmo11d493e4qXBdeY6nK8+Ja7x7+7z2HPLc11/DtAW0"
+    "bits": "eNrtmL9u5DYQxj+KtMRC8KlkgMVZjyAgjYsgVnFFihSugitVptzyigOOF6dIcQ+QMo9wjyAEQep7BBV5gO1yhbGKh5RkciSugSSFD1gCa2v147+Z+TgjLXBu53Zu5/ZFNf2M+R9P8J+fOf/wBP/lGfDqP/Bf/wde/3suPwHo0ry4BdCm+eX+NDfEbZpXT/C6AsQJ8zriJ8b3FSDdxTa3FZBj6rNuwn4DKPg+Wxw/ACX8Z8u9uAMMgN02z4Tw4b1OuFcKiwZwn41W5rAufIkQ7gpYF56E+VWO3rEEb0q0zr0JXhPHKgSfF27QSfAQig9B+JpsxaWar9qGTOThyZZotDUK6pzFfOnedn6xmOePvAV+XHG1bKftffjY+MXc1vrQs/GLoqmjXvFycWeKzyeK7l+uuH6Cm0UO5KgLy/1nloxAvlMD93+1yI1sUw3njfPJXHmUWXMd8pLro16Og+M5TwHdctxoHZWtebHsdOKRPltI1//deE9c8hTVQ1D/qx5vXDQ5txAdIAfg757OKONkzG/Ay4edDPuJ14x/BPaA6MstDuCT6yWtBATntN9bF1ZJvRxvGH/tXJOTL8QdG0/++I6WpzkM8Dvj5Nzv3bnXLsJvGSdRvHrYnqXBhQ9CHckTeFXQ1nzy1Rv8z0sitXM25/T9px25wWcuzmm9ux2Z2cpZTJy/vyYz+4wkUDJOong/kJk2o9UU46Tnu49QEMRLKJ7UAJHRtILWUOxweZ4blJA0NF/xDhBKwyAjnq3qV0u8hEE+cVa/esqACgaKuFwlX9KkyqH91sWq/logKyW0N13w4kDLZVpAux0Qr7e41ajINMGLD5mTaViNZuIVq3lAXqJXqCdu4uxMElNoFTrqK/jz1cQ7hZag4MU197ym0kXHAyyAyvOHumLdUefFW/mcU2VkqNtCtnqaVhlM5s+d5NmTOLlXSKe1nGc/slYLlG5aHwILJk8trJq2VfLs5ThJt9zmjeO9nNxmePWvHe+ENUv3Dd7A+rDe8qeL1nGDrpvVtMUvUbezWuIA9+5Ggaqfoxlz62ws7Fd2jkYcYM9Ff+G+veRceI7BR+UN2NPZzPeOi8dNBPIlvnODXoBzOXH3XDE9l4kNLv6ii+FxzUC+Lobf0uMzATmOfSxfx+URN8fJxC0OOQ7uZB6iACqwNwJavImzb8Tz2IEaLKBUaIpYvqt0e9GnOc2V7yP5Rpz2npmoe8Rp6qxMcudbISP5htz5W4houZDnfhIbyjfkJXBzgO3D7YTcAMMOtgvlGXNhC3rQDLYbc8rwbR3KL+QN7bCvk7ymiHV1Fcov5gZoqip0R8wroKpM6I6Y14DROpTXimtdhvIKeee4UtFvEdH4Zi7CCV5l0MsR3uCGal3GS/Dj5aU6xRvIz9AsR9dM7yf4bgpyik/nLfkSmk+iTnE5zZfibuL2xEty70WZ5J0XVfIl/dof/yQvfZZMcumzZPpHgEEeTvKboz3J/dnY5FfjOJzgxQG4sZ5vvcHS6wGOnm/474W7J48RF/dLZA7+/9eHqAQUw2zXssv4DezKd5XDcufos/Dc3rm/bwMX3/s6Ny88Ps4yrTlG5olxHA/n32XP7dzO7dzO7Qtp/wCHOspM"
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was textured surface at 52% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
@@ -370,8 +370,8 @@
     "That matte removed most of the frame. If part of your artwork is missing, that is where it went, so lower the matte tolerance or turn matting off.",
     "The matte left noise 0.6 on what remains (effective 0.9), so no smoothing was needed.",
     "Colour speckle (about 4 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
-    "Dropped 4 blobs smaller than 58 px as dust.",
-    "Dropped 206 paths shorter than 3 px, and kept 91 paths."
+    "Dropped 2 blobs smaller than 58 px as dust.",
+    "Dropped 182 paths shorter than 3 px, and kept 77 paths."
   ],
   "classifier": {
     "kind": "TEXTURED",
@@ -380,14 +380,14 @@
   },
   "outline": {
     "kind": "outline",
-    "paths": 91,
-    "nodes": 1962,
-    "length": 4654.666984336647,
+    "paths": 77,
+    "nodes": 1588,
+    "length": 3727.359719708972,
     "bbox": [
-      -0.2488613887668727,
-      0.3075813711991664,
-      227.9324693101183,
-      253.7164986545677
+      27.26707413207825,
+      36.206191078554625,
+      226.23946498025555,
+      203.76601001514072
     ]
   }
 }

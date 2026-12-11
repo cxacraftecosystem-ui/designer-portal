@@ -27,7 +27,7 @@ the web and `Stages.ALL` in Kotlin both list them, and so do the progress tables
 | 5 | crop | crop to the detected subject when auto-detection applies | colour image |
 | 6 | grayscale | luminance, inverted when asked | grey |
 | 7 | denoise | bilateral, median or anisotropic diffusion | grey |
-| 8 | contrast | CLAHE, then brightness and contrast, gamma, unsharp mask | grey |
+| 8 | contrast | Trace smoothing (line modes), then CLAHE, brightness and contrast, gamma, unsharp mask | grey |
 | 9 | edge | the edge engine's response, or its mask for Canny, adaptive and LoG | grey or mask |
 | 10 | binarise | the ink threshold from the sensitivity | mask |
 | 11 | morphology | close, open, fill small holes | mask |
@@ -685,6 +685,42 @@ Engine 1.3.0. Every rule below is the same in both languages and every constant 
 
 No run loses PSNR now (10 before). Lines are back within tolerance of Phase 0 on every metric. Motif stability and fidelity fall from the 3c0d17a2 figures because motifs are no longer flattened: the old trigger divided every flat-colour motif by a background its own shapes had dragged, which happened to calm the traces. Motif stability is 0.7247 against Phase 0's 0.7581, and texture stability 0.8594 against 0.8876 and texture fidelity 0.4677 against 0.4812 remain short of Phase 0 (see "Still open"). SSIM on `lines-jpeg-30` is 0.9678 (Phase 0 0.9859): the noise estimate reads 1.3 on that image, because JPEG ringing sits beside the strokes, where the estimator skips pixels, so Auto leaves it alone; on `texture-gauss-20` it is 0.8858 (Phase 0 0.9018).
 
+## Trace smoothing and the Phase 0 gate (2026-12-12)
+
+Engine 1.4.0. In the line modes, the contrast stage now starts with one edge-preserving bilateral filter on every image, whatever its noise: sigmaSpace = 1 + 1.05 m and sigmaRange = 0.05 + 0.0875 m (0..1 units), with m the preset's noise multiplier (`Noise.traceSmoothing`, constants `noise.traceSmooth*`). It is skipped when the preset pins denoise to none or m is 0, and in colour regions, which smooth in Lab themselves. Noise removal is unchanged: the denoise stage still runs the adaptive plan, and Clean photo never runs this filter.
+
+**Why.** Phase 0 ran one fixed bilateral (sigmaSpace 1 + 3s, sigmaRange 0.05 + 0.25s, s = m/2) on every image, the clean reference included. Run in place of the adaptive plan on today's engine, that filter reproduces Phase 0 on every family (lines stability 0.9329, motif 0.7686, texture 0.8897, texture fidelity 0.4990), so the remaining gap was the smoothing of the clean image, not the noisy one. Doing it inside noise removal costs PSNR: Phase 0's filter there loses PSNR in 182 of the 400 runs. The new filter is 0.7 of Phase 0's: at 0.5 motif stability stays at 0.7465, and at 1.0 motif fidelity falls to 0.4110.
+
+**What was measured and rejected** (web bench, 312 Phase 0 runs):
+
+- A sigma floor in the trace plan, s = m max(sigmaY, 2): motif stability 0.7406, texture stability down to 0.8575, texture fidelity down to 0.4635, and 23 runs lose PSNR. The noisy inputs do not all measure above the floor: `texture-chroma-10` measures 0.29 against `texture-clean`'s 0.28 (its luma is the clean luma), so it lost 5.2 to 9.8 dB, and the light-gradient and JPEG variants measure 0.07 to 0.5. No rule on the luma estimate can smooth the clean image and spare those. A floor only in the plan made after a matte: motif stability 0.7422 and three `motif-jpeg-70` runs lose 0.03 to 0.18 dB.
+- A ringing-aware estimate for JPEG. `lines-jpeg-30` has blockiness 1.17, under the 1.3 threshold, so a function of b never fires there, and b is no JPEG signal on flat art (`motif-clean` 2.57, `motif-gauss-10` 1.18). The noise measured in a 1 or 2 px band beside the excluded edges is 7.85 on `lines-clean` and 8.08 on `lines-jpeg-30`: antialiased stroke shoulders dominate it.
+- Noise measured on the subject only after a matte: motif stability 0.7419 and fidelity 0.5197, but 12 line-drawing runs under metalwork, pottery and sculpture lose PSNR again (up to 11 dB), the loss the matted-frame estimate was added to stop. With a matte floor of 2 as well: motif stability 0.7570, the same 12 losses plus 3.
+- The rung at sigma 20 on textures. `texture-gauss-20` measures 13.3, so Auto runs anisotropic diffusion; moving the median-plus-bilateral rung down to 12 lowers its SSIM from 0.8858 to 0.8816 and texture stability to 0.8562, so the current rung is the better one.
+- Scaling the estimate (1.25 and 1.5 times sigmaY): texture stability falls to 0.8548 and 0.8511. On a flat field the estimator reads 0.995 to 1.009 of the true sigma for sigma 2 to 20, so the bench's 0.67 ratio is white clipping, not estimator bias. Scaling by 0.75 is worse on every family.
+
+**Benchmark (400 runs).**
+
+| Family (runs) | Version | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR |
+|---|---|---|---|---|---|---|
+| lines, 312 Phase 0 runs | Phase 0 | 32.233 | 0.9561 | 0.9263 | 0.8493 | 40 of 91 |
+| lines, 312 Phase 0 runs | 1.3.0 | 35.482 | 0.9538 | 0.9248 | 0.8521 | 0 of 91 |
+| lines, 312 Phase 0 runs | 1.4.0 | 35.482 | 0.9538 | 0.9290 | 0.8522 | 0 of 91 |
+| lines, all line-mode runs | 1.3.0 | 33.180 | 0.9526 | 0.9333 | 0.8549 | 0 of 117 |
+| lines, all line-mode runs | 1.4.0 | 33.180 | 0.9526 | 0.9363 | 0.8537 | 0 of 117 |
+| motif, 312 Phase 0 runs | Phase 0 | 37.109 | 0.9397 | 0.7581 | 0.4255 | 31 of 91 |
+| motif, 312 Phase 0 runs | 1.3.0 | 39.289 | 0.9419 | 0.7247 | 0.5049 | 0 of 91 |
+| motif, 312 Phase 0 runs | 1.4.0 | 39.289 | 0.9419 | 0.7602 | 0.4550 | 0 of 91 |
+| motif, all line-mode runs | 1.3.0 | 36.823 | 0.9446 | 0.7334 | 0.5209 | 0 of 117 |
+| motif, all line-mode runs | 1.4.0 | 36.823 | 0.9446 | 0.7681 | 0.4713 | 0 of 117 |
+| texture, 312 Phase 0 runs | Phase 0 | 33.414 | 0.9561 | 0.8876 | 0.4812 | 43 of 91 |
+| texture, 312 Phase 0 runs | 1.3.0 | 36.498 | 0.9565 | 0.8594 | 0.4677 | 0 of 91 |
+| texture, 312 Phase 0 runs | 1.4.0 | 36.498 | 0.9565 | 0.8826 | 0.5025 | 0 of 91 |
+| texture, all line-mode runs | 1.3.0 | 36.571 | 0.9555 | 0.8718 | 0.4698 | 0 of 117 |
+| texture, all line-mode runs | 1.4.0 | 36.571 | 0.9555 | 0.8908 | 0.5016 | 0 of 117 |
+
+Every family now meets Phase 0 within its 0.01 tolerance on stability and fidelity, and lines and motifs are above it on both. Texture stability is 0.005 under Phase 0, inside the tolerance. No run loses PSNR. Colour regions do not run the filter (IoU 0.8984, dE00 3.145, unchanged), and the classifier does not trace, so its figures are unchanged. PSNR and SSIM are read at the denoise stage, before this filter, so they do not move. Motif fidelity is 0.4550, above Phase 0's 0.4255 but under 1.3.0's 0.5049: the filter's range merges flat shapes of close grey, which is why it is 0.7 of Phase 0's and not 1.0. SSIM on `lines-jpeg-30` (0.9678, Phase 0 0.9859) and `texture-gauss-20` (0.8858, Phase 0 0.9018) stays where it was (see "Still open").
+
 ## Changing engine behaviour safely
 
 1. Change both engines in the same pull request.
@@ -985,7 +1021,7 @@ populated separately.
 ## Still open
 
 - **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
-- **Stability against Phase 0.** Phase 0 smoothed every image, the clean reference included, with one fixed bilateral filter, so the clean and noisy traces were smoothed alike. Auto leaves a clean image alone and smooths only the noisy copies, so the two traces differ more. Lines are back within tolerance; motif and texture stability and texture fidelity are not (see the benchmark table in "Quality tuning"). Stronger anisotropic diffusion (kappa 3.5 or 5 per sigma), a multiplier capped at 1, and dropping the noise term from the despeckle area were each measured and each made it worse or moved it by less than 0.01.
+- **SSIM against Phase 0 on two variants.** `lines-jpeg-30` is 0.9678 (Phase 0 0.9859) and `texture-gauss-20` 0.8858 (0.9018). Phase 0's fixed filter inside noise removal reached them and lost PSNR in 182 runs; the JPEG ringing on `lines-jpeg-30` sits beside the strokes, where the estimator skips pixels, and neither blockiness (1.17) nor a band beside the edges separates it from clean line art (see "Trace smoothing and the Phase 0 gate").
 - **Browser decode.** `createImageBitmap` with a resize can still allocate the full image inside some
   browsers. The header cap bounds how large that allocation can be, but not every browser avoids it.
 ## How this document is kept true

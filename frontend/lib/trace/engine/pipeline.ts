@@ -503,6 +503,9 @@ export async function run(
 
   await ctx.begin(STAGE_CONTRAST);
   const beforeContrast = grey;
+  if (!colourMode) {
+    grey = Noise.traceSmoothing(grey, p.preprocess.denoise, p.preprocess.denoiseStrength);
+  }
   if (p.preprocess.claheEnabled) {
     grey = Contrast.clahe(
       grey,

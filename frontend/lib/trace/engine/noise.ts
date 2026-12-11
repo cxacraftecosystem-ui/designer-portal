@@ -305,6 +305,14 @@ export function plan(pinned: DenoiseMode, multiplier: number, sigmaY: number, me
   return withBilateral(PLAN_MEDIAN_BILATERAL, s, capped, NOISE.strongMedianRadius);
 }
 
+export function traceSmoothing(src: GrayF, pinned: DenoiseMode, multiplier: number): GrayF {
+  const m = Math.fround(multiplier);
+  if (pinned === DenoiseMode.NONE || m <= 0) return src;
+  const sigmaSpace = NOISE.traceSmoothSpaceBase + NOISE.traceSmoothSpacePerStrength * m;
+  const sigmaRange = NOISE.traceSmoothRangeBase + NOISE.traceSmoothRangePerStrength * m;
+  return Denoise.bilateral(src, sigmaSpace, sigmaRange);
+}
+
 export function apply(src: GrayF, p: DenoisePlan): GrayF {
   switch (p.mode) {
     case PLAN_BILATERAL:

@@ -217,12 +217,12 @@
       "kind": "gray",
       "width": 240,
       "height": 220,
-      "mean": 0.8226183184436664,
-      "std": 0.2698416576110398,
+      "mean": 0.817273365191438,
+      "std": 0.27448227673964143,
       "q": [
-        0.2493535280227661,
-        0.29778966307640076,
-        0.6501936912536621,
+        0.26802852749824524,
+        0.2851158678531647,
+        0.6383244395256042,
         1,
         1,
         1,
@@ -235,8 +235,8 @@
       "kind": "gray",
       "width": 240,
       "height": 220,
-      "mean": 0.8624736958284902,
-      "std": 0.34391355009498437,
+      "mean": 0.9025555937550163,
+      "std": 0.29647089913838537,
       "q": [
         0,
         0,
@@ -253,9 +253,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 7267,
-      "components": 34,
-      "hash": "b6737ffb8796d17b",
+      "count": 5146,
+      "components": 4,
+      "hash": "bea12e8937b36b15",
       "peakBytes": 686400
     },
     {
@@ -263,9 +263,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 9071,
-      "components": 6,
-      "hash": "b04663e4489003d5",
+      "count": 5180,
+      "components": 4,
+      "hash": "026fc4176146fd88",
       "peakBytes": 633600
     },
     {
@@ -273,9 +273,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 8983,
+      "count": 5180,
       "components": 4,
-      "hash": "c3a20cb46f6b0bb7",
+      "hash": "026fc4176146fd88",
       "peakBytes": 792000
     },
     {
@@ -283,9 +283,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 1789,
+      "count": 884,
       "components": 4,
-      "hash": "323537b5e6085d49",
+      "hash": "4b0d3c242b9dece2",
       "peakBytes": 792000
     },
     {
@@ -293,9 +293,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 1784,
+      "count": 881,
       "components": 4,
-      "hash": "183956b3554827ac",
+      "hash": "fbd5844f6917dc5b",
       "peakBytes": 844800
     },
     {
@@ -303,9 +303,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 1784,
+      "count": 881,
       "components": 4,
-      "hash": "183956b3554827ac",
+      "hash": "fbd5844f6917dc5b",
       "peakBytes": 528000
     },
     {
@@ -316,52 +316,52 @@
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 127,
-      "nodes": 284,
-      "length": 2159.862967062878,
+      "paths": 33,
+      "nodes": 72,
+      "length": 1026.95690254126,
       "bbox": [
-        33.80276767536998,
-        28.925511967390776,
-        213.30510089173913,
-        194
+        33.857003808021545,
+        28.34537982940674,
+        212.81992273032665,
+        205.1791172027588
       ],
-      "peakBytes": 748288
+      "peakBytes": 741504
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 127,
-      "nodes": 284,
-      "length": 2159.862967062878,
+      "paths": 33,
+      "nodes": 72,
+      "length": 1026.95690254126,
       "bbox": [
-        33.80276767536998,
-        28.925511967390776,
-        213.30510089173913,
-        194
+        33.857003808021545,
+        28.34537982940674,
+        212.81992273032665,
+        205.1791172027588
       ],
-      "peakBytes": 493376
+      "peakBytes": 479808
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 240,
       "height": 220,
-      "paths": 127,
-      "nodes": 284,
-      "length": 2159.862967062878,
+      "paths": 33,
+      "nodes": 72,
+      "length": 1026.95690254126,
       "bbox": [
-        33.80276767536998,
-        28.925511967390776,
-        213.30510089173913,
-        194
+        33.857003808021545,
+        28.34537982940674,
+        212.81992273032665,
+        205.1791172027588
       ],
-      "peakBytes": 493376
+      "peakBytes": 479808
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrtmD2P2zYYx/8kBVkB1DMLFK0CuLZuy8ggQ13AOOsj9COoQFFkdBCguCG44+GGdgiQjBk6dOrnYJAC6RQE6JJRQz+AhwL1EFg9PrRkUrI1dWrNwRL8k/jy5/NGAad2aqf2b7WxHoBisx2gCzBznFaAOgpHGpi4u3q9AbDxaQrgbDfE8kW9Fi98ansV2g2hgNmW+Uso7Y+dFvsFUgCR+2fXTPMIl5Cx7d+bI2u7jzKiP0DuKaffzE4vhUyBp0j2NAawpoknMWQCvPZphNntK0QAPhOQ8zuqU5+u3qVEP2dGrgBtIp+aZxH1/wiVNB2aCq0imtu5XnyqIXT9154mIyhONDej2sruj5tNke9oaQeY3miv56tVS+d2cpff+it6U0ExmlWeIcJ4/bVHhS4gZxhbmiISGzn26AgFsif6vgHyiP24tSIn3nILjI1WlaV4h5AmtHlFqYg+7tCMNq80H4B8gTnRrKXS/oOH7DlwXtm3JLz9lfTkPREDF/atLKDKWSvnZB8S69nGo7mbQyzsLSSr5uPKp6RqxIgqYR7gwqexo9pRnYO996x55kQhuhrZ5V+2tMATTe5C9JvY0v16C6Y1SUZ0HdHcPAoDVm8sHa2rLhUkNL07nenUrbql3D7t6MReZYeqhs7tNbWu0a6I06NElb2eQbzcq8FpAZaq0l6FOZM+TWibNWRBIeJ6E1ArjWQaswrW+goE9PcdTUvgS92ho5+IAtECkCagio8TYKIsHW0hy4BKdpYAf1eWQmzUsjIBnWRgN4ZbinG+Wvo0Y68kF0I7yiojfJrgpYqn5ITWhJ4aoT2a4o8qnXOLLL2AAFaeH11hsmrpBBzslReuFL6quN2aiBTlGKVeqFshd2JHNA2OdB8ZBAoU5+S2DVWxF0QNzDX36WO+p1oL7cynoR+5lzP0CIZb04soBXD2dt8z5jqGiW0MjyiMcHHrxauxSZm2buSoFoL95kX+YjJGJHaJRRgW4zufygypHcq6GzPsDAs/pyiJzMrzUJPn/Ox5GaByKdb2j7win/zgZw3IXFLEJ2uH3SE/K6alRLZyUdTFGT9bxUWOe8ZFURcN/HwripxCrDXtnb/7aXKdUzpC7tLaKg4S8EVO0fAuiNNLl4sw779nlQuKRN9WYfa+Xu7CLeXZbgHhXkUqtrRLRwqAWgCjzdECYSbqj8drlnqoLLk+FXWn9l9ps0H6cJC+HirtYQZqdzBdDh0LBip7m1vkAE2D2NltCdIBmiEeoMomwKOt7Aeq8FwwIIe2Yf24VFTXHaMYOgYJYEAOvjsKHW7R7tRB0bTqy4xWjoXqC9mcdoCyNwG5WzNdlpuezM05Cgz5rz2Z0YglUNzqnsyNWBzmxvSEbMSKobXpSdWIdVcOd+wzbhcNpOxG5z0xmmcSxjobknn9J+ymY73KOxpmuO1sV9kaiJXte/+E1KrkLgqLkDbmWLqqAHHStZt2+A9AFPXF2O3j8y4985bNRvBrN8+irByMaWRRKIZpR7Cl3CqgD3ZmYefOUAoT0FWzYKKPtqHxVp4cTE8RqmEaauXQKqR3w+m9HKbsUubJUZjQpUQrVkLH4NAdeetCTXmXB++mnrPd3++3czqTeVJ+4j557GV+tvbceITwW0nWeix36wuCk2qDEXe6BlVU2T5LK5sGpSoMCwxM1NVBqQ59umGt1UH0w79gN61q/YgWs9ftbXYgVl21umQHUsK01aUf77KPrZHN++H/i9s/W/MTB75QzXRPNc9eo2unzvVWmH4VG2FZ1xVqI96VvRzn2rLWwOXkQHjtPxuE156jn9qp/Z/aP7hWE8U="
+    "bits": "eNrtmEuO2zAMQGkrkL0wMl56EUx8BHeXxaCTo/gIWXYxQHU0HSVHCLou6tYf0aRIC0WnRVvAXCSOnmx+JJNUAHbZZZffJa+PBMz8U4KeXea36ReAGyoZhoFNNQ7gFNBIXiitAMBO0+7zQEFpNxrmwpTwI8h0h18eAuEHm9kCQB2GemLU9NksKlDXIhZNw1vqlZbT5+GHuqtC58uc0malLWp3/HHEwGyDLs65JPUkRGUUjFFBBpIaNC5j68JpR+gBr3J0W6MWI6DRCi3RaImzUvSg0gb1a7RGz0yS5grtMKLavW24cFokNVr+dXp9B+1/Sm8Gf4y+T6/ypqyrD79Mc5WW6zvhZGZY9/NKa7GHdHpYZynUrhq8pPlqiZLNzDqi0BC/Ts+EHuOt0SvuII32+AiNdpgJNdqgcVr2rtCxVqEWPzVq8AkanR2+bNHJmNsWnSqd36JVKIwqHclpk45PfbACRyncpgJNBjtKn5eINEoNBTD+xFPcnbUFnx+sousdRBgt9NbihX3FUtxp6yAbnjuA+brdDw3Dt70r3OUfkXOSfnAp2vsUdX2q8edvfCSGZwtBmwS1pPeRcsTKpElJejMpzZK0dOkgdVhp2TFBBDJKcVw8JII1VpwmSctEICERLEvKuJSKFOpskKECbIOesodGXagEFxFIerA4yFDhkcWRZpkUwz6kdiODEUJZRac6ejibQ8aXqyAlp4kr0jJeofk34W4IZRvXumWnG3SulsFY6BXipe6JXx7ipfbky8U0eH9VqaEKBM2pcYLaeA+UMlTzoKQNmSVpRzRI2lPbhVWe+r1JpwsXxTljKny0RoaZ10fra5lrMeWn0pY2U+zVtOTpsos3cyfG0k/NrD8CT10t2wZF1Af1LC6Z55vO84lv7O2mNowGFwOoodJyllVd10askrhTtNmwQWlblbQu3xktkPTvE1WvS3l0TEbjIjO3i/6QAtDXSKtYt4RaavRF630h1VfjoP6vXlD8SaXPob3Xa9U8/HGjHL0lW/KpY9/uul/v2ZCo7Oe9X/8P5TvfmYU9"
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was flat graphic at 54% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
@@ -370,8 +370,7 @@
     "That matte removed most of the frame. If part of your artwork is missing, that is where it went, so lower the matte tolerance or turn matting off.",
     "The matte left noise 1.9 on what remains (effective 2.3), so it was smoothed with an edge-keeping bilateral filter.",
     "Colour speckle (about 7 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
-    "Dropped 2 blobs smaller than 96 px as dust.",
-    "Dropped 348 paths shorter than 3 px, and kept 127 paths."
+    "Dropped 128 paths shorter than 3 px, and kept 33 paths."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",
@@ -380,14 +379,14 @@
   },
   "outline": {
     "kind": "outline",
-    "paths": 127,
-    "nodes": 2578,
-    "length": 5073.9272530332455,
+    "paths": 33,
+    "nodes": 834,
+    "length": 2248.8746163790715,
     "bbox": [
-      33.00396183197995,
-      28.12678449971939,
-      214.0895386755608,
-      194.72098179579518
+      33.0608194201254,
+      27.551776812222787,
+      213.5708705631566,
+      205.97912265334153
     ]
   }
 }

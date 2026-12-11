@@ -217,14 +217,14 @@
       "kind": "gray",
       "width": 256,
       "height": 192,
-      "mean": 0.87772253119374,
-      "std": 0.19604392964647632,
+      "mean": 0.8781292712354419,
+      "std": 0.1931072349077013,
       "q": [
-        0.10494408756494522,
-        0.1882352977991104,
-        0.9283088445663452,
-        0.9374182820320129,
-        0.9437500238418579,
+        0.11496246606111526,
+        0.17269454896450043,
+        0.923651933670044,
+        0.9355966448783875,
+        0.9465801119804382,
         0.9490196108818054,
         0.9490196108818054
       ],
@@ -235,8 +235,8 @@
       "kind": "gray",
       "width": 256,
       "height": 192,
-      "mean": 0.9108140271786928,
-      "std": 0.28496457814540205,
+      "mean": 0.9141359320124026,
+      "std": 0.28008124771734894,
       "q": [
         0,
         0,
@@ -253,9 +253,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 4384,
+      "count": 4223,
       "components": 3,
-      "hash": "6da71e1a94a095a2",
+      "hash": "41d0f6bdb102cece",
       "peakBytes": 638976
     },
     {
@@ -263,9 +263,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 4419,
-      "components": 2,
-      "hash": "351b3f2d006fee27",
+      "count": 4266,
+      "components": 1,
+      "hash": "18ae5ee7fe74c1d0",
       "peakBytes": 589824
     },
     {
@@ -273,9 +273,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 4419,
-      "components": 2,
-      "hash": "351b3f2d006fee27",
+      "count": 4266,
+      "components": 1,
+      "hash": "18ae5ee7fe74c1d0",
       "peakBytes": 737280
     },
     {
@@ -283,9 +283,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 1170,
-      "components": 2,
-      "hash": "0c61bd28f3829e34",
+      "count": 1169,
+      "components": 1,
+      "hash": "4ba15078056de44e",
       "peakBytes": 737280
     },
     {
@@ -293,9 +293,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 1170,
-      "components": 2,
-      "hash": "0c61bd28f3829e34",
+      "count": 1169,
+      "components": 1,
+      "hash": "4ba15078056de44e",
       "peakBytes": 786432
     },
     {
@@ -303,9 +303,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 1170,
-      "components": 2,
-      "hash": "0c61bd28f3829e34",
+      "count": 1169,
+      "components": 1,
+      "hash": "4ba15078056de44e",
       "peakBytes": 491520
     },
     {
@@ -316,59 +316,59 @@
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 37,
-      "nodes": 92,
-      "length": 1309.4295857087295,
+      "paths": 28,
+      "nodes": 74,
+      "length": 1392.9302882512327,
       "bbox": [
         19,
-        32.25,
-        232.60245847702026,
-        181.14005148410797
+        18.353650730103254,
+        233,
+        181.1964238807559
       ],
-      "peakBytes": 691072
+      "peakBytes": 690496
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 37,
-      "nodes": 92,
-      "length": 1309.4295857087295,
+      "paths": 28,
+      "nodes": 74,
+      "length": 1392.9302882512327,
       "bbox": [
         19,
-        32.25,
-        232.60245847702026,
-        181.14005148410797
+        18.353650730103254,
+        233,
+        181.1964238807559
       ],
-      "peakBytes": 448256
+      "peakBytes": 447104
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 256,
       "height": 192,
-      "paths": 37,
-      "nodes": 92,
-      "length": 1309.4295857087295,
+      "paths": 28,
+      "nodes": 74,
+      "length": 1392.9302882512327,
       "bbox": [
         19,
-        32.25,
-        232.60245847702026,
-        181.14005148410797
+        18.353650730103254,
+        233,
+        181.1964238807559
       ],
-      "peakBytes": 448256
+      "peakBytes": 447104
     }
   ],
   "raster": {
     "width": 256,
     "height": 192,
-    "bits": "eNrtmE2O7DQUhY9/lBgpoo2YBFHiWWLQQ8KshVp6RkxZRNhBD0FC6vt25hHrqCX0EKTSK9pOHP9VwoRhuQddypfYvj7nXjsB7u3e7u3etsbomPfumA/2mI/zMdfmmBt9zOfxmDt1zGlor/2eL49s+a8ZR9fyv9JPAd7yX9JPDtHyn5MmHdiNmJIm77NrBaSkyQC0AlLSRAG2tYTJeSMgQ9JEA+Y/+FRzgaSJARqBeclVy5MmNoRYtq7kjYAy04zQCigzzQitgCpdYiGchosUKloBx8S7dYwyJdBTkrcVUKOzSZ5WQIMhavYUUqThY9RkXte4TCnokFQfwc7+/9TwyY/LzterWTUumoXx834g4PGMVkCH2cf9E4DnZ7QCEiwHmA976tEKSCAB9GEof1dX29f/hdAZ4aURkHlFKIQugFMjoPDchbrIwzCstp8AbL/Kx6guodw/Ng9r9uFcC9x5bp4WJ4TVtRXvADPHlR1rAaVfEO2ickMt4BA4RXm7WkDlL33jorNELWCw9xcUnckIY2Vfvoi7Bu4qgbXnJ9qcP1cCTp5rt2WOqQQ0nk82Zsdyf8EFYOxmDF0JOPtxw/oN63zZDW42Y6pKQLvxMeYYlfZl67akY4660p6RT5HbkoNgxi3xZCkgW7jaEluWArLQhRlyrgv7Bi63wiJRCMgX3uVcVdzB8O1oIMsM7ZYMF1teyDJDFz6xLe9kmYEycM0oXh1KvgSmQdEWqsxAtXIbR1XlIWbhI+Y467EssWPgCiZGrcsSq4MwCjqu2lSW2ClwiTGu+lyWWLPyIapmyxJrVsvLeNGVJXZeU4CvnYbYdM0ZxDopBhQCL8P5Eug2P+QCu2UODo7SFiQLe3o+4zfa9MgzlOKu/mO2xfDyPKn9jL6ltMWIwr6eD/gyO3+ywr6ed+uYXXVK5SsXlA2fCcwrSc8p6tSf3h6M3diGL9P7DhWXkYvQ5UvNh21H/BPrJubP0HNuz4X3F+A1XPvjej23HP31Gh73nTzl9q0Ktt+KPrjMvlXBPvlo5sy+VcH2lx7GzJ4V913LYZeHGHmXnygUqoIELnZ5eFKwXAiFqiCARQVdw8fFIDYzQssRz7QtN++7GeCmzGiq3C/wz1t8z2BouIWg01Kwo9FVuXzey5NM9iw5YQAj3e1zDbiRZ+mgyv1iAmYl9niIYBpYsm/NLaAkS4t9g8suX5mK+zMYxz4n7vUn5FtqxQVbuL7ZPwc74vadf9rlFI6bn1DtEdn6TsMRdzi9Zx/RHrfo36ojQu2f+gxZ+++QT2WBve3vbp8rNGds2eTXwVt0d+sdoM7v8/EXBnb0FcGth/m9Nt14x9vaa6hvL7ufL4jQk9gd/tmPfvm8O/ezN7/YHf0B+Pto6m/A4+d9HE7R3192+dJ3nw8hLtXj/v9bdsPX1+pxvzvkPXwVe/iQrj3mN/TX0K/Iey1uUCGkcto/5AkgroRXuhVLNODlo2veugtTne+f5v7/9i94Q7xR"
+    "bits": "eNrtmD2O5DYQhYuSLHEBeoZwsJaxjR2GDhzQgINew/DoCD6CIscbTrDA0jfZI/gIhH2RPkKHa2Aw8pAUqSJLPzDW4SjpGX3dEovvVbFIgJfr5frSq/pCXh9wdsTNwReOuD3gwwEfD7g64PqAywPe/we+NtkC/d2afc5XJqvBfGWyWhyL2jeI1vsGUXLfIGO/b5CB7xvENBSfLXpUS/nvAxrKitv/HlEoKwL88QlN1YrbzRVPNRXI/IalogKZh0WeNTeb77HVRjp9P2CrKjr9J2x1SflrnEo9lfc1TkVO7fENVkpQ/gY7oaH2e4Wd1FL7vjLIiRXlXxvkZEbTo7EoE0g54tBanEmU1+MiDxWwhy7jAykPX10xHwkXf+JKoEj56R9wpZGkfElvkG6arutcu7jYI8C3FqiAAyg3L7cG4PQBqIADjG5ef3bjqw0V0MJQATDrh3qhAhowNUAXQj9TAQ0zDBxwjxKkBDrKTJg14x7DSvsy/4wgrfs0Ba8AbBftZUsBK8eHm2ivsRTQ8/Ec7aVLAVt3Wz1Ee/WlgI27rS9RflGuJ57LT1H+thRQOP6djcrWZYZyx0OG6GB/Xtob4M4kZ5lCYOni+8kkZ9pCYM+VTc4eCgG150PKDFVwtfB5EGyFjykzdZGho/u+UimzZSHw4O5rldahvhDY+t/LVDnKEmsSbyMfKe9T5eK5wMFziqfE4bnAzD9iFCnxRC7wzJvUB/BcwMpz1abEXudV6lN4nqFt4HUqLDzP0DZUAJYKE88ztJm5idPG8wwVgTtNbJx/ltkv8CHKJvMSHLh2MieOBe49l4ttdF6C5cxlHLXKS7D2tzj0MeohL8Fq5iLOms1LcOAuScXSrOi8uVTQQjXLx4oSHLjrK+TSLPG8eVWuyBm9LEEib36V+7DjskQ0eW+k3GtGuzSrLeEafjRLM1zlvZcGOMEbz30ZRwLHcFq4Qb0ey3s/+fw5N16i6OiqOB2XuVcrOrrEfwn/X4qWv428C68zRcufOPNr39tyS9AkOTx6X3KROPsco+/sYhC+yHn7CB/9699N02WFQzf5n7NLCnOWKy/oLpITbK/ojt1e8N4j5y6G2zPeu3CyXWrEJvcxVi3eG/FyeFDVm9z7oGZYCE52IywqaAnvg0FGZISMh8iM2uLjc6sCYCUyGi92g/9c4z6DAeEWanMKBTvamef13q3oWqCtT8EFMCObbS4BbN+irRXP1wvXQvBqi/sItajQ1q3gAwBvapRulDctjrzgFqCtdrhx+oeZ7Vd59ax/UEauxW8rYHt8OOBjmziscS0cHza4hdMZsp+X/uiuRY/JyWlCtc0VkE0KJ6cFzTaXNGNpfvTbXNAjCU528+83DwBC6Jed4xob6+D2cUq3d5xxRuVt7boph1fuNy/1/onP/dPm2KfJ7B1Y3QNMZvvAq3Pv/bjNP4R1YovPw+7+wvc+L3//Gkcx4XemwwN2SQpN6BtpKXiLA0WPvQtfYFc8llsctf/CXT5T2AH3V4D6SlREr3isn3YOlQC6p5dz1v//+he3PsJm"
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
     "Auto-detection read this as line art (67% sure) and applied \"Sketch & drawing\", which changed the noise filter (median), local contrast, now off, simplify, minimum blob area and spur pruning.",
     "Measured noise 0.5 on 0 to 255 (effective 0.5), so no smoothing was needed.",
     "The lighting across the light background varied by 45%, so it was evened out before tracing.",
-    "Dropped 74 paths shorter than 3 px, and kept 37 paths."
+    "Dropped 77 paths shorter than 3 px, and kept 28 paths."
   ],
   "classifier": {
     "kind": "LINE_ART",
@@ -377,14 +377,14 @@
   },
   "outline": {
     "kind": "outline",
-    "paths": 37,
-    "nodes": 1019,
-    "length": 2852.1073841319126,
+    "paths": 28,
+    "nodes": 1102,
+    "length": 2981.094459091759,
     "bbox": [
       18.250936657944763,
-      31.463990271099686,
-      233.39589969849717,
-      181.8729973165398
+      17.652040678467188,
+      233.77431805797505,
+      181.95209456095657
     ]
   }
 }
