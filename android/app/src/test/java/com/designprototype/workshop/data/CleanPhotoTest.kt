@@ -185,6 +185,13 @@ class CleanPhotoTest {
     }
 
     @Test
+    fun aQueuedCopyAttachesToTheOriginalsRecordOrToTheOriginalItself() {
+        assertEquals("product" to "p-a", CleanPhotoCopy.queueTarget(media("a").copy(linkedRecordId = "p-a")))
+        assertEquals("media" to "loose", CleanPhotoCopy.queueTarget(media("loose", linkedRecordType = null)))
+        assertEquals("media" to "blank", CleanPhotoCopy.queueTarget(media("blank", linkedRecordType = " ").copy(linkedRecordId = "")))
+    }
+
+    @Test
     fun onlyAnOriginalImageWithAUrlMayBeCleaned() {
         assertTrue(CleanPhotoCopy.mayClean(media("a")))
         assertFalse(CleanPhotoCopy.mayClean(media("b", derivedFromId = "a")))

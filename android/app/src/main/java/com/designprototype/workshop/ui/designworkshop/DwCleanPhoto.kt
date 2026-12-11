@@ -380,9 +380,8 @@ private suspend fun dwCleanSave(
     cleaned: File,
     derivation: JsonObject,
 ): DwCleanSaved {
-    val queueable = !original.linkedRecordType.isNullOrBlank() && !original.linkedRecordId.isNullOrBlank()
     val online = repository.isOnline(context)
-    if (queueable && (!online || ServerReachability.unreachable.value)) {
+    if (!online || ServerReachability.unreachable.value) {
         return dwCleanQueue(context, repository, original, cleaned, derivation, serverDown = online, signInNeeded = false)
     }
     return try {
@@ -391,7 +390,7 @@ private suspend fun dwCleanSave(
         throw cancelled
     } catch (failure: Exception) {
         val stillOnline = repository.isOnline(context)
-        if (!queueable || (stillOnline && !repository.isConnectionFailure(failure))) throw failure
+        if (stillOnline && !repository.isConnectionFailure(failure)) throw failure
         dwCleanQueue(
             context, repository, original, cleaned, derivation,
             serverDown = stillOnline && serverDidNotAnswer(failure),
@@ -417,17 +416,18 @@ private suspend fun dwCleanQueue(
     serverDown: Boolean,
     signInNeeded: Boolean,
 ): DwCleanSaved {
+    val (recordType, recordId) = CleanPhotoCopy.queueTarget(original)
     val queued = repository.queueMediaForSavedRecord(
         context = context,
-        recordType = original.linkedRecordType.orEmpty(),
-        recordId = original.linkedRecordId.orEmpty(),
+        recordType = recordType,
+        recordId = recordId,
         label = CleanPhotoCopy.COPY_LABEL,
         items = listOf(
             OfflineMediaSpec(
                 uri = dwCleanUri(context, cleaned),
                 overrideBaseName = Naming.splitExtension(cleaned.name).first,
                 processing = emptyList(),
-                linkedType = original.linkedRecordType,
+                linkedType = recordType,
                 derivedFromId = original.id,
                 derivation = derivation,
             )

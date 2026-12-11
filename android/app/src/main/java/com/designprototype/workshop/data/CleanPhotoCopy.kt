@@ -10,6 +10,7 @@ object CleanPhotoCopy {
     const val EXTENSION: String = "jpg"
     const val MIME_TYPE: String = "image/jpeg"
     const val MEDIA_TYPE: String = "IMAGE"
+    const val UNLINKED_RECORD_TYPE: String = "media"
 
     const val ACTION: String = "Clean photo"
     const val EVEN_OUT_LIGHTING: String = "Even out lighting"
@@ -37,6 +38,10 @@ object CleanPhotoCopy {
         date = at,
         time = true,
     )
+
+    fun queueTarget(original: MediaFileDto): Pair<String, String> =
+        (original.linkedRecordType?.takeIf { it.isNotBlank() } ?: UNLINKED_RECORD_TYPE) to
+            (original.linkedRecordId?.takeIf { it.isNotBlank() } ?: original.id)
 
     fun isCopy(media: MediaFileDto): Boolean = !media.derivedFromId.isNullOrBlank()
 
