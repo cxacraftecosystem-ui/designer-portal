@@ -503,7 +503,7 @@ Recordings refused before this rule changed carry the old "Nobody has recorded y
 | Column | Meaning |
 |---|---|
 | `derivedFromId` | The original this file was made from. Self-relation `MediaFileDerivedFrom` (`derivedFrom` / `derivedCopies`), indexed, `ON DELETE NO ACTION`. Null on every ordinary upload. |
-| `derivation` | Provenance JSON: `{method: "CLEAN_PHOTO", engineVersion, params, sigmaYBefore, sigmaYAfter, flattened}`, checked by `services/media_derivation.py`, plus `originalUploadedById`, which the server writes. |
+| `derivation` | Provenance JSON: `{method: "CLEAN_PHOTO", engineVersion, params, sigmaYBefore, sigmaYAfter, flattened}` and, when the engine reports them, `deblocked`, `sigmaCb`, `sigmaCr`, `blockiness`, `width` and `height`; checked by `services/media_derivation.py`, which also takes the engine report's `sigmaY_before`/`sigmaY_after` spelling, plus `originalUploadedById`, which the server writes. |
 
 - `POST /media/complete` takes `derivedFromId` and `derivation`. The original must exist, not be
   removed, be readable by the caller, and be an `IMAGE`; the upload must be an image. Otherwise the

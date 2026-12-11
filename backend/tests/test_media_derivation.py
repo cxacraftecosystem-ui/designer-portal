@@ -29,7 +29,11 @@ class FakeMedia:
 
     async def find_first(self, where):
         return next(
-            (row for row in self.rows if getattr(row, "derivedFromId", None) == where["derivedFromId"]),
+            (
+                row
+                for row in self.rows
+                if getattr(row, "derivedFromId", None) == where["derivedFromId"]
+            ),
             None,
         )
 
@@ -38,7 +42,8 @@ class FakeMedia:
         found = [
             row
             for row in self.rows
-            if getattr(row, "derivedFromId", None) in wanted and getattr(row, "removedAt", None) is None
+            if getattr(row, "derivedFromId", None) in wanted
+            and getattr(row, "removedAt", None) is None
         ]
         return sorted(found, key=lambda row: (row.createdAt, row.id), reverse=True)
 
@@ -98,7 +103,34 @@ def _refused(coro):
 
 def test_a_complete_provenance_is_kept_as_sent():
     checked = media_derivation.checked_derivation(GOOD)
-    assert checked == {**GOOD, "sigmaYBefore": 7.5, "sigmaYAfter": 1.25}
+    assert checked == {**GOOD, "deblocked": False}
+
+
+def test_the_engine_report_is_taken_as_the_engine_spells_it():
+    report = {
+        "method": "CLEAN_PHOTO",
+        "engineVersion": "1.1.0",
+        "params": {
+            "mode": "AUTO",
+            "strength": 1,
+            "appliedMode": "BILATERAL",
+            "effectiveSigma": 4.2,
+        },
+        "sigmaY_before": 4.2,
+        "sigmaY_after": 0.9,
+        "sigmaCb": 2.5,
+        "sigmaCr": 1.5,
+        "blockiness": 1.1,
+        "deblocked": False,
+        "flattened": False,
+        "width": 4000,
+        "height": 3000,
+    }
+    checked = media_derivation.checked_derivation(report)
+    assert checked["sigmaYBefore"] == 4.2 and checked["sigmaYAfter"] == 0.9
+    assert "sigmaY_before" not in checked and "sigmaY_after" not in checked
+    assert (checked["sigmaCb"], checked["width"], checked["deblocked"]) == (2.5, 4000.0, False)
+    assert checked["params"] == report["params"]
 
 
 @pytest.mark.parametrize(
@@ -114,6 +146,9 @@ def test_a_complete_provenance_is_kept_as_sent():
         {"sigmaYAfter": "low"},
         {"sigmaYAfter": True},
         {"flattened": "yes"},
+        {"deblocked": "no"},
+        {"blockiness": math.inf},
+        {"sigmaYBefore": None, "sigmaY_before": "noisy"},
     ],
 )
 def test_a_provenance_that_does_not_say_how_the_copy_was_made_is_refused(change):
@@ -137,8 +172,14 @@ def test_a_provenance_without_its_original_is_refused(monkeypatch):
 
 def test_a_missing_or_removed_original_is_not_found(monkeypatch):
     _use(monkeypatch, [_row("gone", removedAt="2026-12-01")])
-    assert _refused(media_derivation.original_for(_payload(derivedFromId="absent"), None)).status_code == 404
-    assert _refused(media_derivation.original_for(_payload(derivedFromId="gone"), None)).status_code == 404
+    assert (
+        _refused(media_derivation.original_for(_payload(derivedFromId="absent"), None)).status_code
+        == 404
+    )
+    assert (
+        _refused(media_derivation.original_for(_payload(derivedFromId="gone"), None)).status_code
+        == 404
+    )
 
 
 def test_an_original_the_caller_cannot_open_is_forbidden(monkeypatch):
@@ -152,7 +193,9 @@ def test_only_a_photo_has_a_cleaned_copy(monkeypatch):
     assert _refused(media_derivation.original_for(_payload(), None)).status_code == 422
     _use(monkeypatch, [_row("orig")])
     video = _payload(mediaType="VIDEO", mimeType="video/mp4")
-    assert _refused(media_derivation.original_for(video, None)).detail == media_derivation.NOT_AN_IMAGE
+    assert (
+        _refused(media_derivation.original_for(video, None)).detail == media_derivation.NOT_AN_IMAGE
+    )
 
 
 def test_the_copy_remembers_whose_photo_it_was_even_through_a_second_cleaning(monkeypatch):
@@ -236,8 +279,12 @@ def test_completion_resolves_the_original_before_it_writes_anything():
     source = inspect.getsource(complete)
     resolved = source.find("media_derivation.original_for(payload, current_user)")
     assert resolved != -1
-    assert resolved < source.find("media_derivation.apply(data, *derived)") < source.find("db.mediafile.create(")
-    assert '*media_derivation.UPLOAD_FIELDS' in source
+    assert (
+        resolved
+        < source.find("media_derivation.apply(data, *derived)")
+        < source.find("db.mediafile.create(")
+    )
+    assert "*media_derivation.UPLOAD_FIELDS" in source
 
 
 def test_deleting_media_asks_about_cleaned_copies_first():

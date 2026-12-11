@@ -22,6 +22,12 @@ LINK_FIELDS = (
     "questionnaireInterviewId",
 )
 UPLOAD_FIELDS = ("derivedFromId", "derivation")
+SIGMA_SPELLINGS = {
+    "sigmaYBefore": ("sigmaYBefore", "sigmaY_before"),
+    "sigmaYAfter": ("sigmaYAfter", "sigmaY_after"),
+}
+FLAGS = ("flattened", "deblocked")
+MEASURES = ("sigmaCb", "sigmaCr", "blockiness", "width", "height")
 PARAMS_MAX_BYTES = 8192
 ENGINE_VERSION_MAX = 64
 DELETE_REFUSAL = "Delete its cleaned copy first."
@@ -77,17 +83,21 @@ def checked_derivation(raw: Any) -> dict[str, Any]:
         raise refused from None
     if size > PARAMS_MAX_BYTES:
         raise refused
-    flattened = raw.get("flattened", False)
-    if not isinstance(flattened, bool):
+    flagged = {key: raw.get(key, False) for key in FLAGS}
+    if not all(isinstance(value, bool) for value in flagged.values()):
         raise refused
-    return {
+    checked: dict[str, Any] = {
         "method": raw["method"],
         "engineVersion": engine_version.strip(),
         "params": params,
-        "sigmaYBefore": _number(raw.get("sigmaYBefore")),
-        "sigmaYAfter": _number(raw.get("sigmaYAfter")),
-        "flattened": flattened,
     }
+    for key, spellings in SIGMA_SPELLINGS.items():
+        checked[key] = _number(next((raw[s] for s in spellings if raw.get(s) is not None), None))
+    checked.update(flagged)
+    for key in MEASURES:
+        if raw.get(key) is not None:
+            checked[key] = _number(raw[key])
+    return checked
 
 
 def _is_image(media_type: Any, mime_type: Any) -> bool:
