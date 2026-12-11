@@ -4,7 +4,8 @@ import { FillRule, VecPath, VecPoint, VecSeg, VecShape, vecStyle } from './path'
 import { Xorshift32 } from './random';
 import { douglasPeucker, removeCollinear } from './simplify';
 import { chaikin } from './smooth';
-import { COLOUR, ColourCount } from './spec.generated';
+import * as Flatten from './flatten';
+import { COLOUR, ColourCount, NOISE } from './spec.generated';
 
 export interface ColourFitParams {
   readonly colourCount: ColourCount;
@@ -798,11 +799,42 @@ function ringPath(ring: readonly EdgeRef[], edges: readonly PlanarEdge[], revers
   return new VecPath(start ?? { x: 0, y: 0 }, segs, true, id);
 }
 
-export function trace(src: RgbaImage, params: ColourFitParams, longEdge: number): ColourRegionsResult {
+function greyLightness(v: number): number {
+  const c = (v < 0 ? 0 : v > 255 ? 255 : v) / 255;
+  return snap(116 * labF(snap(c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))) - 16);
+}
+
+export function evenLightness(lab: Float64Array, w: number, h: number, l: Flatten.Lighting): void {
+  const rows = new Flatten.BackgroundRows(l);
+  const dark = l.lightOnDark;
+  const target = greyLightness(dark ? 255 - NOISE.flattenTarget : NOISE.flattenTarget);
+  const floor = greyLightness(dark ? 255 - NOISE.flattenFloor : NOISE.flattenFloor);
+  for (let y = 0; y < h; y++) {
+    const row = rows.fill(y);
+    for (let x = 0; x < w; x++) {
+      const i = 3 * (y * w + x);
+      const ground = greyLightness(row[x]);
+      const v = lab[i];
+      const o = dark
+        ? 100 - ((100 - v) / (100 - ground > 100 - floor ? 100 - ground : 100 - floor)) * (100 - target)
+        : (v / (ground > floor ? ground : floor)) * target;
+      lab[i] = snap(o < 0 ? 0 : o > 100 ? 100 : o);
+    }
+  }
+}
+
+export function trace(
+  src: RgbaImage,
+  params: ColourFitParams,
+  longEdge: number,
+  lighting: Flatten.Lighting | null = null,
+): ColourRegionsResult {
   const w = src.width;
   const h = src.height;
   const n = w * h;
-  const smooth = bilateral(toLab(src), w, h);
+  const lab = toLab(src);
+  if (lighting !== null) evenLightness(lab, w, h, lighting);
+  const smooth = bilateral(lab, w, h);
   const { cents, k } = palette(smooth, n, params.colourCount);
   let labels: Uint8Array = new Uint8Array(n);
   for (let p = 0; p < n; p++) labels[p] = nearest(smooth, 3 * p, cents, k);

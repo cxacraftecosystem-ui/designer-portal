@@ -1,7 +1,7 @@
 package com.offlinetracer.imaging
 
 object NoiseSpec {
-    const val ENGINE_VERSION = "1.2.0"
+    const val ENGINE_VERSION = "1.3.0"
     const val EDGE_PERCENTILE = 0.9
     const val GRADIENT_BINS = 2048
     const val NONE_BELOW = 1.5
@@ -41,4 +41,8 @@ object NoiseSpec {
     const val FLATTEN_POLARITY_HIGH = 0.95
     const val FLATTEN_POLARITY_MEDIAN = 0.5
     const val FLATTEN_BINS = 4096
+    const val FLATTEN_SURFACE_ITERATIONS = 8
+    const val FLATTEN_SURFACE_TOLERANCE = 6.0
+    const val FLATTEN_SURFACE_FIT = 0.9
+    const val FLATTEN_SURFACE_MIN_CELLS = 12
 }

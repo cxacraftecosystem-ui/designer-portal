@@ -1,0 +1,370 @@
+{
+ "format": "trace-classifier-labels@1",
+ "rule": "An item is held out when the first hex digit of sha256(id) is 0 to 4. The rule and the labels were fixed before the classifier was tuned; tuning reads the train items only.",
+ "accuracy": {
+  "train": 40,
+  "held-out": 16
+ },
+ "items": [
+  {
+   "id": "bench:lines-chroma-10",
+   "input": "bench/set/lines-chroma-10.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "bench:lines-clean",
+   "input": "bench/set/lines-clean.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "bench:lines-gauss-10",
+   "input": "bench/set/lines-gauss-10.rgba.z",
+   "kind": "LINE_ART",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:lines-gauss-20",
+   "input": "bench/set/lines-gauss-20.rgba.z",
+   "kind": "LINE_ART",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:lines-gauss-5",
+   "input": "bench/set/lines-gauss-5.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "bench:lines-jpeg-30",
+   "input": "bench/set/lines-jpeg-30.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "bench:lines-jpeg-50",
+   "input": "bench/set/lines-jpeg-50.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "bench:lines-jpeg-70",
+   "input": "bench/set/lines-jpeg-70.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "bench:lines-light-gradient",
+   "input": "bench/set/lines-light-gradient.rgba.z",
+   "kind": "LINE_ART",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:lines-poisson",
+   "input": "bench/set/lines-poisson.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "bench:motif-chroma-10",
+   "input": "bench/set/motif-chroma-10.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:motif-clean",
+   "input": "bench/set/motif-clean.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "bench:motif-gauss-10",
+   "input": "bench/set/motif-gauss-10.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "bench:motif-gauss-20",
+   "input": "bench/set/motif-gauss-20.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "bench:motif-gauss-5",
+   "input": "bench/set/motif-gauss-5.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "bench:motif-jpeg-30",
+   "input": "bench/set/motif-jpeg-30.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "bench:motif-jpeg-50",
+   "input": "bench/set/motif-jpeg-50.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:motif-jpeg-70",
+   "input": "bench/set/motif-jpeg-70.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:motif-light-gradient",
+   "input": "bench/set/motif-light-gradient.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "bench:motif-poisson",
+   "input": "bench/set/motif-poisson.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:texture-chroma-10",
+   "input": "bench/set/texture-chroma-10.rgba.z",
+   "kind": "TEXTURED",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:texture-clean",
+   "input": "bench/set/texture-clean.rgba.z",
+   "kind": "TEXTURED",
+   "split": "train"
+  },
+  {
+   "id": "bench:texture-gauss-10",
+   "input": "bench/set/texture-gauss-10.rgba.z",
+   "kind": "TEXTURED",
+   "split": "train"
+  },
+  {
+   "id": "bench:texture-gauss-20",
+   "input": "bench/set/texture-gauss-20.rgba.z",
+   "kind": "TEXTURED",
+   "split": "train"
+  },
+  {
+   "id": "bench:texture-gauss-5",
+   "input": "bench/set/texture-gauss-5.rgba.z",
+   "kind": "TEXTURED",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:texture-jpeg-30",
+   "input": "bench/set/texture-jpeg-30.rgba.z",
+   "kind": "TEXTURED",
+   "split": "train"
+  },
+  {
+   "id": "bench:texture-jpeg-50",
+   "input": "bench/set/texture-jpeg-50.rgba.z",
+   "kind": "TEXTURED",
+   "split": "train"
+  },
+  {
+   "id": "bench:texture-jpeg-70",
+   "input": "bench/set/texture-jpeg-70.rgba.z",
+   "kind": "TEXTURED",
+   "split": "train"
+  },
+  {
+   "id": "bench:texture-light-gradient",
+   "input": "bench/set/texture-light-gradient.rgba.z",
+   "kind": "TEXTURED",
+   "split": "held-out"
+  },
+  {
+   "id": "bench:texture-poisson",
+   "input": "bench/set/texture-poisson.rgba.z",
+   "kind": "TEXTURED",
+   "split": "train"
+  },
+  {
+   "id": "conformance:colour-hole",
+   "input": "conformance/inputs/colour-hole.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "conformance:colour-junction",
+   "input": "conformance/inputs/colour-junction.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "conformance:colour-photo",
+   "input": "conformance/inputs/colour-photo.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "conformance:flat-motif",
+   "input": "conformance/inputs/flat-motif.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "conformance:flat-motif-matte",
+   "input": "conformance/inputs/flat-motif-matte.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "train"
+  },
+  {
+   "id": "conformance:gradient-sketch",
+   "input": "conformance/inputs/gradient-sketch.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:jpeg-blocking",
+   "input": "conformance/inputs/jpeg-blocking.rgba.z",
+   "kind": "LINE_ART",
+   "split": "held-out"
+  },
+  {
+   "id": "conformance:jpeg-blocking-auto",
+   "input": "conformance/inputs/jpeg-blocking-auto.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:jpeg-blocking-heavy",
+   "input": "conformance/inputs/jpeg-blocking-heavy.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:jpeg-blocking-off",
+   "input": "conformance/inputs/jpeg-blocking-off.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:large-tiled",
+   "input": "conformance/inputs/large-tiled.rgba.z",
+   "kind": "LINE_ART",
+   "split": "held-out"
+  },
+  {
+   "id": "conformance:light-on-dark",
+   "input": "conformance/inputs/light-on-dark.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:line-clean",
+   "input": "conformance/inputs/line-clean.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:line-gauss-10",
+   "input": "conformance/inputs/line-gauss-10.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:line-gauss-10-median",
+   "input": "conformance/inputs/line-gauss-10-median.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:line-gauss-14",
+   "input": "conformance/inputs/line-gauss-14.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:line-gauss-2",
+   "input": "conformance/inputs/line-gauss-2.rgba.z",
+   "kind": "LINE_ART",
+   "split": "held-out"
+  },
+  {
+   "id": "conformance:line-gauss-20",
+   "input": "conformance/inputs/line-gauss-20.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:line-gauss-5",
+   "input": "conformance/inputs/line-gauss-5.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:line-impulse",
+   "input": "conformance/inputs/line-impulse.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:motif-colour-noise",
+   "input": "conformance/inputs/motif-colour-noise.rgba.z",
+   "kind": "FLAT_GRAPHIC",
+   "split": "held-out"
+  },
+  {
+   "id": "conformance:object-on-backdrop",
+   "input": "conformance/inputs/object-on-backdrop.rgba.z",
+   "kind": "SMOOTH_OBJECT",
+   "split": "held-out"
+  },
+  {
+   "id": "conformance:perspective-page",
+   "input": "conformance/inputs/perspective-page.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:speckle-cleanup",
+   "input": "conformance/inputs/speckle-cleanup.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:texture-wood",
+   "input": "conformance/inputs/texture-wood.rgba.z",
+   "kind": "TEXTURED",
+   "split": "held-out"
+  },
+  {
+   "id": "conformance:thin-strokes",
+   "input": "conformance/inputs/thin-strokes.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:tiny",
+   "input": "conformance/inputs/tiny.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:uneven-gradient",
+   "input": "conformance/inputs/uneven-gradient.rgba.z",
+   "kind": "LINE_ART",
+   "split": "held-out"
+  },
+  {
+   "id": "conformance:uneven-just-below",
+   "input": "conformance/inputs/uneven-just-below.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  },
+  {
+   "id": "conformance:uneven-light",
+   "input": "conformance/inputs/uneven-light.rgba.z",
+   "kind": "LINE_ART",
+   "split": "train"
+  }
+ ]
+}

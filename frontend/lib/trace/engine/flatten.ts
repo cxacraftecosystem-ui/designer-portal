@@ -8,8 +8,19 @@ export interface Lighting {
   readonly lightOnDark: boolean;
   readonly radius: number;
   readonly unevenness: number;
+  readonly fit: number;
   readonly background: GrayF;
+  readonly surface: Float64Array | null;
 }
+
+interface Surface {
+  readonly coef: Float64Array | null;
+  readonly unevenness: number;
+  readonly fit: number;
+}
+
+const SURFACE_TERMS = 6;
+const SINGULAR = 1e-12;
 
 function binOf(v: number, bins: number): number {
   const b = Math.floor(v * (bins / 256));
@@ -116,10 +127,128 @@ function axis(n: number, q: number): { lo: Int32Array; hi: Int32Array; f: Float6
   return { lo, hi, f: t };
 }
 
-class Rows {
+function terms(u: number, v: number, out: Float64Array): void {
+  out[0] = 1;
+  out[1] = u;
+  out[2] = v;
+  out[3] = u * u;
+  out[4] = u * v;
+  out[5] = v * v;
+}
+
+export function surfaceAt(c: Float64Array, u: number, v: number): number {
+  return c[0] + c[1] * u + c[2] * v + c[3] * (u * u) + c[4] * (u * v) + c[5] * (v * v);
+}
+
+function solve(q: Float32Array, qw: number, qh: number, keep: Uint8Array, out: Float64Array): boolean {
+  const n = SURFACE_TERMS;
+  const a = new Float64Array(n * n);
+  const b = new Float64Array(n);
+  const phi = new Float64Array(n);
+  for (let cy = 0; cy < qh; cy++) {
+    const v = (cy + 0.5) / qh - 0.5;
+    for (let cx = 0; cx < qw; cx++) {
+      const i = cy * qw + cx;
+      if (keep[i] === 0) continue;
+      terms((cx + 0.5) / qw - 0.5, v, phi);
+      const value = q[i];
+      for (let r = 0; r < n; r++) {
+        b[r] += phi[r] * value;
+        for (let c = 0; c < n; c++) a[r * n + c] += phi[r] * phi[c];
+      }
+    }
+  }
+  for (let k = 0; k < n; k++) {
+    let p = k;
+    for (let r = k + 1; r < n; r++) if (Math.abs(a[r * n + k]) > Math.abs(a[p * n + k])) p = r;
+    if (Math.abs(a[p * n + k]) < SINGULAR) return false;
+    if (p !== k) {
+      for (let c = 0; c < n; c++) {
+        const t = a[k * n + c];
+        a[k * n + c] = a[p * n + c];
+        a[p * n + c] = t;
+      }
+      const t = b[k];
+      b[k] = b[p];
+      b[p] = t;
+    }
+    for (let r = k + 1; r < n; r++) {
+      const f = a[r * n + k] / a[k * n + k];
+      for (let c = k; c < n; c++) a[r * n + c] -= f * a[k * n + c];
+      b[r] -= f * b[k];
+    }
+  }
+  for (let k = n - 1; k >= 0; k--) {
+    let v = b[k];
+    for (let c = k + 1; c < n; c++) v -= a[k * n + c] * out[c];
+    out[k] = v / a[k * n + k];
+  }
+  return true;
+}
+
+function surfaceOf(background: GrayF, dark: boolean): Surface {
+  const qw = background.width;
+  const qh = background.height;
+  const q = background.data;
+  const cells = qw * qh;
+  if (cells < NOISE.flattenSurfaceMinCells) return { coef: null, unevenness: 0, fit: 0 };
+  const keep = new Uint8Array(cells).fill(1);
+  const coef = new Float64Array(SURFACE_TERMS);
+  for (let it = 0; it <= NOISE.flattenSurfaceIterations; it++) {
+    if (!solve(q, qw, qh, keep, coef)) return { coef: null, unevenness: 0, fit: 0 };
+    if (it === NOISE.flattenSurfaceIterations) break;
+    const tolerance = it === 0 ? 0 : NOISE.flattenSurfaceTolerance;
+    let kept = 0;
+    for (let cy = 0; cy < qh; cy++) {
+      const v = (cy + 0.5) / qh - 0.5;
+      for (let cx = 0; cx < qw; cx++) {
+        const i = cy * qw + cx;
+        const r = q[i] - surfaceAt(coef, (cx + 0.5) / qw - 0.5, v);
+        const above = dark ? -r : r;
+        keep[i] = above >= -tolerance ? 1 : 0;
+        kept += keep[i];
+      }
+    }
+    if (kept < NOISE.flattenSurfaceMinCells) return { coef: null, unevenness: 0, fit: 0 };
+  }
+  const hist = new Float64Array(NOISE.flattenBins);
+  let kept = 0;
+  let mean = 0;
+  for (let i = 0; i < cells; i++) {
+    if (keep[i] === 0) continue;
+    kept++;
+    mean += q[i];
+  }
+  mean /= kept;
+  let residual = 0;
+  let spread = 0;
+  for (let cy = 0; cy < qh; cy++) {
+    const v = (cy + 0.5) / qh - 0.5;
+    for (let cx = 0; cx < qw; cx++) {
+      const i = cy * qw + cx;
+      if (keep[i] === 0) continue;
+      const s = surfaceAt(coef, (cx + 0.5) / qw - 0.5, v);
+      hist[binOf(s, NOISE.flattenBins)] += 1;
+      const r = q[i] - s;
+      const d = q[i] - mean;
+      residual += r * r;
+      spread += d * d;
+    }
+  }
+  const low = percentile(hist, kept, NOISE.flattenPolarityLow);
+  const high = percentile(hist, kept, NOISE.flattenPolarityHigh);
+  return {
+    coef,
+    unevenness: (high - low) / (high > 1 ? high : 1),
+    fit: spread > SINGULAR ? 1 - residual / spread : 1,
+  };
+}
+
+export class BackgroundRows {
   private readonly xs: { lo: Int32Array; hi: Int32Array; f: Float64Array };
   private readonly ys: { lo: Int32Array; hi: Int32Array; f: Float64Array };
   private readonly mix: Float64Array;
+  private readonly us: Float64Array;
   readonly row: Float64Array;
 
   constructor(private readonly l: Lighting) {
@@ -128,6 +257,9 @@ class Rows {
     this.ys = axis(l.height, b.height);
     this.mix = new Float64Array(b.width);
     this.row = new Float64Array(l.width);
+    this.us = new Float64Array(l.width);
+    const span = NOISE.flattenDownscale * b.width;
+    for (let x = 0; x < l.width; x++) this.us[x] = (x + 0.5) / span - 0.5;
   }
 
   fill(y: number): Float64Array {
@@ -143,6 +275,16 @@ class Rows {
       const fx = xs.f[x];
       this.row[x] = (1 - fx) * this.mix[xs.lo[x]] + fx * this.mix[xs.hi[x]];
     }
+    const coef = this.l.surface;
+    if (coef !== null) {
+      const v = (y + 0.5) / (NOISE.flattenDownscale * b.height) - 0.5;
+      const dark = this.l.lightOnDark;
+      for (let x = 0; x < this.l.width; x++) {
+        const s = surfaceAt(coef, this.us[x], v);
+        const r = this.row[x];
+        this.row[x] = dark ? (s < r ? s : r) : s > r ? s : r;
+      }
+    }
     return this.row;
   }
 }
@@ -155,16 +297,17 @@ function measure(width: number, height: number, quarter: Float32Array, hist: Flo
   const dark = lightOnDark(hist, total);
   const radius = radiusFor(width, height);
   const background = backgroundOf(quarter, qw, qh, radius, dark);
-  const partial: Lighting = { width, height, lightOnDark: dark, radius, unevenness: 0, background };
-  const rows = new Rows(partial);
-  const bh = new Float64Array(NOISE.flattenBins);
-  for (let y = 0; y < height; y++) {
-    const row = rows.fill(y);
-    for (let x = 0; x < width; x++) bh[binOf(row[x], NOISE.flattenBins)] += 1;
-  }
-  const low = percentile(bh, total, NOISE.flattenPolarityLow);
-  const high = percentile(bh, total, NOISE.flattenPolarityHigh);
-  return { ...partial, unevenness: (high - low) / (high > 1 ? high : 1) };
+  const surface = surfaceOf(background, dark);
+  return {
+    width,
+    height,
+    lightOnDark: dark,
+    radius,
+    unevenness: surface.unevenness,
+    fit: surface.fit,
+    background,
+    surface: surface.coef,
+  };
 }
 
 export function measureGray(src: GrayF): Lighting {
@@ -220,7 +363,7 @@ export function measureRgba(src: RgbaImage): Lighting {
 }
 
 export function uneven(l: Lighting): boolean {
-  return l.unevenness > NOISE.flattenUnevenAbove;
+  return l.unevenness > NOISE.flattenUnevenAbove && l.fit >= NOISE.flattenSurfaceFit;
 }
 
 function level(v: number, b: number, dark: boolean): number {
@@ -235,7 +378,7 @@ export function applyGray(src: GrayF, l: Lighting): GrayF {
   const w = src.width;
   const d = src.data;
   const out = new Float32Array(d.length);
-  const rows = new Rows(l);
+  const rows = new BackgroundRows(l);
   for (let y = 0; y < src.height; y++) {
     const row = rows.fill(y);
     const base = y * w;
@@ -248,7 +391,7 @@ export function applyRgba(src: RgbaImage, l: Lighting, inPlace: boolean): RgbaIm
   const w = src.width;
   const px = src.pixels;
   const out = inPlace ? px : new Uint32Array(px.length);
-  const rows = new Rows(l);
+  const rows = new BackgroundRows(l);
   const dark = l.lightOnDark;
   for (let y = 0; y < src.height; y++) {
     const row = rows.fill(y);

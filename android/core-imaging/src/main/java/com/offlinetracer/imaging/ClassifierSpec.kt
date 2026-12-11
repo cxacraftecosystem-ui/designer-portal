@@ -10,6 +10,7 @@ object ClassifierSpec {
     const val LINE_ART_DARK_MODE = 0.35
     const val LINE_ART_LIGHT_MODE = 0.65
     const val LINE_ART_STROKE_CONSISTENCY = 0.6
+    const val LINE_ART_MAX_COVERAGE = 0.3
     const val HIGH_TEXTURE_EDGE_DENSITY = 0.18
     const val FLAT_GRAPHIC_ENTROPY = 0.72
     const val FLAT_GRAPHIC_MAX_COLOURS = 16

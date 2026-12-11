@@ -199,16 +199,16 @@
       "kind": "gray",
       "width": 256,
       "height": 192,
-      "mean": 0.8616416812645488,
-      "std": 0.1965004954465378,
+      "mean": 0.8598109616452044,
+      "std": 0.19607501666296803,
       "q": [
-        0.09397188574075699,
+        0.09383680671453476,
         0.1620388627052307,
-        0.9200639128684998,
-        0.9213194251060486,
-        0.922317624092102,
-        0.9236222505569458,
-        0.9272989630699158
+        0.9126838445663452,
+        0.9206233620643616,
+        0.9217172861099243,
+        0.9230972528457642,
+        0.923755943775177
       ],
       "peakBytes": 638976
     },
@@ -217,15 +217,15 @@
       "kind": "gray",
       "width": 256,
       "height": 192,
-      "mean": 0.8758227857280568,
-      "std": 0.19588394578675067,
+      "mean": 0.87772253119374,
+      "std": 0.19604392964647632,
       "q": [
-        0.10502450913190842,
-        0.1893637627363205,
-        0.9277854561805725,
-        0.9381740093231201,
-        0.9417368769645691,
-        0.9486519694328308,
+        0.10494408756494522,
+        0.1882352977991104,
+        0.9283088445663452,
+        0.9374182820320129,
+        0.9437500238418579,
+        0.9490196108818054,
         0.9490196108818054
       ],
       "peakBytes": 983040
@@ -235,8 +235,8 @@
       "kind": "gray",
       "width": 256,
       "height": 192,
-      "mean": 0.9107491559196544,
-      "std": 0.2850434896901932,
+      "mean": 0.9108140271786928,
+      "std": 0.28496457814540205,
       "q": [
         0,
         0,
@@ -253,9 +253,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 4387,
+      "count": 4384,
       "components": 3,
-      "hash": "c095195232971cc0",
+      "hash": "6da71e1a94a095a2",
       "peakBytes": 638976
     },
     {
@@ -263,19 +263,19 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 4387,
-      "components": 3,
-      "hash": "c095195232971cc0",
-      "peakBytes": 442368
+      "count": 4419,
+      "components": 2,
+      "hash": "351b3f2d006fee27",
+      "peakBytes": 589824
     },
     {
       "id": "blobs",
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 4387,
-      "components": 3,
-      "hash": "c095195232971cc0",
+      "count": 4419,
+      "components": 2,
+      "hash": "351b3f2d006fee27",
       "peakBytes": 737280
     },
     {
@@ -283,9 +283,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 1172,
-      "components": 3,
-      "hash": "8d4d6c8e5e494c6b",
+      "count": 1170,
+      "components": 2,
+      "hash": "0c61bd28f3829e34",
       "peakBytes": 737280
     },
     {
@@ -293,9 +293,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 1172,
-      "components": 3,
-      "hash": "8d4d6c8e5e494c6b",
+      "count": 1170,
+      "components": 2,
+      "hash": "0c61bd28f3829e34",
       "peakBytes": 786432
     },
     {
@@ -303,9 +303,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 1172,
-      "components": 3,
-      "hash": "8d4d6c8e5e494c6b",
+      "count": 1170,
+      "components": 2,
+      "hash": "0c61bd28f3829e34",
       "peakBytes": 491520
     },
     {
@@ -316,74 +316,74 @@
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 36,
-      "nodes": 88,
-      "length": 1311.6761203128003,
+      "paths": 37,
+      "nodes": 92,
+      "length": 1309.4295857087295,
       "bbox": [
         19,
-        31,
-        233,
+        32.25,
+        232.60245847702026,
         181.14005148410797
       ],
-      "peakBytes": 690944
+      "peakBytes": 691072
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 36,
-      "nodes": 88,
-      "length": 1311.6761203128003,
+      "paths": 37,
+      "nodes": 92,
+      "length": 1309.4295857087295,
       "bbox": [
         19,
-        31,
-        233,
+        32.25,
+        232.60245847702026,
         181.14005148410797
       ],
-      "peakBytes": 448000
+      "peakBytes": 448256
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 256,
       "height": 192,
-      "paths": 36,
-      "nodes": 88,
-      "length": 1311.6761203128003,
+      "paths": 37,
+      "nodes": 92,
+      "length": 1309.4295857087295,
       "bbox": [
         19,
-        31,
-        233,
+        32.25,
+        232.60245847702026,
         181.14005148410797
       ],
-      "peakBytes": 448000
+      "peakBytes": 448256
     }
   ],
   "raster": {
     "width": 256,
     "height": 192,
-    "bits": "eNrtmD9u5TYQxj9KBKUEAqztVDysBaTYMiqNYJEwF8gZdASXCRDA3CrXIpBLpHxHcLkBjH0x/4kzpKRt0q1pP1jWjyKHMx9nqAe8tbf21r6h1tlzrpav8Ms5l+orvD3nvTDnHOcLmDCf8hHnC1wwVfd+J9cz+or/Rq5XyIr/Ta41agf9SpZs0VRcE24gKm71dikMageaNXM/RMmzS1pvAm/CjNt145dQcOIy5V1U8uwyucNbDCS8LkS8NcSlU/xwrkh4UQVIEZe6uYdSkoSv0cYjruMauSRbEh5UAezRGeL+ik94b4n7qwCPWFbi3h1+TQEcNiOoZIWZNnXv8W5b8ho1yNo6BJO7219mcwLlk7dbvOBPOkr22eI16ZzQXVELwK7epJ8AXD5mK7NPtZtSuEeXDrVAHF/hiRa24sJYN+UlrPyxEpBwk8/eaAHfrS/kaYFRxMh2lYAa54+xi+Fx/eQOH1J4riVXni9J3UspEOVMG+e08Knk0vlz1MlxA8BT7JD5Gm0s5LkkroMEeQbp3bSB25BhuICmzE3sZLg8R2DWSOOuhYB8xg08bVHGfcadddodztp1n6uUApjAVueSNW/sqeIS0Dkx9IWA9Mb7XW43PqUUxwRmnF2ej4n3nDd+jyTdSy4wEfi47RvJBSS8HvS07buCt/5X99u+lVxAjR9CD9u+3+dyyxuSCyzoSTebbCQXWOTtdldygYV/V7EVtoFnqPDvHNyUSoQBqxiOW8ptyZdcmCeewSbP3bFA5hKyglUU40U85Bw6U/m64Xr/s2W/BaziaAwYkio0z1BzlJhKNy3PUGs8NDRxUO+7vuQt2miUAM9Q2n+EEfEU0IKXOBvGsD6Npk2kwCra7LponUtMU/FXB4egPHAuIn89l5lcHAQ7kDiu8C73JwJpI28jV+AlrIlc2O/y9EQAifvEH9Iv4yrxcK5tTVHCVIqxT/B4j4LLpBFfn+Is4nmh8g2R/dkBGwrp/T9UnoG3L8CTv/cHOXJmju5284+7QS5UvkXBc5beWyLfgrtnv3+kJ4KxOAID/QORZ8Hd0MNwyP0aZUMdNfJ66twqDrkKnUyWL8+nw1bUt0D2vB6lQ8UmlB2u5yM+A3fAOhI59rxe4N9nzFOWL+evm9FcsPR5sZxbKLfZhyzPsh4MEKaXx3wEbOSq4sL4ChkDsMP9CpbI5R7XQK8acqCsuWzoygtuAXXGTYOmFSQYNW+FyPKtxm8gRIjcLtev/NMhN1hfa9KnsoYQ/y7DGbe4PLheR1yje3ZcH/C1PsOX+jvlS/0OUetbHfMe1RFWVvtrOvkGYOeIXu3v6zF3W0qcvcTblGwPX9GrV7jcnnx+ezz8+sMYdKY9nP6jm/3ly6HtVxfW468w7oDPZ6Y/Ax++HOM7p6kfXg55GLujU7Sfi8fd32c65q143FUHOsK7NN99vveBduhuftyWjso69H5J3Owf6TtAezN4MntrSQJ8+cVWb91MVNe3r+7+//Yf7EK9CQ=="
+    "bits": "eNrtmE2O7DQUhY9/lBgpoo2YBFHiWWLQQ8KshVp6RkxZRNhBD0FC6vt25hHrqCX0EKTSK9pOHP9VwoRhuQddypfYvj7nXjsB7u3e7u3etsbomPfumA/2mI/zMdfmmBt9zOfxmDt1zGlor/2eL49s+a8ZR9fyv9JPAd7yX9JPDtHyn5MmHdiNmJIm77NrBaSkyQC0AlLSRAG2tYTJeSMgQ9JEA+Y/+FRzgaSJARqBeclVy5MmNoRYtq7kjYAy04zQCigzzQitgCpdYiGchosUKloBx8S7dYwyJdBTkrcVUKOzSZ5WQIMhavYUUqThY9RkXte4TCnokFQfwc7+/9TwyY/LzterWTUumoXx834g4PGMVkCH2cf9E4DnZ7QCEiwHmA976tEKSCAB9GEof1dX29f/hdAZ4aURkHlFKIQugFMjoPDchbrIwzCstp8AbL/Kx6guodw/Ng9r9uFcC9x5bp4WJ4TVtRXvADPHlR1rAaVfEO2ickMt4BA4RXm7WkDlL33jorNELWCw9xcUnckIY2Vfvoi7Bu4qgbXnJ9qcP1cCTp5rt2WOqQQ0nk82Zsdyf8EFYOxmDF0JOPtxw/oN63zZDW42Y6pKQLvxMeYYlfZl67akY4660p6RT5HbkoNgxi3xZCkgW7jaEluWArLQhRlyrgv7Bi63wiJRCMgX3uVcVdzB8O1oIMsM7ZYMF1teyDJDFz6xLe9kmYEycM0oXh1KvgSmQdEWqsxAtXIbR1XlIWbhI+Y467EssWPgCiZGrcsSq4MwCjqu2lSW2ClwiTGu+lyWWLPyIapmyxJrVsvLeNGVJXZeU4CvnYbYdM0ZxDopBhQCL8P5Eug2P+QCu2UODo7SFiQLe3o+4zfa9MgzlOKu/mO2xfDyPKn9jL6ltMWIwr6eD/gyO3+ywr6ed+uYXXVK5SsXlA2fCcwrSc8p6tSf3h6M3diGL9P7DhWXkYvQ5UvNh21H/BPrJubP0HNuz4X3F+A1XPvjej23HP31Gh73nTzl9q0Ktt+KPrjMvlXBPvlo5sy+VcH2lx7GzJ4V913LYZeHGHmXnygUqoIELnZ5eFKwXAiFqiCARQVdw8fFIDYzQssRz7QtN++7GeCmzGiq3C/wz1t8z2BouIWg01Kwo9FVuXzey5NM9iw5YQAj3e1zDbiRZ+mgyv1iAmYl9niIYBpYsm/NLaAkS4t9g8suX5mK+zMYxz4n7vUn5FtqxQVbuL7ZPwc74vadf9rlFI6bn1DtEdn6TsMRdzi9Zx/RHrfo36ojQu2f+gxZ+++QT2WBve3vbp8rNGds2eTXwVt0d+sdoM7v8/EXBnb0FcGth/m9Nt14x9vaa6hvL7ufL4jQk9gd/tmPfvm8O/ezN7/YHf0B+Pto6m/A4+d9HE7R3192+dJ3nw8hLtXj/v9bdsPX1+pxvzvkPXwVe/iQrj3mN/TX0K/Iey1uUCGkcto/5AkgroRXuhVLNODlo2veugtTne+f5v7/9i94Q7xR"
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
-    "Auto-detection read this as photograph (62% sure) and applied \"Photograph\", which changed the noise filter (bilateral) and minimum blob area.",
+    "Auto-detection read this as line art (67% sure) and applied \"Sketch & drawing\", which changed the noise filter (median), local contrast, now off, simplify, minimum blob area and spur pruning.",
     "Measured noise 0.5 on 0 to 255 (effective 0.5), so no smoothing was needed.",
     "The lighting across the light background varied by 45%, so it was evened out before tracing.",
-    "Dropped 71 paths shorter than 3 px, and kept 36 paths."
+    "Dropped 74 paths shorter than 3 px, and kept 37 paths."
   ],
   "classifier": {
-    "kind": "PHOTOGRAPH",
-    "confidence": 0.622,
-    "subject": "photo"
+    "kind": "LINE_ART",
+    "confidence": 0.668,
+    "subject": "sketch"
   },
   "outline": {
     "kind": "outline",
-    "paths": 36,
-    "nodes": 1084,
-    "length": 2845.75490700105,
+    "paths": 37,
+    "nodes": 1019,
+    "length": 2852.1073841319126,
     "bbox": [
       18.250936657944763,
-      30.227344253574344,
-      233.78198328509336,
+      31.463990271099686,
+      233.39589969849717,
       181.8729973165398
     ]
   }
