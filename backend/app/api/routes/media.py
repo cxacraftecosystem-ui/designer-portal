@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
-from prisma.errors import UniqueViolationError
+from prisma.errors import ForeignKeyViolationError, UniqueViolationError
 
 from app.api.consent_http import require_send
 from app.core.config import get_settings
@@ -159,6 +159,7 @@ INCLUDE = {
     "product": True,
     "tool": True,
     "processingJobs": True,
+    **media_derivation.COPIES,
 }
 
 
@@ -205,7 +206,7 @@ async def _public(
         out["displayFilename"] = display_filename(
             row, record_type=kind or None, record_name=name or None, fallback=row.id
         )
-    await media_derivation.annotate(items, encoded if many else [encoded])
+    media_derivation.annotate(items, encoded if many else [encoded])
     return encoded
 
 
@@ -1150,9 +1151,13 @@ async def delete_media(media_id: str, current_user: Any = Depends(get_current_us
     assert_can_delete(current_user)
     media = await require_record(db.mediafile, media_id)
     await design_workshop_posts.refuse_a_holders_media_write(media, current_user)
-    await media_derivation.refuse_delete_with_copies(media_id)
     object_key = getattr(media, "objectKey", None)
-    await db.mediafile.delete(where={"id": media_id})
+    try:
+        await db.mediafile.delete(where={"id": media_id})
+    except ForeignKeyViolationError as exc:
+        if media_derivation.blocked_by_copies(exc):
+            raise media_derivation.delete_refusal() from None
+        raise
     if object_key:
         still_referenced = await db.mediafile.find_first(where={"objectKey": object_key})
         if still_referenced is None:

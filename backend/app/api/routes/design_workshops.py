@@ -529,7 +529,7 @@ async def decide_identity_photograph(
 ) -> dict[str, Any]:
     _require_designer(current_user)
     choice = parse_retention(decision)
-    media = await db.mediafile.find_unique(where={"id": mediaId})
+    media = await db.mediafile.find_unique(where={"id": mediaId}, include=media_derivation.COPIES)
     if media is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -574,7 +574,7 @@ async def decide_identity_photograph(
             "retention": stamp,
         }
 
-    await media_derivation.refuse_delete_with_copies(mediaId)
+    media_derivation.refuse_delete_with_copies(media)
     object_key = getattr(media, "objectKey", None)
     if object_key:
         shared = await db.mediafile.find_first(

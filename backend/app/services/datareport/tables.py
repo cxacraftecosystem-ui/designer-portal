@@ -115,7 +115,6 @@ LABELS = {
     "checksum": "Checksum",
     "recordedTimezone": "Time zone",
     "extraMetadata": "More details",
-    "derivedFromId": "Cleaned copy of",
     "durationMs": "Duration",
 }
 

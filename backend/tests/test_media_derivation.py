@@ -226,26 +226,38 @@ def test_the_copy_takes_the_original_record_links_over_what_the_client_sent():
     assert getattr(data["derivation"], "data", None) == GOOD
 
 
-def test_lists_say_which_photos_have_cleaned_copies(monkeypatch):
-    original = _row("orig")
-    rows = [
-        original,
+def test_lists_say_which_photos_have_cleaned_copies():
+    copies = [
         _row("copy-old", derivedFromId="orig", createdAt=1),
         _row("copy-new", derivedFromId="orig", createdAt=2),
         _row("copy-removed", derivedFromId="orig", createdAt=3, removedAt="2026-12-02"),
     ]
-    _use(monkeypatch, rows)
-    encoded = [{"id": "orig"}, {"id": "copy-new", "derivedFromId": "orig"}]
-    asyncio.run(media_derivation.annotate([original, rows[2]], encoded))
+    original = _row("orig", derivedCopies=copies)
+    encoded = [
+        {"id": "orig", "derivedCopies": [{"id": "copy-old"}]},
+        {"id": "copy-new", "derivedFromId": "orig"},
+    ]
+    media_derivation.annotate([original, copies[1]], encoded)
     assert encoded[0]["derivedCopyIds"] == ["copy-new", "copy-old"]
+    assert "derivedCopies" not in encoded[0]
     assert encoded[1]["derivedCopyIds"] == [] and encoded[1]["derivedFromId"] == "orig"
 
 
-def test_an_original_with_a_cleaned_copy_cannot_be_deleted(monkeypatch):
-    _use(monkeypatch, [_row("orig"), _row("copy", derivedFromId="orig")])
-    refused = _refused(media_derivation.refuse_delete_with_copies("orig"))
-    assert (refused.status_code, refused.detail) == (409, media_derivation.DELETE_REFUSAL)
-    asyncio.run(media_derivation.refuse_delete_with_copies("copy"))
+def test_an_original_with_a_cleaned_copy_cannot_be_deleted():
+    copy = _row("copy", derivedFromId="orig")
+    with pytest.raises(HTTPException) as caught:
+        media_derivation.refuse_delete_with_copies(_row("orig", derivedCopies=[copy]))
+    assert (caught.value.status_code, caught.value.detail) == (409, media_derivation.DELETE_REFUSAL)
+    media_derivation.refuse_delete_with_copies(copy)
+    media_derivation.refuse_delete_with_copies(_row("plain", derivedCopies=[]))
+    blocked = Exception(
+        "Foreign key constraint failed on the field: `MediaFile_derivedFromId_fkey (index)`"
+    )
+    assert media_derivation.blocked_by_copies(blocked)
+    assert not media_derivation.blocked_by_copies(
+        Exception("Foreign key constraint failed: `Other_mediaFileId_fkey`")
+    )
+    assert media_derivation.COPIES == {"derivedCopies": True}
 
 
 def test_whoever_may_open_the_original_may_open_its_cleaned_copy():
@@ -287,6 +299,14 @@ def test_completion_resolves_the_original_before_it_writes_anything():
     assert "*media_derivation.UPLOAD_FIELDS" in source
 
 
-def test_deleting_media_asks_about_cleaned_copies_first():
+def test_deleting_media_answers_409_when_a_cleaned_copy_holds_the_original():
     source = inspect.getsource(media_routes.delete_media)
-    assert source.find("refuse_delete_with_copies(media_id)") < source.find("db.mediafile.delete(")
+    delete = source.find("db.mediafile.delete(")
+    assert delete != -1
+    assert (
+        delete
+        < source.find("except ForeignKeyViolationError")
+        < source.find("media_derivation.delete_refusal()")
+    )
+    assert source.find("media_derivation.blocked_by_copies(exc)") != -1
+    assert media_routes.INCLUDE.get("derivedCopies") is True

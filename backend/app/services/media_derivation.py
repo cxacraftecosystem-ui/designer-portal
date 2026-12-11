@@ -31,6 +31,8 @@ MEASURES = ("sigmaCb", "sigmaCr", "blockiness", "width", "height")
 PARAMS_MAX_BYTES = 8192
 ENGINE_VERSION_MAX = 64
 DELETE_REFUSAL = "Delete its cleaned copy first."
+COPIES_RELATION = "derivedCopies"
+COPIES = {COPIES_RELATION: True}
 PROVENANCE_REFUSAL = "A cleaned copy needs its provenance: method, engine version and settings."
 ORIGINAL_MISSING = "The original photo was not found."
 ORIGINAL_HIDDEN = "You can't open the original photo."
@@ -152,32 +154,34 @@ def apply(data: dict[str, Any], original: Any, derivation: dict[str, Any]) -> di
     return data
 
 
-async def copy_ids(ids: list[str]) -> dict[str, list[str]]:
-    wanted = sorted({str(i) for i in ids if i})
-    if not wanted:
-        return {}
-    copies = await db.mediafile.find_many(
-        where={"derivedFromId": {"in": wanted}, "removedAt": None},
-        order=[{"createdAt": "desc"}, {"id": "desc"}],
-    )
-    found: dict[str, list[str]] = {}
-    for copy in copies:
-        found.setdefault(str(copy.derivedFromId), []).append(str(copy.id))
-    return found
-
-
-async def annotate(rows: list[Any], encoded: list[Any]) -> None:
-    pairs = [
-        (row, out) for row, out in zip(rows, encoded) if row is not None and isinstance(out, dict)
+def live_copy_ids(row: Any) -> list[str]:
+    copies = [
+        c
+        for c in getattr(row, "derivedCopies", None) or []
+        if getattr(c, "removedAt", None) is None
     ]
-    found = await copy_ids([str(getattr(row, "id", "") or "") for row, _ in pairs])
-    for row, out in pairs:
+    copies.sort(key=lambda c: (str(getattr(c, "createdAt", "")), str(c.id)), reverse=True)
+    return [str(c.id) for c in copies]
+
+
+def annotate(rows: list[Any], encoded: list[Any]) -> None:
+    for row, out in zip(rows, encoded):
+        if row is None or not isinstance(out, dict):
+            continue
+        out.pop(COPIES_RELATION, None)
         out.setdefault("derivedFromId", getattr(row, "derivedFromId", None))
         out.setdefault("derivation", getattr(row, "derivation", None))
-        out["derivedCopyIds"] = found.get(str(getattr(row, "id", "") or ""), [])
+        out["derivedCopyIds"] = live_copy_ids(row)
 
 
-async def refuse_delete_with_copies(media_id: str) -> None:
-    copy = await db.mediafile.find_first(where={"derivedFromId": media_id})
-    if copy is not None:
-        raise _refusal(409, DELETE_REFUSAL)
+def delete_refusal() -> Exception:
+    return _refusal(409, DELETE_REFUSAL)
+
+
+def refuse_delete_with_copies(media: Any) -> None:
+    if getattr(media, COPIES_RELATION, None):
+        raise delete_refusal()
+
+
+def blocked_by_copies(error: Exception) -> bool:
+    return "derivedFromId" in str(error)
