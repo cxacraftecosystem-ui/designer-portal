@@ -160,14 +160,4 @@ internal object TilingPlan {
             "a tile operation returned ${w}x$h for a ${win.w}x${win.h} tile; it must be size-preserving"
         }
     }
-
-    fun note(plan: TilePlan, threshold: Int = TILE_THRESHOLD): String =
-        "The working image is ${plan.width}x${plan.height} px, past the $threshold px tiling " +
-            "threshold, so this trace ran tiled: ${plan.tileCount} tiles of about " +
-            "${plan.tileWidth}x${plan.tileHeight} px, each computed with a margin of surrounding " +
-            "context and only its interior written back. Noise removal and the morphological " +
-            "close/open are the only stages tiling is applied to. Local contrast, thresholding, hole " +
-            "filling, speck filtering, gap bridging, thinning and path tracing each need the whole " +
-            "frame and ran across it, because computing any of them one tile at a time leaves a seam " +
-            "at every tile edge that no later stage can remove."
 }

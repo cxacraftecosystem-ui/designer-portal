@@ -233,7 +233,7 @@ for (const parityCase of PARITY_CASES) {
     if (parityCase.fixture === "blank-256x192") {
       expect(record.shapeCount).toBe(0);
       expect(record.nodeCount).toBe(0);
-      expect(record.notes.join(" ")).toContain("No paths were produced");
+      expect(record.notes.join(" ")).toContain("No ink survived the cleanup stages");
     }
     if (parityCase.fixture === "one-pixel-1x1" || parityCase.fixture === "hairline-2048x3") {
       expect(record.docWidth).toBe(fixture.width);

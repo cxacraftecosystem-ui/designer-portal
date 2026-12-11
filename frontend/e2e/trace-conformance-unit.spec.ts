@@ -56,6 +56,7 @@ interface Expectation {
   readonly stageIds: readonly string[];
   readonly stages: readonly Summary[];
   readonly raster: Raster;
+  readonly notes: readonly string[];
 }
 
 const fixtures = (JSON.parse(readFileSync(FIXTURES_FILE, "utf8")) as { fixtures: Fixture[] }).fixtures;
@@ -314,6 +315,7 @@ async function trace(fixture: Fixture): Promise<Expectation> {
     stageIds: stageIds(),
     stages,
     raster: packRaster(rasterise(result.document)),
+    notes: result.notes.filter((note) => !note.startsWith("Auto-detection")),
   };
 }
 
@@ -350,6 +352,9 @@ for (const fixture of fixtures) {
     expect(actual.stageIds).toEqual(expected.stageIds);
     expect(actual.stages.map((s) => s.id)).toEqual(expected.stages.map((s) => s.id));
     expected.stages.forEach((stage, i) => compareSummary(`${fixture.id}.${String(stage.id)}`, stage, actual.stages[i], problems));
+    if (JSON.stringify(actual.notes) !== JSON.stringify(expected.notes)) {
+      problems.push(`${fixture.id}.notes: ${JSON.stringify(actual.notes)} differ from ${JSON.stringify(expected.notes)}`);
+    }
     const overlap = iou(expected.raster, actual.raster);
     if (overlap < tolerances.raster.minIoU) {
       problems.push(`${fixture.id}.raster: IoU ${overlap.toFixed(4)} is below ${tolerances.raster.minIoU}`);

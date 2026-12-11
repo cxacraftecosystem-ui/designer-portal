@@ -14,6 +14,12 @@ object StrokeStyle {
 
     private const val EPS = 1e-6f
 
+    private const val RIBBON_MITER_LIMIT = 2.0
+
+    private const val RIBBON_ARC_STEP = 0.3
+
+    private const val RIBBON_DOT_SEGMENTS = 16
+
     fun outlineStroke(
         path: VecPath,
         width: Float,
@@ -76,55 +82,79 @@ object StrokeStyle {
     }
 
     fun variableWidthOutline(path: VecPath, widths: FloatArray, cap: LineCap): VecPath {
-        val pts = dedupe(path.points())
-        if (pts.isEmpty()) return VecPath(path.start, emptyList(), false)
-        val half = resampleWidths(widths, pts.size)
-        for (i in half.indices) {
-            val h = half[i] * 0.5f
-            half[i] = if (h.isFinite() && h > 0f) h else 0f
+        val ribbon = sampleRibbon(path, widths)
+        val xs = ribbon.xs
+        val ys = ribbon.ys
+        val hw = ribbon.hw
+        val n = xs.size
+        if (n < 2 || widths.isEmpty()) {
+            val c = if (n > 0) VecPoint(xs[0].toFloat(), ys[0].toFloat()) else path.start
+            return ribbonDot(c, if (n > 0) hw[0] else 0.0, cap, path.id)
         }
-        if (pts.size < 2) {
-            return if (cap == LineCap.ROUND && half[0] > 0f) circle(pts[0], half[0], 0.25f)
-            else VecPath(pts[0], emptyList(), false)
-        }
-
-        val closed = path.closed && pts.size >= 3
-        if (closed) {
-            val ringA = variableSide(pts, half, true)
-            val ringB = variableSide(pts.reversed(), half.reversedCopy(), true)
-            if (ringA.size < 3 || ringB.size < 3) return VecPath(pts[0], emptyList(), false)
-            val ringOuter: List<VecPoint>
-            val ringInner: List<VecPoint>
-            if (abs(Boolean2D.polygonArea(ringA)) >= abs(Boolean2D.polygonArea(ringB))) {
-                ringOuter = ringA; ringInner = ringB
-            } else {
-                ringOuter = ringB; ringInner = ringA
+        val ring = path.closed && n >= 3
+        val lx = DoubleArray(n)
+        val ly = DoubleArray(n)
+        val rx = DoubleArray(n)
+        val ry = DoubleArray(n)
+        var px = 1.0
+        var py = 0.0
+        for (i in 0 until n) {
+            val hasPrev = ring || i > 0
+            val hasNext = ring || i < n - 1
+            var ax = 0.0
+            var ay = 0.0
+            var bx = 0.0
+            var by = 0.0
+            if (hasPrev) {
+                val p = (i - 1 + n) % n
+                val l = Math.hypot(xs[i] - xs[p], ys[i] - ys[p])
+                if (l > 0.0) {
+                    ax = -(ys[i] - ys[p]) / l
+                    ay = (xs[i] - xs[p]) / l
+                }
             }
-            val combined = ArrayList<VecPoint>(ringOuter.size + ringInner.size + 2)
-            combined.addAll(ringOuter)
-            combined.add(ringOuter[0])
-            combined.addAll(ringInner)
-            combined.add(ringInner[0])
-            return polygonToPath(combined)
+            if (hasNext) {
+                val q = (i + 1) % n
+                val l = Math.hypot(xs[q] - xs[i], ys[q] - ys[i])
+                if (l > 0.0) {
+                    bx = -(ys[q] - ys[i]) / l
+                    by = (xs[q] - xs[i]) / l
+                }
+            }
+            val sx = ax + bx
+            val sy = ay + by
+            val l = Math.hypot(sx, sy)
+            var scale = 1.0
+            if (l > 1e-9) {
+                px = sx / l
+                py = sy / l
+                if (hasPrev && hasNext) {
+                    val c = px * bx + py * by
+                    scale = if (c > 1.0 / RIBBON_MITER_LIMIT) 1.0 / c else RIBBON_MITER_LIMIT
+                }
+            } else if (hasPrev && (ax != 0.0 || ay != 0.0)) {
+                px = ax
+                py = ay
+            }
+            val r = hw[i] * scale
+            lx[i] = xs[i] + px * r
+            ly[i] = ys[i] + py * r
+            rx[i] = xs[i] - px * r
+            ry[i] = ys[i] - py * r
         }
-
-        val n = pts.size
-        val left = variableSide(pts, half, false)
-        val right = variableSide(pts.reversed(), half.reversedCopy(), false)
-        val out = ArrayList<VecPoint>(left.size + right.size + 8)
-        out.addAll(left)
-        var dx = pts[n - 1].x - pts[n - 2].x
-        var dy = pts[n - 1].y - pts[n - 2].y
-        var len = sqrt(dx * dx + dy * dy)
-        if (len < EPS) { dx = 1f; dy = 0f; len = 1f }
-        appendCap(out, pts[n - 1], -dy / len, dx / len, dx / len, dy / len, half[n - 1], cap, 0.25f)
-        out.addAll(right)
-        dx = pts[0].x - pts[1].x
-        dy = pts[0].y - pts[1].y
-        len = sqrt(dx * dx + dy * dy)
-        if (len < EPS) { dx = -1f; dy = 0f; len = 1f }
-        appendCap(out, pts[0], -dy / len, dx / len, dx / len, dy / len, half[0], cap, 0.25f)
-        return polygonToPath(out)
+        val out = ArrayList<VecPoint>(2 * n + 24)
+        if (ring) {
+            for (i in 0 until n) out.add(point(lx[i], ly[i]))
+            out.add(point(lx[0], ly[0]))
+            out.add(point(rx[0], ry[0]))
+            for (i in n - 1 downTo 0) out.add(point(rx[i], ry[i]))
+            return ribbonPath(out, path.id)
+        }
+        for (i in 0 until n) out.add(point(lx[i], ly[i]))
+        appendRibbonCap(out, xs, ys, hw, cap, false, lx[n - 1], ly[n - 1], rx[n - 1], ry[n - 1])
+        for (i in n - 1 downTo 0) out.add(point(rx[i], ry[i]))
+        appendRibbonCap(out, xs, ys, hw, cap, true, rx[0], ry[0], lx[0], ly[0])
+        return ribbonPath(out, path.id)
     }
 
     fun taper(widths: FloatArray, headFraction: Float, tailFraction: Float): FloatArray {
@@ -219,43 +249,113 @@ object StrokeStyle {
         return out
     }
 
-    private fun variableSide(
-        pts: List<VecPoint>,
-        half: FloatArray,
-        ring: Boolean,
-    ): MutableList<VecPoint> {
-        val n = pts.size
-        val out = ArrayList<VecPoint>(n + 4)
-        if (n < 2) return out
-        val segCount = if (ring) n else n - 1
-        val dx = FloatArray(segCount)
-        val dy = FloatArray(segCount)
-        for (i in 0 until segCount) {
-            val a = pts[i]
-            val b = pts[(i + 1) % n]
-            var ex = b.x - a.x
-            var ey = b.y - a.y
-            val len = sqrt(ex * ex + ey * ey)
-            if (len < EPS) { ex = 1f; ey = 0f } else { ex /= len; ey /= len }
-            dx[i] = ex
-            dy[i] = ey
+    private class Ribbon(val xs: DoubleArray, val ys: DoubleArray, val hw: DoubleArray)
+
+    private fun sampleRibbon(path: VecPath, widths: FloatArray): Ribbon {
+        val xs = ArrayList<Double>(path.segments.size * 4 + 1)
+        val ys = ArrayList<Double>(path.segments.size * 4 + 1)
+        val at = ArrayList<Double>(path.segments.size * 4 + 1)
+        xs.add(path.start.x.toDouble())
+        ys.add(path.start.y.toDouble())
+        at.add(0.0)
+        var from = path.start
+        for ((k, seg) in path.segments.withIndex()) {
+            val flat = VecPath(from, listOf(seg)).flatten()
+            val m = flat.size - 1
+            for (j in 1..m) {
+                val x = flat[j].x.toDouble()
+                val y = flat[j].y.toDouble()
+                if (x == xs[xs.size - 1] && y == ys[ys.size - 1]) continue
+                xs.add(x)
+                ys.add(y)
+                at.add(k + j.toDouble() / m)
+            }
+            from = seg.to
         }
-        for (i in 0 until n) {
-            val prev = if (i == 0) (if (ring) segCount - 1 else 0) else i - 1
-            val next = if (i >= segCount) segCount - 1 else i
-            var bx = (-dy[prev]) + (-dy[next])
-            var by = dx[prev] + dx[next]
-            var bl = sqrt(bx * bx + by * by)
-            if (bl < EPS) { bx = -dy[next]; by = dx[next]; bl = 1f }
-            bx /= bl
-            by /= bl
-            val c = bx * (-dy[next]) + by * dx[next]
-            val scale = if (c > 0.5f) 1f / c else 2f
-            val h = half[i] * scale
-            out.add(VecPoint(pts[i].x + bx * h, pts[i].y + by * h))
+        if (path.closed && xs.size > 1 && xs[0] == xs[xs.size - 1] && ys[0] == ys[ys.size - 1]) {
+            xs.removeAt(xs.size - 1)
+            ys.removeAt(ys.size - 1)
+            at.removeAt(at.size - 1)
         }
-        return out
+        val hw = DoubleArray(at.size) { widthAt(widths, at[it]) / 2 }
+        return Ribbon(xs.toDoubleArray(), ys.toDoubleArray(), hw)
     }
+
+    private fun widthAt(widths: FloatArray, u: Double): Double {
+        val last = widths.size - 1
+        if (last < 0) return 0.0
+        val i0 = minOf(last, kotlin.math.floor(u).toInt())
+        val i1 = minOf(last, i0 + 1)
+        val w = widths[i0] + (widths[i1].toDouble() - widths[i0]) * (u - i0)
+        return if (w > 0.0) w else 0.0
+    }
+
+    private fun appendRibbonCap(
+        out: MutableList<VecPoint>,
+        xs: DoubleArray,
+        ys: DoubleArray,
+        hw: DoubleArray,
+        cap: LineCap,
+        atStart: Boolean,
+        fromX: Double,
+        fromY: Double,
+        toX: Double,
+        toY: Double,
+    ) {
+        if (cap == LineCap.BUTT) return
+        val n = xs.size
+        val i = if (atStart) 0 else n - 1
+        val r = hw[i]
+        if (!(r > 0.0)) return
+        val k = if (atStart) 0 else n - 2
+        var dx = xs[k + 1] - xs[k]
+        var dy = ys[k + 1] - ys[k]
+        val len = Math.hypot(dx, dy)
+        if (len == 0.0) return
+        dx /= len
+        dy /= len
+        val ox = if (atStart) -dx else dx
+        val oy = if (atStart) -dy else dy
+        if (cap == LineCap.SQUARE) {
+            out.add(point(fromX + ox * r, fromY + oy * r))
+            out.add(point(toX + ox * r, toY + oy * r))
+            return
+        }
+        val a0 = atan2(fromY - ys[i], fromX - xs[i])
+        val steps = maxOf(1, ceil(Math.PI / RIBBON_ARC_STEP).toInt())
+        for (s in 1 until steps) {
+            val a = a0 - Math.PI * s / steps
+            out.add(point(xs[i] + r * cos(a), ys[i] + r * sin(a)))
+        }
+    }
+
+    private fun ribbonDot(c: VecPoint, r: Double, cap: LineCap, id: String): VecPath {
+        if (cap == LineCap.BUTT) return VecPath(c, emptyList(), true, id)
+        val pts = ArrayList<VecPoint>(RIBBON_DOT_SEGMENTS)
+        val cx = c.x.toDouble()
+        val cy = c.y.toDouble()
+        if (cap == LineCap.SQUARE) {
+            pts.add(point(cx - r, cy - r))
+            pts.add(point(cx + r, cy - r))
+            pts.add(point(cx + r, cy + r))
+            pts.add(point(cx - r, cy + r))
+        } else {
+            for (i in 0 until RIBBON_DOT_SEGMENTS) {
+                val a = i.toDouble() / RIBBON_DOT_SEGMENTS * Math.PI * 2
+                pts.add(point(cx + r * cos(a), cy + r * sin(a)))
+            }
+        }
+        return ribbonPath(pts, id)
+    }
+
+    private fun ribbonPath(points: List<VecPoint>, id: String): VecPath {
+        if (points.isEmpty()) return VecPath(VecPoint(0f, 0f), emptyList(), true, id)
+        val segs = ArrayList<VecSeg>(points.size - 1)
+        for (i in 1 until points.size) segs.add(VecSeg.Line(points[i]))
+        return VecPath(points[0], segs, true, id)
+    }
+
+    private fun point(x: Double, y: Double): VecPoint = VecPoint(x.toFloat(), y.toFloat())
 
     private fun appendJoin(
         out: MutableList<VecPoint>,
@@ -367,30 +467,6 @@ object StrokeStyle {
             val b = out[out.size - 1]
             if (abs(a.x - b.x) <= EPS && abs(a.y - b.y) <= EPS) out.removeAt(out.size - 1)
         }
-        return out
-    }
-
-    private fun resampleWidths(widths: FloatArray, n: Int): FloatArray {
-        val out = FloatArray(n)
-        if (widths.isEmpty() || n == 0) return out
-        if (widths.size == n) return widths.copyOf()
-        if (n == 1) { out[0] = widths[0]; return out }
-        val lastSrc = widths.size - 1
-        for (i in 0 until n) {
-            val t = i.toFloat() / (n - 1).toFloat() * lastSrc
-            var i0 = t.toInt()
-            if (i0 < 0) i0 = 0
-            if (i0 > lastSrc) i0 = lastSrc
-            val i1 = if (i0 + 1 > lastSrc) lastSrc else i0 + 1
-            val f = t - i0
-            out[i] = widths[i0] + (widths[i1] - widths[i0]) * f
-        }
-        return out
-    }
-
-    private fun FloatArray.reversedCopy(): FloatArray {
-        val out = FloatArray(size)
-        for (i in indices) out[i] = this[size - 1 - i]
         return out
     }
 

@@ -272,5 +272,8 @@
     "width": 240,
     "height": 220,
     "bits": "eNrtmLFu2zAQhkmRkDUIjrppCFrmDTh2KAI9ih4hY4ciJZAX46PoEdotU5xIsnln6fi7Ro0u1Q2SrY8mKd7xv6OV2myzzbj9fANwF82Qp9+U+pqFelBql+94bBE+hj+cjE/jfrz0H5dwelIw+jRefI7GUwcSnYZUZYaW09VkaJ16kGibRpeon2+dTPv55mQaUxcSPT5rRKppcgI19GICLY93K1JLrQRa0xOBVpC2NHeBNpB6crNAHa3Z1bQnbwi0ow83phHSQNND1G30n9D+eg/eJHIijNib7wX/Fzu0Je25WhkqqDkW6lUJta74I53MaGyA6h2SNyTawazhYMZpYLZqFcp0dWojUaNQhp1feMjl3zHuTMjRsV7Yqxwdyfcs1VHtYpaqZ/VD5ak5REBPlqqRg0TDVi1udnP7DOkDDLoe0q5DNPaIBg+gTiov0xbQIum4ZGXSccnsBVoAWl2gBlKNqP4NaP1YASfthhK60JB+4RgCxzT1CxzTRjnfK3ROAwtTU/oTrOXVz8o8r1HWgc2rkHXosjpDlukWvK7KR6DmpxfZGTYf2KzOkGmRD3tE7WVqINX/Dy2W1LwuKV+rfYV85Kul988qnWoZOZwGu4w6y1vbZcRaPo/05cuxSKxFifwU551SiRLZ9PMua7iQJer9vEs837CJunYes+f1JtF6Dtko03JaLK4MntFi+iH/a8gxaqYS8F6m3djn3ctwJhT1+eHs+SwD0tK4tRZ1tDROdWv6RNNfKVXUkZbNretIVtM6pO+HYauANtvsKnsHmp6MWQ=="
-  }
+  },
+  "notes": [
+    "Dropped 2 blobs smaller than 24 px as dust."
+  ]
 }

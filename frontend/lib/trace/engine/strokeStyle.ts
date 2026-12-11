@@ -13,6 +13,8 @@ const ARC_STEP = 0.3;
 
 const DOT_SEGMENTS = 16;
 
+const RIBBON_MITER_LIMIT = 2;
+
 function dedupe(pts: readonly VecPoint[]): VecPoint[] {
   const out: VecPoint[] = [];
   for (let i = 0; i < pts.length; i++) {
@@ -204,61 +206,65 @@ export function variableWidthOutline(
   widths: Float32Array,
   cap: LineCap,
 ): VecPath {
-  const pts = dedupe(path.flatten());
-  if (pts.length < 2 || widths.length === 0) {
-    const w0 = widths.length > 0 ? widths[0] : 0;
-    return dot(pts.length > 0 ? pts[0] : path.start, w0 / 2, cap, path.id);
-  }
+  const { pts, hw } = sampleRibbon(path, widths);
   const n = pts.length;
-  const hw = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    const t = n === 1 ? 0 : (i / (n - 1)) * (widths.length - 1);
-    const i0 = Math.min(widths.length - 1, Math.floor(t));
-    const i1 = Math.min(widths.length - 1, i0 + 1);
-    const f = t - i0;
-    hw[i] = (widths[i0] + (widths[i1] - widths[i0]) * f) / 2;
+  if (n < 2 || widths.length === 0) {
+    return dot(n > 0 ? pts[0] : path.start, n > 0 ? hw[0] : 0, cap, path.id);
   }
-
-  const nx = new Float64Array(n);
-  const ny = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    let ax = 0;
-    let ay = 0;
-    if (i > 0) {
-      const dx = pts[i].x - pts[i - 1].x;
-      const dy = pts[i].y - pts[i - 1].y;
-      const l = Math.hypot(dx, dy);
-      if (l > 0) {
-        ax += -dy / l;
-        ay += dx / l;
-      }
-    }
-    if (i < n - 1) {
-      const dx = pts[i + 1].x - pts[i].x;
-      const dy = pts[i + 1].y - pts[i].y;
-      const l = Math.hypot(dx, dy);
-      if (l > 0) {
-        ax += -dy / l;
-        ay += dx / l;
-      }
-    }
-    const l = Math.hypot(ax, ay);
-    if (l > 1e-9) {
-      nx[i] = ax / l;
-      ny[i] = ay / l;
-    } else {
-      nx[i] = i > 0 ? nx[i - 1] : 1;
-      ny[i] = i > 0 ? ny[i - 1] : 0;
-    }
-  }
-
+  const ring = path.closed && n >= 3;
   const left: VecPoint[] = new Array<VecPoint>(n);
   const right: VecPoint[] = new Array<VecPoint>(n);
+  let px = 1;
+  let py = 0;
   for (let i = 0; i < n; i++) {
-    left[i] = { x: pts[i].x + nx[i] * hw[i], y: pts[i].y + ny[i] * hw[i] };
-    right[i] = { x: pts[i].x - nx[i] * hw[i], y: pts[i].y - ny[i] * hw[i] };
+    const hasPrev = ring || i > 0;
+    const hasNext = ring || i < n - 1;
+    let ax = 0;
+    let ay = 0;
+    let bx = 0;
+    let by = 0;
+    if (hasPrev) {
+      const p = pts[(i - 1 + n) % n];
+      const l = Math.hypot(pts[i].x - p.x, pts[i].y - p.y);
+      if (l > 0) {
+        ax = -(pts[i].y - p.y) / l;
+        ay = (pts[i].x - p.x) / l;
+      }
+    }
+    if (hasNext) {
+      const q = pts[(i + 1) % n];
+      const l = Math.hypot(q.x - pts[i].x, q.y - pts[i].y);
+      if (l > 0) {
+        bx = -(q.y - pts[i].y) / l;
+        by = (q.x - pts[i].x) / l;
+      }
+    }
+    const sx = ax + bx;
+    const sy = ay + by;
+    const l = Math.hypot(sx, sy);
+    let scale = 1;
+    if (l > 1e-9) {
+      px = sx / l;
+      py = sy / l;
+      if (hasPrev && hasNext) {
+        const c = px * bx + py * by;
+        scale = c > 1 / RIBBON_MITER_LIMIT ? 1 / c : RIBBON_MITER_LIMIT;
+      }
+    } else if (hasPrev && (ax !== 0 || ay !== 0)) {
+      px = ax;
+      py = ay;
+    }
+    const r = hw[i] * scale;
+    left[i] = { x: pts[i].x + px * r, y: pts[i].y + py * r };
+    right[i] = { x: pts[i].x - px * r, y: pts[i].y - py * r };
   }
   const out: VecPoint[] = [];
+  if (ring) {
+    for (let i = 0; i < n; i++) out.push(left[i]);
+    out.push(left[0], right[0]);
+    for (let i = n - 1; i >= 0; i--) out.push(right[i]);
+    return polygonToPath(out, path.id);
+  }
   for (let i = 0; i < n; i++) out.push(left[i]);
   appendVariableCap(out, pts, hw, cap, false, left, right);
   for (let i = n - 1; i >= 0; i--) out.push(right[i]);
@@ -266,10 +272,52 @@ export function variableWidthOutline(
   return polygonToPath(out, path.id);
 }
 
+function sampleRibbon(
+  path: VecPath,
+  widths: Float32Array,
+): { pts: VecPoint[]; hw: number[] } {
+  const pts: VecPoint[] = [path.start];
+  const at: number[] = [0];
+  let from = path.start;
+  for (let k = 0; k < path.segments.length; k++) {
+    const seg = path.segments[k];
+    const flat = new VecPath(from, [seg]).flatten();
+    const m = flat.length - 1;
+    for (let j = 1; j <= m; j++) {
+      const p = flat[j];
+      const q = pts[pts.length - 1];
+      if (p.x === q.x && p.y === q.y) continue;
+      pts.push(p);
+      at.push(k + j / m);
+    }
+    from = seg.to;
+  }
+  if (path.closed && pts.length > 1) {
+    const a = pts[0];
+    const b = pts[pts.length - 1];
+    if (a.x === b.x && a.y === b.y) {
+      pts.pop();
+      at.pop();
+    }
+  }
+  const hw = new Array<number>(pts.length);
+  for (let i = 0; i < pts.length; i++) hw[i] = widthAt(widths, at[i]) / 2;
+  return { pts, hw };
+}
+
+function widthAt(widths: Float32Array, u: number): number {
+  const last = widths.length - 1;
+  if (last < 0) return 0;
+  const i0 = Math.min(last, Math.floor(u));
+  const i1 = Math.min(last, i0 + 1);
+  const w = widths[i0] + (widths[i1] - widths[i0]) * (u - i0);
+  return w > 0 ? w : 0;
+}
+
 function appendVariableCap(
   out: VecPoint[],
   pts: readonly VecPoint[],
-  hw: Float64Array,
+  hw: readonly number[],
   cap: LineCap,
   atStart: boolean,
   left: readonly VecPoint[],
