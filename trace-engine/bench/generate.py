@@ -30,6 +30,8 @@ VARIANTS = [
     ("jpeg-30", ("jpeg", 30)),
     ("jpeg-50", ("jpeg", 50)),
     ("jpeg-70", ("jpeg", 70)),
+    ("chroma-10", ("chroma", 10.0)),
+    ("light-gradient", ("light", 0.5)),
 ]
 
 
@@ -84,6 +86,20 @@ def add_poisson(canvas, rng, scale):
     canvas.each(lambda x, y, r, g, b: tuple(poisson(rng, max(0.0, v) * scale) / scale for v in (r, g, b)))
 
 
+def add_chroma(canvas, rng, sigma):
+    def tint(x, y, r, g, b):
+        cb = sigma * rng.gauss()
+        cr = sigma * rng.gauss()
+        return (r + 1.402 * cr, g - 0.344136 * cb - 0.714136 * cr, b + 1.772 * cb)
+
+    canvas.each(tint)
+
+
+def add_light_gradient(canvas, low):
+    span = max(1, canvas.width - 1)
+    canvas.each(lambda x, y, r, g, b: tuple(v * (1.0 - (1.0 - low) * x / span) for v in (r, g, b)))
+
+
 def quant_table(quality):
     scale = 5000 / quality if quality < 50 else 200 - 2 * quality
     return [min(255, max(1, (q * scale + 50) // 100)) for q in LUMA_TABLE]
@@ -118,6 +134,10 @@ def degrade(canvas, kind, amount, seed):
         add_poisson(canvas, rng, amount)
     elif kind == "jpeg":
         jpeg_like(canvas, amount)
+    elif kind == "chroma":
+        add_chroma(canvas, rng, amount)
+    elif kind == "light":
+        add_light_gradient(canvas, amount)
 
 
 def build():
