@@ -1,6 +1,6 @@
 {
   "format": "trace-engine-spec@1",
-  "stages": [],
+  "stages": ["orient", "perspective", "downscale", "matte", "crop", "grayscale", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
   "enums": {
     "AutoMode": [
       {

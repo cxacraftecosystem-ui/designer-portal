@@ -2,6 +2,8 @@ package com.offlinetracer.vector
 
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 object Vectorize {
 
@@ -33,7 +35,12 @@ object Vectorize {
 
     private const val DEFAULT_STROKE = 0xFF000000.toInt()
 
-    fun run(mask: Mask, params: VectorizeParams, distanceTransform: GrayF? = null): List<VecShape> {
+    fun run(
+        mask: Mask,
+        params: VectorizeParams,
+        distanceTransform: GrayF? = null,
+        dropped: IntArray? = null,
+    ): List<VecShape> {
         val out = ArrayList<VecShape>()
         val dt = if (params.modulateWidth) distanceTransform else null
 
@@ -52,7 +59,7 @@ object Vectorize {
                 }
                 val id = if (c.isHole) "r${c.label}h${holeIndex++}" else "r${c.label}"
                 val shape = build(c.points, true, params, null, id, params.fillRegions)
-                if (shape != null) out.add(shape)
+                if (shape != null) out.add(shape) else if (dropped != null) dropped[0]++
             }
         } else {
             var lines = SkeletonTrace.trace(mask)
@@ -71,7 +78,7 @@ object Vectorize {
             for (l in lines) {
                 val shape = build(l.points, l.closed, params, dt, "p$index", false)
                 index++
-                if (shape != null) out.add(shape)
+                if (shape != null) out.add(shape) else if (dropped != null) dropped[0]++
             }
         }
         return out
@@ -112,6 +119,11 @@ object Vectorize {
         filled: Boolean,
     ): VecShape? {
         if (source.size < 2) return null
+        if (params.minPathLength.isFinite() && params.minPathLength > 0f &&
+            polylineLength(source, closed) < params.minPathLength
+        ) {
+            return null
+        }
 
         var pts: List<VecPoint> = source
 
@@ -134,12 +146,6 @@ object Vectorize {
         var path = BezierFit.fitPath(pts, error, closed && pts.size >= 3, params.cornerThresholdDegrees)
         if (path.segments.isEmpty()) return null
 
-        val minLength = if (params.minPathLength.isFinite() && params.minPathLength > 0f) {
-            params.minPathLength
-        } else {
-            0f
-        }
-        if (minLength > 0f && path.length() < minLength) return null
 
         var widths: FloatArray? = null
         if (dt != null) {
@@ -179,6 +185,19 @@ object Vectorize {
         return VecShape(path, style)
     }
 
+    private fun polylineLength(points: List<VecPoint>, closed: Boolean): Double {
+        var total = 0.0
+        for (i in 1 until points.size) {
+            total += hypot((points[i].x - points[i - 1].x).toDouble(), (points[i].y - points[i - 1].y).toDouble())
+        }
+        if (closed && points.size > 1) {
+            val a = points[points.size - 1]
+            val b = points[0]
+            total += hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble())
+        }
+        return total
+    }
+
     private fun sampleWidths(path: VecPath, dt: GrayF, params: VectorizeParams): FloatArray? {
         val anchors = path.points()
         if (anchors.isEmpty()) return null
@@ -190,7 +209,11 @@ object Vectorize {
         val raw = FloatArray(anchors.size)
         for (i in anchors.indices) {
             val p = anchors[i]
-            val d = if (p.x.isFinite() && p.y.isFinite()) dt.sampleBilinear(p.x, p.y) else 0f
+            val d = if (p.x.isFinite() && p.y.isFinite()) {
+                dt[p.x.roundToInt().coerceIn(0, dt.width - 1), p.y.roundToInt().coerceIn(0, dt.height - 1)]
+            } else {
+                0f
+            }
             var w = 2f * d * scale
             if (!w.isFinite()) w = lo
             if (w < lo) w = lo

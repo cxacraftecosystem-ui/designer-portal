@@ -13,6 +13,7 @@ SOURCES = (
     ("android/core-pipeline/src/main", "*.kt"),
     ("android/core-export/src/main", "*.kt"),
     ("trace-engine", "presets.golden.json"),
+    ("trace-engine/conformance", "*.json"),
 )
 
 

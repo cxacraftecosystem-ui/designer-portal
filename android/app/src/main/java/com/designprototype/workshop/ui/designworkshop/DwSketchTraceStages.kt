@@ -6,25 +6,32 @@ import androidx.compose.runtime.Immutable
 data class DwTraceStage(val id: String, val label: String)
 
 val DW_TRACE_STAGES: List<DwTraceStage> = listOf(
-    DwTraceStage("prepare", "Preparing image"),
-    DwTraceStage("matte", "Separating background"),
+    DwTraceStage("orient", "Reading orientation"),
+    DwTraceStage("perspective", "Correcting perspective"),
+    DwTraceStage("downscale", "Scaling to working size"),
+    DwTraceStage("matte", "Separating the background"),
     DwTraceStage("crop", "Cropping to the subject"),
-    DwTraceStage("gray", "Converting to grey"),
-    DwTraceStage("denoise", "Reducing noise"),
-    DwTraceStage("contrast", "Enhancing contrast"),
+    DwTraceStage("grayscale", "Converting to greyscale"),
+    DwTraceStage("denoise", "Removing noise"),
+    DwTraceStage("contrast", "Enhancing local contrast"),
     DwTraceStage("edge", "Detecting edges"),
-    DwTraceStage("cleanup", "Cleaning up"),
-    DwTraceStage("skeleton", "Thinning strokes"),
+    DwTraceStage("binarise", "Binarising"),
+    DwTraceStage("morphology", "Cleaning up"),
+    DwTraceStage("blobs", "Filtering specks"),
+    DwTraceStage("skeleton", "Finding centrelines"),
+    DwTraceStage("prune", "Pruning spurs"),
+    DwTraceStage("bridge", "Bridging gaps"),
     DwTraceStage("distance", "Measuring stroke width"),
-    DwTraceStage("vectorize", "Tracing vectors"),
-    DwTraceStage("document", "Assembling document"),
+    DwTraceStage("vectorise", "Tracing paths"),
+    DwTraceStage("style", "Styling strokes"),
+    DwTraceStage("assemble", "Assembling the document"),
 )
 
 val DW_TRACE_STAGE_COUNT: Int = DW_TRACE_STAGES.size
 
 fun dwTraceStageIndex(stageId: String): Int = DW_TRACE_STAGES.indexOfFirst { it.id == stageId }
 
-val DW_TRACE_SLOW_STAGE_IDS: List<String> = listOf("edge", "vectorize")
+val DW_TRACE_SLOW_STAGE_IDS: List<String> = listOf("edge", "vectorise")
 
 @Immutable
 class DwTraceProgressWeights private constructor(

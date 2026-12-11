@@ -1347,7 +1347,7 @@ export const SPEC_FIELDS: readonly SpecField[] = [
 
 export const SPEC_UI_GROUPS: readonly string[] = ["Source", "Sharpening", "Edges", "Cleanup", "Output", "Export", "Auto-detect"];
 
-export const STAGE_IDS: readonly string[] = [];
+export const STAGE_IDS: readonly string[] = ["orient", "perspective", "downscale", "matte", "crop", "grayscale", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"];
 
 export type SpecLeaf = number | string | boolean | null | readonly string[];
 

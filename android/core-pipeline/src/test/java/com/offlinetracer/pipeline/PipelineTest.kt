@@ -403,13 +403,13 @@ class PipelineTest {
             classify = false,
         )
         val note = assertNotNull(
-            result.notes.firstOrNull { it.contains("background matte removed") },
+            result.notes.firstOrNull { it.contains("matting removed") },
             "the matte was not reported at all: ${result.notes}",
         )
         assertTrue(note.contains("%"), "the note must quantify: '$note'")
         assertTrue(
-            note.contains("if part of your artwork is missing"),
-            "a matte over the alarm threshold must warn: '$note'",
+            result.notes.any { it.contains("If part of your artwork is missing") },
+            "a matte over the alarm threshold must warn: ${result.notes}",
         )
     }
 
@@ -535,17 +535,18 @@ class PipelineTest {
         fun before(a: String, b: String) =
             assertTrue(ids.indexOf(a) < ids.indexOf(b), "$a must run before $b")
 
-        before(Stages.DOWNSCALE, Stages.GRAYSCALE)
+        before(Stages.DOWNSCALE, Stages.MATTE)
+        before(Stages.MATTE, Stages.CROP)
+        before(Stages.CROP, Stages.GRAYSCALE)
         before(Stages.DENOISE, Stages.CONTRAST)
-        before(Stages.CONTRAST, Stages.MATTE)
-        before(Stages.MATTE, Stages.EDGE)
+        before(Stages.CONTRAST, Stages.EDGE)
         before(Stages.EDGE, Stages.BINARISE)
         before(Stages.BINARISE, Stages.MORPHOLOGY)
         before(Stages.MORPHOLOGY, Stages.BLOBS)
-        before(Stages.BLOBS, Stages.BRIDGE)
-        before(Stages.BRIDGE, Stages.SKELETON)
+        before(Stages.BLOBS, Stages.SKELETON)
         before(Stages.SKELETON, Stages.PRUNE)
-        before(Stages.PRUNE, Stages.VECTORISE)
+        before(Stages.PRUNE, Stages.BRIDGE)
+        before(Stages.BRIDGE, Stages.VECTORISE)
         before(Stages.DISTANCE, Stages.VECTORISE)
         before(Stages.VECTORISE, Stages.STYLE)
         before(Stages.STYLE, Stages.ASSEMBLE)

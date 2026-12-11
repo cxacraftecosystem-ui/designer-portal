@@ -383,7 +383,7 @@ data class SpecSubject(
 )
 
 object Spec {
-    val STAGE_IDS: List<String> = listOf()
+    val STAGE_IDS: List<String> = listOf("orient", "perspective", "downscale", "matte", "crop", "grayscale", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble")
 
     val UI_GROUPS: List<String> = listOf("Source", "Sharpening", "Edges", "Cleanup", "Output", "Export", "Auto-detect")
 
