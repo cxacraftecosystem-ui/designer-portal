@@ -247,11 +247,7 @@ export function inactiveReason(key: string, params: TraceParams): string | null 
     case "preprocess.unsharpSigma":
       return params.preprocess.unsharpAmount > 0 ? null : "“Sharpen amount” is 0.";
     case "preprocess.denoiseStrength":
-      if (params.preprocess.denoise === "NONE") return "The noise filter is set to None.";
-      if (params.preprocess.denoise === "MEDIAN") {
-        return "The median filter works from a fixed radius set under “Median radius”, not from this.";
-      }
-      return null;
+      return params.preprocess.denoise === "NONE" ? "Noise removal is set to None." : null;
     default:
       return null;
   }

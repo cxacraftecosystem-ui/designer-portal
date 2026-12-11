@@ -11,14 +11,14 @@ object ResourceSpec {
     const val GRAY_BYTES: Long = 4L
     const val MASK_BYTES: Long = 1L
     const val NODE_BYTES: Long = 32L
-    val LAST_READER: Map<String, String> = mapOf("orient" to "assemble", "perspective" to "downscale", "downscale" to "crop", "matte" to "crop", "crop" to "grayscale", "grayscale" to "denoise", "denoise" to "contrast", "contrast" to "assemble", "edge" to "binarise", "binarise" to "morphology", "morphology" to "blobs", "blobs" to "distance", "skeleton" to "prune", "prune" to "bridge", "bridge" to "assemble", "distance" to "assemble", "vectorise" to "style", "style" to "assemble", "assemble" to "assemble")
-    val FRAMES: Map<String, String> = mapOf("orient" to "proxy", "perspective" to "source", "downscale" to "scaled", "matte" to "scaled", "crop" to "scaled", "grayscale" to "working", "denoise" to "working", "contrast" to "working", "edge" to "working", "binarise" to "working", "morphology" to "working", "blobs" to "working", "skeleton" to "working", "prune" to "working", "bridge" to "working", "distance" to "working", "vectorise" to "working", "style" to "working", "assemble" to "working")
+    val LAST_READER: Map<String, String> = mapOf("orient" to "assemble", "perspective" to "downscale", "downscale" to "crop", "noise" to "noise", "matte" to "crop", "crop" to "grayscale", "grayscale" to "denoise", "deblock" to "denoise", "denoise" to "contrast", "contrast" to "assemble", "edge" to "binarise", "binarise" to "morphology", "morphology" to "blobs", "blobs" to "distance", "skeleton" to "prune", "prune" to "bridge", "bridge" to "assemble", "distance" to "assemble", "vectorise" to "style", "style" to "assemble", "assemble" to "assemble")
+    val FRAMES: Map<String, String> = mapOf("orient" to "proxy", "perspective" to "source", "downscale" to "scaled", "noise" to "scaled", "matte" to "scaled", "crop" to "scaled", "grayscale" to "working", "deblock" to "working", "denoise" to "working", "contrast" to "working", "edge" to "working", "binarise" to "working", "morphology" to "working", "blobs" to "working", "skeleton" to "working", "prune" to "working", "bridge" to "working", "distance" to "working", "vectorise" to "working", "style" to "working", "assemble" to "working")
     val SCRATCH: Map<String, Map<String, Long>> = mapOf(
         "orient" to mapOf("on" to 44L),
         "perspective" to mapOf("on" to 16L),
         "downscale" to mapOf("on" to 16L),
         "matte" to mapOf("BORDER_FLOOD" to 12L, "SALIENCY" to 36L, "SUBJECT" to 36L),
-        "denoise" to mapOf("BILATERAL" to 8L, "MEDIAN" to 8L, "ANISOTROPIC" to 20L),
+        "denoise" to mapOf("BILATERAL" to 8L, "MEDIAN" to 8L, "ANISOTROPIC" to 20L, "MEDIAN_BILATERAL" to 12L),
         "contrast" to mapOf("on" to 8L),
         "edge" to mapOf("CANNY" to 24L, "XDOG" to 16L, "FDOG" to 48L, "LOG" to 9L, "ADAPTIVE" to 17L, "MODEL" to 48L),
         "morphology" to mapOf("on" to 2L),
@@ -29,7 +29,7 @@ object ResourceSpec {
         "distance" to mapOf("on" to 12L),
         "vectorise" to mapOf("on" to 5L),
     )
-    const val MODEL_FITTED_ON: String = "17 conformance fixtures x 6 edge engines, upper envelope"
+    const val MODEL_FITTED_ON: String = "23 conformance fixtures x 6 edge engines, upper envelope"
     const val MODEL_PER_SOURCE_PIXEL: Long = 4L
     const val MODEL_PER_PROXY_PIXEL: Long = 44L
     val MODEL_PER_WORKING_PIXEL: Map<String, Long> = mapOf("CANNY" to 40L, "ADAPTIVE" to 40L, "LOG" to 40L, "FDOG" to 56L, "XDOG" to 40L, "MODEL" to 56L)

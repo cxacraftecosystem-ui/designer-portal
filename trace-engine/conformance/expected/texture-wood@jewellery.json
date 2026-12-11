@@ -5,9 +5,11 @@
     "orient",
     "perspective",
     "downscale",
+    "noise",
     "matte",
     "crop",
     "grayscale",
+    "deblock",
     "denoise",
     "contrast",
     "edge",
@@ -78,12 +80,17 @@
       "peakBytes": 262144
     },
     {
+      "id": "noise",
+      "kind": "none",
+      "peakBytes": 262144
+    },
+    {
       "id": "matte",
       "kind": "rgba",
       "width": 256,
       "height": 256,
-      "mean": 0.8958409128624445,
-      "std": 0.17350259821075972,
+      "mean": 0.8958408729701856,
+      "std": 0.17350258928982992,
       "q": [
         0.24444444444444444,
         0.43790849673202614,
@@ -100,8 +107,8 @@
       "kind": "rgba",
       "width": 256,
       "height": 256,
-      "mean": 0.8958409128624445,
-      "std": 0.17350259821075972,
+      "mean": 0.8958408729701856,
+      "std": 0.17350258928982992,
       "q": [
         0.24444444444444444,
         0.43790849673202614,
@@ -118,8 +125,8 @@
       "kind": "gray",
       "width": 256,
       "height": 256,
-      "mean": 0.9000814941346107,
-      "std": 0.17030935417102974,
+      "mean": 0.9000814694218207,
+      "std": 0.1703093462030193,
       "q": [
         0.24701960384845734,
         0.4524078369140625,
@@ -132,12 +139,30 @@
       "peakBytes": 786432
     },
     {
+      "id": "deblock",
+      "kind": "gray",
+      "width": 256,
+      "height": 256,
+      "mean": 0.9000814694218207,
+      "std": 0.1703093462030193,
+      "q": [
+        0.24701960384845734,
+        0.4524078369140625,
+        0.9365137219429016,
+        0.9664353132247925,
+        0.982568621635437,
+        0.9956313967704773,
+        0.9995529651641846
+      ],
+      "peakBytes": 524288
+    },
+    {
       "id": "denoise",
       "kind": "gray",
       "width": 256,
       "height": 256,
-      "mean": 0.9000814941346107,
-      "std": 0.17030935417102974,
+      "mean": 0.9000814694218207,
+      "std": 0.1703093462030193,
       "q": [
         0.24701960384845734,
         0.4524078369140625,
@@ -172,8 +197,8 @@
       "kind": "gray",
       "width": 256,
       "height": 256,
-      "mean": 0.8750398568920857,
-      "std": 0.33040020320606184,
+      "mean": 0.8750398569745724,
+      "std": 0.3304002031624159,
       "q": [
         0,
         0,
@@ -213,7 +238,7 @@
       "count": 8191,
       "components": 19,
       "hash": "ba79000463293694",
-      "peakBytes": 983040
+      "peakBytes": 589824
     },
     {
       "id": "skeleton",
@@ -303,6 +328,7 @@
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
     "Auto-detection read this as photograph (68% sure) and applied \"Photograph\", which changed the noise filter (bilateral) and minimum blob area.",
+    "Measured noise 4.0 on 0 to 255 (effective 4.0), so no smoothing was needed.",
     "Subject matting removed 88% of the frame.",
     "That matte removed most of the frame. If part of your artwork is missing, that is where it went, so lower the matte tolerance or turn matting off.",
     "Dropped 227 paths shorter than 2 px, and kept 131 paths."

@@ -17,6 +17,7 @@ import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
 import com.offlinetracer.imaging.Matte
 import com.offlinetracer.imaging.Morphology
+import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.Px
 import com.offlinetracer.imaging.Resample
 import com.offlinetracer.imaging.RgbaImage
@@ -47,6 +48,8 @@ object Stages {
     const val ORIENT = "orient"
     const val PERSPECTIVE = "perspective"
     const val DOWNSCALE = "downscale"
+    const val NOISE = "noise"
+    const val DEBLOCK = "deblock"
     const val GRAYSCALE = "grayscale"
     const val DENOISE = "denoise"
     const val CONTRAST = "contrast"
@@ -68,9 +71,11 @@ object Stages {
         Stage(ORIENT, "Reading orientation", false),
         Stage(PERSPECTIVE, "Correcting perspective", false),
         Stage(DOWNSCALE, "Scaling to working size", false),
+        Stage(NOISE, "Estimating noise", false),
         Stage(MATTE, "Separating the background", false),
         Stage(CROP, "Cropping to the subject", false),
         Stage(GRAYSCALE, "Converting to greyscale", true),
+        Stage(DEBLOCK, "Softening JPEG blocks", false),
         Stage(DENOISE, "Removing noise", true),
         Stage(CONTRAST, "Enhancing local contrast", false),
         Stage(EDGE, "Detecting edges", false),
@@ -174,64 +179,22 @@ internal object StageOps {
         return if (p.invertInput) Contrast.invert(gray) else gray
     }
 
-    private fun bilateralSpace(strength: Float): Double = 1.0 + 3.0 * strength
-
-    private fun bilateralRange(strength: Float): Double = 0.05 + 0.25 * strength
-
-    private fun anisotropicIterations(strength: Float): Int = max(1, (14f * strength).roundToInt())
-
-    @Suppress("UNUSED_PARAMETER")
-    private fun anisotropicKappa(strength: Float): Float = 0.12f
-
-    private fun denoiseRadius(p: PreprocessParams): Int = when (p.denoise) {
-        DenoiseMode.NONE -> 0
-        DenoiseMode.BILATERAL -> max(1, ceil(2.0 * bilateralSpace(p.denoiseStrength)).toInt())
-        DenoiseMode.MEDIAN -> p.medianRadius
-        DenoiseMode.ANISOTROPIC -> anisotropicIterations(p.denoiseStrength)
-    }
+    fun deblock(gray: GrayF, sigmaY: Double, applies: Boolean, offsetX: Int, offsetY: Int): GrayF =
+        if (applies) Noise.deblock(gray, sigmaY, offsetX, offsetY) else gray
 
     fun denoise(
         gray: GrayF,
-        p: PreprocessParams,
+        plan: Noise.Plan,
         tiled: Boolean,
-        notes: MutableList<String>,
         cancel: CancellationToken,
     ): GrayF {
-        val plan = TilingPlan.decide(gray.width, gray.height)
-        val useTiles = tiled && plan.tiled
-
-        val support = denoiseRadius(p)
-        if (p.denoise == DenoiseMode.NONE || support <= 0) return gray
-        if (!useTiles) return denoiseWhole(gray, p, cancel)
-
-        return TilingPlan.runGray(Stages.required(Stages.DENOISE), plan, support, gray) { patch ->
-            denoiseWhole(patch, p, null)
+        if (plan.mode == Noise.PLAN_NONE || plan.support <= 0) return gray
+        val tiling = TilingPlan.decide(gray.width, gray.height)
+        if (!(tiled && tiling.tiled)) return Noise.apply(gray, plan) { cancel.throwIfCancelled() }
+        return TilingPlan.runGray(Stages.required(Stages.DENOISE), tiling, plan.support, gray) { patch ->
+            Noise.apply(patch, plan)
         }
     }
-
-    private fun denoiseWhole(gray: GrayF, p: PreprocessParams, cancel: CancellationToken?): GrayF =
-        when (p.denoise) {
-            DenoiseMode.NONE -> gray
-            DenoiseMode.BILATERAL -> Denoise.bilateral(
-                gray,
-                bilateralSpace(p.denoiseStrength),
-                bilateralRange(p.denoiseStrength),
-            )
-            DenoiseMode.MEDIAN -> Denoise.median(gray, p.medianRadius)
-            DenoiseMode.ANISOTROPIC -> {
-                val total = anisotropicIterations(p.denoiseStrength)
-                val kappa = anisotropicKappa(p.denoiseStrength)
-                var cur = gray
-                var done = 0
-                while (done < total) {
-                    cancel?.throwIfCancelled()
-                    val step = if (total - done > 2) 2 else total - done
-                    cur = Denoise.anisotropicDiffusion(cur, step, kappa)
-                    done += step
-                }
-                cur
-            }
-        }
 
     fun contrast(gray: GrayF, p: PreprocessParams, cancel: CancellationToken): GrayF {
         var g = gray
@@ -344,7 +307,7 @@ internal object StageOps {
 
     private fun suppressionFactor(sensitivity: Float): Float = 2f - 2f * sensitivity
 
-    private fun cannySensitivity(sensitivity: Float): Float = max(0.02f, 0.66f * sensitivity)
+    private fun cannySensitivity(sensitivity: Float): Double = max(0.02, 0.66 * sensitivity.toDouble())
 
     fun edges(
         gray: GrayF,

@@ -455,11 +455,10 @@ test("the inert-control sentences name the right rows, and only under the settin
   ];
   for (const key of answered) expect(keys.has(key)).toBe(true);
 
-  expect(inactiveReason("preprocess.denoiseStrength", withOverrides(base, { preprocess: { denoise: DenoiseMode.MEDIAN } }))).toBe(
-    "The median filter works from a fixed radius set under “Median radius”, not from this."
-  );
+  expect(inactiveReason("preprocess.denoiseStrength", withOverrides(base, { preprocess: { denoise: DenoiseMode.MEDIAN } }))).toBeNull();
+  expect(inactiveReason("preprocess.denoiseStrength", withOverrides(base, { preprocess: { denoise: DenoiseMode.AUTO } }))).toBeNull();
   expect(inactiveReason("preprocess.denoiseStrength", withOverrides(base, { preprocess: { denoise: DenoiseMode.NONE } }))).toBe(
-    "The noise filter is set to None."
+    "Noise removal is set to None."
   );
   expect(
     inactiveReason("preprocess.denoiseStrength", withOverrides(base, { preprocess: { denoise: DenoiseMode.BILATERAL } }))

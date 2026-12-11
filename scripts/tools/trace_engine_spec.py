@@ -44,7 +44,9 @@ KT_RESOURCES_OUT = (
     / "pipeline"
     / "ResourceSpec.kt"
 )
+KT_NOISE_OUT = ROOT / "android" / "core-imaging" / "src" / "main" / "java" / "com" / "offlinetracer" / "imaging" / "NoiseSpec.kt"
 FRAME_KINDS = ("proxy", "source", "scaled", "working")
+NOISE_INTS = ("gradientBins", "strongMedianRadius", "deblockGrid", "cleanBandRows", "cleanJpegQuality", "cleanBytesPerPixel")
 CLASSIFIER_INTS = ("proxyLongEdge", "orientationBins", "flatGraphicMaxColours", "textureRadius")
 SOURCE_KINDS = ("UNKNOWN", "LINE_ART", "FLAT_GRAPHIC", "TEXTURED", "SMOOTH_OBJECT", "PHOTOGRAPH")
 
@@ -186,6 +188,27 @@ def validate(spec):
             fail(f"suggestion {name} names a subject that does not exist")
     validate_classifier(spec, ids)
     validate_resources(spec)
+    validate_noise(spec)
+
+
+def validate_noise(spec):
+    noise = spec.get("noise")
+    if not isinstance(noise, dict):
+        fail("the noise section is missing")
+    if not isinstance(spec.get("engineVersion"), str) or not re.fullmatch(r"\d+\.\d+\.\d+", spec["engineVersion"]):
+        fail("engineVersion must be a semantic version")
+    for name in NOISE_INTS:
+        positive_int(noise.get(name), f"noise.{name}")
+    for name, value in noise.items():
+        if name not in NOISE_INTS and (not isinstance(value, (int, float)) or value < 0):
+            fail(f"noise.{name} must be a non-negative number")
+    if not 0 < noise["edgePercentile"] < 1:
+        fail("noise.edgePercentile must be in (0, 1)")
+    if not noise["noneBelow"] < noise["bilateralBelow"] < noise["anisotropicBelow"]:
+        fail("noise mode thresholds must rise: noneBelow < bilateralBelow < anisotropicBelow")
+    for stage in ("noise", "deblock"):
+        if stage not in spec["stages"]:
+            fail(f"the {stage} stage is missing from the stage list")
 
 
 def validate_classifier(spec, style_ids):
@@ -443,6 +466,8 @@ def render_ts(spec):
     out.append("export const SUGGESTIONS = " + ts_object(spec["suggestions"], 0) + " as const;\n")
     out.append("export const CLASSIFIER = " + ts_object(spec["classifier"], 0) + " as const;\n")
     out.append("export const RESOURCES = " + ts_object(spec["resources"], 0) + " as const;\n")
+    out.append("export const NOISE = " + ts_object(spec["noise"], 0) + " as const;\n")
+    out.append(f"export const ENGINE_VERSION = {js(spec['engineVersion'])};\n")
     return "\n".join(out)
 
 
@@ -743,6 +768,18 @@ def render_kt_classifier(spec):
     return "\n".join(out) + "\n"
 
 
+def render_kt_noise(spec):
+    out = ["package com.offlinetracer.imaging\n", "object NoiseSpec {"]
+    out.append(f"    const val ENGINE_VERSION = {kstr(spec['engineVersion'])}")
+    for name, value in spec["noise"].items():
+        if name in NOISE_INTS:
+            out.append(f"    const val {kconst(name)} = {int(value)}")
+        else:
+            out.append(f"    const val {kconst(name)} = {kdouble(value)}")
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def klong(value):
     return f"{int(value)}L"
 
@@ -799,6 +836,7 @@ def outputs(spec):
         KT_OUT: render_kt(spec),
         KT_CLASSIFIER_OUT: render_kt_classifier(spec),
         KT_RESOURCES_OUT: render_kt_resources(spec),
+        KT_NOISE_OUT: render_kt_noise(spec),
         GOLDEN: render_golden(spec),
     }
 

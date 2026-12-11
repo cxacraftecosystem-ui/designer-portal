@@ -52,7 +52,7 @@
     },
     {
       "id": "line-gauss-20",
-      "description": "The line drawing with Gaussian noise, sigma 20, under a strong bilateral filter.",
+      "description": "The line drawing with Gaussian noise, sigma 20, with the noise removal strength at 0.9 of the measured noise.",
       "covers": [
         "noise"
       ],
@@ -94,7 +94,7 @@
     },
     {
       "id": "thin-strokes",
-      "description": "One-pixel grey strokes on near-white, traced with automatic Canny.",
+      "description": "One-pixel grey strokes on near-white, smoothed by a pinned bilateral filter at twice the measured noise and traced with automatic Canny.",
       "covers": [
         "thin strokes",
         "canny"
@@ -110,6 +110,10 @@
       "overrides": {
         "edge": {
           "engine": "CANNY"
+        },
+        "preprocess": {
+          "denoise": "BILATERAL",
+          "denoiseStrength": 2.0
         }
       }
     },
@@ -239,7 +243,7 @@
     },
     {
       "id": "jpeg-blocking",
-      "description": "The line drawing after 8x8 DCT quantisation, under anisotropic diffusion with width-modulated strokes.",
+      "description": "The line drawing after 8x8 DCT quantisation, deblocked, then pinned to anisotropic diffusion at half the measured noise, with width-modulated strokes.",
       "covers": [
         "jpeg blocking",
         "anisotropic",
@@ -353,6 +357,121 @@
       }
     },
     {
+      "id": "line-gauss-2",
+      "description": "The line drawing with light Gaussian noise, sigma 2, under automatic noise removal.",
+      "covers": [
+        "noise",
+        "noise estimate"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-2.rgba.z",
+      "truth": "inputs/line-gauss-2.truth.z",
+      "inputSha256": "a172a744fe1573f7fced200b37df93ace11a64e8811fb5fa6b1d366861873837",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-14",
+      "description": "The line drawing with Gaussian noise, sigma 14, where automatic removal reaches the median-then-bilateral mode.",
+      "covers": [
+        "noise",
+        "noise estimate"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-14.rgba.z",
+      "truth": "inputs/line-gauss-14.truth.z",
+      "inputSha256": "14baa51ac1b6987cdc0fe674cc561130cfb8e7c7f14a1edd523907d1e6b8eb79",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-10-median",
+      "description": "The line drawing with Gaussian noise, sigma 10, pinned to the median filter, whose bilateral follow-up comes from the measured noise.",
+      "covers": [
+        "noise",
+        "median"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-10-median.rgba.z",
+      "truth": "inputs/line-gauss-10-median.truth.z",
+      "inputSha256": "3e00090c3d42c2a43031e4a0575f50cf5e361b1f301a3aea3e3d32ace7516990",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "denoise": "MEDIAN",
+          "medianRadius": 1
+        }
+      }
+    },
+    {
+      "id": "jpeg-blocking-auto",
+      "description": "The DCT-quantised drawing under automatic removal: blockiness is measured on the 8-pixel grid and the grid softened first.",
+      "covers": [
+        "jpeg blocking",
+        "deblock",
+        "noise estimate"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/jpeg-blocking-auto.rgba.z",
+      "truth": "inputs/jpeg-blocking-auto.truth.z",
+      "inputSha256": "b4101fb81f4db1b104e85339a812db979db684c791337765a10704cd8d7b90e9",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "jpeg-blocking-heavy",
+      "description": "A drawing after coarse 8x8 quantisation at twice the noise removal strength.",
+      "covers": [
+        "jpeg blocking",
+        "deblock"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/jpeg-blocking-heavy.rgba.z",
+      "truth": "inputs/jpeg-blocking-heavy.truth.z",
+      "inputSha256": "71813b8a53027b7e1491f97fc32053cc038a5e5a03456217f118d1724bc20f68",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "denoiseStrength": 2.0
+        }
+      }
+    },
+    {
+      "id": "jpeg-blocking-off",
+      "description": "The coarsely quantised drawing with JPEG deblocking switched off.",
+      "covers": [
+        "jpeg blocking"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/jpeg-blocking-off.rgba.z",
+      "truth": "inputs/jpeg-blocking-off.truth.z",
+      "inputSha256": "71813b8a53027b7e1491f97fc32053cc038a5e5a03456217f118d1724bc20f68",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "deblock": false
+        }
+      }
+    },
+    {
       "id": "perspective-page",
       "description": "A page photographed at an angle on a dark table, rectified before tracing.",
       "covers": [
@@ -374,7 +493,7 @@
     },
     {
       "id": "line-gauss-20@jewellery",
-      "description": "The line drawing with Gaussian noise, sigma 20, under a strong bilateral filter. Traced with the jewellery subject preset: no denoise, CLAHE clip 2.5, a 0.8 px stroke and the subject matte.",
+      "description": "The line drawing with Gaussian noise, sigma 20, with the noise removal strength at 0.9 of the measured noise. Traced with the jewellery subject preset: no denoise, CLAHE clip 2.5, a 0.8 px stroke and the subject matte.",
       "covers": [
         "subject preset",
         "jewellery"
@@ -391,7 +510,7 @@
     },
     {
       "id": "line-gauss-20@metalwork",
-      "description": "The line drawing with Gaussian noise, sigma 20, under a strong bilateral filter. Traced with the metalwork subject preset: brightness, gamma, unsharp masking and CLAHE clip 2.4.",
+      "description": "The line drawing with Gaussian noise, sigma 20, with the noise removal strength at 0.9 of the measured noise. Traced with the metalwork subject preset: brightness, gamma, unsharp masking and CLAHE clip 2.4.",
       "covers": [
         "subject preset",
         "metalwork"
@@ -544,7 +663,7 @@
     },
     {
       "id": "jpeg-blocking@architecture",
-      "description": "The line drawing after 8x8 DCT quantisation, under anisotropic diffusion with width-modulated strokes. Traced with the architecture subject preset: no smoothing and strong simplification on blocky strokes.",
+      "description": "The line drawing after 8x8 DCT quantisation, deblocked, then pinned to anisotropic diffusion at half the measured noise, with width-modulated strokes. Traced with the architecture subject preset: no smoothing and strong simplification on blocky strokes.",
       "covers": [
         "subject preset",
         "architecture"

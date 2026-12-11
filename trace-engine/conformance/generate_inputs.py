@@ -338,6 +338,12 @@ def fixture_jpeg():
     return c
 
 
+def fixture_jpeg_heavy():
+    c = line_drawing(43)
+    jpeg_block(c, 30.0)
+    return c
+
+
 def fixture_uneven_light():
     c = line_drawing(51)
 
@@ -398,19 +404,25 @@ FIXTURE_LIST = [
     ("line-clean", fixture_line_clean, "A clean line drawing: open strokes, an ellipse, a spiral and a thick underline.", ["line drawing"], "clean-line", {}),
     ("line-gauss-5", fixture_line_gauss(5.0), "The line drawing with Gaussian noise, sigma 5.", ["noise"], "clean-line", {}),
     ("line-gauss-10", fixture_line_gauss(10.0), "The line drawing with Gaussian noise, sigma 10.", ["noise"], "clean-line", {}),
-    ("line-gauss-20", fixture_line_gauss(20.0), "The line drawing with Gaussian noise, sigma 20, under a strong bilateral filter.", ["noise"], "clean-line", {"preprocess": {"denoiseStrength": 0.9}}),
+    ("line-gauss-20", fixture_line_gauss(20.0), "The line drawing with Gaussian noise, sigma 20, with the noise removal strength at 0.9 of the measured noise.", ["noise"], "clean-line", {"preprocess": {"denoiseStrength": 0.9}}),
     ("line-impulse", fixture_line_impulse, "The line drawing with 3% salt-and-pepper noise, under a median filter.", ["noise", "median"], "clean-line", {"preprocess": {"denoise": "MEDIAN", "medianRadius": 1}}),
-    ("thin-strokes", fixture_thin_strokes, "One-pixel grey strokes on near-white, traced with automatic Canny.", ["thin strokes", "canny"], "clean-line", {"edge": {"engine": "CANNY"}}),
+    ("thin-strokes", fixture_thin_strokes, "One-pixel grey strokes on near-white, smoothed by a pinned bilateral filter at twice the measured noise and traced with automatic Canny.", ["thin strokes", "canny"], "clean-line", {"edge": {"engine": "CANNY"}, "preprocess": {"denoise": "BILATERAL", "denoiseStrength": 2.0}}),
     ("flat-motif", fixture_flat_motif, "Flat-colour shapes on a beige ground, traced as filled outlines with Sauvola.", ["flat colour", "outline", "adaptive"], "clean-line", {"edge": {"engine": "ADAPTIVE", "useSauvola": True, "adaptiveRadius": 25}, "output": {"vectorMode": "OUTLINE", "fillClosed": True}}),
     ("flat-motif-matte", fixture_flat_motif_matte, "Flat-colour shapes on a card lying on green cloth, separated by border flood and cropped to the card.", ["flat colour", "matte", "crop"], "clean-line", {"matte": {"mode": "BORDER_FLOOD", "tolerance": 0.2}, "auto": {"mode": "APPLY", "allowCrop": True, "minConfidence": 0.99}}),
     ("object-on-backdrop", fixture_object_on_backdrop, "A glazed pot on a graded studio backdrop, separated by the subject matte.", ["matte", "gradient"], "clean-line", {"matte": {"mode": "SUBJECT", "tolerance": 0.18, "feather": 1.0}}),
     ("texture-wood", fixture_texture, "A sketch drawn over warped wood grain with a knot, traced with XDoG.", ["texture", "xdog"], "clean-line", {"edge": {"engine": "XDOG"}, "cleanup": {"minBlobArea": 40}}),
     ("gradient-sketch", fixture_gradient, "The sketch over a left-to-right paper gradient, traced with Laplacian of Gaussian.", ["gradient", "log"], "clean-line", {"edge": {"engine": "LOG"}}),
-    ("jpeg-blocking", fixture_jpeg, "The line drawing after 8x8 DCT quantisation, under anisotropic diffusion with width-modulated strokes.", ["jpeg blocking", "anisotropic", "distance"], "clean-line", {"preprocess": {"denoise": "ANISOTROPIC", "denoiseStrength": 0.5}, "cleanup": {"thinning": "GUO_HALL"}, "output": {"modulateWidth": True}}),
+    ("jpeg-blocking", fixture_jpeg, "The line drawing after 8x8 DCT quantisation, deblocked, then pinned to anisotropic diffusion at half the measured noise, with width-modulated strokes.", ["jpeg blocking", "anisotropic", "distance"], "clean-line", {"preprocess": {"denoise": "ANISOTROPIC", "denoiseStrength": 0.5}, "cleanup": {"thinning": "GUO_HALL"}, "output": {"modulateWidth": True}}),
     ("uneven-light", fixture_uneven_light, "The line drawing under a vignette and side shading, traced with Sauvola as centrelines.", ["uneven illumination", "adaptive"], "clean-line", {"edge": {"engine": "ADAPTIVE", "useSauvola": True}}),
     ("tiny", fixture_tiny, "A 12x9 cross, the smallest useful input.", ["tiny"], "clean-line", {}),
     ("large-tiled", fixture_large_tiled, "A 4200x240 frieze, long enough that the Kotlin engine tiles denoise and morphology.", ["large", "tiling"], "clean-line", {"preprocess": {"workingLongEdge": 8192}, "cleanup": {"closeRadius": 1}}),
     ("speckle-cleanup", fixture_speckle_cleanup, "The line drawing with dust, a border frame and noise, through every cleanup filter.", ["cleanup"], "clean-line", {"cleanup": {"minBlobArea": 30, "removeBorderTouching": True, "keepLargest": 4, "fillHolesUpTo": 20, "openRadius": 1}}),
+    ("line-gauss-2", fixture_line_gauss(2.0), "The line drawing with light Gaussian noise, sigma 2, under automatic noise removal.", ["noise", "noise estimate"], "clean-line", {}),
+    ("line-gauss-14", fixture_line_gauss(14.0), "The line drawing with Gaussian noise, sigma 14, where automatic removal reaches the median-then-bilateral mode.", ["noise", "noise estimate"], "clean-line", {}),
+    ("line-gauss-10-median", fixture_line_gauss(10.0), "The line drawing with Gaussian noise, sigma 10, pinned to the median filter, whose bilateral follow-up comes from the measured noise.", ["noise", "median"], "clean-line", {"preprocess": {"denoise": "MEDIAN", "medianRadius": 1}}),
+    ("jpeg-blocking-auto", fixture_jpeg, "The DCT-quantised drawing under automatic removal: blockiness is measured on the 8-pixel grid and the grid softened first.", ["jpeg blocking", "deblock", "noise estimate"], "clean-line", {}),
+    ("jpeg-blocking-heavy", fixture_jpeg_heavy, "A drawing after coarse 8x8 quantisation at twice the noise removal strength.", ["jpeg blocking", "deblock"], "clean-line", {"preprocess": {"denoiseStrength": 2.0}}),
+    ("jpeg-blocking-off", fixture_jpeg_heavy, "The coarsely quantised drawing with JPEG deblocking switched off.", ["jpeg blocking"], "clean-line", {"preprocess": {"deblock": False}}),
     ("perspective-page", fixture_perspective_page, "A page photographed at an angle on a dark table, rectified before tracing.", ["perspective"], "clean-line", {"preprocess": {"perspectiveCorrect": True}}),
 ]
 

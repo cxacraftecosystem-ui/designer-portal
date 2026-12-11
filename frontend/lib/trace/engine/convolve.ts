@@ -10,22 +10,7 @@ const MIN_SIGMA = 0.05;
 const MIN_SIGMA_F32 = Math.fround(MIN_SIGMA);
 
 export function gaussianKernel(sigma: number): Float32Array {
-  if (!(sigma > MIN_SIGMA)) return new Float32Array([0, 1, 0]);
-  const s = sigma;
-  const r = Math.max(1, Math.ceil(3 * s));
-  const n = 2 * r + 1;
-  const k = new Float32Array(n);
-  const inv2s2 = 1 / (2 * s * s);
-  let sum = 0;
-  for (let i = 0; i < n; i++) {
-    const d = i - r;
-    const v = Math.exp(-(d * d) * inv2s2);
-    k[i] = v;
-    sum += v;
-  }
-  const invSum = 1 / sum;
-  for (let i = 0; i < n; i++) k[i] *= invSum;
-  return k;
+  return Float32Array.from(gaussianKernelDouble(sigma));
 }
 
 export function gaussianKernelDouble(sigma: number): Float64Array {
@@ -48,7 +33,7 @@ export function gaussianKernelDouble(sigma: number): Float64Array {
 }
 
 export function gaussianBlur(src: GrayF, sigma: number): GrayF {
-  if (sigma <= MIN_SIGMA) return src.copy();
+  if (!(Math.fround(sigma) > MIN_SIGMA_F32)) return src.copy();
   const k = gaussianKernel(sigma);
   return separable(src, k, k);
 }

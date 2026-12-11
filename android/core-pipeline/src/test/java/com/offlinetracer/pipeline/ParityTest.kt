@@ -107,7 +107,7 @@ class ParityTest {
         out.gray("edgeDog.xdog:1,1.6,0.98,0.5,20", EdgeDog.xdog(gray, 1f, 1.6f, 0.98f, 0.5f, 20f))
         out.gray("edgeLog.logResponse:1.4", EdgeLog.logResponse(gray, 1.4f))
         out.mask("edgeCanny.detect:1.2,0.08,0.2", EdgeCanny.detect(gray, 1.2f, 0.08f, 0.2f))
-        out.mask("edgeCanny.detectAuto:1.2,0.33", EdgeCanny.detectAuto(gray, 1.2f, 0.33f))
+        out.mask("edgeCanny.detectAuto:1.2,0.33", EdgeCanny.detectAuto(gray, 1.2f, 0.33))
         out.mask("edgeLog.detect:1.4,0.02", EdgeLog.detect(gray, 1.4f, 0.02f))
 
         val flow = EdgeFlow.refineEtf(EdgeFlow.structureTensorFlow(gray, 2f), 2, 3)

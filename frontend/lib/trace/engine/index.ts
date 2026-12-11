@@ -144,3 +144,8 @@ export * as Params from './params';
 export * as Project from './project';
 export * as ExportFormats from './exportFormats';
 export * as Exporter from './exportFormats';
+
+export * as Noise from './noise';
+export type { DenoisePlan, NoiseEstimate, NoiseReport } from './noise';
+export { CLEAN_PHOTO_BYTES_PER_PIXEL, CLEAN_PHOTO_JPEG_QUALITY, cleanPhoto } from './cleanPhoto';
+export type { CleanPhotoOptions, CleanPhotoParams, CleanPhotoReport, CleanPhotoResult } from './cleanPhoto';

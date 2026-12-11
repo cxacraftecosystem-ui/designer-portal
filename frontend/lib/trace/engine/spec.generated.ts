@@ -5,6 +5,7 @@ export enum AutoMode {
 }
 
 export enum DenoiseMode {
+  AUTO = 'AUTO',
   NONE = 'NONE',
   BILATERAL = 'BILATERAL',
   MEDIAN = 'MEDIAN',
@@ -64,6 +65,11 @@ export const ENUM_OPTIONS: Readonly<Record<string, readonly SpecOption[]>> = {
     },
   ],
   "DenoiseMode": [
+    {
+      "value": "AUTO",
+      "label": "Auto",
+      "selectable": true,
+    },
     {
       "value": "NONE",
       "label": "None",
@@ -268,9 +274,9 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "name": "denoise",
     "type": "enum",
     "enum": "DenoiseMode",
-    "default": "BILATERAL",
-    "label": "Noise filter",
-    "help": "Bilateral keeps edges, median kills speckle, anisotropic flattens woven texture.",
+    "default": "AUTO",
+    "label": "Noise removal",
+    "help": "Auto measures the noise in the photo and picks the filter and its strength from it. Bilateral keeps edges, median kills speckle, anisotropic flattens woven texture.",
     "uiGroup": "Source",
     "control": "choice",
     "tier": "advanced",
@@ -280,17 +286,29 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "group": "preprocess",
     "name": "denoiseStrength",
     "type": "float",
-    "default": 0.5,
+    "default": 1,
     "min": 0,
-    "max": 1,
-    "label": "Noise reduction",
-    "help": "How hard the chosen filter smooths before edges are looked for. Too much erases the thinnest lines.",
+    "max": 2,
+    "label": "Noise removal strength",
+    "help": "Multiplies the noise that was measured. 1 removes what was measured, 0 turns noise removal off, 2 treats the photo as twice as noisy.",
     "uiGroup": "Source",
     "control": "slider",
     "tier": "advanced",
     "uiMin": 0,
-    "uiMax": 1,
-    "step": 0.01,
+    "uiMax": 2,
+    "step": 0.05,
+  },
+  {
+    "key": "preprocess.deblock",
+    "group": "preprocess",
+    "name": "deblock",
+    "type": "bool",
+    "default": true,
+    "label": "Remove JPEG blocks",
+    "help": "Softens the 8-pixel block edges that heavy JPEG compression leaves, only where the photo shows them.",
+    "uiGroup": "Source",
+    "control": "toggle",
+    "tier": "advanced",
   },
   {
     "key": "preprocess.medianRadius",
@@ -1347,7 +1365,7 @@ export const SPEC_FIELDS: readonly SpecField[] = [
 
 export const SPEC_UI_GROUPS: readonly string[] = ["Source", "Sharpening", "Edges", "Cleanup", "Output", "Export", "Auto-detect"];
 
-export const STAGE_IDS: readonly string[] = ["orient", "perspective", "downscale", "matte", "crop", "grayscale", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"];
+export const STAGE_IDS: readonly string[] = ["orient", "perspective", "downscale", "noise", "matte", "crop", "grayscale", "deblock", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"];
 
 export type SpecLeaf = number | string | boolean | null | readonly string[];
 
@@ -1386,7 +1404,7 @@ export const STYLE_SPECS: readonly StyleSpec[] = [
       "output.smoothIterations": 2,
       "output.strokeWidth": 1.2,
       "output.widthScale": 0.8,
-      "preprocess.denoiseStrength": 0.4,
+      "preprocess.denoiseStrength": 0.8,
     },
   },
   {
@@ -1749,7 +1767,7 @@ export const SUBJECT_SPECS: readonly SubjectSpec[] = [
     "separatesSubject": false,
     "overrides": {
       "preprocess.denoise": "BILATERAL",
-      "preprocess.denoiseStrength": 0.7,
+      "preprocess.denoiseStrength": 1.4,
       "preprocess.claheClip": 1.6,
       "edge.flow.sigmaM": 4,
       "cleanup.minBlobArea": 48,
@@ -1762,7 +1780,7 @@ export const SUBJECT_SPECS: readonly SubjectSpec[] = [
     "separatesSubject": true,
     "overrides": {
       "preprocess.denoise": "BILATERAL",
-      "preprocess.denoiseStrength": 0.6,
+      "preprocess.denoiseStrength": 1.2,
       "edge.flow.sigmaM": 5,
       "cleanup.minBlobArea": 64,
       "cleanup.maxGap": 20,
@@ -1776,7 +1794,7 @@ export const SUBJECT_SPECS: readonly SubjectSpec[] = [
     "separatesSubject": false,
     "overrides": {
       "preprocess.denoise": "ANISOTROPIC",
-      "preprocess.denoiseStrength": 0.85,
+      "preprocess.denoiseStrength": 1.7,
       "preprocess.claheClip": 1.4,
       "edge.sensitivity": 0.4,
       "edge.flow.sigmaM": 5,
@@ -1811,7 +1829,7 @@ export const SUBJECT_SPECS: readonly SubjectSpec[] = [
     "separatesSubject": true,
     "overrides": {
       "preprocess.denoise": "BILATERAL",
-      "preprocess.denoiseStrength": 0.6,
+      "preprocess.denoiseStrength": 1.2,
       "edge.sensitivity": 0.45,
       "edge.flow.sigmaM": 5,
       "cleanup.minBlobArea": 120,
@@ -1828,7 +1846,7 @@ export const SUBJECT_SPECS: readonly SubjectSpec[] = [
     "separatesSubject": false,
     "overrides": {
       "preprocess.denoise": "BILATERAL",
-      "preprocess.denoiseStrength": 0.35,
+      "preprocess.denoiseStrength": 0.7,
       "edge.blurSigma": 1.4,
       "cleanup.minBlobArea": 48,
       "cleanup.maxGap": 32,
@@ -1883,7 +1901,7 @@ export const SUBJECT_SPECS: readonly SubjectSpec[] = [
     "separatesSubject": false,
     "overrides": {
       "preprocess.denoise": "BILATERAL",
-      "preprocess.denoiseStrength": 0.5,
+      "preprocess.denoiseStrength": 1,
       "preprocess.claheEnabled": true,
       "edge.sensitivity": 0.5,
       "cleanup.minBlobArea": 32,
@@ -1896,7 +1914,7 @@ export const SUBJECT_SPECS: readonly SubjectSpec[] = [
     "separatesSubject": false,
     "overrides": {
       "preprocess.denoise": "ANISOTROPIC",
-      "preprocess.denoiseStrength": 0.75,
+      "preprocess.denoiseStrength": 1.5,
       "preprocess.claheClip": 2.5,
       "edge.sensitivity": 0.45,
       "edge.flow.sigmaM": 4.5,
@@ -1915,7 +1933,7 @@ export const SUBJECT_SPECS: readonly SubjectSpec[] = [
     "separatesSubject": false,
     "overrides": {
       "preprocess.denoise": "ANISOTROPIC",
-      "preprocess.denoiseStrength": 0.8,
+      "preprocess.denoiseStrength": 1.6,
       "preprocess.claheEnabled": true,
       "preprocess.claheClip": 3,
       "edge.sensitivity": 0.45,
@@ -1934,7 +1952,7 @@ export const SUBJECT_SPECS: readonly SubjectSpec[] = [
     "separatesSubject": true,
     "overrides": {
       "preprocess.denoise": "BILATERAL",
-      "preprocess.denoiseStrength": 0.7,
+      "preprocess.denoiseStrength": 1.4,
       "preprocess.brightness": -0.1,
       "preprocess.gamma": 1.15,
       "preprocess.claheClip": 2.4,
@@ -2012,9 +2030,11 @@ export const RESOURCES = {
       "orient": "assemble",
       "perspective": "downscale",
       "downscale": "crop",
+      "noise": "noise",
       "matte": "crop",
       "crop": "grayscale",
       "grayscale": "denoise",
+      "deblock": "denoise",
       "denoise": "contrast",
       "contrast": "assemble",
       "edge": "binarise",
@@ -2033,9 +2053,11 @@ export const RESOURCES = {
       "orient": "proxy",
       "perspective": "source",
       "downscale": "scaled",
+      "noise": "scaled",
       "matte": "scaled",
       "crop": "scaled",
       "grayscale": "working",
+      "deblock": "working",
       "denoise": "working",
       "contrast": "working",
       "edge": "working",
@@ -2069,6 +2091,7 @@ export const RESOURCES = {
         "BILATERAL": 8,
         "MEDIAN": 8,
         "ANISOTROPIC": 20,
+        "MEDIAN_BILATERAL": 12,
       },
       "contrast": {
         "on": 8,
@@ -2105,7 +2128,7 @@ export const RESOURCES = {
     },
   },
   "memoryModel": {
-    "fittedOn": "17 conformance fixtures x 6 edge engines, upper envelope",
+    "fittedOn": "23 conformance fixtures x 6 edge engines, upper envelope",
     "perSourcePixel": 4,
     "perProxyPixel": 44,
     "perWorkingPixel": {
@@ -2128,3 +2151,31 @@ export const RESOURCES = {
     "refusal": "This trace needs about {need} MB of memory and this device has about {have} MB free, so it was not started. Lower the trace resolution, choose another edge engine, or close other apps and tabs.",
   },
 } as const;
+
+export const NOISE = {
+  "edgePercentile": 0.9,
+  "gradientBins": 2048,
+  "noneBelow": 1.5,
+  "bilateralBelow": 6,
+  "anisotropicBelow": 14,
+  "bilateralSpaceBase": 1,
+  "bilateralSpacePerSigma": 0.25,
+  "bilateralRangePerSigma": 2.5,
+  "anisotropicIterationsBase": 4,
+  "anisotropicIterationsPerSigma": 0.5,
+  "anisotropicKappaPerSigma": 2,
+  "strongMedianRadius": 1,
+  "strongSigmaCap": 14,
+  "deblockGrid": 8,
+  "deblockAbove": 1.3,
+  "deblockStepPerSigma": 2.5,
+  "deblockStepBase": 4,
+  "despeckleReferenceEdge": 1024,
+  "despeckleNoiseKnee": 4,
+  "despeckleNoiseSpan": 8,
+  "cleanBandRows": 256,
+  "cleanJpegQuality": 92,
+  "cleanBytesPerPixel": 20,
+} as const;
+
+export const ENGINE_VERSION = "1.1.0";

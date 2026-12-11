@@ -42,10 +42,7 @@ object Preview {
                 adaptiveRadius = length(p.edge.adaptiveRadius, r),
             ),
             cleanup = p.cleanup.copy(
-                minBlobArea = area(p.cleanup.minBlobArea, r),
-                closeRadius = length(p.cleanup.closeRadius, r),
                 openRadius = length(p.cleanup.openRadius, r),
-                maxGap = length(p.cleanup.maxGap, r),
                 pruneSpurs = length(p.cleanup.pruneSpurs, r),
                 fillHolesUpTo = area(p.cleanup.fillHolesUpTo, r),
             ),

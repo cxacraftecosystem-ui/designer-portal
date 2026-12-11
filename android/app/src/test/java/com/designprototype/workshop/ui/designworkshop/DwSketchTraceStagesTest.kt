@@ -26,7 +26,7 @@ class DwSketchTraceStagesTest {
     }
 
     @Test
-    fun `the nineteen stages are the engine's own, in the engine's own order`() {
+    fun `the twenty-one stages are the engine's own, in the engine's own order`() {
         val pipeline = vendored("engine/pipeline.ts")
         val declared = Regex("\\{ id: '([a-z]+)', label: '([^']+)' }")
             .findAll(pipeline)
@@ -34,10 +34,10 @@ class DwSketchTraceStagesTest {
             .toList()
 
         assertEquals(
-            "the vendored pipeline should declare nineteen stages; it declares ${declared.size}. If a " +
+            "the vendored pipeline should declare twenty-one stages; it declares ${declared.size}. If a " +
                 "newer upstream copy added one, decide here what the progress bar does about it — the " +
                 "surface keys its rows on these ids (`pipeline.ts:210`).",
-            19,
+            21,
             declared.size,
         )
         assertEquals(
@@ -45,7 +45,7 @@ class DwSketchTraceStagesTest {
             declared,
             DW_TRACE_STAGES,
         )
-        assertEquals(19, DW_TRACE_STAGE_COUNT)
+        assertEquals(21, DW_TRACE_STAGE_COUNT)
         assertEquals(
             "the stage ids must be unique; the weights are keyed by them",
             DW_TRACE_STAGES.size,
@@ -59,7 +59,7 @@ class DwSketchTraceStagesTest {
     @Test
     fun `the progress sentence names the stage and its position`() {
         assertEquals(
-            "Detecting edges. Stage 9 of 19.",
+            "Detecting edges. Stage 11 of 21.",
             dwTraceProgressSentence(DwTraceProgress("edge", "Detecting edges", 0.5f)),
         )
         assertEquals(
@@ -75,8 +75,8 @@ class DwSketchTraceStagesTest {
         val weights = DwTraceProgressWeights.Unweighted
         assertFalse("nothing has been measured yet, and the panel says so", weights.measured)
         assertEquals(0f, weights.fractionAt("orient", 0f), 1e-6f)
-        assertEquals(8f / 19f, weights.fractionAt("edge", 0f), 1e-6f)
-        assertEquals(18f / 19f, weights.fractionAt("assemble", 0f), 1e-6f)
+        assertEquals(10f / 21f, weights.fractionAt("edge", 0f), 1e-6f)
+        assertEquals(20f / 21f, weights.fractionAt("assemble", 0f), 1e-6f)
         assertTrue(
             "the engine's fraction never reaches 1.0 — the last event is 0.917 and then the result " +
                 "arrives, so the surface has to snap to complete rather than wait for a full bar",
@@ -90,9 +90,11 @@ class DwSketchTraceStagesTest {
             DwTraceStageTiming("orient", "Reading orientation", 200L),
             DwTraceStageTiming("perspective", "Correcting perspective", 0L),
             DwTraceStageTiming("downscale", "Scaling to working size", 0L),
+            DwTraceStageTiming("noise", "Estimating noise", 0L),
             DwTraceStageTiming("matte", "Separating the background", 0L),
             DwTraceStageTiming("crop", "Cropping to the subject", 0L),
             DwTraceStageTiming("grayscale", "Converting to greyscale", 30L),
+            DwTraceStageTiming("deblock", "Softening JPEG blocks", 0L),
             DwTraceStageTiming("denoise", "Removing noise", 400L),
             DwTraceStageTiming("contrast", "Enhancing local contrast", 300L),
             DwTraceStageTiming("edge", "Detecting edges", 13037L),
@@ -186,12 +188,12 @@ class DwSketchTraceStagesTest {
         assertTrue(
             "`pipeline.ts` no longer computes `skeletonize && !outlineMode`, so the outline-mode " +
                 "sentence may no longer be true",
-            pipeline.contains("p.cleanup.skeletonize && !outlineMode"),
+            pipeline.contains("q.cleanup.skeletonize && !outlineMode"),
         )
         assertTrue(
-            "the MEDIAN branch no longer reads `medianRadius`, so the sentence about the noise slider " +
-                "being inert may no longer be true",
-            pipeline.contains("Denoise.median(grey, p.preprocess.medianRadius)"),
+            "the denoise plan no longer reads `medianRadius`, so the sentence that only the Median " +
+                "filter reads it may no longer be true",
+            pipeline.contains("p.preprocess.medianRadius,"),
         )
 
         val outline = values(
@@ -209,11 +211,13 @@ class DwSketchTraceStagesTest {
             "preprocess.denoiseStrength" to DwTraceValue.Num(0.5),
         )
         val strength = DW_TRACE_SLIDERS.first { it.key == "preprocess.denoiseStrength" }
-        assertTrue(
-            "the `sketch` subject selects MEDIAN, and MEDIAN reads a radius rather than this slider — " +
-                "the panel must say so, because nothing on the portal does",
-            dwTraceInactiveReason(strength, median) != null,
+        assertEquals(
+            "a pinned median takes its follow-up bilateral from the measured noise times this strength",
+            null,
+            dwTraceInactiveReason(strength, median),
         )
+        val none = values("preprocess.denoise" to DwTraceValue.Choice("NONE"))
+        assertEquals("Noise removal is set to None.", dwTraceInactiveReason(strength, none))
 
         val bilateral = values(
             "preprocess.denoise" to DwTraceValue.Choice("BILATERAL"),

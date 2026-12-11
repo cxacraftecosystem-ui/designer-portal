@@ -117,6 +117,7 @@ class PipelineTest {
 
     private fun autoCrop(allowCrop: Boolean): TraceParams = TraceParams(
         preprocess = PreprocessParams(workingLongEdge = 300),
+        cleanup = CleanupParams(minBlobArea = 280, closeRadius = 3, maxGap = 41),
         auto = AutoParams(
             mode = AutoMode.APPLY,
             subjectId = "photo",
@@ -337,7 +338,7 @@ class PipelineTest {
             classify = false,
         )
         assertTrue(
-            result.notes.any { it.contains("smaller than 1000000 px") },
+            result.notes.any { it.contains("smaller than 15625 px") },
             "the blob cap was not reported: ${result.notes}",
         )
         assertEquals(0, result.document.shapeCount())
@@ -501,7 +502,7 @@ class PipelineTest {
 
     @Test
     fun theStageListIsStableUniqueAndFullyLabelled() {
-        assertEquals(19, Stages.ALL.size)
+        assertEquals(21, Stages.ALL.size)
         assertEquals(Stages.ALL.map { it.id }, Pipeline.stageIds())
         assertEquals(Stages.ALL.size, Stages.ALL.map { it.id }.toSet().size)
         for (s in Stages.ALL) {
@@ -593,7 +594,7 @@ class PipelineTest {
         assertEquals(base.output.strokeWidth * 0.5f, scaled.output.strokeWidth)
         assertEquals(base.output.minPathLength * 0.5f, scaled.output.minPathLength)
         assertEquals(base.output.simplify * 0.5f, scaled.output.simplify)
-        assertEquals(base.cleanup.minBlobArea / 4, scaled.cleanup.minBlobArea)
+        assertEquals(base.cleanup.minBlobArea, scaled.cleanup.minBlobArea, "the engine scales specks by working size itself")
         assertTrue(scaled.cleanup.closeRadius >= 1, "a non-zero radius must not scale away to nothing")
 
         assertEquals(base.edge.blurSigma, scaled.edge.blurSigma)

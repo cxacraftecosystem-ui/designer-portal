@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 enum class AutoMode { OFF, SUGGEST, APPLY }
 
 @Serializable
-enum class DenoiseMode { NONE, BILATERAL, MEDIAN, ANISOTROPIC }
+enum class DenoiseMode { AUTO, NONE, BILATERAL, MEDIAN, ANISOTROPIC }
 
 @Serializable
 enum class EdgeEngine { CANNY, XDOG, FDOG, ADAPTIVE, LOG, MODEL }
@@ -57,8 +57,9 @@ data class PreprocessParams(
     val autoOrient: Boolean = true,
     val perspectiveCorrect: Boolean = false,
     val workingLongEdge: Int = 2048,
-    val denoise: DenoiseMode = DenoiseMode.BILATERAL,
-    val denoiseStrength: Float = 0.5f,
+    val denoise: DenoiseMode = DenoiseMode.AUTO,
+    val denoiseStrength: Float = 1.0f,
+    val deblock: Boolean = true,
     val medianRadius: Int = 1,
     val claheEnabled: Boolean = true,
     val claheClip: Float = 2.0f,
@@ -75,7 +76,8 @@ data class PreprocessParams(
             perspectiveCorrect = perspectiveCorrect,
             workingLongEdge = Limits.i(workingLongEdge, 256, 8192),
             denoise = denoise,
-            denoiseStrength = Limits.f(denoiseStrength, 0.0f, 1.0f, 0.5f),
+            denoiseStrength = Limits.f(denoiseStrength, 0.0f, 2.0f, 1.0f),
+            deblock = deblock,
             medianRadius = Limits.i(medianRadius, 0, 32),
             claheEnabled = claheEnabled,
             claheClip = Limits.f(claheClip, 1.0f, 16.0f, 2.0f),
@@ -271,6 +273,7 @@ internal fun TraceParams.withLeaves(leaves: Map<String, Any?>): TraceParams {
             "preprocess.workingLongEdge" -> p.copy(preprocess = p.preprocess.copy(workingLongEdge = (v as Number).toInt()))
             "preprocess.denoise" -> p.copy(preprocess = p.preprocess.copy(denoise = DenoiseMode.valueOf(v as String)))
             "preprocess.denoiseStrength" -> p.copy(preprocess = p.preprocess.copy(denoiseStrength = (v as Number).toFloat()))
+            "preprocess.deblock" -> p.copy(preprocess = p.preprocess.copy(deblock = v as Boolean))
             "preprocess.medianRadius" -> p.copy(preprocess = p.preprocess.copy(medianRadius = (v as Number).toInt()))
             "preprocess.claheEnabled" -> p.copy(preprocess = p.preprocess.copy(claheEnabled = v as Boolean))
             "preprocess.claheClip" -> p.copy(preprocess = p.preprocess.copy(claheClip = (v as Number).toFloat()))
@@ -383,7 +386,7 @@ data class SpecSubject(
 )
 
 object Spec {
-    val STAGE_IDS: List<String> = listOf("orient", "perspective", "downscale", "matte", "crop", "grayscale", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble")
+    val STAGE_IDS: List<String> = listOf("orient", "perspective", "downscale", "noise", "matte", "crop", "grayscale", "deblock", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble")
 
     val UI_GROUPS: List<String> = listOf("Source", "Sharpening", "Edges", "Cleanup", "Output", "Export", "Auto-detect")
 
@@ -391,7 +394,7 @@ object Spec {
 
     val ENUM_OPTIONS: Map<String, List<SpecOption>> = mapOf(
         "AutoMode" to listOf(SpecOption("OFF", "Off", true), SpecOption("SUGGEST", "Suggest only", true), SpecOption("APPLY", "Apply automatically", true)),
-        "DenoiseMode" to listOf(SpecOption("NONE", "None", true), SpecOption("BILATERAL", "Bilateral", true), SpecOption("MEDIAN", "Median", true), SpecOption("ANISOTROPIC", "Anisotropic", true)),
+        "DenoiseMode" to listOf(SpecOption("AUTO", "Auto", true), SpecOption("NONE", "None", true), SpecOption("BILATERAL", "Bilateral", true), SpecOption("MEDIAN", "Median", true), SpecOption("ANISOTROPIC", "Anisotropic", true)),
         "EdgeEngine" to listOf(SpecOption("CANNY", "Canny (straight geometric edges)", true), SpecOption("XDOG", "XDoG (drawn look, tunable hardness)", true), SpecOption("FDOG", "Flow (long coherent strokes)", true), SpecOption("ADAPTIVE", "Adaptive threshold (already line art)", true), SpecOption("LOG", "Laplacian (thinnest, most delicate)", true), SpecOption("MODEL", "Learned model", false)),
         "MatteMode" to listOf(SpecOption("NONE", "None", true), SpecOption("BORDER_FLOOD", "Flood from the border", true), SpecOption("SALIENCY", "Keep the salient subject", true), SpecOption("SUBJECT", "Separate the subject (set by a material)", false)),
         "ThinningMode" to listOf(SpecOption("ZHANG_SUEN", "Zhang–Suen", true), SpecOption("GUO_HALL", "Guo–Hall", true)),
@@ -460,8 +463,8 @@ object Spec {
             min = null,
             max = null,
             control = "choice",
-            label = "Noise filter",
-            help = "Bilateral keeps edges, median kills speckle, anisotropic flattens woven texture.",
+            label = "Noise removal",
+            help = "Auto measures the noise in the photo and picks the filter and its strength from it. Bilateral keeps edges, median kills speckle, anisotropic flattens woven texture.",
             uiGroup = "Source",
             tier = "advanced",
             uiMin = null,
@@ -476,15 +479,33 @@ object Spec {
             type = "float",
             enumName = null,
             min = 0.0,
-            max = 1.0,
+            max = 2.0,
             control = "slider",
-            label = "Noise reduction",
-            help = "How hard the chosen filter smooths before edges are looked for. Too much erases the thinnest lines.",
+            label = "Noise removal strength",
+            help = "Multiplies the noise that was measured. 1 removes what was measured, 0 turns noise removal off, 2 treats the photo as twice as noisy.",
             uiGroup = "Source",
             tier = "advanced",
             uiMin = 0.0,
-            uiMax = 1.0,
-            step = 0.01,
+            uiMax = 2.0,
+            step = 0.05,
+            scale = null,
+            whenOn = null,
+            hiddenReason = null,
+        ),
+        SpecField(
+            key = "preprocess.deblock",
+            type = "bool",
+            enumName = null,
+            min = null,
+            max = null,
+            control = "toggle",
+            label = "Remove JPEG blocks",
+            help = "Softens the 8-pixel block edges that heavy JPEG compression leaves, only where the photo shows them.",
+            uiGroup = "Source",
+            tier = "advanced",
+            uiMin = null,
+            uiMax = null,
+            step = null,
             scale = null,
             whenOn = null,
             hiddenReason = null,
@@ -1728,7 +1749,7 @@ object Spec {
             name = "Pencil sketch",
             group = "Drawing",
             description = "Soft graphite feel: XDoG at a low phi, extra smoothing, and gentle width modulation from the distance transform.",
-            overrides = mapOf("cleanup.minBlobArea" to 16, "cleanup.pruneSpurs" to 3, "edge.dogSigma" to 1.2, "edge.engine" to "XDOG", "edge.xdogEpsilon" to 0.19, "edge.xdogPhi" to 6, "output.modulateWidth" to true, "output.simplify" to 0.8, "output.smoothIterations" to 2, "output.strokeWidth" to 1.2, "output.widthScale" to 0.8, "preprocess.denoiseStrength" to 0.4),
+            overrides = mapOf("cleanup.minBlobArea" to 16, "cleanup.pruneSpurs" to 3, "edge.dogSigma" to 1.2, "edge.engine" to "XDOG", "edge.xdogEpsilon" to 0.19, "edge.xdogPhi" to 6, "output.modulateWidth" to true, "output.simplify" to 0.8, "output.smoothIterations" to 2, "output.strokeWidth" to 1.2, "output.widthScale" to 0.8, "preprocess.denoiseStrength" to 0.8),
         ),
         SpecStyle(
             id = "technical-drawing",
@@ -1864,21 +1885,21 @@ object Spec {
             name = "Painting",
             hint = "Suppresses canvas weave and brush texture so the drawn forms survive, not the surface.",
             separatesSubject = false,
-            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 0.7, "preprocess.claheClip" to 1.6, "edge.flow.sigmaM" to 4, "cleanup.minBlobArea" to 48),
+            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 1.4, "preprocess.claheClip" to 1.6, "edge.flow.sigmaM" to 4, "cleanup.minBlobArea" to 48),
         ),
         SpecSubject(
             id = "pottery",
             name = "Pottery & ceramics",
             hint = "Favours the long continuous profile of a thrown form, ignores glaze speckle, and separates away whatever the pot was standing on.",
             separatesSubject = true,
-            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 0.6, "edge.flow.sigmaM" to 5, "cleanup.minBlobArea" to 64, "cleanup.maxGap" to 20, "cleanup.closeRadius" to 2),
+            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 1.2, "edge.flow.sigmaM" to 5, "cleanup.minBlobArea" to 64, "cleanup.maxGap" to 20, "cleanup.closeRadius" to 2),
         ),
         SpecSubject(
             id = "textile",
             name = "Textile & weaving",
             hint = "Weave is periodic texture, not line work: anisotropic diffusion removes it before any edge detector can trace it.",
             separatesSubject = false,
-            overrides = mapOf("preprocess.denoise" to "ANISOTROPIC", "preprocess.denoiseStrength" to 0.85, "preprocess.claheClip" to 1.4, "edge.sensitivity" to 0.4, "edge.flow.sigmaM" to 5, "edge.flow.tensorSigma" to 3, "cleanup.minBlobArea" to 160, "cleanup.pruneSpurs" to 6),
+            overrides = mapOf("preprocess.denoise" to "ANISOTROPIC", "preprocess.denoiseStrength" to 1.7, "preprocess.claheClip" to 1.4, "edge.sensitivity" to 0.4, "edge.flow.sigmaM" to 5, "edge.flow.tensorSigma" to 3, "cleanup.minBlobArea" to 160, "cleanup.pruneSpurs" to 6),
         ),
         SpecSubject(
             id = "jewellery",
@@ -1892,14 +1913,14 @@ object Spec {
             name = "Sculpture",
             hint = "Form before surface: heavier smoothing, coarse detail, gaps bridged across shadow, and the gallery wall behind the piece separated away.",
             separatesSubject = true,
-            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 0.6, "edge.sensitivity" to 0.45, "edge.flow.sigmaM" to 5, "cleanup.minBlobArea" to 120, "cleanup.maxGap" to 24, "cleanup.closeRadius" to 2, "output.smoothIterations" to 2, "output.simplify" to 1.6),
+            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 1.2, "edge.sensitivity" to 0.45, "edge.flow.sigmaM" to 5, "cleanup.minBlobArea" to 120, "cleanup.maxGap" to 24, "cleanup.closeRadius" to 2, "output.smoothIterations" to 2, "output.simplify" to 1.6),
         ),
         SpecSubject(
             id = "architecture",
             name = "Architecture",
             hint = "Straight-line bias with corners protected and long bridges across mortar joints and glazing bars.",
             separatesSubject = false,
-            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 0.35, "edge.blurSigma" to 1.4, "cleanup.minBlobArea" to 48, "cleanup.maxGap" to 32, "cleanup.maxBridgeAngle" to 35, "cleanup.pruneSpurs" to 6, "output.corner" to 150, "output.smoothIterations" to 0, "output.simplify" to 2, "output.fitError" to 3),
+            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 0.7, "edge.blurSigma" to 1.4, "cleanup.minBlobArea" to 48, "cleanup.maxGap" to 32, "cleanup.maxBridgeAngle" to 35, "cleanup.pruneSpurs" to 6, "output.corner" to 150, "output.smoothIterations" to 0, "output.simplify" to 2, "output.fitError" to 3),
         ),
         SpecSubject(
             id = "logo",
@@ -1920,28 +1941,28 @@ object Spec {
             name = "Photograph",
             hint = "A general photograph: sensor noise removed, local contrast raised, coherent lines only.",
             separatesSubject = false,
-            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 0.5, "preprocess.claheEnabled" to true, "edge.sensitivity" to 0.5, "cleanup.minBlobArea" to 32),
+            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 1.0, "preprocess.claheEnabled" to true, "edge.sensitivity" to 0.5, "cleanup.minBlobArea" to 32),
         ),
         SpecSubject(
             id = "wood-carving",
             name = "Wood carving",
             hint = "Grain runs one way and reads as parallel edges, so diffusion flattens it and the flow field is refined harder along the cut lines.",
             separatesSubject = false,
-            overrides = mapOf("preprocess.denoise" to "ANISOTROPIC", "preprocess.denoiseStrength" to 0.75, "preprocess.claheClip" to 2.5, "edge.sensitivity" to 0.45, "edge.flow.sigmaM" to 4.5, "edge.flow.tensorSigma" to 2.5, "edge.flow.etfIterations" to 5, "cleanup.minBlobArea" to 60, "cleanup.closeRadius" to 2, "cleanup.pruneSpurs" to 5, "output.simplify" to 1.15),
+            overrides = mapOf("preprocess.denoise" to "ANISOTROPIC", "preprocess.denoiseStrength" to 1.5, "preprocess.claheClip" to 2.5, "edge.sensitivity" to 0.45, "edge.flow.sigmaM" to 4.5, "edge.flow.tensorSigma" to 2.5, "edge.flow.etfIterations" to 5, "cleanup.minBlobArea" to 60, "cleanup.closeRadius" to 2, "cleanup.pruneSpurs" to 5, "output.simplify" to 1.15),
         ),
         SpecSubject(
             id = "stone-carving",
             name = "Stone carving",
             hint = "Stone is low in contrast and heavy in surface texture, so local contrast rises, small blobs are dropped and gaps are bridged further.",
             separatesSubject = false,
-            overrides = mapOf("preprocess.denoise" to "ANISOTROPIC", "preprocess.denoiseStrength" to 0.8, "preprocess.claheEnabled" to true, "preprocess.claheClip" to 3, "edge.sensitivity" to 0.45, "edge.flow.sigmaM" to 4, "edge.flow.tensorSigma" to 2.5, "cleanup.minBlobArea" to 100, "cleanup.closeRadius" to 2, "cleanup.maxGap" to 18, "cleanup.pruneSpurs" to 6),
+            overrides = mapOf("preprocess.denoise" to "ANISOTROPIC", "preprocess.denoiseStrength" to 1.6, "preprocess.claheEnabled" to true, "preprocess.claheClip" to 3, "edge.sensitivity" to 0.45, "edge.flow.sigmaM" to 4, "edge.flow.tensorSigma" to 2.5, "cleanup.minBlobArea" to 100, "cleanup.closeRadius" to 2, "cleanup.maxGap" to 18, "cleanup.pruneSpurs" to 6),
         ),
         SpecSubject(
             id = "metalwork",
             name = "Metalwork",
             hint = "Polished or hammered metal turns every light into a false edge, so highlights are pulled down first, and the surface the piece was set on is separated away.",
             separatesSubject = true,
-            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 0.7, "preprocess.brightness" to -0.1, "preprocess.gamma" to 1.15, "preprocess.claheClip" to 2.4, "preprocess.unsharpAmount" to 0.2, "edge.sensitivity" to 0.47, "cleanup.minBlobArea" to 48),
+            overrides = mapOf("preprocess.denoise" to "BILATERAL", "preprocess.denoiseStrength" to 1.4, "preprocess.brightness" to -0.1, "preprocess.gamma" to 1.15, "preprocess.claheClip" to 2.4, "preprocess.unsharpAmount" to 0.2, "edge.sensitivity" to 0.47, "cleanup.minBlobArea" to 48),
         ),
     )
 

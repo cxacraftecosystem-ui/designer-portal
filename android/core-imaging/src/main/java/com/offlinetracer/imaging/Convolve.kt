@@ -18,9 +18,9 @@ object Convolve {
             val out = FloatArray(a.size)
             Parallel.chunks(a.size, Parallel.PIXELS_MAP) { from, to ->
                 for (i in from until to) {
-                    val x = a[i]
-                    val y = b[i]
-                    out[i] = sqrt(x * x + y * y)
+                    val x = a[i].toDouble()
+                    val y = b[i].toDouble()
+                    out[i] = sqrt(x * x + y * y).toFloat()
                 }
             }
             return GrayF(gx.width, gx.height, out)
@@ -38,21 +38,8 @@ object Convolve {
     }
 
     fun gaussianKernel(sigma: Float): FloatArray {
-        if (sigma <= 0.05f) return floatArrayOf(0f, 1f, 0f)
-        val r = max(1, ceil(3.0 * sigma).toInt())
-        val n = 2 * r + 1
-        val k = FloatArray(n)
-        val inv = -1.0 / (2.0 * sigma * sigma)
-        var sum = 0.0
-        for (i in 0 until n) {
-            val d = (i - r).toDouble()
-            val v = exp(d * d * inv)
-            k[i] = v.toFloat()
-            sum += v
-        }
-        val norm = (1.0 / sum).toFloat()
-        for (i in 0 until n) k[i] *= norm
-        return k
+        val k = gaussianKernelDouble(sigma)
+        return FloatArray(k.size) { k[it].toFloat() }
     }
 
     fun gaussianKernelDouble(sigma: Float): DoubleArray {
@@ -139,7 +126,7 @@ object Convolve {
             for (x in 1 until w) {
                 val addX = if (x + r > w - 1) w - 1 else x + r
                 val subX = if (x - r - 1 < 0) 0 else x - r - 1
-                sum += s[base + addX] - s[base + subX]
+                sum += s[base + addX].toDouble() - s[base + subX]
                 tmp[base + x] = (sum * inv).toFloat()
             }
         }
@@ -154,7 +141,7 @@ object Convolve {
             for (y in 1 until h) {
                 val addY = if (y + r > h - 1) h - 1 else y + r
                 val subY = if (y - r - 1 < 0) 0 else y - r - 1
-                sum += tmp[addY * w + x] - tmp[subY * w + x]
+                sum += tmp[addY * w + x].toDouble() - tmp[subY * w + x]
                 out[y * w + x] = (sum * inv).toFloat()
             }
         }
@@ -172,12 +159,12 @@ object Convolve {
                 for (y in fromY until toY) {
                     val base = y * w
                     for (x in 0 until w) {
-                        var acc = 0f
+                        var acc = 0.0
                         if (x >= rx && x + rx < w) {
                             var i = 0
                             var idx = base + x - rx
                             while (i < kx.size) {
-                                acc += kx[i] * s[idx]
+                                acc += kx[i].toDouble() * s[idx]
                                 i++
                                 idx++
                             }
@@ -186,10 +173,10 @@ object Convolve {
                                 var xx = x - rx + i
                                 if (xx < 0) xx = 0
                                 if (xx > w - 1) xx = w - 1
-                                acc += kx[i] * s[base + xx]
+                                acc += kx[i].toDouble() * s[base + xx]
                             }
                         }
-                        mid[base + x] = acc
+                        mid[base + x] = acc.toFloat()
                     }
                 }
             }
@@ -202,12 +189,12 @@ object Convolve {
                 val base = y * w
                 val interior = y >= ry && y + ry < h
                 for (x in 0 until w) {
-                    var acc = 0f
+                    var acc = 0.0
                     if (interior) {
                         var i = 0
                         var idx = base + x - ry * w
                         while (i < ky.size) {
-                            acc += ky[i] * mid[idx]
+                            acc += ky[i].toDouble() * mid[idx]
                             i++
                             idx += w
                         }
@@ -216,10 +203,10 @@ object Convolve {
                             var yy = y - ry + i
                             if (yy < 0) yy = 0
                             if (yy > h - 1) yy = h - 1
-                            acc += ky[i] * mid[yy * w + x]
+                            acc += ky[i].toDouble() * mid[yy * w + x]
                         }
                     }
-                    out[base + x] = acc
+                    out[base + x] = acc.toFloat()
                 }
             }
         }

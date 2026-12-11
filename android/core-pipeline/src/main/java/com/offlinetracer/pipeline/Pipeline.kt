@@ -3,6 +3,7 @@ package com.offlinetracer.pipeline
 import com.offlinetracer.imaging.Classify
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
+import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.vector.VecDocument
 import kotlin.jvm.Volatile
@@ -27,6 +28,7 @@ data class TraceResult(
     val appliedParams: TraceParams = TraceParams(),
     val autoSubjectId: String = "",
     val peakBytes: Long = 0L,
+    val noise: Noise.Report = Noise.Report(0.0, 0.0, 0.0, 0.0, false, Noise.PLAN_NONE, 0.0),
 ) {
     val totalMillis: Long
         get() {
@@ -120,6 +122,24 @@ object Pipeline {
         val scaled = stage(Stages.DOWNSCALE, variant = { if (it !== frame) "on" else "off" }) {
             StageOps.downscale(frame, p.preprocess, notes).also { frames.scaled = it.width.toLong() * it.height.toLong() }
         }
+        val noiseOutcome = stage<Pipeline.NoiseOutcome>(Stages.NOISE, { null }) {
+            val measured = Noise.estimate(scaled)
+            val gridSource = frame === oriented
+            val blockiness = if (p.preprocess.deblock && gridSource) Noise.blockiness(frame) else 0.0
+            val plan = Noise.plan(p.preprocess.denoise.name, p.preprocess.denoiseStrength, measured.sigmaY, p.preprocess.medianRadius)
+            val deblocks = p.preprocess.deblock && gridSource && scaled === frame && Noise.shouldDeblock(blockiness)
+            val report = Noise.Report(
+                measured.sigmaY, measured.sigmaCb, measured.sigmaCr, blockiness, deblocks, plan.mode, plan.sigma,
+            )
+            notes.add(Noise.describe(report))
+            val longEdge = max(scaled.width, scaled.height)
+            val cleanup = p.cleanup.copy(
+                minBlobArea = Noise.effectiveMinBlobArea(p.cleanup.minBlobArea, longEdge, plan.sigma),
+                closeRadius = Noise.effectiveLength(p.cleanup.closeRadius, longEdge),
+                maxGap = Noise.effectiveLength(p.cleanup.maxGap, longEdge),
+            )
+            NoiseOutcome(measured, plan, report, p.copy(cleanup = cleanup).sanitized().cleanup)
+        }
         val matted = stage(Stages.MATTE, variant = { if (it !== scaled) p.matte.mode.name else "off" }) {
             StageOps.matte(scaled, p.matte, notes)
         }
@@ -131,9 +151,13 @@ object Pipeline {
         val tiled = max(working.width, working.height) > StageOps.TILE_THRESHOLD
 
         val gray = stage(Stages.GRAYSCALE) { StageOps.grayscale(working, p.preprocess) }
-        val denoised = stage(Stages.DENOISE, variant = { if (it !== gray) p.preprocess.denoise.name else "off" }) {
-            StageOps.denoise(gray, p.preprocess, tiled, notes, cancel)
+        val deblocked = stage(Stages.DEBLOCK, variant = { if (it !== gray) "on" else "off" }) {
+            StageOps.deblock(gray, noiseOutcome.measured.sigmaY, noiseOutcome.report.deblocked, crop.offsetX, crop.offsetY)
         }
+        val denoised = stage(Stages.DENOISE, variant = { if (it !== deblocked) Noise.scratchVariant(noiseOutcome.plan) else "off" }) {
+            StageOps.denoise(deblocked, noiseOutcome.plan, tiled, cancel)
+        }
+        val cleanupParams = noiseOutcome.cleanup
         val processedGray = stage(Stages.CONTRAST, variant = { if (it !== denoised) "on" else "off" }) {
             StageOps.contrast(denoised, p.preprocess, cancel)
         }
@@ -144,21 +168,21 @@ object Pipeline {
 
         val binary = stage(Stages.BINARISE) { StageOps.binarise(edge, p.edge) }
         val cleaned = stage(Stages.MORPHOLOGY, variant = { if (it !== binary) "on" else "off" }) {
-            StageOps.morphology(binary, p.cleanup, cancel)
+            StageOps.morphology(binary, cleanupParams, cancel)
         }
         val filtered = stage(Stages.BLOBS, variant = { if (it !== cleaned) "on" else "off" }) {
-            StageOps.blobFilter(cleaned, p.cleanup, notes, cancel)
+            StageOps.blobFilter(cleaned, cleanupParams, notes, cancel)
         }
 
         val skeletonise = p.output.vectorMode == VectorModeParam.CENTERLINE && p.cleanup.skeletonize
         val thinned = stage(Stages.SKELETON, variant = { if (it !== filtered) "on" else "off" }) {
-            if (skeletonise) StageOps.thin(filtered, p.cleanup) else filtered
+            if (skeletonise) StageOps.thin(filtered, cleanupParams) else filtered
         }
         val pruned = stage(Stages.PRUNE, variant = { if (it !== thinned) "on" else "off" }) {
-            if (skeletonise) StageOps.prune(thinned, p.cleanup) else thinned
+            if (skeletonise) StageOps.prune(thinned, cleanupParams) else thinned
         }
         val bridged = stage(Stages.BRIDGE, variant = { if (it !== pruned) "on" else "off" }) {
-            StageOps.bridge(pruned, p.cleanup, notes, cancel, skeletonise)
+            StageOps.bridge(pruned, cleanupParams, notes, cancel, skeletonise)
         }
 
         val dt = stage(Stages.DISTANCE, variant = { if (it != null) "on" else "off" }) {
@@ -196,8 +220,17 @@ object Pipeline {
             appliedParams = p,
             autoSubjectId = if (decision.applied) decision.subject?.id ?: "" else "",
             peakBytes = workingSet.peakBytes,
+            noise = noiseOutcome.report,
         )
     }
+
+    class NoiseOutcome(val measured: Noise.Estimate, val plan: Noise.Plan, val report: Noise.Report, val cleanup: CleanupParams)
+
+    fun cleanPhoto(
+        src: RgbaImage,
+        options: CleanPhotoOptions = CleanPhotoOptions(),
+        cancel: CancellationToken = CancellationToken(),
+    ): CleanPhotoResult = CleanPhoto.run(src, options, cancel)
 
     fun runPreview(
         src: RgbaImage,

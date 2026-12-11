@@ -196,15 +196,15 @@ class PreviewTest {
         assertEquals(2, half.preprocess.medianRadius, "dust is a feature of the image")
         assertEquals(1.5f, half.matte.feather, 1e-6f)
         assertEquals(12, half.edge.adaptiveRadius, "a threshold window is sized against stroke width")
-        assertEquals(2, half.cleanup.closeRadius)
-        assertEquals(14, half.cleanup.maxGap)
+        assertEquals(knobs.cleanup.closeRadius, half.cleanup.closeRadius, "the engine scales lengths by working size itself")
+        assertEquals(knobs.cleanup.maxGap, half.cleanup.maxGap)
         assertEquals(4, half.cleanup.pruneSpurs)
         assertEquals(0.9f, half.output.simplify, 1e-6f)
         assertEquals(1.3f, half.output.fitError, 1e-6f)
         assertEquals(1.3f, half.output.strokeWidth, 1e-6f)
         assertEquals(12f, half.output.minPathLength, 1e-6f)
 
-        assertEquals(65, half.cleanup.minBlobArea, "260 px of area at half resolution is 65")
+        assertEquals(knobs.cleanup.minBlobArea, half.cleanup.minBlobArea, "the engine scales specks by working size itself")
         assertEquals(100, half.cleanup.fillHolesUpTo)
     }
 
@@ -236,10 +236,10 @@ class PreviewTest {
     @Test
     fun aRadiusThatWouldRoundAwayToNothingStaysAtOneAndAZeroStaysZero() {
         val tiny = Preview.scaleToPreview(knobs, 256, 0.02f)
-        assertEquals(1, tiny.cleanup.closeRadius)
-        assertEquals(1, tiny.cleanup.maxGap)
+        assertEquals(knobs.cleanup.closeRadius, tiny.cleanup.closeRadius)
+        assertEquals(knobs.cleanup.maxGap, tiny.cleanup.maxGap)
         assertEquals(1, tiny.cleanup.pruneSpurs)
-        assertEquals(1, tiny.cleanup.minBlobArea)
+        assertEquals(knobs.cleanup.minBlobArea, tiny.cleanup.minBlobArea)
         assertEquals(1, tiny.cleanup.fillHolesUpTo)
         assertEquals(1, tiny.preprocess.medianRadius)
         assertEquals(1, tiny.edge.adaptiveRadius)

@@ -12,9 +12,10 @@ import * as EdgeLog from './edgeLog';
 import * as Geometry from './geometry';
 import * as Matte from './matte';
 import * as Morphology from './morphology';
+import * as Noise from './noise';
+import type { NoiseReport } from './noise';
 import {
   AutoMode,
-  DenoiseMode,
   EdgeEngine,
   MatteMode,
   ThinningMode,
@@ -63,6 +64,7 @@ export interface TraceResult {
   readonly profile: SourceProfile | null;
   readonly appliedParams: TraceParams;
   readonly autoSubjectId: string;
+  readonly noise: NoiseReport;
   readonly notes: readonly string[];
   readonly totalMillis: number;
   readonly peakBytes: number;
@@ -126,9 +128,11 @@ const STAGES: readonly StageSpec[] = [
   { id: 'orient', label: 'Reading orientation' },
   { id: 'perspective', label: 'Correcting perspective' },
   { id: 'downscale', label: 'Scaling to working size' },
+  { id: 'noise', label: 'Estimating noise' },
   { id: 'matte', label: 'Separating the background' },
   { id: 'crop', label: 'Cropping to the subject' },
   { id: 'grayscale', label: 'Converting to greyscale' },
+  { id: 'deblock', label: 'Softening JPEG blocks' },
   { id: 'denoise', label: 'Removing noise' },
   { id: 'contrast', label: 'Enhancing local contrast' },
   { id: 'edge', label: 'Detecting edges' },
@@ -148,9 +152,11 @@ const [
   STAGE_ORIENT,
   STAGE_PERSPECTIVE,
   STAGE_DOWNSCALE,
+  STAGE_NOISE,
   STAGE_MATTE,
   STAGE_CROP,
   STAGE_GRAYSCALE,
+  STAGE_DEBLOCK,
   STAGE_DENOISE,
   STAGE_CONTRAST,
   STAGE_EDGE,
@@ -311,6 +317,39 @@ export async function run(
   ctx.frames.scaled = working.width * working.height;
   ctx.end(STAGE_DOWNSCALE, working, working !== frame ? 'on' : 'off');
 
+  await ctx.begin(STAGE_NOISE);
+  const measured = Noise.estimate(working);
+  const blockiness = p.preprocess.deblock && frame === src ? Noise.blockiness(frame) : 0;
+  const denoisePlan = Noise.plan(
+    p.preprocess.denoise,
+    p.preprocess.denoiseStrength,
+    measured.sigmaY,
+    p.preprocess.medianRadius,
+  );
+  const deblockApplies =
+    p.preprocess.deblock && frame === src && working === frame && Noise.shouldDeblock(blockiness);
+  const noise: NoiseReport = {
+    sigmaY: measured.sigmaY,
+    sigmaCb: measured.sigmaCb,
+    sigmaCr: measured.sigmaCr,
+    blockiness,
+    deblocked: deblockApplies,
+    mode: denoisePlan.mode,
+    effectiveSigma: denoisePlan.sigma,
+  };
+  ctx.note(Noise.describe(noise));
+  const scaledLongEdge = Math.max(working.width, working.height);
+  const q = sanitizeTraceParams({
+    ...p,
+    cleanup: {
+      ...p.cleanup,
+      minBlobArea: Noise.effectiveMinBlobArea(p.cleanup.minBlobArea, scaledLongEdge, denoisePlan.sigma),
+      closeRadius: Noise.effectiveLength(p.cleanup.closeRadius, scaledLongEdge),
+      maxGap: Noise.effectiveLength(p.cleanup.maxGap, scaledLongEdge),
+    },
+  });
+  ctx.end(STAGE_NOISE, null, 'off');
+
   await ctx.begin(STAGE_MATTE);
   const beforeMatte = working;
   if (p.matte.mode !== MatteMode.NONE) {
@@ -410,25 +449,14 @@ export async function run(
   if (p.preprocess.invertInput) grey = Contrast.invert(grey);
   ctx.end(STAGE_GRAYSCALE, grey);
 
+  await ctx.begin(STAGE_DEBLOCK);
+  if (deblockApplies) grey = Noise.deblock(grey, measured.sigmaY, cropX, cropY);
+  ctx.end(STAGE_DEBLOCK, grey, deblockApplies ? 'on' : 'off');
+
   await ctx.begin(STAGE_DENOISE);
   const beforeDenoise = grey;
-  const strength = Math.fround(p.preprocess.denoiseStrength);
-  switch (p.preprocess.denoise) {
-    case DenoiseMode.BILATERAL:
-      grey = Denoise.bilateral(grey, 1 + 3 * strength, 0.05 + 0.25 * strength);
-      break;
-    case DenoiseMode.MEDIAN:
-      grey = Denoise.median(grey, p.preprocess.medianRadius);
-      break;
-    case DenoiseMode.ANISOTROPIC:
-      grey = Denoise.anisotropicDiffusion(grey, Math.max(1, Math.round(14 * strength)), 0.12);
-      break;
-    case DenoiseMode.NONE:
-      break;
-    default:
-      break;
-  }
-  ctx.end(STAGE_DENOISE, grey, grey !== beforeDenoise ? String(p.preprocess.denoise) : 'off');
+  grey = Noise.apply(grey, denoisePlan);
+  ctx.end(STAGE_DENOISE, grey, grey !== beforeDenoise ? Noise.scratchVariant(denoisePlan) : 'off');
 
   await ctx.begin(STAGE_CONTRAST);
   const beforeContrast = grey;
@@ -460,19 +488,19 @@ export async function run(
 
   await ctx.begin(STAGE_MORPHOLOGY);
   const beforeMorphology = mask;
-  if (p.cleanup.closeRadius > 0) mask = Morphology.close(mask, p.cleanup.closeRadius);
-  if (p.cleanup.openRadius > 0) mask = Morphology.open(mask, p.cleanup.openRadius);
-  if (p.cleanup.fillHolesUpTo > 0) mask = Components.fillHoles(mask, p.cleanup.fillHolesUpTo);
+  if (q.cleanup.closeRadius > 0) mask = Morphology.close(mask, q.cleanup.closeRadius);
+  if (q.cleanup.openRadius > 0) mask = Morphology.open(mask, q.cleanup.openRadius);
+  if (q.cleanup.fillHolesUpTo > 0) mask = Components.fillHoles(mask, q.cleanup.fillHolesUpTo);
   ctx.end(STAGE_MORPHOLOGY, mask, mask !== beforeMorphology ? 'on' : 'off');
 
   await ctx.begin(STAGE_BLOBS);
   const beforeBlobs = mask;
-  if (p.cleanup.minBlobArea > 1) {
+  if (q.cleanup.minBlobArea > 1) {
     const lab = Components.label(mask, 8);
     let droppedBlobs = 0;
     const keep = new Uint8Array(lab.count + 1);
     for (let l = 1; l <= lab.count; l++) {
-      if (lab.area[l] >= p.cleanup.minBlobArea) keep[l] = 1;
+      if (lab.area[l] >= q.cleanup.minBlobArea) keep[l] = 1;
       else droppedBlobs++;
     }
     const data = new Uint8Array(mask.size);
@@ -484,12 +512,12 @@ export async function run(
     if (droppedBlobs > 0) {
       ctx.note(
         `Dropped ${plural(droppedBlobs, 'blob', 'blobs')} smaller than ` +
-          `${p.cleanup.minBlobArea} px as dust.`,
+          `${q.cleanup.minBlobArea} px as dust.`,
       );
     }
   }
-  if (p.cleanup.removeIsolated) mask = Components.removeIsolated(mask, 1, 8);
-  if (p.cleanup.removeBorderTouching) {
+  if (q.cleanup.removeIsolated) mask = Components.removeIsolated(mask, 1, 8);
+  if (q.cleanup.removeBorderTouching) {
     const before = Components.label(mask, 8).count;
     mask = Components.removeBorderTouching(mask);
     const after = Components.label(mask, 8).count;
@@ -497,12 +525,12 @@ export async function run(
       ctx.note(`Removed ${plural(before - after, 'shape', 'shapes')} touching the image border.`);
     }
   }
-  if (p.cleanup.keepLargest > 0) {
+  if (q.cleanup.keepLargest > 0) {
     const before = Components.label(mask, 8).count;
-    if (before > p.cleanup.keepLargest) {
-      mask = Components.keepLargest(mask, p.cleanup.keepLargest);
+    if (before > q.cleanup.keepLargest) {
+      mask = Components.keepLargest(mask, q.cleanup.keepLargest);
       ctx.note(
-        `Kept the ${p.cleanup.keepLargest} largest of ${before} shapes and discarded the rest.`,
+        `Kept the ${q.cleanup.keepLargest} largest of ${before} shapes and discarded the rest.`,
       );
     }
   }
@@ -510,13 +538,13 @@ export async function run(
   ctx.end(STAGE_BLOBS, mask, mask !== beforeBlobs ? 'on' : 'off');
 
   const outlineMode = p.output.vectorMode === VectorModeParam.OUTLINE;
-  const skeletonize = p.cleanup.skeletonize && !outlineMode;
+  const skeletonize = q.cleanup.skeletonize && !outlineMode;
 
   await ctx.begin(STAGE_SKELETON);
   const beforeSkeleton = mask;
   if (skeletonize) {
     mask =
-      p.cleanup.thinning === ThinningMode.GUO_HALL
+      q.cleanup.thinning === ThinningMode.GUO_HALL
         ? Thinning.guoHall(mask)
         : Thinning.zhangSuen(mask);
   }
@@ -524,15 +552,15 @@ export async function run(
 
   await ctx.begin(STAGE_PRUNE);
   const beforePrune = mask;
-  if (skeletonize && p.cleanup.pruneSpurs > 0) mask = Thinning.pruneSpurs(mask, p.cleanup.pruneSpurs);
+  if (skeletonize && q.cleanup.pruneSpurs > 0) mask = Thinning.pruneSpurs(mask, q.cleanup.pruneSpurs);
   ctx.end(STAGE_PRUNE, mask, mask !== beforePrune ? 'on' : 'off');
 
   await ctx.begin(STAGE_BRIDGE);
   const beforeBridge = mask;
-  if (p.cleanup.bridgeGaps && p.cleanup.maxGap > 0) {
+  if (q.cleanup.bridgeGaps && q.cleanup.maxGap > 0) {
     if (skeletonize) {
       const before = Thinning.endpoints(mask).length;
-      const joined = Thinning.bridgeEndpoints(mask, p.cleanup.maxGap, p.cleanup.maxBridgeAngle);
+      const joined = Thinning.bridgeEndpoints(mask, q.cleanup.maxGap, q.cleanup.maxBridgeAngle);
       if (joined.countTrue() !== mask.countTrue()) mask = joined;
       const after = Thinning.endpoints(mask).length;
       if (after < before) {
@@ -544,12 +572,12 @@ export async function run(
       const scratch = Thinning.zhangSuen(mask);
       const bridged = Thinning.bridgeEndpoints(
         scratch,
-        p.cleanup.maxGap,
-        p.cleanup.maxBridgeAngle,
+        q.cleanup.maxGap,
+        q.cleanup.maxBridgeAngle,
       );
       const added = bridged.subtract(scratch);
       if (added.countTrue() > 0) {
-        const thick = Morphology.dilate(added, Math.max(1, p.cleanup.closeRadius));
+        const thick = Morphology.dilate(added, Math.max(1, q.cleanup.closeRadius));
         mask = mask.or(thick);
         ctx.note('Bridged gaps between region edges so the outlines close.');
       }
@@ -671,6 +699,7 @@ export async function run(
     profile: sourceProfile,
     appliedParams: p,
     autoSubjectId: decision.applied ? decision.subject?.id ?? '' : '',
+    noise,
     notes: ctx.notes,
     totalMillis: Date.now() - startedAt,
     peakBytes: ctx.workingSet.peakBytes,
@@ -735,7 +764,7 @@ function runEdgeStage(grey: GrayF, p: TraceParams, ctx: RunContext): EdgeOutcome
     case EdgeEngine.CANNY: {
       if (e.cannyLow < 0 || e.cannyHigh < 0) {
         return direct(
-          EdgeCanny.detectAuto(grey, e.blurSigma, Math.max(0.02, 0.66 * e.sensitivity)),
+          EdgeCanny.detectAuto(grey, e.blurSigma, Math.max(0.02, 0.66 * Math.fround(e.sensitivity))),
         );
       }
       return direct(EdgeCanny.detect(grey, e.blurSigma, e.cannyLow, e.cannyHigh));

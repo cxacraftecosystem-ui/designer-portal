@@ -1,3 +1,4 @@
+import type { CleanPhotoOptions, CleanPhotoReport } from '../engine/cleanPhoto';
 import type { TraceParams } from '../engine/params';
 import type { VecStyle } from '../engine/path';
 
@@ -18,6 +19,14 @@ export type ToWorker =
       readonly image: TransferableImage;
       readonly params: TraceParams;
       readonly preview: boolean;
+    }
+  | {
+      readonly type: 'clean';
+      readonly requestId: number;
+      readonly file: Blob | null;
+      readonly image: TransferableImage | null;
+      readonly options: CleanPhotoOptions;
+      readonly encode: boolean;
     }
   | { readonly type: 'cancel'; readonly requestId: number };
 
@@ -95,5 +104,12 @@ export type FromWorker =
       readonly requestId: number;
       readonly result: SerializedTraceResult;
       readonly preview: boolean;
+    }
+  | {
+      readonly type: 'cleaned';
+      readonly requestId: number;
+      readonly image: TransferableImage | null;
+      readonly blob: Blob | null;
+      readonly report: CleanPhotoReport;
     }
   | { readonly type: 'error'; readonly requestId: number; readonly message: string };
