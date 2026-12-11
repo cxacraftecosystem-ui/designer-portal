@@ -11,6 +11,7 @@ import {
   DenoiseMode,
   EdgeEngine,
   KNOB_NAMES,
+  LightingMode,
   Limits,
   MatteMode,
   ThinningMode,
@@ -71,6 +72,7 @@ function snapshot(): unknown {
       ColourCount: Object.values(ColourCount),
       DenoiseMode: Object.values(DenoiseMode),
       EdgeEngine: Object.values(EdgeEngine),
+      LightingMode: Object.values(LightingMode),
       MatteMode: Object.values(MatteMode),
       ThinningMode: Object.values(ThinningMode),
       VectorModeParam: Object.values(VectorModeParam)

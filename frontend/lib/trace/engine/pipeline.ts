@@ -1,5 +1,6 @@
 import { GrayF, Mask, RgbaImage } from './buffers';
 import { SourceProfile, profile as profileSource } from './classify';
+import * as Chroma from './chroma';
 import * as Color from './color';
 import * as ColourRegions from './colourRegions';
 import * as Components from './components';
@@ -10,6 +11,7 @@ import * as EdgeCanny from './edgeCanny';
 import * as EdgeDog from './edgeDog';
 import * as EdgeFlow from './edgeFlow';
 import * as EdgeLog from './edgeLog';
+import * as Flatten from './flatten';
 import * as Geometry from './geometry';
 import * as Matte from './matte';
 import * as Morphology from './morphology';
@@ -18,6 +20,7 @@ import type { NoiseReport } from './noise';
 import {
   AutoMode,
   EdgeEngine,
+  LightingMode,
   MatteMode,
   ThinningMode,
   TraceParams,
@@ -133,9 +136,11 @@ const STAGES: readonly StageSpec[] = [
   { id: 'noise', label: 'Estimating noise' },
   { id: 'matte', label: 'Separating the background' },
   { id: 'crop', label: 'Cropping to the subject' },
+  { id: 'chroma', label: 'Removing colour noise' },
   { id: 'grayscale', label: 'Converting to greyscale' },
   { id: 'deblock', label: 'Softening JPEG blocks' },
   { id: 'denoise', label: 'Removing noise' },
+  { id: 'flatten', label: 'Evening out the lighting' },
   { id: 'contrast', label: 'Enhancing local contrast' },
   { id: 'edge', label: 'Detecting edges' },
   { id: 'binarise', label: 'Binarising' },
@@ -157,9 +162,11 @@ const [
   STAGE_NOISE,
   STAGE_MATTE,
   STAGE_CROP,
+  STAGE_CHROMA,
   STAGE_GRAYSCALE,
   STAGE_DEBLOCK,
   STAGE_DENOISE,
+  STAGE_FLATTEN,
   STAGE_CONTRAST,
   STAGE_EDGE,
   STAGE_BINARISE,
@@ -450,6 +457,14 @@ export async function run(
   ctx.frames.working = workingWidth * workingHeight;
   ctx.end(STAGE_CROP, working);
 
+  await ctx.begin(STAGE_CHROMA);
+  const chromaApplies = Chroma.applies(noise.sigmaCb, noise.sigmaCr);
+  if (chromaApplies) {
+    working = Chroma.denoise(working, Chroma.radius(noise.sigmaCb, noise.sigmaCr));
+    ctx.note(Chroma.describe(noise.sigmaCb, noise.sigmaCr));
+  }
+  ctx.end(STAGE_CHROMA, working, chromaApplies ? 'on' : 'off');
+
   await ctx.begin(STAGE_GRAYSCALE);
   let grey = Color.toGray(working);
   if (p.preprocess.invertInput) grey = Contrast.invert(grey);
@@ -463,6 +478,20 @@ export async function run(
   const beforeDenoise = grey;
   grey = Noise.apply(grey, denoisePlan);
   ctx.end(STAGE_DENOISE, grey, grey !== beforeDenoise ? Noise.scratchVariant(denoisePlan) : 'off');
+
+  await ctx.begin(STAGE_FLATTEN);
+  let flattenVariant = 'off';
+  if (p.preprocess.evenLighting !== LightingMode.OFF) {
+    const lighting = Flatten.measureGray(grey);
+    const forced = p.preprocess.evenLighting === LightingMode.ON;
+    flattenVariant = 'measured';
+    if (forced || Flatten.uneven(lighting)) {
+      grey = Flatten.applyGray(grey, lighting);
+      flattenVariant = 'on';
+      ctx.note(Flatten.describe(lighting, forced));
+    }
+  }
+  ctx.end(STAGE_FLATTEN, grey, flattenVariant);
 
   await ctx.begin(STAGE_CONTRAST);
   const beforeContrast = grey;

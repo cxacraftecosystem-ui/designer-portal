@@ -75,8 +75,8 @@ class DwTraceKotlinParamsTest {
 
     @Test
     fun `there are seventy-five dotted keys, being the tree's seventy-six leaves less the array`() {
-        assertEquals("the web engine's declarations no longer imply 75 flat keys", 75, webLeafKeys.size)
-        assertEquals("the vendored tree no longer flattens to 75 keys", 75, DW_TRACE_LEAF_KEYS.size)
+        assertEquals("the web engine's declarations no longer imply 76 flat keys", 76, webLeafKeys.size)
+        assertEquals("the vendored tree no longer flattens to 76 keys", 76, DW_TRACE_LEAF_KEYS.size)
         assertFalse(
             "`auto.handTuned` is a Set<String>; DwTraceValue has no list case and the JavaScript " +
                 "route's flattener skips arrays. Giving it a key here would hand the same panel two " +
@@ -131,7 +131,7 @@ class DwTraceKotlinParamsTest {
     @Test
     fun `a tree with every leaf moved survives a flatten and a nest unchanged`() {
         val moved = movedLeaves()
-        assertEquals(75, moved.size)
+        assertEquals(76, moved.size)
         val nested = dwTraceNestLeaves(moved)
         assertEquals(moved, dwTraceFlattenParams(nested))
         val defaults = dwTraceFlattenParams(TraceParams())

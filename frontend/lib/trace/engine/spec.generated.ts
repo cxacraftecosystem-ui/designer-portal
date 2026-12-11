@@ -12,6 +12,12 @@ export enum DenoiseMode {
   ANISOTROPIC = 'ANISOTROPIC',
 }
 
+export enum LightingMode {
+  AUTO = 'AUTO',
+  ON = 'ON',
+  OFF = 'OFF',
+}
+
 export enum EdgeEngine {
   CANNY = 'CANNY',
   XDOG = 'XDOG',
@@ -58,7 +64,7 @@ export enum ColourCount {
   K16 = 'K16',
 }
 
-export const ENUM_TABLES: Readonly<Record<string, Readonly<Record<string, string>>>> = { AutoMode, DenoiseMode, EdgeEngine, MatteMode, ThinningMode, VectorModeParam, ColourCount };
+export const ENUM_TABLES: Readonly<Record<string, Readonly<Record<string, string>>>> = { AutoMode, DenoiseMode, LightingMode, EdgeEngine, MatteMode, ThinningMode, VectorModeParam, ColourCount };
 
 export interface SpecOption {
   readonly value: string;
@@ -108,6 +114,23 @@ export const ENUM_OPTIONS: Readonly<Record<string, readonly SpecOption[]>> = {
     {
       "value": "ANISOTROPIC",
       "label": "Anisotropic",
+      "selectable": true,
+    },
+  ],
+  "LightingMode": [
+    {
+      "value": "AUTO",
+      "label": "Auto",
+      "selectable": true,
+    },
+    {
+      "value": "ON",
+      "label": "On",
+      "selectable": true,
+    },
+    {
+      "value": "OFF",
+      "label": "Off",
       "selectable": true,
     },
   ],
@@ -433,6 +456,19 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "uiMin": 0,
     "uiMax": 8,
     "step": 1,
+  },
+  {
+    "key": "preprocess.evenLighting",
+    "group": "preprocess",
+    "name": "evenLighting",
+    "type": "enum",
+    "enum": "LightingMode",
+    "default": "AUTO",
+    "label": "Even out lighting",
+    "help": "Evens out shadows and lamp falloff across the page. Auto does this only when the light is measurably uneven.",
+    "uiGroup": "Source",
+    "control": "choice",
+    "tier": "advanced",
   },
   {
     "key": "preprocess.claheEnabled",
@@ -1485,7 +1521,7 @@ export const SPEC_FIELDS: readonly SpecField[] = [
 
 export const SPEC_UI_GROUPS: readonly string[] = ["Source", "Sharpening", "Edges", "Cleanup", "Output", "Export", "Auto-detect"];
 
-export const STAGE_IDS: readonly string[] = ["orient", "perspective", "downscale", "noise", "matte", "crop", "grayscale", "deblock", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"];
+export const STAGE_IDS: readonly string[] = ["orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"];
 
 export type SpecLeaf = number | string | boolean | null | readonly string[];
 
@@ -2152,10 +2188,12 @@ export const RESOURCES = {
       "downscale": "crop",
       "noise": "noise",
       "matte": "crop",
-      "crop": "grayscale",
+      "crop": "chroma",
+      "chroma": "grayscale",
       "grayscale": "denoise",
       "deblock": "denoise",
-      "denoise": "contrast",
+      "denoise": "flatten",
+      "flatten": "contrast",
       "contrast": "assemble",
       "edge": "binarise",
       "binarise": "morphology",
@@ -2176,9 +2214,11 @@ export const RESOURCES = {
       "noise": "scaled",
       "matte": "scaled",
       "crop": "scaled",
+      "chroma": "working",
       "grayscale": "working",
       "deblock": "working",
       "denoise": "working",
+      "flatten": "working",
       "contrast": "working",
       "edge": "working",
       "binarise": "working",
@@ -2212,6 +2252,13 @@ export const RESOURCES = {
         "MEDIAN": 8,
         "ANISOTROPIC": 20,
         "MEDIAN_BILATERAL": 12,
+      },
+      "chroma": {
+        "on": 14,
+      },
+      "flatten": {
+        "measured": 1,
+        "on": 1,
       },
       "contrast": {
         "on": 8,
@@ -2249,7 +2296,7 @@ export const RESOURCES = {
     },
   },
   "memoryModel": {
-    "fittedOn": "23 conformance fixtures x 6 edge engines, upper envelope",
+    "fittedOn": "27 conformance fixtures x 6 edge engines, upper envelope",
     "perSourcePixel": 4,
     "perProxyPixel": 44,
     "perWorkingPixel": {
@@ -2296,7 +2343,23 @@ export const NOISE = {
   "despeckleNoiseSpan": 8,
   "cleanBandRows": 256,
   "cleanJpegQuality": 92,
-  "cleanBytesPerPixel": 20,
+  "cleanBytesPerPixel": 25,
+  "chromaSkipBelow": 2,
+  "chromaDownscale": 2,
+  "chromaRadiusMin": 2,
+  "chromaRadiusPerSigma": 0.5,
+  "chromaEps": 0.05,
+  "flattenDownscale": 4,
+  "flattenRadiusMin": 4,
+  "flattenRadiusDivisor": 40,
+  "flattenSigmaPerRadius": 0.5,
+  "flattenUnevenAbove": 0.12,
+  "flattenFloor": 8,
+  "flattenTarget": 235,
+  "flattenPolarityLow": 0.05,
+  "flattenPolarityHigh": 0.95,
+  "flattenPolarityMedian": 0.5,
+  "flattenBins": 4096,
 } as const;
 
 export const COLOUR = {
@@ -2319,4 +2382,4 @@ export const COLOUR = {
   "flattenTolerance": 0.25,
 } as const;
 
-export const ENGINE_VERSION = "1.1.0";
+export const ENGINE_VERSION = "1.2.0";

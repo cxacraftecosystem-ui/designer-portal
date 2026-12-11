@@ -536,6 +536,85 @@
       }
     },
     {
+      "id": "motif-colour-noise",
+      "description": "The flat-colour motif with noise added to Cb and Cr only, sigma 8, so colour noise removal runs and brightness is kept.",
+      "covers": [
+        "colour noise",
+        "chroma"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/motif-colour-noise.rgba.z",
+      "truth": "inputs/motif-colour-noise.truth.z",
+      "inputSha256": "68993e77579bc9154d0541c3d062ac1db7769387e06fd08f8442d3fd233b9198",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "edge": {
+          "engine": "ADAPTIVE",
+          "useSauvola": true,
+          "adaptiveRadius": 25
+        },
+        "output": {
+          "vectorMode": "OUTLINE",
+          "fillClosed": true
+        }
+      }
+    },
+    {
+      "id": "uneven-gradient",
+      "description": "Dark lines on paper lit from the left, falling to half the light on the right, which automatic even lighting flattens with a closing.",
+      "covers": [
+        "uneven illumination",
+        "flatten"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/uneven-gradient.rgba.z",
+      "truth": "inputs/uneven-gradient.truth.z",
+      "inputSha256": "4d9f0bbf4850a300d91b54e301c53708a3277432fc29f8578dc43b59a7304bd3",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "light-on-dark",
+      "description": "Light lines on a dark ground that brightens to the right, flattened with an opening.",
+      "covers": [
+        "uneven illumination",
+        "flatten",
+        "light on dark"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/light-on-dark.rgba.z",
+      "truth": "inputs/light-on-dark.truth.z",
+      "inputSha256": "6baee781a1c7573aeaaef2c4e30664b5863f8c1bf4107ca68d5429a795075f29",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "uneven-just-below",
+      "description": "Lines on paper losing a tenth of the light across the page, just under the unevenness threshold, so automatic even lighting leaves it alone.",
+      "covers": [
+        "uneven illumination",
+        "flatten"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/uneven-just-below.rgba.z",
+      "truth": "inputs/uneven-just-below.truth.z",
+      "inputSha256": "948876497620565a2cdcf99aa0783804d37ee499edd72c6cec7c1ba99b55f2ba",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
       "id": "perspective-page",
       "description": "A page photographed at an angle on a dark table, rectified before tracing.",
       "covers": [
@@ -794,6 +873,24 @@
       "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
       "style": "clean-line",
       "subject": "wood-carving",
+      "overrides": {}
+    },
+    {
+      "id": "bench-motif-clean@logo",
+      "description": "The benchmark image motif-clean, traced with the logo subject preset: even lighting flattening the flat-colour regions, then XDoG with no denoise and no CLAHE.",
+      "covers": [
+        "subject preset",
+        "logo",
+        "benchmark image"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "../bench/set/motif-clean.rgba.z",
+      "truth": "../bench/set/motif.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": "logo",
       "overrides": {}
     }
   ]
