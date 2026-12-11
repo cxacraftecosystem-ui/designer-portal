@@ -5,7 +5,7 @@
   "inputSha256": "79dfad351f79ef0e65a11fff0a9ed44bf628f9390ff06b92ee4ee5e2477616ea",
   "inputWidth": 1,
   "inputHeight": 1,
-  "engineManifestSha256": "7e203771fb0636ceeed6758ee25a2f0a6664c8a27c7edd194e85fdf74141e246",
+  "engineManifestSha256": "8142b489809b53c7abbe9031bd0078aa63a1ca100bc81c7a26226b52ada45c06",
   "preview": false,
   "docWidth": 1,
   "docHeight": 1,
@@ -24,6 +24,7 @@
   "styleIndex": [],
   "styles": [],
   "notes": [
+    "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed.",
     "No ink survived the cleanup stages, so the drawing is empty. Raise the sensitivity or lower the minimum blob area."
   ],
   "autoSubjectId": "",
