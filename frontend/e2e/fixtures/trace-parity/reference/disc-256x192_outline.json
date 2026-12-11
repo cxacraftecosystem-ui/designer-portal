@@ -5,7 +5,7 @@
   "inputSha256": "884db495e317ccd5ce5dd675c84a097b4c761167a3a581e8bcd9304d49212bd2",
   "inputWidth": 256,
   "inputHeight": 192,
-  "engineManifestSha256": "8142b489809b53c7abbe9031bd0078aa63a1ca100bc81c7a26226b52ada45c06",
+  "engineManifestSha256": "7b3c384a90a6f67b909465dc1495277f86868fe80e0f6f9a1df2cca268fceee5",
   "preview": false,
   "docWidth": 256,
   "docHeight": 192,
@@ -39,7 +39,8 @@
     }
   ],
   "notes": [
-    "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed."
+    "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed.",
+    "The lighting across the light background varied by 100%, so it was evened out before tracing."
   ],
   "autoSubjectId": "",
   "coordsB64": "AID6QgAAGEKeEQRDIJ8TQkwfC0NvPBxCAMARQwAAJEIsek5DOyNrQjwXP0MAABlDAMABQwAAGUN4H2FCAAAZQ/gXN0JQCEtCAID6QgAAGEI=",
