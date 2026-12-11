@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { IMAGE_MODELS, ORT_WASM_BASE, ORT_WASM_FILES, ORT_WEB_VERSION, type ImageModelEntry } from "@/lib/trace/models/catalogue";
+import { IMAGE_MODELS, ORT_RUNTIME_BINARIES, ORT_WASM_BASE, ORT_WASM_FILES, ORT_WEB_VERSION, type ImageModelEntry } from "@/lib/trace/models/catalogue";
 import {
   ModelDownloadError,
   completeName,
@@ -262,7 +262,7 @@ test("the tier gates: TEED needs WebAssembly and 2 GB when memory is reported; N
 test("the runtime refuses to start outside a worker", async () => {
   expect(insideWorker()).toBe(false);
   const probe: DeviceProbe = { wasm: true, webGpu: false, deviceMemoryGb: 8, crossOriginIsolated: false, hardwareConcurrency: 4 };
-  await expect(createImageModelSession(TEED, new Uint8Array(1), probe)).rejects.toThrow("only inside the trace worker");
+  await expect(createImageModelSession(TEED, new Uint8Array(1), probe, new Uint8Array(1))).rejects.toThrow("only inside the trace worker");
 });
 
 test("the self-hosted runtime path, the copy inside next.config.ts and the pinned package agree", () => {
@@ -277,6 +277,12 @@ test("the self-hosted runtime path, the copy inside next.config.ts and the pinne
 
   const config = readFileSync(join(FRONTEND, "next.config.ts"), "utf8");
   for (const name of ORT_WASM_FILES) expect(config).toContain(`"${name}"`);
+  expect(config, "a .wasm binary is copied into public/ort and uploaded with every deploy").not.toMatch(/"[^"]+\.wasm"/);
+  for (const binary of Object.values(ORT_RUNTIME_BINARIES)) {
+    expect(binary.artifactId).toBe(`onnxruntime-web-${ORT_WEB_VERSION}`);
+    const shipped = join(FRONTEND, "node_modules", "onnxruntime-web", "dist", binary.fileName);
+    if (existsSync(shipped)) expect(statSync(shipped).size, `${binary.fileName} pinned size`).toBe(binary.bytes);
+  }
   expect(config).toContain("if (phase === PHASE_PRODUCTION_BUILD || phase === PHASE_DEVELOPMENT_SERVER) copyOrtRuntime();");
   expect(config).toContain('source: "/ort/:path*"');
   expect(readFileSync(join(FRONTEND, ".gitignore"), "utf8")).toMatch(/^public\/ort\/$/m);

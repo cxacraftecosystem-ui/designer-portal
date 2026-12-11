@@ -151,7 +151,7 @@ test("only worker code may import the model runtime, and nothing does from the p
   const importers = allSources.filter((file) =>
     staticSpecifiers(file).some(({ specifier, typeOnly: erased }) => !erased && resolveLocal(file, specifier) === RUNTIME)
   );
-  const allowed = importers.filter((file) => /[\/]worker[\/]|\.worker\.ts$|[\/]lib[\/]trace[\/]models[\/]/.test(file));
+  const allowed = importers.filter((file) => /[\\/]worker[\\/]|\.worker\.ts$|[\\/]lib[\\/]trace[\\/]models[\\/]/.test(file));
   expect(importers.map(rel), "a non-worker module imports the model runtime").toEqual(allowed.map(rel));
   for (const file of importers) expect(mainThreadClosure.has(file), `${rel(file)} is reachable from the page`).toBe(false);
 });

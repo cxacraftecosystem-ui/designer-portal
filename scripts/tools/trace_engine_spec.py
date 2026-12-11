@@ -46,6 +46,9 @@ KT_RESOURCES_OUT = (
 )
 KT_NOISE_OUT = ROOT / "android" / "core-imaging" / "src" / "main" / "java" / "com" / "offlinetracer" / "imaging" / "NoiseSpec.kt"
 KT_COLOUR_OUT = ROOT / "android" / "core-vector" / "src" / "main" / "java" / "com" / "offlinetracer" / "vector" / "ColourSpec.kt"
+KT_LEARNED_OUT = ROOT / "android" / "core-imaging" / "src" / "main" / "java" / "com" / "offlinetracer" / "imaging" / "LearnedSpec.kt"
+LEARNED_INTS = ("bytes", "tile", "overlap", "multiple", "budgetWebMs", "budgetAndroidMs")
+LEARNED_STRINGS = ("option", "label", "method", "modelId", "fileName", "sha256")
 FRAME_KINDS = ("proxy", "source", "scaled", "working")
 COLOUR_INTS = ("maxLongEdge", "bilateralRadius", "rangeTableScale", "sampleStride", "seed", "autoStartK", "maxIterations", "majorityPasses")
 NOISE_INTS = (
@@ -195,6 +198,7 @@ def validate(spec):
     validate_resources(spec)
     validate_noise(spec)
     validate_colour(spec)
+    validate_learned(spec)
 
 
 def validate_colour(spec):
@@ -243,6 +247,36 @@ def validate_noise(spec):
         fail("noise.flattenPolarityLow, flattenPolarityMedian and flattenPolarityHigh must rise inside (0, 1)")
     if noise["flattenRadiusDivisor"] <= 0 or noise["flattenTarget"] > 255:
         fail("noise.flattenRadiusDivisor must be positive and noise.flattenTarget at most 255")
+
+
+def validate_learned(spec):
+    learned = spec.get("learned")
+    if not isinstance(learned, dict) or set(learned) != {"edge", "denoise"}:
+        fail("learned must hold exactly edge and denoise")
+    for role, block in learned.items():
+        for name, value in block.items():
+            where = f"learned.{role}.{name}"
+            if name in LEARNED_INTS:
+                if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+                    fail(f"{where} must be a positive integer")
+            elif name in LEARNED_STRINGS:
+                if not isinstance(value, str) or not value:
+                    fail(f"{where} must be a non-empty string")
+            elif not isinstance(value, (int, float)) or isinstance(value, bool):
+                fail(f"{where} must be a number")
+        for name in ("modelId", "fileName", "bytes", "sha256", "tile", "overlap", "multiple", "label"):
+            if name not in block:
+                fail(f"learned.{role}.{name} is missing")
+        if block["tile"] % block["multiple"] != 0:
+            fail(f"learned.{role}.tile must be a multiple of learned.{role}.multiple")
+        if not 0 < block["overlap"] * 2 < block["tile"]:
+            fail(f"learned.{role}.overlap must be under half the tile")
+    edge_values = {o["value"] for o in spec["enums"]["EdgeEngine"]}
+    if learned["edge"].get("option") not in edge_values:
+        fail("learned.edge.option must be an EdgeEngine value")
+    for name in ("method", "budgetWebMs", "budgetAndroidMs"):
+        if name not in learned["denoise"]:
+            fail(f"learned.denoise.{name} is missing")
 
 
 def validate_classifier(spec, style_ids):
@@ -502,6 +536,7 @@ def render_ts(spec):
     out.append("export const RESOURCES = " + ts_object(spec["resources"], 0) + " as const;\n")
     out.append("export const NOISE = " + ts_object(spec["noise"], 0) + " as const;\n")
     out.append("export const COLOUR = " + ts_object(spec["colour"], 0) + " as const;\n")
+    out.append("export const LEARNED = " + ts_object(spec["learned"], 0) + " as const;\n")
     out.append(f"export const ENGINE_VERSION = {js(spec['engineVersion'])};\n")
     return "\n".join(out)
 
@@ -827,6 +862,22 @@ def render_kt_colour(spec):
     return "\n".join(out) + "\n"
 
 
+def render_kt_learned(spec):
+    out = ["package com.offlinetracer.imaging\n", "object LearnedSpec {"]
+    for role, block in spec["learned"].items():
+        prefix = role.upper()
+        for name, value in block.items():
+            const = f"{prefix}_{kconst(name)}"
+            if name in LEARNED_INTS:
+                out.append(f"    const val {const} = {int(value)}")
+            elif name in LEARNED_STRINGS:
+                out.append(f"    const val {const} = {kstr(value)}")
+            else:
+                out.append(f"    const val {const} = {kdouble(value)}")
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def klong(value):
     return f"{int(value)}L"
 
@@ -885,6 +936,7 @@ def outputs(spec):
         KT_RESOURCES_OUT: render_kt_resources(spec),
         KT_NOISE_OUT: render_kt_noise(spec),
         KT_COLOUR_OUT: render_kt_colour(spec),
+        KT_LEARNED_OUT: render_kt_learned(spec),
         GOLDEN: render_golden(spec),
     }
 

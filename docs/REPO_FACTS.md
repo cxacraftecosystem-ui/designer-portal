@@ -189,7 +189,7 @@ and this one asserted an absence it had never looked for.
 | `backend/app` | 498 | 165,669 | 498 | 165,669 |
 | `frontend/app` | 140 | 36,954 | 140 | 36,954 |
 | `frontend/components` | 511 | 115,454 | 511 | 115,454 |
-| `frontend/lib` | 297 | 69,367 | 297 | 69,367 |
+| `frontend/lib` | 302 | 69,980 | 302 | 69,980 |
 | `android/app/src/main/java` | 546 | 184,586 | 546 | 184,586 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is

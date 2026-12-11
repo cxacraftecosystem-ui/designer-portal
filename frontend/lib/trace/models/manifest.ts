@@ -1,4 +1,4 @@
-import { IMAGE_MODELS, type ImageModelEntry } from "@/lib/trace/models/catalogue";
+import { IMAGE_MODELS, type ArtifactFile, type ImageModelEntry } from "@/lib/trace/models/catalogue";
 
 export const MODEL_ARTIFACTS_PATH = "/model-artifacts";
 
@@ -7,6 +7,8 @@ export type ListedFile = { fileName: string; url: string; bytes: number; sha256:
 export type ListedArtifact = { artifactId: string; kind: string | null; files: ListedFile[] };
 
 export type OfferedImageModel = { entry: ImageModelEntry; url: string };
+
+export type OfferedFile<T extends ArtifactFile> = { entry: T; url: string };
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
@@ -51,7 +53,11 @@ export function offeredImageModels(
   listing: readonly ListedArtifact[],
   catalogue: readonly ImageModelEntry[] = IMAGE_MODELS
 ): OfferedImageModel[] {
-  const out: OfferedImageModel[] = [];
+  return offeredFiles(listing, catalogue);
+}
+
+export function offeredFiles<T extends ArtifactFile>(listing: readonly ListedArtifact[], catalogue: readonly T[]): OfferedFile<T>[] {
+  const out: OfferedFile<T>[] = [];
   for (const entry of catalogue) {
     const row = listing.find((artifact) => artifact.artifactId === entry.artifactId);
     if (!row || (row.kind !== null && row.kind !== "image")) continue;

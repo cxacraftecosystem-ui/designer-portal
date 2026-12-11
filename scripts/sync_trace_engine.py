@@ -14,6 +14,7 @@ SHARED_DIRS = (
     "android/core-vector",
     "android/core-pipeline",
     "android/core-export",
+    "android/core-models",
     "trace-engine",
 )
 SKIPPED_PARTS = {"build", ".gradle", ".kotlin", "__pycache__", "node_modules", ".pytest_cache"}

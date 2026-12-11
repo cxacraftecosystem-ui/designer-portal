@@ -243,6 +243,7 @@ dependencies {
     implementation(project(":core-vector"))
     implementation(project(":core-pipeline"))
     implementation(project(":core-export"))
+    implementation(project(":core-models"))
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

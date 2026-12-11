@@ -1,10 +1,13 @@
 export type ImageModelRole = "edge" | "denoise";
 
-export type ImageModelEntry = {
+export type ArtifactFile = {
   artifactId: string;
   fileName: string;
   bytes: number;
   sha256: string;
+};
+
+export type ImageModelEntry = ArtifactFile & {
   role: ImageModelRole;
   opset: number;
   input: { name: string; layout: string };
@@ -25,10 +28,29 @@ export const ORT_WASM_FILES = [
   ORT_RUNTIME_MODULES.wasm,
   ORT_RUNTIME_MODULES.webgpu,
   "ort-wasm-simd-threaded.mjs",
-  "ort-wasm-simd-threaded.wasm",
-  "ort-wasm-simd-threaded.asyncify.mjs",
-  "ort-wasm-simd-threaded.asyncify.wasm"
+  "ort-wasm-simd-threaded.asyncify.mjs"
 ] as const;
+
+export type RuntimeBinaryEntry = ArtifactFile & { backend: "wasm" | "webgpu" };
+
+export const ORT_RUNTIME_ARTIFACT_ID = `onnxruntime-web-${ORT_WEB_VERSION}`;
+
+export const ORT_RUNTIME_BINARIES: Readonly<Record<"wasm" | "webgpu", RuntimeBinaryEntry>> = {
+  wasm: {
+    artifactId: ORT_RUNTIME_ARTIFACT_ID,
+    fileName: "ort-wasm-simd-threaded.wasm",
+    bytes: 14_848_852,
+    sha256: "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+    backend: "wasm"
+  },
+  webgpu: {
+    artifactId: ORT_RUNTIME_ARTIFACT_ID,
+    fileName: "ort-wasm-simd-threaded.asyncify.wasm",
+    bytes: 28_747_738,
+    sha256: "ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec",
+    backend: "webgpu"
+  }
+};
 
 export const IMAGE_MODELS: readonly ImageModelEntry[] = [
   {

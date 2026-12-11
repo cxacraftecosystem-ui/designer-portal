@@ -1,4 +1,4 @@
-import type { ImageModelEntry } from "@/lib/trace/models/catalogue";
+import type { ArtifactFile } from "@/lib/trace/models/catalogue";
 
 export interface ModelStore {
   size(name: string): Promise<number>;
@@ -24,7 +24,7 @@ export class ModelDownloadError extends Error {
 export type ModelDownloadProgress = { received: number; total: number; resumedFrom: number };
 
 export type ModelDownloadOptions = {
-  entry: ImageModelEntry;
+  entry: ArtifactFile;
   url: string;
   store: ModelStore;
   fetch?: (input: string, init?: RequestInit) => Promise<Response>;
@@ -37,11 +37,11 @@ export type ModelDownloadOptions = {
 const DEFAULT_FLUSH_BYTES = 4 * 1024 * 1024;
 const MAX_ATTEMPTS = 2;
 
-export function completeName(entry: ImageModelEntry): string {
+export function completeName(entry: ArtifactFile): string {
   return `${entry.artifactId}__${entry.fileName}`;
 }
 
-export function partialName(entry: ImageModelEntry): string {
+export function partialName(entry: ArtifactFile): string {
   return `${completeName(entry)}.part`;
 }
 
