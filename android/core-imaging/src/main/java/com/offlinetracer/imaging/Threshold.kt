@@ -167,24 +167,26 @@ object Threshold {
         return Mask(w, h, res)
     }
 
-    fun autoCannyThresholds(magnitude: GrayF, sigma: Float = 0.33f): FloatArray {
-        val m = median(magnitude)
-        val s = if (sigma < 0f) 0f else sigma
-        val lo = max(0f, (1f - s) * m)
-        var hi = kotlin.math.min(1f, (1f + s) * m)
+    fun autoCannyThresholds(magnitude: GrayF, sigma: Double = 0.33): FloatArray {
+        val m = medianDouble(magnitude)
+        val s = kotlin.math.abs(sigma)
+        val lo = max(0.0, (1.0 - s) * m).toFloat()
+        var hi = kotlin.math.min(1.0, (1.0 + s) * m).toFloat()
         if (hi < lo) hi = lo
         return floatArrayOf(lo, hi)
     }
 
-    fun median(src: GrayF): Float {
+    fun median(src: GrayF): Float = medianDouble(src).toFloat()
+
+    fun medianDouble(src: GrayF): Double {
         val r = src.range()
-        val lo = r.first
-        val span = r.second - lo
-        if (span <= 1e-12f) return lo
+        val lo = r.first.toDouble()
+        val span = r.second.toDouble() - lo
+        if (!(span > 1e-12)) return lo
         val bins = 256
         val hist = IntArray(bins)
         val s = src.data
-        val inv = 1f / span
+        val inv = 1.0 / span
         for (i in s.indices) {
             var b = ((s[i] - lo) * inv * bins).toInt()
             if (b < 0) b = 0
@@ -195,9 +197,9 @@ object Threshold {
         var cum = 0
         for (b in 0 until bins) {
             cum += hist[b]
-            if (cum > half) return lo + (b + 0.5f) / bins * span
+            if (cum > half) return lo + (b + 0.5) / bins * span
         }
-        return r.second
+        return r.second.toDouble()
     }
 
     private fun otsuIndex(hist: IntArray, total: Int): Int {

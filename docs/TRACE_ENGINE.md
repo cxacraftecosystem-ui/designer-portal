@@ -446,8 +446,8 @@ Measured, not guessed. With a zero tolerance, the first conformance run showed f
 pixel on `texture-wood` that binarised differently. Kotlin's bilateral filter rounded the
 range-table index and summed the weights and values in `Float`, and the web does all three in
 double precision. The bilateral filter now does the same in Kotlin (`Denoise.bilateral`), and the
-bilateral sigmas are computed in double. Denoise drift fell to 1.7e-9 and the XDoG pixel agrees. Nothing
-else moved to `Double`. The remaining drift (CLAHE, up to 5.1e-6) is well inside the contract and
+bilateral sigmas are computed in double. Denoise drift fell to 1.7e-9 and the XDoG pixel agrees. The
+separable convolution and Canny followed later (see "Automatic Canny on clean photos"). The remaining drift (CLAHE, up to 5.1e-6) is well inside the contract and
 changes no discrete decision on any fixture.
 
 ## Clearing the preset drift (2026-12-11)
@@ -543,6 +543,20 @@ The web client `frontend/lib/trace/cleanPhotoClient.ts` must be loaded with `awa
 Kotlin, core-pipeline: `Pipeline.cleanPhoto(src: RgbaImage, options: CleanPhotoOptions = CleanPhotoOptions(), cancel: CancellationToken = CancellationToken()): CleanPhotoResult` (same as `CleanPhoto.run`), `CleanPhotoOptions(mode = DenoiseMode.AUTO, strength = 1f, deblock = true, evenLighting = false)`, `CleanPhotoResult(image, report)`, `CleanPhoto.JPEG_QUALITY = 92`. `CleanPhotoReport` is `@Serializable` and encodes to the same keys as the web report (`sigmaY_before`, `sigmaY_after` through `@SerialName`).
 
 The photo is processed at full resolution in bands of `noise.cleanBandRows` rows with a halo of the filter support plus one, so the result equals the whole-frame filter. Only Y changes: each channel moves by 255 (Y' - Y), which keeps Cb and Cr.
+
+### Automatic Canny on clean photos
+
+Auto leaves a clean photo unfiltered, and the `thin-strokes` fixture then found 3707 edge pixels on the web and 3429 in Kotlin. Every buffer up to `contrast` was identical. The first one that differed was Canny's own Gaussian pre-blur: 14867 pixels were one ulp apart. Kotlin's `Convolve.separable` summed in `Float`, and the web's `gaussianKernel` used the 64-bit sigma and rounded each tap twice. On a clean photo the median gradient falls in the bottom histogram bin, so the automatic high threshold is about 2.8e-4. Non-maximum suppression then keeps ridges at the noise floor, where a one-ulp difference decides a tie. The old default bilateral filter had hidden this.
+
+Every Canny step now follows the arithmetic rule in both languages:
+
+- `gaussianKernel` is `gaussianKernelDouble` (sigma entered as 32 bits), rounded once, and the web's `gaussianBlur` compares the 32-bit sigma.
+- `separable` sums in `Double`.
+- The gradient magnitude is a square root in `Double`.
+- Non-maximum suppression and `subpixelRidge` take the direction and both bilinear samples in `Double`, and skip only a zero gradient.
+- The median (`Threshold.medianDouble`) and the automatic thresholds are computed in `Double`, and the sensitivity, `max(0.02, 0.66 x sensitivity)`, is passed on as a `Double`.
+
+Every Canny buffer on `thin-strokes` is now bit-identical. The same blur also serves contrast, the DoG, flow and LoG edge engines, geometry, matting and thresholding, so the benchmark rechecked every preset. That run found one more instance of the same cause. On `motif-clean` under the pottery, sculpture, metalwork and jewellery subjects, one matte pixel differed, and PSNR moved by 1.4e-4 dB, against a tolerance of 1e-4. Kotlin's `boxBlur`, which feeds the guided filter, took the difference between the entering and leaving samples in `Float` before it added that difference to its `Double` sum. It now takes the difference in `Double`, and the matte is bit-identical.
 
 ## Changing engine behaviour safely
 

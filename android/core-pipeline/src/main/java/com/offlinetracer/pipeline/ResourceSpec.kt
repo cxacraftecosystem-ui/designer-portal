@@ -29,7 +29,7 @@ object ResourceSpec {
         "distance" to mapOf("on" to 12L),
         "vectorise" to mapOf("on" to 5L),
     )
-    const val MODEL_FITTED_ON: String = "17 conformance fixtures x 6 edge engines, upper envelope"
+    const val MODEL_FITTED_ON: String = "23 conformance fixtures x 6 edge engines, upper envelope"
     const val MODEL_PER_SOURCE_PIXEL: Long = 4L
     const val MODEL_PER_PROXY_PIXEL: Long = 44L
     val MODEL_PER_WORKING_PIXEL: Map<String, Long> = mapOf("CANNY" to 40L, "ADAPTIVE" to 40L, "LOG" to 40L, "FDOG" to 56L, "XDOG" to 40L, "MODEL" to 56L)

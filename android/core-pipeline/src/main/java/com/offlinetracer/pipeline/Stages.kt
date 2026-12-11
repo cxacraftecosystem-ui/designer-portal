@@ -307,7 +307,7 @@ internal object StageOps {
 
     private fun suppressionFactor(sensitivity: Float): Float = 2f - 2f * sensitivity
 
-    private fun cannySensitivity(sensitivity: Float): Float = max(0.02f, 0.66f * sensitivity)
+    private fun cannySensitivity(sensitivity: Float): Double = max(0.02, 0.66 * sensitivity.toDouble())
 
     fun edges(
         gray: GrayF,

@@ -160,7 +160,7 @@ object Geometry {
         val ph = maxOf(8, Math.round(src.height * scale).toInt())
         val proxy = Resample.resize(src, pw, ph)
         val mag = Convolve.gradients(Convolve.gaussianBlur(proxy, 1.2f)).magnitude()
-        val t = Threshold.median(mag) * 3.0 + 1e-4
+        val t = Threshold.medianDouble(mag) * 3.0 + 1e-4
         val d = mag.data
         var count = 0
         for (v in d) if (v > t) count++

@@ -209,11 +209,13 @@ class DwSketchTraceStagesTest {
             "preprocess.denoiseStrength" to DwTraceValue.Num(0.5),
         )
         val strength = DW_TRACE_SLIDERS.first { it.key == "preprocess.denoiseStrength" }
-        assertTrue(
-            "the `sketch` subject selects MEDIAN, and MEDIAN reads a radius rather than this slider — " +
-                "the panel must say so, because nothing on the portal does",
-            dwTraceInactiveReason(strength, median) != null,
+        assertEquals(
+            "a pinned median takes its follow-up bilateral from the measured noise times this strength",
+            null,
+            dwTraceInactiveReason(strength, median),
         )
+        val none = values("preprocess.denoise" to DwTraceValue.Choice("NONE"))
+        assertEquals("Noise removal is set to None.", dwTraceInactiveReason(strength, none))
 
         val bilateral = values(
             "preprocess.denoise" to DwTraceValue.Choice("BILATERAL"),

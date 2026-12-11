@@ -764,7 +764,7 @@ function runEdgeStage(grey: GrayF, p: TraceParams, ctx: RunContext): EdgeOutcome
     case EdgeEngine.CANNY: {
       if (e.cannyLow < 0 || e.cannyHigh < 0) {
         return direct(
-          EdgeCanny.detectAuto(grey, e.blurSigma, Math.max(0.02, 0.66 * e.sensitivity)),
+          EdgeCanny.detectAuto(grey, e.blurSigma, Math.max(0.02, 0.66 * Math.fround(e.sensitivity))),
         );
       }
       return direct(EdgeCanny.detect(grey, e.blurSigma, e.cannyLow, e.cannyHigh));

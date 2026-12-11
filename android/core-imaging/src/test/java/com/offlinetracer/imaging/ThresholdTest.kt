@@ -139,7 +139,7 @@ class ThresholdTest {
     @Test
     fun autoCannyThresholdsFollowTheMedian() {
         val magnitude = GrayF(9, 9).fill(0.5f)
-        val t = Threshold.autoCannyThresholds(magnitude, 0.33f)
+        val t = Threshold.autoCannyThresholds(magnitude, 0.33)
         assertEquals(2, t.size)
         assertEquals(0.67f * 0.5f, t[0], 1e-4f)
         assertEquals(1.33f * 0.5f, t[1], 1e-4f)
