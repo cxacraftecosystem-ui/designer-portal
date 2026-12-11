@@ -51,6 +51,7 @@ import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.dwAsrEndpointStateOf
 import com.designprototype.workshop.data.dwAsrManifestVerdict
 import com.designprototype.workshop.data.dwAsrModelFileUrl
+import com.designprototype.workshop.data.dwFetchResumable
 import com.designprototype.workshop.data.dwAsrModelSourceFor
 import com.designprototype.workshop.data.DwDeviceMeasurement
 import com.designprototype.workshop.data.DwRecognitionSupport
@@ -689,61 +690,14 @@ internal class DwAsrModelController(
         pinned: DwAsrModelFile,
         part: File,
         onMoved: suspend (Long) -> Unit,
-    ): Long {
-        val onDisk = if (part.isFile) part.length() else 0L
-        if (onDisk == pinned.bytes) return 0L
-
-        val url = dwAsrModelFileUrl(apiBaseUrl, model.modelId, pinned.fileName)
-        val acceptsRanges = onDisk > 0L && serverAcceptsRanges(url)
-        var startFrom = when (dwResumePlan(onDisk, pinned.bytes, acceptsRanges)) {
-            DwResumeDecision.RESUME_FROM_PARTIAL -> onDisk
-            DwResumeDecision.START_FRESH, DwResumeDecision.DISCARD_AND_RESTART -> {
-                runCatching { part.delete() }
-                0L
-            }
-        }
-
-        val builder = Request.Builder().url(url).get()
-        if (startFrom > 0L) builder.header("Range", "bytes=$startFrom-")
-        client.newCall(builder.build()).execute().use { response ->
-            if (response.code == 401) throw DwAsrEndpointSignedOut()
-            if (!response.isSuccessful) {
-                throw IllegalStateException("the file was not available")
-            }
-            if (startFrom > 0L) {
-                val honoured = dwRangeHonoured(
-                    response.code,
-                    dwParseContentRangeStart(response.header("Content-Range")),
-                    startFrom,
-                )
-                if (!honoured) startFrom = 0L
-            }
-            val body = response.body ?: throw IllegalStateException("no file arrived")
-
-            var written = 0L
-            body.byteStream().use { input ->
-                FileOutputStream(part, startFrom > 0L).use { output ->
-                    val buffer = ByteArray(DW_ASR_MODEL_BUFFER)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read <= 0) break
-                        written += read
-                        if (startFrom + written > pinned.bytes) {
-                            throw IllegalStateException("what arrived was not the expected file")
-                        }
-                        output.write(buffer, 0, read)
-                        onMoved(written)
-                    }
-                    output.flush()
-                    output.fd.sync()
-                }
-            }
-            if (startFrom + written != pinned.bytes) {
-                throw IllegalStateException("the connection closed before the whole file arrived")
-            }
-            return written
-        }
-    }
+    ): Long = dwFetchResumable(
+        client = client,
+        url = dwAsrModelFileUrl(apiBaseUrl, model.modelId, pinned.fileName),
+        part = part,
+        expectedBytes = pinned.bytes,
+        signedOut = { DwAsrEndpointSignedOut() },
+        onMoved = onMoved,
+    )
 
     private suspend fun download(artifact: DwAsrModelArtifact, container: File) {
         val onDisk = if (container.isFile) container.length() else 0L
