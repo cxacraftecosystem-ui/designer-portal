@@ -481,22 +481,25 @@ export function applyMatteRgba(src: RgbaImage, alpha: GrayF, background: number)
   const px = src.pixels;
   const a = alpha.data;
   const bg = background >>> 0;
-  const bgA = (bg >>> 24) & 0xff;
+  const bgA = ((bg >>> 24) & 0xff) / 255;
   const bgR = (bg >>> 16) & 0xff;
   const bgG = (bg >>> 8) & 0xff;
   const bgB = bg & 0xff;
   for (let i = 0; i < n; i++) {
-    const t = Px.clamp01(a[i]);
     const v = px[i];
-    const sa = (v >>> 24) & 0xff;
-    const sr = (v >>> 16) & 0xff;
-    const sg = (v >>> 8) & 0xff;
-    const sb = v & 0xff;
+    const t = Px.clamp01(a[i]) * (((v >>> 24) & 0xff) / 255);
+    const back = bgA * (1 - t);
+    const outA = t + back;
+    if (outA <= 0) {
+      out[i] = 0;
+      continue;
+    }
+    const inv = 1 / outA;
     out[i] = RgbaImage.argb(
-      Math.round(sa * t + bgA * (1 - t)),
-      Math.round(sr * t + bgR * (1 - t)),
-      Math.round(sg * t + bgG * (1 - t)),
-      Math.round(sb * t + bgB * (1 - t)),
+      Px.clampInt(Math.round(Px.clamp01(outA) * 255), 0, 255),
+      Px.clampInt(Math.round((((v >>> 16) & 0xff) * t + bgR * back) * inv), 0, 255),
+      Px.clampInt(Math.round((((v >>> 8) & 0xff) * t + bgG * back) * inv), 0, 255),
+      Px.clampInt(Math.round(((v & 0xff) * t + bgB * back) * inv), 0, 255),
     );
   }
   return new RgbaImage(src.width, src.height, out);

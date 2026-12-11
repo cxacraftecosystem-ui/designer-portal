@@ -131,7 +131,7 @@ export class VecPath {
     const out: VecPoint[] = [this.start];
     if (this.segments.length === 0) return out;
 
-    const tol = tolerance < MIN_FLATTEN_TOLERANCE ? MIN_FLATTEN_TOLERANCE : tolerance;
+    const tol = Math.fround(tolerance < MIN_FLATTEN_TOLERANCE ? MIN_FLATTEN_TOLERANCE : tolerance);
     const tolSq = tol * tol;
     const stack = new Float64Array(8 * (FLATTEN_MAX_DEPTH + 2));
     const depths = new Int32Array(FLATTEN_MAX_DEPTH + 2);
@@ -356,7 +356,7 @@ function flattenCubic(
     const depth = depths[sp];
 
     if (depth >= FLATTEN_MAX_DEPTH || isFlatCubic(x0, y0, x1, y1, x2, y2, x3, y3, toleranceSq)) {
-      out.push({ x: x3, y: y3 });
+      out.push({ x: Math.fround(x3), y: Math.fround(y3) });
       continue;
     }
 

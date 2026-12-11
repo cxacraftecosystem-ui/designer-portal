@@ -412,7 +412,7 @@ export async function run(
 
   await ctx.begin(STAGE_DENOISE);
   const beforeDenoise = grey;
-  const strength = p.preprocess.denoiseStrength;
+  const strength = Math.fround(p.preprocess.denoiseStrength);
   switch (p.preprocess.denoise) {
     case DenoiseMode.BILATERAL:
       grey = Denoise.bilateral(grey, 1 + 3 * strength, 0.05 + 0.25 * strength);
@@ -475,13 +475,13 @@ export async function run(
       if (lab.area[l] >= p.cleanup.minBlobArea) keep[l] = 1;
       else droppedBlobs++;
     }
+    const data = new Uint8Array(mask.size);
+    for (let i = 0; i < data.length; i++) {
+      const l = lab.labels[i];
+      data[i] = l !== 0 && keep[l] !== 0 ? 1 : 0;
+    }
+    mask = new Mask(mask.width, mask.height, data);
     if (droppedBlobs > 0) {
-      const data = new Uint8Array(mask.size);
-      for (let i = 0; i < data.length; i++) {
-        const l = lab.labels[i];
-        data[i] = l !== 0 && keep[l] !== 0 ? 1 : 0;
-      }
-      mask = new Mask(mask.width, mask.height, data);
       ctx.note(
         `Dropped ${plural(droppedBlobs, 'blob', 'blobs')} smaller than ` +
           `${p.cleanup.minBlobArea} px as dust.`,

@@ -23,7 +23,7 @@ object Denoise {
         var si = 0
         for (dy in -r..r) {
             for (dx in -r..r) {
-                spatial[si] = exp((dx * dx + dy * dy).toDouble() * invS).toFloat()
+                spatial[si] = StrictMath.exp((dx * dx + dy * dy).toDouble() * invS).toFloat()
                 si++
             }
         }
@@ -31,7 +31,7 @@ object Denoise {
         val invR = -1.0 / (2.0 * sigmaRange * sigmaRange)
         for (i in 0 until 256) {
             val d = i / 255.0
-            range[i] = exp(d * d * invR).toFloat()
+            range[i] = StrictMath.exp(d * d * invR).toFloat()
         }
 
         val out = FloatArray(w * h)

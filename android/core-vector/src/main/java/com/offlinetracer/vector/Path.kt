@@ -40,8 +40,8 @@ data class VecPath(
         if (segments.isEmpty()) return out
 
         val tol = if (tolerance < MIN_FLATTEN_TOLERANCE) MIN_FLATTEN_TOLERANCE else tolerance
-        val tolSq = tol * tol
-        val stack = FloatArray(8 * (FLATTEN_MAX_DEPTH + 2))
+        val tolSq = tol.toDouble() * tol.toDouble()
+        val stack = DoubleArray(8 * (FLATTEN_MAX_DEPTH + 2))
         val depths = IntArray(FLATTEN_MAX_DEPTH + 2)
 
         var cx = start.x
@@ -53,18 +53,19 @@ data class VecPath(
                 is VecSeg.Cubic -> {
                     flattenCubic(
                         out, stack, depths,
-                        cx, cy, s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y, tolSq,
+                        cx.toDouble(), cy.toDouble(), s.c1.x.toDouble(), s.c1.y.toDouble(),
+                        s.c2.x.toDouble(), s.c2.y.toDouble(), s.to.x.toDouble(), s.to.y.toDouble(), tolSq,
                     )
                 }
 
                 is VecSeg.Quad -> {
-                    val c1x = cx + 2f / 3f * (s.c.x - cx)
-                    val c1y = cy + 2f / 3f * (s.c.y - cy)
-                    val c2x = s.to.x + 2f / 3f * (s.c.x - s.to.x)
-                    val c2y = s.to.y + 2f / 3f * (s.c.y - s.to.y)
+                    val c1x = cx + 2.0 / 3.0 * (s.c.x - cx.toDouble())
+                    val c1y = cy + 2.0 / 3.0 * (s.c.y - cy.toDouble())
+                    val c2x = s.to.x + 2.0 / 3.0 * (s.c.x - s.to.x.toDouble())
+                    val c2y = s.to.y + 2.0 / 3.0 * (s.c.y - s.to.y.toDouble())
                     flattenCubic(
                         out, stack, depths,
-                        cx, cy, c1x, c1y, c2x, c2y, s.to.x, s.to.y, tolSq,
+                        cx.toDouble(), cy.toDouble(), c1x, c1y, c2x, c2y, s.to.x.toDouble(), s.to.y.toDouble(), tolSq,
                     )
                 }
             }
@@ -220,13 +221,13 @@ data class VecPath(
 
         fun flattenCubic(
             out: ArrayList<VecPoint>,
-            stack: FloatArray,
+            stack: DoubleArray,
             depths: IntArray,
-            px0: Float, py0: Float,
-            px1: Float, py1: Float,
-            px2: Float, py2: Float,
-            px3: Float, py3: Float,
-            toleranceSq: Float,
+            px0: Double, py0: Double,
+            px1: Double, py1: Double,
+            px2: Double, py2: Double,
+            px3: Double, py3: Double,
+            toleranceSq: Double,
         ) {
             stack[0] = px0; stack[1] = py0
             stack[2] = px1; stack[3] = py1
@@ -247,16 +248,16 @@ data class VecPath(
                 if (depth >= FLATTEN_MAX_DEPTH ||
                     isFlatCubic(x0, y0, x1, y1, x2, y2, x3, y3, toleranceSq)
                 ) {
-                    out.add(VecPoint(x3, y3))
+                    out.add(VecPoint(x3.toFloat(), y3.toFloat()))
                     continue
                 }
 
-                val x01 = (x0 + x1) * 0.5f; val y01 = (y0 + y1) * 0.5f
-                val x12 = (x1 + x2) * 0.5f; val y12 = (y1 + y2) * 0.5f
-                val x23 = (x2 + x3) * 0.5f; val y23 = (y2 + y3) * 0.5f
-                val x012 = (x01 + x12) * 0.5f; val y012 = (y01 + y12) * 0.5f
-                val x123 = (x12 + x23) * 0.5f; val y123 = (y12 + y23) * 0.5f
-                val xm = (x012 + x123) * 0.5f; val ym = (y012 + y123) * 0.5f
+                val x01 = (x0 + x1) * 0.5; val y01 = (y0 + y1) * 0.5
+                val x12 = (x1 + x2) * 0.5; val y12 = (y1 + y2) * 0.5
+                val x23 = (x2 + x3) * 0.5; val y23 = (y2 + y3) * 0.5
+                val x012 = (x01 + x12) * 0.5; val y012 = (y01 + y12) * 0.5
+                val x123 = (x12 + x23) * 0.5; val y123 = (y12 + y23) * 0.5
+                val xm = (x012 + x123) * 0.5; val ym = (y012 + y123) * 0.5
 
                 var t = sp * 8
                 stack[t] = xm; stack[t + 1] = ym
@@ -277,18 +278,18 @@ data class VecPath(
         }
 
         fun isFlatCubic(
-            x0: Float, y0: Float, x1: Float, y1: Float,
-            x2: Float, y2: Float, x3: Float, y3: Float,
-            toleranceSq: Float,
+            x0: Double, y0: Double, x1: Double, y1: Double,
+            x2: Double, y2: Double, x3: Double, y3: Double,
+            toleranceSq: Double,
         ): Boolean {
-            var ux = 3f * x1 - 2f * x0 - x3
-            var uy = 3f * y1 - 2f * y0 - y3
-            var vx = 3f * x2 - 2f * x3 - x0
-            var vy = 3f * y2 - 2f * y3 - y0
+            var ux = 3.0 * x1 - 2.0 * x0 - x3
+            var uy = 3.0 * y1 - 2.0 * y0 - y3
+            var vx = 3.0 * x2 - 2.0 * x3 - x0
+            var vy = 3.0 * y2 - 2.0 * y3 - y0
             ux *= ux; uy *= uy; vx *= vx; vy *= vy
             val mx = if (ux > vx) ux else vx
             val my = if (uy > vy) uy else vy
-            return mx + my <= 16f * toleranceSq
+            return mx + my <= 16.0 * toleranceSq
         }
 
         fun cubicExtent(p0: Float, p1: Float, p2: Float, p3: Float, out: FloatArray) {

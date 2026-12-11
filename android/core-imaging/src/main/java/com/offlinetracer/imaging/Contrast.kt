@@ -1,5 +1,6 @@
 package com.offlinetracer.imaging
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -68,7 +69,7 @@ object Contrast {
 
         val xi0 = IntArray(w)
         val xi1 = IntArray(w)
-        val xf = FloatArray(w)
+        val xf = DoubleArray(w)
         for (x in 0 until w) {
             var i0 = 0
             while (i0 < tx - 2 && x > cx[i0 + 1]) i0++
@@ -76,7 +77,7 @@ object Contrast {
             val span = cx[i1] - cx[i0]
             xi0[x] = i0
             xi1[x] = i1
-            xf[x] = if (span > 0f) Px.clamp((x - cx[i0]) / span, 0f, 1f) else 0f
+            xf[x] = if (span > 0f) ((x - cx[i0].toDouble()) / span).coerceIn(0.0, 1.0) else 0.0
         }
 
         val out = FloatArray(w * h)
@@ -86,7 +87,7 @@ object Contrast {
                 while (j0 < ty - 2 && y > cy[j0 + 1]) j0++
                 val j1 = min(ty - 1, j0 + 1)
                 val spanY = cy[j1] - cy[j0]
-                val fy = if (spanY > 0f) Px.clamp((y - cy[j0]) / spanY, 0f, 1f) else 0f
+                val fy = if (spanY > 0f) ((y - cy[j0].toDouble()) / spanY).coerceIn(0.0, 1.0) else 0.0
                 val rowTop = j0 * tx * 256
                 val rowBot = j1 * tx * 256
                 val base = y * w
@@ -95,13 +96,13 @@ object Contrast {
                     val fx = xf[x]
                     val o0 = xi0[x] * 256 + bin
                     val o1 = xi1[x] * 256 + bin
-                    val v00 = lut[rowTop + o0].toFloat()
-                    val v01 = lut[rowTop + o1].toFloat()
-                    val v10 = lut[rowBot + o0].toFloat()
-                    val v11 = lut[rowBot + o1].toFloat()
+                    val v00 = lut[rowTop + o0].toDouble()
+                    val v01 = lut[rowTop + o1].toDouble()
+                    val v10 = lut[rowBot + o0].toDouble()
+                    val v11 = lut[rowBot + o1].toDouble()
                     val top = v00 + (v01 - v00) * fx
                     val bot = v10 + (v11 - v10) * fx
-                    out[base + x] = (top + (bot - top) * fy) / 255f
+                    out[base + x] = ((top + (bot - top) * fy) / 255.0).toFloat()
                 }
             }
         }
@@ -150,7 +151,7 @@ object Contrast {
         val s = src.data
         val out = FloatArray(s.size)
         Parallel.chunks(s.size, Parallel.PIXELS_MAP) { from, to ->
-            for (i in from until to) out[i] = Math.pow(Px.clamp01(s[i]).toDouble(), e).toFloat()
+            for (i in from until to) out[i] = StrictMath.pow(Px.clamp01(s[i]).toDouble(), e).toFloat()
         }
         return GrayF(src.width, src.height, out)
     }
@@ -179,11 +180,12 @@ object Contrast {
     }
 
     fun brightnessContrast(src: GrayF, brightness: Float, contrast: Float): GrayF {
-        val c = Px.clamp(contrast, -0.99f, 0.99f)
-        val factor = (1f + c) / (1f - c)
+        val b = brightness.toDouble().coerceIn(-1.0, 1.0)
+        val c = contrast.toDouble().coerceIn(-0.999, 0.999)
+        val slope = (1.0 + c) / (1.0 - c)
         val s = src.data
         val out = FloatArray(s.size)
-        for (i in s.indices) out[i] = Px.clamp01((s[i] + brightness - 0.5f) * factor + 0.5f)
+        for (i in s.indices) out[i] = ((s[i] - 0.5) * slope + 0.5 + b).coerceIn(0.0, 1.0).toFloat()
         return GrayF(src.width, src.height, out)
     }
 
@@ -193,10 +195,11 @@ object Contrast {
         val s = src.data
         val b = blur.data
         val out = FloatArray(s.size)
+        val k = amount.toDouble()
+        val t = abs(threshold.toDouble())
         for (i in s.indices) {
-            val d = s[i] - b[i]
-            val ad = if (d < 0f) -d else d
-            out[i] = if (ad > threshold) Px.clamp01(s[i] + amount * d) else Px.clamp01(s[i])
+            val d = s[i].toDouble() - b[i]
+            out[i] = (if (abs(d) > t) s[i] + k * d else s[i].toDouble()).coerceIn(0.0, 1.0).toFloat()
         }
         return GrayF(src.width, src.height, out)
     }

@@ -237,29 +237,29 @@ object Matte {
                 "source ${src.width}x${src.height}"
         }
         val out = RgbaImage(src.width, src.height)
-        val bgA = RgbaImage.alphaOf(background) / 255f
-        val bgR = RgbaImage.redOf(background).toFloat()
-        val bgG = RgbaImage.greenOf(background).toFloat()
-        val bgB = RgbaImage.blueOf(background).toFloat()
+        val bgA = RgbaImage.alphaOf(background) / 255.0
+        val bgR = RgbaImage.redOf(background).toDouble()
+        val bgG = RgbaImage.greenOf(background).toDouble()
+        val bgB = RgbaImage.blueOf(background).toDouble()
         val sp = src.pixels
         val op = out.pixels
         val ad = alpha.data
         Parallel.chunks(sp.size, Parallel.PIXELS_MAP) { from, to ->
             for (i in from until to) {
                 val px = sp[i]
-                val a = Px.clamp01(ad[i]) * (((px ushr 24) and 0xFF) / 255f)
-                val back = bgA * (1f - a)
+                val a = Px.clamp01(ad[i]) * (((px ushr 24) and 0xFF) / 255.0)
+                val back = bgA * (1.0 - a)
                 val outA = a + back
-                if (outA <= 0f) {
+                if (outA <= 0.0) {
                     op[i] = 0
                     continue
                 }
-                val invA = 1f / outA
+                val invA = 1.0 / outA
                 val r = (((px ushr 16) and 0xFF) * a + bgR * back) * invA
                 val g = (((px ushr 8) and 0xFF) * a + bgG * back) * invA
                 val b = ((px and 0xFF) * a + bgB * back) * invA
                 op[i] = RgbaImage.argb(
-                    Px.toByte255(outA),
+                    Px.clamp((outA.coerceIn(0.0, 1.0) * 255.0).roundToInt(), 0, 255),
                     Px.clamp(r.roundToInt(), 0, 255),
                     Px.clamp(g.roundToInt(), 0, 255),
                     Px.clamp(b.roundToInt(), 0, 255),
