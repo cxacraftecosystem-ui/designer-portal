@@ -14,20 +14,72 @@ The portal glue sits outside the engine and may differ between portals: `traceCl
 
 ## Stages
 
-`stageIds()` names the stages each copy reports progress for.
+Both copies run the same 19 stages in the same order, under the same ids and labels. `stageIds()` on
+the web and `Stages.ALL` in Kotlin both list them, and so do the progress tables
+(`frontend/components/sketches/upload/traceStages.ts`, `DW_TRACE_STAGES` in the Android app).
 
-| Web (12) | Android (finer) |
-|---|---|
-| prepare: orient, perspective, scale to working size | orient, perspective, downscale |
-| matte, crop | grayscale, denoise, contrast |
-| gray, denoise, contrast | matte, crop |
-| edge | edge, binarise |
-| cleanup | morphology, blobs, bridge |
-| skeleton | skeleton, prune |
-| distance, vectorize, document | distance, vectorize, document |
+| # | id | What it does | Output |
+|---|---|---|---|
+| 1 | orient | profile the source for auto-detection; orientation is already applied at decode | colour image |
+| 2 | perspective | find the page outline and rectify it at full resolution | colour image |
+| 3 | downscale | fit the long edge to `workingLongEdge` | colour image |
+| 4 | matte | separate the background on colour and composite it onto white | colour image |
+| 5 | crop | crop to the detected subject when auto-detection applies | colour image |
+| 6 | grayscale | luminance, inverted when asked | grey |
+| 7 | denoise | bilateral, median or anisotropic diffusion | grey |
+| 8 | contrast | CLAHE, then brightness and contrast, gamma, unsharp mask | grey |
+| 9 | edge | the edge engine's response, or its mask for Canny, adaptive and LoG | grey or mask |
+| 10 | binarise | the ink threshold from the sensitivity | mask |
+| 11 | morphology | close, open, fill small holes | mask |
+| 12 | blobs | drop small blobs, isolated pixels, border-touching shapes, keep the largest | mask |
+| 13 | skeleton | thin to centrelines (centreline mode) | mask |
+| 14 | prune | remove spurs (centreline mode) | mask |
+| 15 | bridge | join facing stroke ends; in outline mode, close region outlines | mask |
+| 16 | distance | distance transform of the blob stage's mask, when widths are modulated | grey or nothing |
+| 17 | vectorise | trace, simplify and fit paths; width-modulated strokes become filled ribbons | shapes |
+| 18 | style | the user's colour and stroke on every shape | shapes |
+| 19 | assemble | scale and offset into the source frame | document |
 
-The two copies don't yet run matte and crop in the same order. See "Still open" below.
+Kotlin may tile the grayscale, denoise and morphology stages on large frames (`Tiling`, `TilingPlan`);
+the tiles overlap by each filter's support, so the result is the whole-frame result. The web never
+tiles.
 
+### Why this order
+
+Before 2026-12-11 the web separated the background and cropped before greyscale, denoise and
+contrast, and Kotlin did those three first and matted the contrast-enhanced grey. The web also
+rectified perspective after downscaling, and Kotlin bridged gaps before thinning.
+
+- **Matte and crop before greyscale.** Matting needs colour: a subject and backdrop of equal
+  luminance are only separable by hue. Matting first also means denoise, CLAHE and the automatic
+  thresholds see only the subject. Measured on the two conformance fixtures with a matte, with the
+  same engine and only the order changed, against the generator's ground truth (edge F-score, 2 px):
+
+  | Fixture | Matte first (P / R / F) | Matte after contrast (P / R / F) |
+  |---|---|---|
+  | flat-motif-matte (border flood) | 0.520 / 0.994 / **0.683** | 0.496 / 0.994 / 0.662 |
+  | object-on-backdrop (subject matte) | 0.764 / 1.000 / **0.866** | 0.754 / 1.000 / 0.860 |
+
+  Matte first wins on both: recall is the same and precision is higher, because CLAHE no longer
+  turns backdrop texture into edges.
+- **Perspective before downscale** (Kotlin's order). The page is rectified from the full-resolution
+  photograph, not from a downscaled copy, and the document's frame is the rectified page.
+- **Bridge after prune** (the web's order). Gaps are joined on the final skeleton, so a bridge is
+  never thinned away again.
+- **Finer stages.** The web reported 12 stages and Kotlin 19. The finer list is kept, because each
+  stage's output is a checkpoint the conformance suite compares, and a continuous stage (edge) is
+  separate from the discrete decision that follows it (binarise).
+
+### One behaviour per stage
+
+The stages also had different contents. Kotlin now does what the web does, so the web's
+expectations hold for both: bilateral strength maps to sigma 1 + 3s and range 0.05 + 0.25s, anisotropic
+diffusion runs max(1, round(14s)) steps with kappa 0.12, brightness and contrast come before gamma,
+automatic Canny uses max(0.02, 0.66s), Sauvola's k is 0.5 − 0.6s clamped to 0.02–0.5, XDoG and FDoG
+binarise at 0.5 + 0.6(s − 0.5) instead of Otsu with hysteresis, small blobs go before isolated pixels,
+the distance transform reads the blob stage's mask, paths shorter than the minimum are judged on the
+traced polyline before fitting, stroke widths read the nearest distance pixel, and the style stage
+fills exactly the shapes the vectoriser filled. The notes each copy writes still differ in wording.
 ## Parameters
 
 Seven groups. Names, types, defaults and ranges are the same in both copies, and the golden checks them.
@@ -171,14 +223,86 @@ category starts on wood-carving.
   are compared with a relative tolerance of 1e-5.
 - To regenerate it after a deliberate change, run `TRACE_GOLDEN_WRITE=1 npx playwright test
   e2e/trace-engine-presets-unit.spec.ts` in `frontend`, then make the Kotlin pass.
+- The conformance suite (below) replays 17 generated fixtures through both engines, stage by
+  stage, under one tolerance contract.
 - The pixel-level parity harness (`frontend/e2e/trace-parity-unit.spec.ts` with the reference records
   in `frontend/e2e/fixtures/trace-parity/`) is unchanged, apart from the manifest it fingerprints.
+
+## The conformance suite
+
+`trace-engine/conformance/` holds a contract both engines must meet.
+
+- **Inputs.** `generate_inputs.py` (Python standard library only) draws 17 fixtures: a line drawing
+  clean, with Gaussian noise at sigma 5, 10 and 20 and with 3% salt and pepper; one-pixel strokes;
+  flat-colour shapes, on their own and on a card on green cloth; a pot on a graded backdrop; a sketch
+  on wood grain; a sketch on a paper gradient; 8x8 DCT blocking; a vignette with side shading; a 12x9
+  cross; a 4200x240 frieze that makes Kotlin tile; a sketch with dust and a border frame through every
+  cleanup filter; and a page photographed at an angle. Each fixture also gets a ground-truth ink mask
+  for benchmarks. `fixtures.json` names each fixture's style, overrides and the SHA-256 of its pixels,
+  and `--check` regenerates everything in memory and compares.
+- **Expectations.** `expected/<id>.json` is written from the web engine. It summarises every stage:
+  dimensions, mean, standard deviation and seven quantiles for colour (luminance) and grey stages;
+  ink count, 8-connected components and a hash of every mask; path count, node count, total length and
+  bounding box for shapes and the document. It also holds the document rasterised at its own size, so
+  the runners can compare an IoU (both rasters dilated by one pixel).
+- **The tolerance contract**, `TOLERANCES.json`. Dimensions, ink counts, component counts, mask
+  hashes, path counts and node counts must match exactly. Means within 1e-5, standard deviations
+  within 2e-5, quantiles within 5e-5, path lengths within 1e-3 + 1e-5 of the length, bounding boxes
+  within 1e-3 px, and the rasters' IoU at least 0.999. The largest measured drift on 2026-12-11 was
+  5.1e-6 (a CLAHE quantile), 2.1e-6 (an edge standard deviation) and none at all in geometry.
+- **Known drift.** `knownDrift` names a fixture and the first stage where the engines are known to
+  differ, with the reason. The Kotlin runner compares that fixture up to the stage and fails if the
+  drift has gone, so a fixed entry must be removed. `trace_engine_pairing.py --base` fails a pull
+  request that adds an entry. Two remain:
+  - `jpeg-blocking` from `vectorise`: the variable-width ribbon is built by different outline
+    algorithms (the web flattens each curve, Kotlin offsets the anchors only). Masks, path counts and
+    widths agree.
+  - `perspective-page` from `perspective`: the page-outline detectors disagree by a pixel (261x191
+    on the web, 260x192 in Kotlin).
+- **Runners.** `frontend/e2e/trace-conformance-unit.spec.ts` (in `npm run test:unit`) and
+  `android/core-pipeline/src/test/java/com/offlinetracer/pipeline/ConformanceTest.kt` (in
+  `:core-pipeline:test`) each replay every fixture through their engine's `run`, with a stage
+  observer, summarise each stage the same way and compare against the expectations under the
+  contract. The Kotlin runner prints the largest deviation per field.
+
+## Double-precision accumulation
+
+Measured, not guessed. With a zero tolerance, the first conformance run showed float drift of
+3.0e-7 starting at the denoise stage of every fixture, growing to 5.8e-6 after CLAHE, and one XDoG
+pixel on `texture-wood` that binarised differently. Kotlin's bilateral filter rounded the
+range-table index and summed the weights and values in `Float`, and the web does all three in
+double precision. The bilateral filter now does the same in Kotlin (`Denoise.bilateral`), and the
+bilateral sigmas are computed in double. Denoise drift fell to 1.7e-9 and the XDoG pixel agrees. Nothing
+else moved to `Double`. The remaining drift (CLAHE, up to 5.1e-6) is well inside the contract and
+changes no discrete decision on any fixture.
+
+## Changing engine behaviour safely
+
+1. Change both engines in the same pull request.
+2. Run `python trace-engine/conformance/regenerate.py`. It writes new expectations from the web
+   engine into a temporary folder, runs the Kotlin runner against them
+   (`TRACE_CONFORMANCE_EXPECTED`), and replaces `expected/` only if Kotlin passes. If Kotlin fails,
+   nothing is written. Make Kotlin agree first.
+3. Run `python scripts/tools/trace_engine_manifest.py` and recapture the parity records. The
+   manifest fingerprints the conformance files as well as the engines.
+4. A new fixture goes into `FIXTURE_LIST` in `generate_inputs.py`. Run it, then regenerate.
+5. Record the decision in this file. Never widen a tolerance or add known drift to make a change
+   pass; the pairing check refuses new drift.
+
+CI enforces this. Any change under `trace-engine/**`, `frontend/lib/trace/**` or `android/**` starts
+the Android build, which runs the Kotlin runner, and Checks runs on every pull request, with the
+manifest check, the pairing check and the web runner. `scripts/tools/trace_engine_pairing.py` fails
+when either runner is missing, skips tests or doesn't read the fixture list and the contract, when the
+two stage lists differ, when a fixture has no input or expectation or an expectation was written for
+other stages, when the inputs no longer match their generator, and when a pull request adds known
+drift.
 
 ## Manifest
 
 The two vendoring manifests, UPSTREAM-MANIFEST.txt beside the web engine and
 UPSTREAM-MANIFEST-KOTLIN.txt under android, are replaced by one: `trace-engine/MANIFEST.txt`. It holds the
-SHA-256 of every engine file in both languages and of the golden. Line endings are normalised to LF
+SHA-256 of every engine file in both languages, of the golden and of the conformance fixtures,
+expectations and tolerances. Line endings are normalised to LF
 before hashing, so a Windows checkout and CI agree. Write it with
 `python scripts/tools/trace_engine_manifest.py` and verify it with `--check`. Its own SHA-256 is the
 `engineManifestSha256` that every parity record carries. Recapture the records after an engine change
@@ -222,18 +346,18 @@ There were four copies: web and Kotlin in each portal.
 
 ## Still open
 
-- **Stage order.** The web separates the background and crops before greyscale, denoise and contrast.
-  Kotlin does those three first, then matte and crop. The order changes the numbers, so it needs the
-  conformance suite and its tolerances before one order is chosen. This is lane A1c's work.
-- **Double-precision accumulation.** Kotlin holds parameters as `Float`, and the web computes in doubles.
-  Measure with the conformance fixtures which Kotlin sums need to accumulate in `Double`. Don't change them by guesswork.
+- **Known drift.** The variable-width ribbon (`jpeg-blocking`) and the page-outline detector
+  (`perspective-page`), above. Each needs one algorithm ported to the other language.
+- **Notes.** Both engines write the same kinds of notes, but in different words.
 - **The documentation-portal** still runs its own copies. Lane B1 shares this engine with it.
-
 ## How this document is kept true
 
 - Two tests check the parameter table, the constants, the style groups and the subject list: the web
   spec checks them against `trace-engine/presets.golden.json`, and `PresetsGoldenTest` checks the
   Kotlin against the same file. A change to either engine that isn't made to both fails one of them.
+- The conformance runners hold both engines to the same expectations, and
+  `scripts/tools/trace_engine_pairing.py` holds the runners, the stage lists and the known drift to
+  each other. Both run in CI.
 - `python scripts/tools/trace_engine_manifest.py --check` fails when an engine file changes and the
   manifest isn't rewritten. The parity records then name a different engine, and the parity spec
   fails until they are recaptured.
