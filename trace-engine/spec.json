@@ -1868,5 +1868,38 @@
         "cleanup.minBlobArea": 48
       }
     }
-  ]
+],
+  "classifier": {
+    "proxyLongEdge": 512,
+    "edgeSigma": 1.0,
+    "orientationSigma": 1.0,
+    "orientationBins": 36,
+    "orientationFloor": 1e-06,
+    "lineArtBimodality": 0.75,
+    "lineArtDarkMode": 0.35,
+    "lineArtLightMode": 0.65,
+    "lineArtStrokeConsistency": 0.6,
+    "highTextureEdgeDensity": 0.18,
+    "flatGraphicEntropy": 0.72,
+    "flatGraphicMaxColours": 16,
+    "textureLocalStddev": 0.06,
+    "textureRadius": 3,
+    "blankRange": 0.00784313725490196,
+    "borderBandFraction": 0.06,
+    "ringSpreadFull": 32.0,
+    "ringToleranceBase": 14.0,
+    "ringToleranceGain": 2.5,
+    "ringToleranceMax": 96.0,
+    "cleanBackground": 0.62,
+    "minSubjectCoverage": 0.02,
+    "maxSubjectCoverage": 0.75,
+    "styles": {
+      "UNKNOWN": "clean-line",
+      "LINE_ART": "single-stroke",
+      "FLAT_GRAPHIC": "stencil",
+      "TEXTURED": "minimal",
+      "SMOOTH_OBJECT": "silhouette",
+      "PHOTOGRAPH": "clean-line"
+    }
+  }
 }
