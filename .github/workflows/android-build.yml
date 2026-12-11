@@ -16,6 +16,7 @@ on:
       - "backend/app/services/records.py"
       - "frontend/components/CollabPanel.tsx"
       - "frontend/lib/trace/**"
+      - "trace-engine/**"
   workflow_dispatch:
 
 permissions:

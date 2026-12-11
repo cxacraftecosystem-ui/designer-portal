@@ -111,7 +111,7 @@ was wrong by the time it was read.** The handset's trace surface landed after th
 and the engine under it was replaced a day later: the JavaScript bundle the handset ran in an
 `androidx.javascriptengine` isolate is deleted, and `android/core-imaging`, `core-vector`,
 `core-pipeline` and `core-export` — the same upstream engine vendored as Kotlin, hashed in
-`android/UPSTREAM-MANIFEST-KOTLIN.txt` — are compiled into the APK. The two vendorings are held to
+`trace-engine/MANIFEST.txt` — are compiled into the APK. The two vendorings are held to
 each other by `:core-pipeline`'s own `ParityTest`, which replays the shared fixtures under
 `docs/fixtures/` through the Kotlin and asserts the TypeScript's numbers.
 
