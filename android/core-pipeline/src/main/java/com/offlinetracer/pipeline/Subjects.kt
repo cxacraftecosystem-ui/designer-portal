@@ -225,7 +225,7 @@ object Auto {
 
     private fun percent(v: Float): Int {
         if (!v.isFinite()) return 0
-        val p = (v * 100f).roundToInt()
+        val p = (v.toDouble() * 100.0).roundToInt()
         return if (p < 0) 0 else if (p > 100) 100 else p
     }
 }

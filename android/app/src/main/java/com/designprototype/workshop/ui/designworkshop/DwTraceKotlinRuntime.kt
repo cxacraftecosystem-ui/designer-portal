@@ -355,14 +355,9 @@ fun dwTraceKotlinDecodedOf(result: TraceResult): DwTraceDecoded {
         notes = if (svg.truncationNote == null) result.notes else result.notes + svg.truncationNote,
         appliedParams = dwTraceValuesOfParams(result.appliedParams),
         autoSubjectId = result.autoSubjectId,
-        suggestedStyleId = "",
+        suggestedStyleId = result.profile?.suggestion.orEmpty(),
     )
 }
-
-const val DW_TRACE_KOTLIN_NO_SUGGESTION_NOTE: String =
-    "The Kotlin engine's classifier answers with a sentence rather than a style id, so this runtime " +
-        "suggests no style. See DwTraceKotlinRuntime.kt for the three alternatives and why each is " +
-        "worse than an empty field."
 
 private class DwTraceKotlinRefusal(message: String) : Exception(message)
 

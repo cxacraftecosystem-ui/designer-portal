@@ -93,22 +93,15 @@ class DwTraceKotlinRuntimeTest {
     }
 
     @Test
-    fun `this engine suggests no style, because its classifier answers in sentences`() {
+    fun `this engine suggests the style its classifier names, as the web engine does`() {
         val src = syntheticSheet(96, 72)
         val decoded = runBlocking { dwTraceKotlinTrace(src, TraceParams(), preview = false) {} }
-        assertEquals("", decoded.suggestedStyleId)
-
-        val profile = com.offlinetracer.imaging.Classify.profile(src)
-        val suggestion = profile.suggestion
-        assertTrue("the engine still says something", suggestion.isNotEmpty())
+        val suggestion = com.offlinetracer.imaging.Classify.profile(src).suggestion
         assertTrue(
-            "and it is still a sentence rather than an id: $suggestion",
-            suggestion.contains(' ') && suggestion.endsWith("."),
-        )
-        assertFalse(
-            "which is why it cannot go in a field the panel renders as a style",
+            "the classifier names a style the panel lists: $suggestion",
             dwTraceKotlinPresetTables().styles.any { it.id == suggestion },
         )
+        assertEquals(suggestion, decoded.suggestedStyleId)
     }
 
     @Test

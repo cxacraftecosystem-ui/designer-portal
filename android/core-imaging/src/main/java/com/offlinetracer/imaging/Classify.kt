@@ -1,6 +1,8 @@
 package com.offlinetracer.imaging
 
 import kotlin.math.atan2
+import kotlin.math.ceil
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -54,146 +56,95 @@ object Classify {
 
     data class FigureGround(val backgroundUniformity: Float, val coverage: Float)
 
-    const val PROXY_LONG_EDGE = 512
+    const val PROXY_LONG_EDGE = ClassifierSpec.PROXY_LONG_EDGE
 
-    private const val LINE_ART_BIMODALITY = 0.75f
-    private const val LINE_ART_DARK_MODE = 0.35f
-    private const val LINE_ART_LIGHT_MODE = 0.65f
-
-    private const val LINE_ART_STROKE_CONSISTENCY = 0.60f
-
-    private const val HIGH_TEXTURE_EDGE_DENSITY = 0.18f
-    private const val FLAT_GRAPHIC_ENTROPY = 0.72f
-    private const val FLAT_GRAPHIC_MAX_COLOURS = 16
-
-    private const val ORIENTATION_BINS = 36
-
-    private const val TEXTURE_LOCAL_STDDEV = 0.06f
-    private const val TEXTURE_RADIUS = 3
-
-    private const val BLANK_RANGE = 2f / 255f
-
-    private const val BORDER_BAND_FRACTION = 0.06f
-
-    private const val RING_SPREAD_FULL = 32f
-
-    private const val RING_TOLERANCE_BASE = 14f
-    private const val RING_TOLERANCE_GAIN = 2.5f
-    private const val RING_TOLERANCE_MAX = 96f
-
-    private const val CLEAN_BACKGROUND = 0.62f
-
-    private const val MIN_SUBJECT_COVERAGE = 0.02f
-    private const val MAX_SUBJECT_COVERAGE = 0.75f
+    fun suggestedStyle(kind: SourceKind): String =
+        ClassifierSpec.STYLES[kind.name] ?: ClassifierSpec.STYLES.getValue(SourceKind.UNKNOWN.name)
 
     fun profile(src: RgbaImage): SourceProfile {
         val proxy = Resample.scaleToLongEdge(src, PROXY_LONG_EDGE)
         val gray = Color.toGray(proxy)
 
-        val bimodality = clamp01(Threshold.otsuSeparability(gray))
+        val bimodality = clamp01(Threshold.otsuSeparability(gray).toDouble())
         val threshold = Threshold.otsu(gray)
-        val hist = Contrast.histogram(gray, 256)
-        val darkMode = classMean(hist, 0, binOf(threshold))
-        val lightMode = classMean(hist, binOf(threshold), 256)
-
-        val edges = EdgeCanny.detectAuto(gray, 1.2f)
-        val edgeDensity = edges.countTrue().toFloat() / gray.size.toFloat()
-
+        val modes = classMeans(gray, threshold)
+        val edges = EdgeCanny.detectAuto(gray, ClassifierSpec.EDGE_SIGMA.toFloat())
+        val edgeDensity = edges.countTrue().toDouble() / edges.size.toDouble()
         val orientation = orientationStats(gray)
         val saturationSpread = saturationSpread(proxy)
         val palette = palette(proxy)
-        val ground = figureGround(proxy)
+        val ground = ground(proxy)
         val strokes = strokeStats(gray, threshold)
-        val textureEnergy = textureEnergy(gray)
+        val texture = textureEnergy(gray)
 
-        val isLineArt = bimodality > LINE_ART_BIMODALITY &&
-            darkMode < LINE_ART_DARK_MODE &&
-            lightMode > LINE_ART_LIGHT_MODE &&
-            strokes.consistency >= LINE_ART_STROKE_CONSISTENCY
-        val isHighTexture = edgeDensity > HIGH_TEXTURE_EDGE_DENSITY
+        val isLineArt = bimodality > ClassifierSpec.LINE_ART_BIMODALITY &&
+            modes.low < ClassifierSpec.LINE_ART_DARK_MODE &&
+            modes.high > ClassifierSpec.LINE_ART_LIGHT_MODE &&
+            strokes.consistency >= ClassifierSpec.LINE_ART_STROKE_CONSISTENCY
+        val isHighTexture = edgeDensity > ClassifierSpec.HIGH_TEXTURE_EDGE_DENSITY
         val isFlatGraphic = !isLineArt &&
-            orientation.entropy < FLAT_GRAPHIC_ENTROPY &&
-            palette.count <= FLAT_GRAPHIC_MAX_COLOURS
+            !isHighTexture &&
+            orientation.entropy < ClassifierSpec.FLAT_GRAPHIC_ENTROPY &&
+            palette.count <= ClassifierSpec.FLAT_GRAPHIC_MAX_COLOURS
 
-        val separableSubject = ground.backgroundUniformity >= CLEAN_BACKGROUND &&
-            ground.coverage >= MIN_SUBJECT_COVERAGE &&
-            ground.coverage <= MAX_SUBJECT_COVERAGE
+        val separableSubject = ground.uniformity >= ClassifierSpec.CLEAN_BACKGROUND &&
+            ground.coverage >= ClassifierSpec.MIN_SUBJECT_COVERAGE &&
+            ground.coverage <= ClassifierSpec.MAX_SUBJECT_COVERAGE
 
         val range = gray.range()
-        if (range.second - range.first < BLANK_RANGE) {
-            return SourceProfile(
+        val blank = range.second.toDouble() - range.first.toDouble() < ClassifierSpec.BLANK_RANGE
+
+        var kind = SourceKind.UNKNOWN
+        var scores = DoubleArray(SCORED.size)
+        var confidence = 0.0
+        if (!blank) {
+            scores = score(
                 bimodality = bimodality,
+                modeSplit = modes.high - modes.low,
                 edgeDensity = edgeDensity,
                 orientationEntropy = orientation.entropy,
-                saturationSpread = saturationSpread,
+                colourCount = palette.count,
+                paletteFlatness = palette.flatness,
+                backgroundUniformity = ground.uniformity,
+                subjectCoverage = ground.coverage,
+                strokeConsistency = strokes.consistency,
+                textureEnergy = texture,
                 isLineArt = isLineArt,
                 isHighTexture = isHighTexture,
                 isFlatGraphic = isFlatGraphic,
-                suggestion = "This frame is one flat tone with nothing in it to classify, so no " +
-                    "preset was suggested and nothing was changed.",
-                backgroundUniformity = ground.backgroundUniformity,
-                subjectCoverage = ground.coverage,
-                strokeWidthPx = strokes.meanWidth,
-                strokeWidthConsistency = strokes.consistency,
-                colourCount = palette.count,
-                paletteFlatness = palette.flatness,
-                orientationConcentration = orientation.concentration,
-                dominantOrientation = orientation.dominant,
-                textureEnergy = textureEnergy,
-                separableSubject = false,
-                scores = ClassScores(),
-                kind = SourceKind.UNKNOWN,
-                confidence = 0f,
             )
+            kind = winner(scores)
+            confidence = confidenceOf(scores, kind)
         }
 
-        val scores = score(
-            bimodality = bimodality,
-            modeSplit = lightMode - darkMode,
-            edgeDensity = edgeDensity,
-            orientationEntropy = orientation.entropy,
-            colourCount = palette.count,
-            paletteFlatness = palette.flatness,
-            backgroundUniformity = ground.backgroundUniformity,
-            subjectCoverage = ground.coverage,
-            strokeConsistency = strokes.consistency,
-            textureEnergy = textureEnergy,
-            isLineArt = isLineArt,
-            isHighTexture = isHighTexture,
-            isFlatGraphic = isFlatGraphic,
-        )
-        val kind = winner(scores)
-        val confidence = confidenceOf(scores, kind)
-
         return SourceProfile(
-            bimodality = bimodality,
-            edgeDensity = edgeDensity,
-            orientationEntropy = orientation.entropy,
-            saturationSpread = saturationSpread,
+            bimodality = bimodality.toFloat(),
+            edgeDensity = edgeDensity.toFloat(),
+            orientationEntropy = orientation.entropy.toFloat(),
+            saturationSpread = saturationSpread.toFloat(),
             isLineArt = isLineArt,
             isHighTexture = isHighTexture,
             isFlatGraphic = isFlatGraphic,
-            suggestion = suggestion(
-                kind = kind,
-                confidence = confidence,
-                bimodality = bimodality,
-                edgeDensity = edgeDensity,
-                orientationEntropy = orientation.entropy,
-                backgroundUniformity = ground.backgroundUniformity,
-            ),
-            backgroundUniformity = ground.backgroundUniformity,
-            subjectCoverage = ground.coverage,
-            strokeWidthPx = strokes.meanWidth,
-            strokeWidthConsistency = strokes.consistency,
+            suggestion = suggestedStyle(kind),
+            backgroundUniformity = ground.uniformity.toFloat(),
+            subjectCoverage = ground.coverage.toFloat(),
+            strokeWidthPx = strokes.meanWidth.toFloat(),
+            strokeWidthConsistency = strokes.consistency.toFloat(),
             colourCount = palette.count,
-            paletteFlatness = palette.flatness,
-            orientationConcentration = orientation.concentration,
-            dominantOrientation = orientation.dominant,
-            textureEnergy = textureEnergy,
-            separableSubject = separableSubject,
-            scores = scores,
+            paletteFlatness = palette.flatness.toFloat(),
+            orientationConcentration = orientation.concentration.toFloat(),
+            dominantOrientation = orientation.dominant.toFloat(),
+            textureEnergy = texture.toFloat(),
+            separableSubject = !blank && separableSubject,
+            scores = ClassScores(
+                lineArt = scores[LINE_ART].toFloat(),
+                flatGraphic = scores[FLAT_GRAPHIC].toFloat(),
+                textured = scores[TEXTURED].toFloat(),
+                smoothObject = scores[SMOOTH_OBJECT].toFloat(),
+                photograph = scores[PHOTOGRAPH].toFloat(),
+            ),
             kind = kind,
-            confidence = confidence,
+            confidence = confidence.toFloat(),
         )
     }
 
@@ -217,11 +168,18 @@ object Classify {
     }
 
     fun figureGround(src: RgbaImage): FigureGround {
+        val g = ground(src)
+        return FigureGround(g.uniformity.toFloat(), g.coverage.toFloat())
+    }
+
+    private class Ground(val uniformity: Double, val coverage: Double)
+
+    private fun ground(src: RgbaImage): Ground {
         val w = src.width
         val h = src.height
         val n = w * h
         val px = src.pixels
-        val band = max(1, (min(w, h) * BORDER_BAND_FRACTION).roundToInt())
+        val band = max(1, (min(w, h) * ClassifierSpec.BORDER_BAND_FRACTION).roundToInt())
 
         var sumR = 0.0
         var sumG = 0.0
@@ -253,7 +211,7 @@ object Classify {
                 x++
             }
         }
-        if (ring <= 0L) return FigureGround(0f, 0f)
+        if (ring <= 0L) return Ground(0.0, 0.0)
 
         val inv = 1.0 / ring
         val mR = sumR * inv
@@ -262,13 +220,13 @@ object Classify {
         val vR = max(0.0, sumRR * inv - mR * mR)
         val vG = max(0.0, sumGG * inv - mG * mG)
         val vB = max(0.0, sumBB * inv - mB * mB)
-        val sd = sqrt((vR + vG + vB) / 3.0).toFloat()
-        val uniformity = clamp01(1f - sd / RING_SPREAD_FULL)
+        val sd = sqrt((vR + vG + vB) / 3.0)
+        val uniformity = clamp01(1.0 - sd / ClassifierSpec.RING_SPREAD_FULL)
         val tolerance = min(
-            RING_TOLERANCE_MAX,
-            RING_TOLERANCE_BASE + RING_TOLERANCE_GAIN * sd,
+            ClassifierSpec.RING_TOLERANCE_MAX,
+            ClassifierSpec.RING_TOLERANCE_BASE + ClassifierSpec.RING_TOLERANCE_GAIN * sd,
         )
-        val tolSq = (tolerance * tolerance).toDouble()
+        val tolSq = tolerance * tolerance
 
         var subject = 0
         for (i in 0 until n) {
@@ -279,101 +237,170 @@ object Classify {
             val db = (p and 0xFF) - mB
             if (dr * dr + dg * dg + db * db > tolSq) subject++
         }
-        return FigureGround(uniformity, if (n <= 0) 0f else subject.toFloat() / n.toFloat())
+        return Ground(uniformity, if (n > 0) subject.toDouble() / n.toDouble() else 0.0)
+    }
+
+    private class Modes(val low: Double, val high: Double)
+
+    private fun classMeans(gray: GrayF, t: Float): Modes {
+        val d = gray.data
+        var lowSum = 0.0
+        var lowN = 0
+        var highSum = 0.0
+        var highN = 0
+        for (v in d) {
+            if (v <= t) {
+                lowSum += v.toDouble()
+                lowN++
+            } else {
+                highSum += v.toDouble()
+                highN++
+            }
+        }
+        return Modes(
+            low = if (lowN > 0) lowSum / lowN else 0.0,
+            high = if (highN > 0) highSum / highN else 1.0,
+        )
     }
 
     private class OrientationStats(
-        val entropy: Float,
-        val concentration: Float,
-        val dominant: Float,
+        val entropy: Double,
+        val concentration: Double,
+        val dominant: Double,
     )
 
-    private fun orientationStats(gray: GrayF): OrientationStats {
-        val g = Convolve.gradients(gray)
-        val gx = g.gx.data
-        val gy = g.gy.data
-        val n = gx.size
-        if (n == 0) return OrientationStats(0f, 0f, 0f)
-
-        var sumMag = 0.0
-        for (i in 0 until n) {
-            val x = gx[i]
-            val y = gy[i]
-            sumMag += sqrt(x * x + y * y).toDouble()
+    private fun orientationGradients(src: GrayF): Pair<DoubleArray, DoubleArray> {
+        val w = src.width
+        val h = src.height
+        val d = src.data
+        val sigma = ClassifierSpec.ORIENTATION_SIGMA
+        val radius = max(1, ceil(3 * sigma).toInt())
+        val kernel = DoubleArray(2 * radius + 1)
+        var weight = 0.0
+        for (k in -radius..radius) {
+            val v = exp(-(k * k).toDouble() / (2 * sigma * sigma))
+            kernel[k + radius] = v
+            weight += v
         }
-        val floor = maxOf(1e-4, (sumMag / n) * 0.5)
+        for (k in kernel.indices) kernel[k] /= weight
+        val across = DoubleArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                var acc = 0.0
+                for (k in -radius..radius) {
+                    val xx = min(w - 1, max(0, x + k))
+                    acc += kernel[k + radius] * d[y * w + xx]
+                }
+                across[y * w + x] = acc
+            }
+        }
+        val blurred = DoubleArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                var acc = 0.0
+                for (k in -radius..radius) {
+                    val yy = min(h - 1, max(0, y + k))
+                    acc += kernel[k + radius] * across[yy * w + x]
+                }
+                blurred[y * w + x] = acc
+            }
+        }
+        val gx = DoubleArray(w * h)
+        val gy = DoubleArray(w * h)
+        for (y in 0 until h) {
+            val up = max(0, y - 1) * w
+            val row = y * w
+            val down = min(h - 1, y + 1) * w
+            for (x in 0 until w) {
+                val left = max(0, x - 1)
+                val right = min(w - 1, x + 1)
+                gx[row + x] = (
+                    3 * (blurred[up + right] - blurred[up + left]) +
+                        10 * (blurred[row + right] - blurred[row + left]) +
+                        3 * (blurred[down + right] - blurred[down + left])
+                    ) / 32
+                gy[row + x] = (
+                    3 * (blurred[down + left] - blurred[up + left]) +
+                        10 * (blurred[down + x] - blurred[up + x]) +
+                        3 * (blurred[down + right] - blurred[up + right])
+                    ) / 32
+            }
+        }
+        return Pair(gx, gy)
+    }
 
-        val bins = DoubleArray(ORIENTATION_BINS)
+    private fun orientationStats(gray: GrayF): OrientationStats {
+        val bins = ClassifierSpec.ORIENTATION_BINS
+        val (gx, gy) = orientationGradients(gray)
+        val hist = DoubleArray(bins)
         var total = 0.0
-        for (i in 0 until n) {
-            val x = gx[i]
-            val y = gy[i]
-            val m = sqrt(x * x + y * y).toDouble()
-            if (m < floor) continue
-            var a = atan2(y, x).toDouble()
-            if (a < 0.0) a += Math.PI
-            var b = (a / Math.PI * ORIENTATION_BINS).toInt()
-            if (b < 0) b = 0
-            if (b >= ORIENTATION_BINS) b = ORIENTATION_BINS - 1
-            bins[b] += m
+        for (i in gx.indices) {
+            val a = gx[i]
+            val b = gy[i]
+            val m = sqrt(a * a + b * b)
+            if (m <= ClassifierSpec.ORIENTATION_FLOOR) continue
+            var ang = atan2(b, a)
+            if (ang < 0.0) ang += Math.PI
+            if (ang >= Math.PI) ang -= Math.PI
+            var bin = (ang / Math.PI * bins).toInt()
+            if (bin >= bins) bin = bins - 1
+            hist[bin] += m
             total += m
         }
-        if (total <= 0.0) return OrientationStats(0f, 0f, 0f)
+        if (total <= 0.0) return OrientationStats(0.0, 0.0, 0.0)
 
         var entropy = 0.0
-        for (b in 0 until ORIENTATION_BINS) {
-            val p = bins[b] / total
+        for (i in 0 until bins) {
+            val p = hist[i] / total
             if (p > 0.0) entropy -= p * ln(p)
         }
 
         var bestBin = 0
         var bestMass = -1.0
-        for (b in 0 until ORIENTATION_BINS) {
-            val prev = bins[(b + ORIENTATION_BINS - 1) % ORIENTATION_BINS]
-            val next = bins[(b + 1) % ORIENTATION_BINS]
-            val mass = prev + bins[b] + next
+        for (b in 0 until bins) {
+            val prev = hist[(b + bins - 1) % bins]
+            val next = hist[(b + 1) % bins]
+            val mass = prev + hist[b] + next
             if (mass > bestMass) {
                 bestMass = mass
                 bestBin = b
             }
         }
-        val concentration = clamp01((bestMass / total).toFloat())
-        val dominant = ((bestBin + 0.5) / ORIENTATION_BINS * Math.PI).toFloat()
         return OrientationStats(
-            entropy = clamp01((entropy / ln(ORIENTATION_BINS.toDouble())).toFloat()),
-            concentration = concentration,
-            dominant = dominant,
+            entropy = clamp01(entropy / ln(bins.toDouble())),
+            concentration = clamp01(bestMass / total),
+            dominant = (bestBin + 0.5) / bins * Math.PI,
         )
     }
 
-    private fun saturationSpread(src: RgbaImage): Float {
+    private fun saturationSpread(src: RgbaImage): Double {
         val p = src.pixels
         val n = p.size
-        if (n == 0) return 0f
+        if (n == 0) return 0.0
+        val values = DoubleArray(n)
         var sum = 0.0
-        var sumSq = 0.0
         for (i in 0 until n) {
-            val px = p[i]
-            val r = (px ushr 16) and 0xFF
-            val g = (px ushr 8) and 0xFF
-            val b = px and 0xFF
-            var hi = r
-            if (g > hi) hi = g
-            if (b > hi) hi = b
-            var lo = r
-            if (g < lo) lo = g
-            if (b < lo) lo = b
+            val v = p[i]
+            val r = (v ushr 16) and 0xFF
+            val g = (v ushr 8) and 0xFF
+            val b = v and 0xFF
+            val hi = max(r, max(g, b))
+            val lo = min(r, min(g, b))
             val s = if (hi == 0) 0.0 else (hi - lo).toDouble() / hi.toDouble()
+            values[i] = s
             sum += s
-            sumSq += s * s
         }
         val mean = sum / n
-        val variance = sumSq / n - mean * mean
-        if (variance <= 0.0) return 0f
-        return sqrt(variance).toFloat()
+        var acc = 0.0
+        for (i in 0 until n) {
+            val d = values[i] - mean
+            acc += d * d
+        }
+        val variance = acc / n
+        return if (variance > 0.0) sqrt(variance) else 0.0
     }
 
-    private class Palette(val count: Int, val flatness: Float)
+    private class Palette(val count: Int, val flatness: Double)
 
     private fun palette(src: RgbaImage): Palette {
         val counts = IntArray(4096)
@@ -404,16 +431,16 @@ object Classify {
                 t3 = c
             }
         }
-        val flatness = if (p.isEmpty()) 0f else clamp01((t0 + t1 + t2 + t3).toFloat() / p.size.toFloat())
+        val flatness = if (p.isEmpty()) 0.0 else clamp01((t0 + t1 + t2 + t3).toDouble() / p.size.toDouble())
         return Palette(used, flatness)
     }
 
-    private class StrokeStats(val meanWidth: Float, val consistency: Float)
+    private class StrokeStats(val meanWidth: Double, val consistency: Double)
 
     private fun strokeStats(gray: GrayF, threshold: Float): StrokeStats {
         val ink = Threshold.fixed(gray, threshold, invert = true)
         val on = ink.countTrue()
-        if (on == 0 || on == ink.size) return StrokeStats(0f, 0f)
+        if (on == 0 || on == ink.size) return StrokeStats(0.0, 0.0)
 
         val dt = Distance.euclidean(ink, insideForeground = true)
         val w = dt.width
@@ -433,19 +460,18 @@ object Classify {
                 count++
             }
         }
-        if (count <= 0L) return StrokeStats(0f, 0f)
+        if (count <= 0L) return StrokeStats(0.0, 0.0)
         val mean = sum / count
-        if (mean <= 0.0) return StrokeStats(0f, 0f)
+        if (mean <= 0.0) return StrokeStats(0.0, 0.0)
         val variance = max(0.0, sumSq / count - mean * mean)
-        val consistency = clamp01((1.0 - sqrt(variance) / mean).toFloat())
-        return StrokeStats(mean.toFloat(), consistency)
+        return StrokeStats(mean, clamp01(1.0 - sqrt(variance) / mean))
     }
 
-    private fun textureEnergy(gray: GrayF): Float {
+    private fun textureEnergy(gray: GrayF): Double {
         val w = gray.width
         val h = gray.height
         val n = w * h
-        if (n <= 0) return 0f
+        if (n <= 0) return 0.0
         val squares = GrayF(w, h)
         val sd = gray.data
         val qd = squares.data
@@ -453,170 +479,128 @@ object Classify {
         val satV = Convolve.summedAreaTable(gray)
         val satQ = Convolve.summedAreaTable(squares)
 
-        val varianceFloor = (TEXTURE_LOCAL_STDDEV * TEXTURE_LOCAL_STDDEV).toDouble()
+        val varianceFloor = ClassifierSpec.TEXTURE_LOCAL_STDDEV * ClassifierSpec.TEXTURE_LOCAL_STDDEV
+        val radius = ClassifierSpec.TEXTURE_RADIUS
         var textured = 0
         for (y in 0 until h) {
-            val y0 = max(0, y - TEXTURE_RADIUS)
-            val y1 = min(h - 1, y + TEXTURE_RADIUS)
+            val y0 = max(0, y - radius)
+            val y1 = min(h - 1, y + radius)
             for (x in 0 until w) {
-                val x0 = max(0, x - TEXTURE_RADIUS)
-                val x1 = min(w - 1, x + TEXTURE_RADIUS)
+                val x0 = max(0, x - radius)
+                val x1 = min(w - 1, x + radius)
                 val area = ((x1 - x0 + 1).toLong() * (y1 - y0 + 1).toLong()).toDouble()
                 val mean = Convolve.rectSum(satV, w, h, x0, y0, x1, y1) / area
                 val meanSq = Convolve.rectSum(satQ, w, h, x0, y0, x1, y1) / area
                 if (meanSq - mean * mean > varianceFloor) textured++
             }
         }
-        return clamp01(textured.toFloat() / n.toFloat())
+        return clamp01(textured.toDouble() / n.toDouble())
     }
 
-    private fun ramp(v: Float, lo: Float, hi: Float): Float {
-        if (hi <= lo) return if (v >= hi) 1f else 0f
+    private fun ramp(v: Double, lo: Double, hi: Double): Double {
+        if (hi <= lo) return if (v >= hi) 1.0 else 0.0
         return clamp01((v - lo) / (hi - lo))
     }
 
     @Suppress("LongParameterList")
     private fun score(
-        bimodality: Float,
-        modeSplit: Float,
-        edgeDensity: Float,
-        orientationEntropy: Float,
+        bimodality: Double,
+        modeSplit: Double,
+        edgeDensity: Double,
+        orientationEntropy: Double,
         colourCount: Int,
-        paletteFlatness: Float,
-        backgroundUniformity: Float,
-        subjectCoverage: Float,
-        strokeConsistency: Float,
-        textureEnergy: Float,
+        paletteFlatness: Double,
+        backgroundUniformity: Double,
+        subjectCoverage: Double,
+        strokeConsistency: Double,
+        textureEnergy: Double,
         isLineArt: Boolean,
         isHighTexture: Boolean,
         isFlatGraphic: Boolean,
-    ): ClassScores {
-        var lineArt = 0.25f * ramp(bimodality, 0.55f, 0.85f) +
-            0.22f * ramp(modeSplit, 0.25f, 0.60f) +
-            0.35f * strokeConsistency +
-            0.18f * ramp(paletteFlatness, 0.45f, 0.95f)
+    ): DoubleArray {
+        var lineArt = 0.25 * ramp(bimodality, 0.55, 0.85) +
+            0.22 * ramp(modeSplit, 0.25, 0.6) +
+            0.35 * strokeConsistency +
+            0.18 * ramp(paletteFlatness, 0.45, 0.95)
 
-        var flatGraphic = 0.30f * (1f - ramp(colourCount.toFloat(), 4f, 40f)) +
-            0.30f * ramp(paletteFlatness, 0.40f, 0.90f) +
-            0.20f * (1f - ramp(textureEnergy, 0.10f, 0.45f)) +
-            0.20f * (1f - ramp(orientationEntropy, 0.55f, 0.90f))
+        var flatGraphic = 0.3 * (1 - ramp(colourCount.toDouble(), 4.0, 40.0)) +
+            0.3 * ramp(paletteFlatness, 0.4, 0.9) +
+            0.2 * (1 - ramp(textureEnergy, 0.1, 0.45)) +
+            0.2 * (1 - ramp(orientationEntropy, 0.55, 0.9))
 
-        var textured = 0.30f * ramp(edgeDensity, 0.10f, 0.30f) +
-            0.60f * ramp(textureEnergy, 0.25f, 0.75f) +
-            0.10f * (1f - strokeConsistency)
+        var textured = 0.3 * ramp(edgeDensity, 0.1, 0.3) +
+            0.6 * ramp(textureEnergy, 0.25, 0.75) +
+            0.1 * (1 - strokeConsistency)
 
-        val isolated = ramp(subjectCoverage, 0.02f, 0.10f) *
-            (1f - ramp(subjectCoverage, 0.70f, 0.95f))
-        val smoothObject = ramp(backgroundUniformity, 0.55f, 0.90f) * (
-            0.35f * isolated +
-                0.20f * (1f - ramp(textureEnergy, 0.12f, 0.45f)) +
-                0.20f * (1f - ramp(edgeDensity, 0.08f, 0.25f)) +
-                0.25f * (1f - ramp(paletteFlatness, 0.35f, 0.85f))
+        val isolated = ramp(subjectCoverage, 0.02, 0.1) * (1 - ramp(subjectCoverage, 0.7, 0.95))
+        val smoothObject = ramp(backgroundUniformity, 0.55, 0.9) * (
+            0.35 * isolated +
+                0.2 * (1 - ramp(textureEnergy, 0.12, 0.45)) +
+                0.2 * (1 - ramp(edgeDensity, 0.08, 0.25)) +
+                0.25 * (1 - ramp(paletteFlatness, 0.35, 0.85))
             )
 
-        val clutter = 0.5f * (1f - backgroundUniformity) + 0.5f * ramp(edgeDensity, 0.05f, 0.18f)
-        val photograph = 0.45f + 0.30f * clamp01(clutter)
+        val clutter = 0.5 * (1 - backgroundUniformity) + 0.5 * ramp(edgeDensity, 0.05, 0.18)
+        val photograph = 0.45 + 0.3 * clamp01(clutter)
 
-        if (isLineArt) lineArt = max(lineArt, 0.90f)
-        if (isHighTexture) textured = max(textured, 0.75f)
-        if (isFlatGraphic) flatGraphic = max(flatGraphic, 0.75f)
+        if (isLineArt) lineArt = max(lineArt, 0.9)
+        if (isHighTexture) textured = max(textured, 0.75)
+        if (isFlatGraphic) flatGraphic = max(flatGraphic, 0.75)
+        if (isLineArt) flatGraphic = min(flatGraphic, 0.35)
 
-        if (isLineArt) flatGraphic = min(flatGraphic, 0.35f)
-
-        return ClassScores(
-            lineArt = clamp01(lineArt),
-            flatGraphic = clamp01(flatGraphic),
-            textured = clamp01(textured),
-            smoothObject = clamp01(smoothObject),
-            photograph = clamp01(photograph),
-        )
+        val out = DoubleArray(SCORED.size)
+        out[LINE_ART] = clamp01(lineArt)
+        out[FLAT_GRAPHIC] = clamp01(flatGraphic)
+        out[TEXTURED] = clamp01(textured)
+        out[SMOOTH_OBJECT] = clamp01(smoothObject)
+        out[PHOTOGRAPH] = clamp01(photograph)
+        return out
     }
 
-    private fun winner(s: ClassScores): SourceKind {
+    private fun winner(s: DoubleArray): SourceKind {
         var best = SourceKind.PHOTOGRAPH
-        var bestScore = s.photograph
-        if (s.smoothObject > bestScore) {
+        var bestScore = s[PHOTOGRAPH]
+        if (s[SMOOTH_OBJECT] > bestScore) {
             best = SourceKind.SMOOTH_OBJECT
-            bestScore = s.smoothObject
+            bestScore = s[SMOOTH_OBJECT]
         }
-        if (s.textured > bestScore) {
+        if (s[TEXTURED] > bestScore) {
             best = SourceKind.TEXTURED
-            bestScore = s.textured
+            bestScore = s[TEXTURED]
         }
-        if (s.flatGraphic > bestScore) {
+        if (s[FLAT_GRAPHIC] > bestScore) {
             best = SourceKind.FLAT_GRAPHIC
-            bestScore = s.flatGraphic
+            bestScore = s[FLAT_GRAPHIC]
         }
-        if (s.lineArt > bestScore) best = SourceKind.LINE_ART
+        if (s[LINE_ART] > bestScore) best = SourceKind.LINE_ART
         return best
     }
 
-    private fun confidenceOf(s: ClassScores, kind: SourceKind): Float {
-        val top = s.of(kind)
-        if (top <= 0f) return 0f
-        var second = 0f
-        for (k in SourceKind.values()) {
-            if (k == kind || k == SourceKind.UNKNOWN) continue
-            val v = s.of(k)
-            if (v > second) second = v
+    private fun confidenceOf(s: DoubleArray, kind: SourceKind): Double {
+        val index = SCORED.indexOf(kind)
+        if (index < 0) return 0.0
+        val top = s[index]
+        if (top <= 0.0) return 0.0
+        var second = 0.0
+        for (i in SCORED.indices) {
+            if (i == index) continue
+            if (s[i] > second) second = s[i]
         }
-        val margin = clamp01((top - second) / top)
-        return clamp01(0.55f * top + 0.45f * margin)
+        return clamp01(0.55 * top + 0.45 * clamp01((top - second) / top))
     }
 
-    private fun suggestion(
-        kind: SourceKind,
-        confidence: Float,
-        bimodality: Float,
-        edgeDensity: Float,
-        orientationEntropy: Float,
-        backgroundUniformity: Float,
-    ): String = when (kind) {
-        SourceKind.LINE_ART ->
-            "This is already line art (${percent(bimodality)}% bimodal, ${percent(confidence)}% " +
-                "confident), so the suggested preset is \"Ink Scan\": adaptive thresholding recovers " +
-                "the original strokes at their true width, where an edge detector would trace both " +
-                "sides of every line and double it."
-        SourceKind.FLAT_GRAPHIC ->
-            "This looks like a flat graphic or logo (few colours, ${percent(orientationEntropy)}% " +
-                "orientation entropy, ${percent(confidence)}% confident), so the suggested preset is " +
-                "\"Flat Graphic\": outline mode over a clean threshold keeps the shapes crisp and " +
-                "closed."
-        SourceKind.TEXTURED ->
-            "This is a heavily textured subject (${percent(edgeDensity)}% of pixels are edges, " +
-                "${percent(confidence)}% confident), so the suggested preset is \"Coherent Line\": " +
-                "flow-based edges with stronger denoising and a larger minimum blob area suppress " +
-                "texture that a per-pixel detector would trace."
-        SourceKind.SMOOTH_OBJECT ->
-            "This looks like a single object on a clean background " +
-                "(${percent(backgroundUniformity)}% uniform backdrop, ${percent(confidence)}% " +
-                "confident), so the suggested preset is \"Clean Line\" with the background separated: " +
-                "the silhouette is the drawing and the backdrop is not."
-        SourceKind.PHOTOGRAPH, SourceKind.UNKNOWN ->
-            "This looks like a photographed subject (${percent(edgeDensity)}% edge density, " +
-                "${percent(orientationEntropy)}% orientation entropy, ${percent(confidence)}% " +
-                "confident), so the suggested preset is \"Clean Line\": flow-based edges at the " +
-                "default sensitivity."
-    }
+    private val SCORED = listOf(
+        SourceKind.LINE_ART,
+        SourceKind.FLAT_GRAPHIC,
+        SourceKind.TEXTURED,
+        SourceKind.SMOOTH_OBJECT,
+        SourceKind.PHOTOGRAPH,
+    )
+    private const val LINE_ART = 0
+    private const val FLAT_GRAPHIC = 1
+    private const val TEXTURED = 2
+    private const val SMOOTH_OBJECT = 3
+    private const val PHOTOGRAPH = 4
 
-    private fun classMean(hist: IntArray, from: Int, to: Int): Float {
-        val bins = hist.size
-        if (bins <= 0) return 0f
-        val lo = Px.clamp(from, 0, bins)
-        val hi = Px.clamp(to, 0, bins)
-        var weight = 0.0
-        var count = 0.0
-        for (i in lo until hi) {
-            weight += i.toDouble() * hist[i]
-            count += hist[i].toDouble()
-        }
-        if (count <= 0.0) return 0f
-        return (weight / count / (bins - 1).coerceAtLeast(1)).toFloat()
-    }
-
-    private fun binOf(threshold: Float): Int = Px.clamp((threshold * 256f).toInt(), 0, 256)
-
-    private fun clamp01(v: Float): Float = if (v.isNaN()) 0f else Px.clamp01(v)
-
-    private fun percent(v: Float): Int = Px.clamp((v * 100f).roundToInt(), 0, 100)
+    private fun clamp01(v: Double): Double = if (!v.isFinite()) 0.0 else if (v < 0.0) 0.0 else if (v > 1.0) 1.0 else v
 }

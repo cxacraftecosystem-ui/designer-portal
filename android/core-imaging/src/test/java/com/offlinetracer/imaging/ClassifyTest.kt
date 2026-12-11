@@ -92,12 +92,10 @@ class ClassifyTest {
     }
 
     @Test
-    fun theSuggestionIsASentenceThatNamesAPreset() {
+    fun theSuggestionIsTheStyleTheSpecNamesForTheClass() {
         for (img in listOf(penDrawing(), texture(), RgbaImage(32, 32).fill(opaque(9, 9, 9)))) {
-            val s = Classify.profile(img).suggestion
-            assertTrue(s.length > 20, "the suggestion must be readable, got '$s'")
-            assertTrue(s.contains("preset"), "the suggestion must name a preset, got '$s'")
-            assertTrue(s.trim().endsWith("."), "the suggestion must be a sentence, got '$s'")
+            val p = Classify.profile(img)
+            assertEquals(ClassifierSpec.STYLES.getValue(p.kind.name), p.suggestion)
         }
     }
 
