@@ -167,7 +167,7 @@ category starts on wood-carving.
   knobs, defaults, every parameter clamped low and high (so every range is pinned), all 20 styles in
   full, and all 12 subjects applied both to the defaults and to `pencil-sketch`.
   `frontend/e2e/trace-engine-presets-unit.spec.ts` checks that the web still produces it, and
-  `android/core-pipeline/src/test/.../PresetsGoldenTest.kt` checks the Kotlin against it. Kotlin floats
+  `android/core-pipeline/src/test/java/com/offlinetracer/pipeline/PresetsGoldenTest.kt` checks the Kotlin against it. Kotlin floats
   are compared with a relative tolerance of 1e-5.
 - To regenerate it after a deliberate change, run `TRACE_GOLDEN_WRITE=1 npx playwright test
   e2e/trace-engine-presets-unit.spec.ts` in `frontend`, then make the Kotlin pass.
@@ -176,8 +176,8 @@ category starts on wood-carving.
 
 ## Manifest
 
-The two vendoring manifests (`frontend/lib/trace/UPSTREAM-MANIFEST.txt` and
-`android/UPSTREAM-MANIFEST-KOTLIN.txt`) are replaced by one: `trace-engine/MANIFEST.txt`. It holds the
+The two vendoring manifests, UPSTREAM-MANIFEST.txt beside the web engine and
+UPSTREAM-MANIFEST-KOTLIN.txt under android, are replaced by one: `trace-engine/MANIFEST.txt`. It holds the
 SHA-256 of every engine file in both languages and of the golden. Line endings are normalised to LF
 before hashing, so a Windows checkout and CI agree. Write it with
 `python scripts/tools/trace_engine_manifest.py` and verify it with `--check`. Its own SHA-256 is the
@@ -228,3 +228,14 @@ There were four copies: web and Kotlin in each portal.
 - **Double-precision accumulation.** Kotlin holds parameters as `Float`, and the web computes in doubles.
   Measure with the conformance fixtures which Kotlin sums need to accumulate in `Double`. Don't change them by guesswork.
 - **The documentation-portal** still runs its own copies. Lane B1 shares this engine with it.
+
+## How this document is kept true
+
+- Two tests check the parameter table, the constants, the style groups and the subject list: the web
+  spec checks them against `trace-engine/presets.golden.json`, and `PresetsGoldenTest` checks the
+  Kotlin against the same file. A change to either engine that isn't made to both fails one of them.
+- `python scripts/tools/trace_engine_manifest.py --check` fails when an engine file changes and the
+  manifest isn't rewritten. The parity records then name a different engine, and the parity spec
+  fails until they are recaptured.
+- A change of behaviour comes with a new entry under "Reconciliation decisions" or "Still open", in
+  the same commit.
