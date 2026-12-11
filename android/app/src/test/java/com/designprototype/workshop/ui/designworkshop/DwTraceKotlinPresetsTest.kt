@@ -5,6 +5,10 @@ import com.offlinetracer.pipeline.Knobs
 import com.offlinetracer.pipeline.Styles
 import com.offlinetracer.pipeline.Subjects
 import com.offlinetracer.pipeline.TraceParams
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -25,34 +29,29 @@ class DwTraceKotlinPresetsTest {
         return file.readText(Charsets.UTF_8)
     }
 
-    private val presetCall = Regex("""^ {2}preset\(\s*'([^']+)',\s*'([^']*)',\s*(GROUP_\w+),""", RegexOption.MULTILINE)
-
-    private val subjectCall = Regex("""^ {2}subject\(\s*'([^']+)',\s*'([^']*)',""", RegexOption.MULTILINE)
-
-    private val groupConst = Regex("""^const (GROUP_\w+) = '([^']*)';""", RegexOption.MULTILINE)
-
     private data class PortalStyle(val id: String, val name: String, val group: String)
 
+    private val specRoot by lazy { Json.parseToJsonElement(File("../../trace-engine/spec.json").readText(Charsets.UTF_8)).jsonObject }
+
     private fun portalStyles(): List<PortalStyle> {
-        val src = vendored("engine/styles.ts")
-        val groups = groupConst.findAll(src).associate { it.groupValues[1] to it.groupValues[2] }
-        val rows = presetCall.findAll(src).map {
-            val constant = it.groupValues[3]
+        val rows = specRoot.getValue("styles").jsonArray.map {
+            val o = it.jsonObject
             PortalStyle(
-                id = it.groupValues[1],
-                name = it.groupValues[2],
-                group = groups[constant] ?: error("styles.ts names a group constant it never declares: $constant"),
+                o.getValue("id").jsonPrimitive.content,
+                o.getValue("name").jsonPrimitive.content,
+                o.getValue("group").jsonPrimitive.content,
             )
-        }.toList()
-        assertEquals("styles.ts should declare twenty presets", 20, rows.size)
+        }
+        assertEquals("the spec should declare twenty styles", 20, rows.size)
         return rows
     }
 
     private fun portalSubjects(): List<Pair<String, String>> {
-        val rows = subjectCall.findAll(vendored("engine/subjects.ts"))
-            .map { it.groupValues[1] to it.groupValues[2] }
-            .toList()
-        assertEquals("subjects.ts should declare twelve subjects", 12, rows.size)
+        val rows = specRoot.getValue("subjects").jsonArray.map {
+            val o = it.jsonObject
+            o.getValue("id").jsonPrimitive.content to o.getValue("name").jsonPrimitive.content
+        }
+        assertEquals("the spec should declare twelve subjects", 12, rows.size)
         return rows
     }
 
