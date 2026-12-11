@@ -14,6 +14,7 @@ import * as Subjects from "@/lib/trace/engine/subjects";
 import { write as writeSvg } from "@/lib/trace/engine/svgWriter";
 
 const ENGINE = "web";
+const OTHER = "kotlin";
 const BENCH = path.resolve(process.cwd(), "..", "trace-engine", "bench");
 const CONFORMANCE = path.resolve(process.cwd(), "..", "trace-engine", "conformance");
 const OUT = process.env.TRACE_BENCH_OUT ?? "";
@@ -61,6 +62,12 @@ const set = JSON.parse(readFileSync(path.join(BENCH, "set.json"), "utf8")) as {
   readonly toleranceMarginPx: number;
 };
 const MARGIN = set.toleranceMarginPx;
+const contract = (JSON.parse(readFileSync(path.join(CONFORMANCE, "TOLERANCES.json"), "utf8")) as {
+  readonly bench: {
+    readonly exact: readonly string[];
+    readonly numeric: Readonly<Record<string, { readonly abs?: number; readonly rel?: number }>>;
+  };
+}).bench;
 
 function inflate(file: string, magic: string): { width: number; height: number; payload: Buffer } {
   const raw = inflateSync(readFileSync(file));
@@ -298,8 +305,8 @@ async function benchFamily(family: string): Promise<Record<string, Run>> {
 
 async function memorySweep(): Promise<Run[]> {
   const fixtures = (JSON.parse(readFileSync(path.join(CONFORMANCE, "fixtures.json"), "utf8")) as {
-    fixtures: { id: string; input: string; style: string; overrides: TraceParamsInput }[];
-  }).fixtures;
+    fixtures: { id: string; input: string; style: string; subject: string | null; overrides: TraceParamsInput }[];
+  }).fixtures.filter((f) => f.subject === null);
   const rows: Run[] = [];
   for (const fixture of fixtures) {
     const image = readImage(path.join(CONFORMANCE, fixture.input));
@@ -323,6 +330,30 @@ async function memorySweep(): Promise<Run[]> {
 function write(name: string, body: unknown): void {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(path.join(OUT, name), `${JSON.stringify(body, null, 2)}\n`);
+}
+
+function crossEngine(runs: Record<string, Run>, theirs: Record<string, Run>): string[] {
+  const problems: string[] = [];
+  for (const [key, mine] of Object.entries(runs)) {
+    const other = theirs[key];
+    if (other === undefined) {
+      problems.push(`${key}: the ${OTHER} baseline has no such run`);
+      continue;
+    }
+    for (const metric of contract.exact) {
+      if (mine[metric] !== other[metric]) problems.push(`${key}.${metric}: ${ENGINE} ${mine[metric]}, ${OTHER} ${other[metric]}`);
+    }
+    for (const [metric, t] of Object.entries(contract.numeric)) {
+      const a = mine[metric];
+      const b = other[metric];
+      const agree =
+        typeof a === "number" && typeof b === "number"
+          ? Math.abs(a - b) <= (t.abs ?? 0) + (t.rel ?? 0) * Math.abs(a)
+          : a === b;
+      if (!agree) problems.push(`${key}.${metric}: ${ENGINE} ${a}, ${OTHER} ${b}`);
+    }
+  }
+  return problems;
 }
 
 function gate(runs: Record<string, Run>, family: string): string[] {
@@ -359,6 +390,7 @@ function gate(runs: Record<string, Run>, family: string): string[] {
       if (worse > slack) problems.push(`${key}.${metric}: ${before} -> ${after}, worse by more than ${slack}`);
     }
   }
+  problems.push(...crossEngine(runs, baseline.engines[OTHER]?.runs ?? {}));
   return problems;
 }
 

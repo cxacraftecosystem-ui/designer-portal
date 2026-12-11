@@ -12,6 +12,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BASELINE = HERE / "baseline.json"
 SPEC = ROOT / "trace-engine" / "spec.json"
+CONTRACT = ROOT / "trace-engine" / "conformance" / "TOLERANCES.json"
 ENGINES = ("web", "kotlin")
 GATED = ("fidelity", "stability", "psnrIn", "psnrOut", "ssimIn", "ssimOut", "nodes", "paths", "svgBytes", "peakBytes")
 TOLERANCE = {
@@ -44,6 +45,34 @@ def run_kotlin(staging):
         cwd=ROOT / "android",
         env=dict(os.environ, TRACE_BENCH_OUT=str(staging)),
     ).returncode
+
+
+def cross_engine(engines):
+    contract = json.loads(CONTRACT.read_text(encoding="utf8"))["bench"]
+    exact = contract["exact"]
+    numeric = contract["numeric"]
+    web = engines.get("web", {}).get("runs", {})
+    kotlin = engines.get("kotlin", {}).get("runs", {})
+    problems = []
+    for key in sorted(set(web) | set(kotlin)):
+        if key not in web or key not in kotlin:
+            problems.append(f"{key}: only the {'web' if key in web else 'kotlin'} engine ran it")
+            continue
+        a = web[key]
+        b = kotlin[key]
+        for metric in exact:
+            if a.get(metric) != b.get(metric):
+                problems.append(f"{key}.{metric}: web {a.get(metric)}, kotlin {b.get(metric)}")
+        for metric, t in numeric.items():
+            x = a.get(metric)
+            y = b.get(metric)
+            if x is None or y is None:
+                if x != y:
+                    problems.append(f"{key}.{metric}: web {x}, kotlin {y}")
+                continue
+            if abs(x - y) > t.get("abs", 0) + t.get("rel", 0) * abs(x):
+                problems.append(f"{key}.{metric}: web {x}, kotlin {y}")
+    return problems
 
 
 def mean(values):
@@ -142,12 +171,13 @@ def check():
     for engine in ENGINES:
         if not baseline["engines"].get(engine, {}).get("runs"):
             problems.append(f"the baseline has no runs for the {engine} engine")
+    problems.extend(cross_engine(baseline["engines"]))
     for problem in problems:
         print(problem)
     if problems:
         print("Run python trace-engine/bench/update_baseline.py and commit the baseline with spec.json.")
         return 1
-    print("The memory model matches the fit of the committed sweep, and both engines have a baseline.")
+    print("The memory model matches the fit of the committed sweep, and both engines have a baseline that agrees run for run.")
     return 0
 
 
@@ -170,6 +200,13 @@ def main():
         for engine in ENGINES:
             runs = load_engine(staging, engine)
             engines[engine] = {"summary": summarise(runs), "runs": dict(sorted(runs.items()))}
+        differences = cross_engine(engines)
+        if differences:
+            for problem in differences:
+                print(problem)
+            print(f"{len(differences)} metrics differ between the engines, so the baseline was left unchanged.")
+            print("Make the engines agree under the bench block of trace-engine/conformance/TOLERANCES.json, then run this again.")
+            return 1
         baseline = {
             "format": "trace-bench-baseline@1",
             "set": "trace-engine/bench/set.json",

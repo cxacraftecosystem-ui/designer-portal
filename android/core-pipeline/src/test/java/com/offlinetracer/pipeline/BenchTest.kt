@@ -45,6 +45,8 @@ class BenchTest {
     private val margin: Int = set["toleranceMarginPx"]!!.jsonPrimitive.int
     private val out: String = System.getenv("TRACE_BENCH_OUT")?.trim().orEmpty()
     private val corpus: String = System.getenv("TRACE_BENCH_CORPUS")?.trim().orEmpty()
+    private val contract: JsonObject =
+        json.parseToJsonElement(File(bench.parentFile, "conformance/TOLERANCES.json").readText()).jsonObject["bench"]!!.jsonObject
 
     @Test
     fun theSyntheticSetIsNoWorseThanTheBaseline() {
@@ -358,6 +360,40 @@ class BenchTest {
                 if (worse > slack) problems.add("$key.$metric: $before -> $after, worse by more than $slack")
             }
         }
+        val theirs = baseline["engines"]?.jsonObject?.get(OTHER)?.jsonObject?.get("runs")?.jsonObject ?: JsonObject(emptyMap())
+        problems.addAll(crossEngine(runs, theirs))
+        return problems
+    }
+
+    private fun crossEngine(runs: Map<String, JsonElement>, theirs: JsonObject): List<String> {
+        val problems = ArrayList<String>()
+        val exact = contract["exact"]!!.jsonArray.map { it.jsonPrimitive.content }
+        val numeric = contract["numeric"]!!.jsonObject
+        for ((key, value) in runs) {
+            val mine = value.jsonObject
+            val other = theirs[key]?.jsonObject
+            if (other == null) {
+                problems.add("$key: the $OTHER baseline has no such run")
+                continue
+            }
+            for (metric in exact) {
+                val a = (mine[metric] as? JsonPrimitive)?.doubleOrNull
+                val b = (other[metric] as? JsonPrimitive)?.doubleOrNull
+                if (a != b) problems.add("$key.$metric: $ENGINE $a, $OTHER $b")
+            }
+            for ((metric, t) in numeric) {
+                val a = (mine[metric] as? JsonPrimitive)?.doubleOrNull
+                val b = (other[metric] as? JsonPrimitive)?.doubleOrNull
+                val agree = if (a != null && b != null) {
+                    val abs = t.jsonObject["abs"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    val rel = t.jsonObject["rel"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    kotlin.math.abs(a - b) <= abs + rel * kotlin.math.abs(b)
+                } else {
+                    a == b
+                }
+                if (!agree) problems.add("$key.$metric: $ENGINE $a, $OTHER $b")
+            }
+        }
         return problems
     }
 
@@ -419,6 +455,7 @@ class BenchTest {
 
     private companion object {
         const val ENGINE = "kotlin"
+        const val OTHER = "web"
         const val CURVE_STEPS = 16
         const val RASTER_STEP = 0.25
         const val SSIM_WINDOW = 7

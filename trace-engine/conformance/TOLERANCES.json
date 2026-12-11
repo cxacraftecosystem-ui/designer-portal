@@ -9,5 +9,17 @@
     "bbox": { "abs": 1e-3 }
   },
   "raster": { "minIoU": 0.999 },
+  "bench": {
+    "exact": ["nodes", "paths", "peakBytes"],
+    "numeric": {
+      "fidelity": { "abs": 1e-3 },
+      "stability": { "abs": 1e-3 },
+      "psnrIn": { "abs": 1e-4 },
+      "psnrOut": { "abs": 1e-4 },
+      "ssimIn": { "abs": 1e-5 },
+      "ssimOut": { "abs": 1e-5 }
+    },
+    "perEngine": ["svgBytes"]
+  },
   "knownDrift": []
 }
