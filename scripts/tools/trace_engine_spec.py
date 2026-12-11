@@ -1,0 +1,648 @@
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = ROOT / "trace-engine" / "spec.json"
+GOLDEN = ROOT / "trace-engine" / "presets.golden.json"
+TS_OUT = ROOT / "frontend" / "lib" / "trace" / "engine" / "spec.generated.ts"
+KT_OUT = (
+    ROOT
+    / "android"
+    / "core-pipeline"
+    / "src"
+    / "main"
+    / "java"
+    / "com"
+    / "offlinetracer"
+    / "pipeline"
+    / "SpecGenerated.kt"
+)
+
+GROUP_CLASS = {
+    "preprocess": "PreprocessParams",
+    "matte": "MatteParams",
+    "edge.flow": "FlowSettings",
+    "edge": "EdgeParams",
+    "cleanup": "CleanupParams",
+    "output": "OutputParams",
+    "auto": "AutoParams",
+}
+GROUP_MEMBER = {
+    "preprocess": "preprocess",
+    "matte": "matte",
+    "edge": "edge",
+    "cleanup": "cleanup",
+    "output": "output",
+    "auto": "auto",
+}
+NUMERIC = ("int", "float")
+MASK = 0xFFFFFFFF
+EXTREME = 1_000_000_000
+
+
+def fail(message):
+    raise SystemExit("trace_engine_spec: " + message)
+
+
+def norm(value):
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
+def load_spec():
+    with open(SPEC, encoding="utf8") as handle:
+        spec = json.load(handle)
+    validate(spec)
+    return spec
+
+
+def field_map(spec):
+    return {f["key"]: f for f in spec["fields"]}
+
+
+def check_value(field, value, where):
+    kind = field["type"]
+    key = field["key"]
+    if kind == "bool":
+        if not isinstance(value, bool):
+            fail(f"{where}: {key} must be true or false")
+    elif kind in NUMERIC:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            fail(f"{where}: {key} must be a number")
+        if kind == "int" and int(value) != value:
+            fail(f"{where}: {key} must be a whole number")
+        auto = field.get("autoBelow") and value < 0
+        if not auto and not (field["min"] <= value <= field["max"]):
+            fail(f"{where}: {key}={value} is outside {field['min']}..{field['max']}")
+    elif kind == "enum":
+        names = [o["value"] for o in field_enum(field)]
+        if value not in names:
+            fail(f"{where}: {key}={value} is not one of {names}")
+    elif kind == "string":
+        if not isinstance(value, str) or value != value.strip():
+            fail(f"{where}: {key} must be a trimmed string")
+    elif kind == "argb":
+        if not isinstance(value, int) or not 0 <= value <= MASK:
+            fail(f"{where}: {key} must be a 32-bit unsigned colour")
+    elif kind == "argbOrNull":
+        if value is not None and (not isinstance(value, int) or not 0 <= value <= MASK):
+            fail(f"{where}: {key} must be a 32-bit unsigned colour or null")
+    elif kind == "nameSet":
+        if not isinstance(value, list):
+            fail(f"{where}: {key} must be a list of names")
+
+
+ENUMS = {}
+
+
+def field_enum(field):
+    return ENUMS[field["enum"]]
+
+
+def validate(spec):
+    ENUMS.clear()
+    ENUMS.update(spec["enums"])
+    keys = [f["key"] for f in spec["fields"]]
+    if len(set(keys)) != len(keys):
+        fail("two fields share a key")
+    by_key = {f["key"]: f for f in spec["fields"]}
+    for f in spec["fields"]:
+        if f["type"] == "enum" and f["enum"] not in spec["enums"]:
+            fail(f"{f['key']} names an enum that does not exist")
+        if f["type"] in NUMERIC and not f["min"] < f["max"]:
+            fail(f"{f['key']} has an empty range")
+        check_value(f, f["default"], "default")
+        control = f.get("control")
+        if control == "none":
+            if not f.get("hiddenReason"):
+                fail(f"{f['key']} is hidden without a reason")
+            continue
+        for needed in ("label", "help", "uiGroup", "tier"):
+            if not f.get(needed):
+                fail(f"{f['key']} has no {needed}")
+        if f["uiGroup"] not in spec["uiGroups"]:
+            fail(f"{f['key']} is in a group the panel never draws: {f['uiGroup']}")
+        if control == "slider":
+            lo, hi, step = f["uiMin"], f["uiMax"], f["step"]
+            floor = spec["constants"]["AUTO_THRESHOLD"] if f.get("autoBelow") else f["min"]
+            if not (floor <= lo < hi <= f["max"]):
+                fail(f"{f['key']} slider range {lo}..{hi} is outside the engine range")
+            if step <= 0:
+                fail(f"{f['key']} has a non-positive step")
+    for style in spec["styles"]:
+        for key, value in style["overrides"].items():
+            if key not in by_key:
+                fail(f"style {style['id']} sets unknown {key}")
+            check_value(by_key[key], value, "style " + style["id"])
+    for subject in spec["subjects"]:
+        for key, value in subject["overrides"].items():
+            if key not in by_key:
+                fail(f"subject {subject['id']} sets unknown {key}")
+            check_value(by_key[key], value, "subject " + subject["id"])
+    ids = [s["id"] for s in spec["styles"]]
+    if len(set(ids)) != len(ids):
+        fail("two styles share an id")
+    if spec["limits"]["DEFAULT_STYLE_ID"] not in ids:
+        fail("the default style does not exist")
+    if spec["subjectBaseStyle"] not in ids:
+        fail("the subject base style does not exist")
+    for group in {s["group"] for s in spec["styles"]}:
+        if group not in spec["styleGroups"]:
+            fail(f"style group {group} is not listed")
+    sub_ids = [s["id"] for s in spec["subjects"]]
+    for name, target in spec["suggestions"].items():
+        if name != "textureColourSplit" and target not in sub_ids:
+            fail(f"suggestion {name} names a subject that does not exist")
+
+
+def defaults_flat(spec):
+    out = {}
+    for f in spec["fields"]:
+        out[f["key"]] = f["default"]
+    out["styleId"] = spec["limits"]["DEFAULT_STYLE_ID"]
+    return out
+
+
+def leaf_for_golden(field, value):
+    if field["type"] == "nameSet":
+        return ",".join(value)
+    return norm(value)
+
+
+def golden_flat(spec, flat):
+    fields = field_map(spec)
+    out = {}
+    for key in sorted(flat):
+        value = flat[key]
+        out[key] = leaf_for_golden(fields[key], value) if key in fields else value
+    return out
+
+
+def style_flat(spec, style):
+    flat = defaults_flat(spec)
+    flat.update(style["overrides"])
+    flat["styleId"] = style["id"]
+    return flat
+
+
+def subject_flat(subject, base):
+    flat = dict(base)
+    flat.update(subject["overrides"])
+    flat["styleId"] = base["styleId"]
+    if subject["separatesSubject"] and flat["matte.mode"] == "NONE":
+        flat["matte.mode"] = "SUBJECT"
+    return flat
+
+
+def extreme_flat(spec, high):
+    flat = defaults_flat(spec)
+    for f in spec["fields"]:
+        kind = f["type"]
+        if kind in NUMERIC:
+            if high:
+                flat[f["key"]] = f["max"]
+            else:
+                flat[f["key"]] = spec["constants"]["AUTO_THRESHOLD"] if f.get("autoBelow") else f["min"]
+        elif kind == "argb":
+            flat[f["key"]] = (EXTREME if high else -EXTREME) & MASK
+    return flat
+
+
+def build_golden(spec):
+    styles = {s["id"]: style_flat(spec, s) for s in spec["styles"]}
+    base = styles[spec["subjectBaseStyle"]]
+    limits = dict(spec["limits"])
+    limits.update(spec["constants"])
+    return {
+        "format": "trace-engine-presets@1",
+        "enums": {n: [o["value"] for o in spec["enums"][n]] for n in sorted(spec["enums"])},
+        "limits": {k: norm(limits[k]) for k in sorted(limits)},
+        "knobs": [k["name"] for k in spec["knobs"]],
+        "defaults": golden_flat(spec, defaults_flat(spec)),
+        "low": golden_flat(spec, extreme_flat(spec, False)),
+        "high": golden_flat(spec, extreme_flat(spec, True)),
+        "styleGroups": list(spec["styleGroups"]),
+        "styles": [
+            {
+                "id": s["id"],
+                "name": s["name"],
+                "group": s["group"],
+                "description": s["description"],
+                "params": golden_flat(spec, styles[s["id"]]),
+            }
+            for s in spec["styles"]
+        ],
+        "subjectBaseStyle": spec["subjectBaseStyle"],
+        "subjects": [
+            {
+                "id": s["id"],
+                "name": s["name"],
+                "hint": s["hint"],
+                "separatesSubject": s["separatesSubject"],
+                "onDefaults": golden_flat(spec, subject_flat(s, defaults_flat(spec))),
+                "onBase": golden_flat(spec, subject_flat(s, base)),
+            }
+            for s in spec["subjects"]
+        ],
+    }
+
+
+def render_golden(spec):
+    return json.dumps(build_golden(spec), indent=2, ensure_ascii=False) + "\n"
+
+
+def js(value):
+    return json.dumps(norm(value), ensure_ascii=False)
+
+
+def ts_object(value, indent):
+    pad = "  " * indent
+    if isinstance(value, dict):
+        if not value:
+            return "{}"
+        rows = [f'{pad}  {json.dumps(k, ensure_ascii=False)}: {ts_object(v, indent + 1)},' for k, v in value.items()]
+        return "{\n" + "\n".join(rows) + "\n" + pad + "}"
+    if isinstance(value, list):
+        if not value:
+            return "[]"
+        if all(not isinstance(v, (dict, list)) for v in value):
+            return "[" + ", ".join(js(v) for v in value) + "]"
+        rows = [f"{pad}  {ts_object(v, indent + 1)}," for v in value]
+        return "[\n" + "\n".join(rows) + "\n" + pad + "]"
+    return js(value)
+
+
+def render_ts(spec):
+    out = []
+    for name, options in spec["enums"].items():
+        out.append(f"export enum {name} {{")
+        for o in options:
+            out.append(f"  {o['value']} = '{o['value']}',")
+        out.append("}\n")
+    names = ", ".join(spec["enums"])
+    out.append(f"export const ENUM_TABLES: Readonly<Record<string, Readonly<Record<string, string>>>> = {{ {names} }};\n")
+    out.append("export interface SpecOption {\n  readonly value: string;\n  readonly label: string;\n  readonly selectable: boolean;\n}\n")
+    options = {n: [{"value": o["value"], "label": o["label"], "selectable": o.get("selectable", True)} for o in v] for n, v in spec["enums"].items()}
+    out.append("export const ENUM_OPTIONS: Readonly<Record<string, readonly SpecOption[]>> = " + ts_object(options, 0) + ";\n")
+    out.append("export const Limits = {")
+    for k, v in spec["limits"].items():
+        out.append(f"  {k}: {js(v)},")
+    out.append("} as const;\n")
+    consts = spec["constants"]
+    out.append(f"export const AUTO_THRESHOLD = {js(consts['AUTO_THRESHOLD'])};\n")
+    out.append(f"export const XDOG_EPSILON_DEFAULT = {js(consts['XDOG_EPSILON_DEFAULT'])};\n")
+    out.append(f"export const DEFAULT_AUTO_MODE = AutoMode.{consts['DEFAULT_AUTO_MODE']};\n")
+    out.append("export const Knobs = {")
+    for k in spec["knobs"]:
+        out.append(f"  {k['id']}: {js(k['name'])},")
+    out.append("} as const;\n")
+    out.append("export const KNOB_NAMES: readonly string[] = [" + ", ".join(js(k["name"]) for k in spec["knobs"]) + "];\n")
+    out.append(
+        "export type SpecType = 'bool' | 'int' | 'float' | 'enum' | 'string' | 'argb' | 'argbOrNull' | 'nameSet';\n"
+        "export type SpecControl = 'slider' | 'toggle' | 'choice' | 'none';\n"
+        "export type SpecTier = 'primary' | 'advanced' | 'export';\n"
+        "export interface SpecField {\n"
+        "  readonly key: string;\n  readonly group: string;\n  readonly name: string;\n"
+        "  readonly type: SpecType;\n  readonly enum?: string;\n  readonly default: unknown;\n"
+        "  readonly min?: number;\n  readonly max?: number;\n  readonly autoBelow?: boolean;\n"
+        "  readonly control: SpecControl;\n  readonly label?: string;\n  readonly help?: string;\n"
+        "  readonly uiGroup?: string;\n  readonly tier?: SpecTier;\n  readonly uiMin?: number;\n"
+        "  readonly uiMax?: number;\n  readonly step?: number;\n  readonly scale?: 'LINEAR' | 'SQUARE' | 'LOG';\n"
+        "  readonly whenOn?: number;\n  readonly hiddenReason?: string;\n}\n"
+    )
+    fields = []
+    for f in spec["fields"]:
+        row = {k: v for k, v in f.items()}
+        row.setdefault("control", "none")
+        fields.append(row)
+    out.append("export const SPEC_FIELDS: readonly SpecField[] = " + ts_object(fields, 0) + ";\n")
+    out.append("export const SPEC_UI_GROUPS: readonly string[] = " + ts_object(spec["uiGroups"], 0) + ";\n")
+    out.append("export const STAGE_IDS: readonly string[] = " + ts_object(spec["stages"], 0) + ";\n")
+    out.append("export type SpecLeaf = number | string | boolean | null | readonly string[];\n")
+    out.append("export const STYLE_GROUPS: readonly string[] = " + ts_object(spec["styleGroups"], 0) + ";\n")
+    out.append(
+        "export interface StyleSpec {\n  readonly id: string;\n  readonly name: string;\n  readonly group: string;\n"
+        "  readonly description: string;\n  readonly overrides: Readonly<Record<string, SpecLeaf>>;\n}\n"
+    )
+    out.append("export const STYLE_SPECS: readonly StyleSpec[] = " + ts_object(spec["styles"], 0) + ";\n")
+    out.append(
+        "export interface SubjectSpec {\n  readonly id: string;\n  readonly name: string;\n  readonly hint: string;\n"
+        "  readonly separatesSubject: boolean;\n  readonly overrides: Readonly<Record<string, SpecLeaf>>;\n}\n"
+    )
+    out.append("export const SUBJECT_SPECS: readonly SubjectSpec[] = " + ts_object(spec["subjects"], 0) + ";\n")
+    out.append(f"export const SUBJECT_BASE_STYLE = {js(spec['subjectBaseStyle'])};\n")
+    out.append("export const SUGGESTIONS = " + ts_object(spec["suggestions"], 0) + " as const;\n")
+    return "\n".join(out)
+
+
+def kstr(text):
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("\n", "\\n")
+    return '"' + escaped + '"'
+
+
+def knum(field, value):
+    kind = field["type"]
+    if kind == "int":
+        return str(int(value))
+    return kfloat(value)
+
+
+def kfloat(value):
+    text = repr(float(value))
+    if text.endswith(".0"):
+        text = text[:-2] + ".0"
+    return text + "f"
+
+
+def kdouble(value):
+    return repr(float(value))
+
+
+def kany(value):
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return f"{value}L" if abs(value) > 2_000_000_000 else str(value)
+    if isinstance(value, float):
+        return kdouble(value)
+    if isinstance(value, str):
+        return kstr(value)
+    return "listOf(" + ", ".join(kany(v) for v in value) + ")"
+
+
+def kdefault(field):
+    kind = field["type"]
+    value = field["default"]
+    if kind == "bool":
+        return "true" if value else "false"
+    if kind in NUMERIC:
+        return knum(field, value)
+    if kind == "enum":
+        return f"{field['enum']}.{value}"
+    if kind == "string":
+        return kstr(value)
+    if kind == "argb":
+        signed = value - (1 << 32) if value >= (1 << 31) else value
+        return str(signed)
+    if kind == "argbOrNull":
+        return "null"
+    return "emptySet()"
+
+
+def ktype(field):
+    kind = field["type"]
+    return {
+        "bool": "Boolean",
+        "int": "Int",
+        "float": "Float",
+        "enum": field.get("enum"),
+        "string": "String",
+        "argb": "Int",
+        "argbOrNull": "Int?",
+        "nameSet": "Set<String>",
+    }[kind]
+
+
+def ksanitize(field, spec):
+    name = field["name"]
+    kind = field["type"]
+    if kind == "int":
+        return f"Limits.i({name}, {int(field['min'])}, {int(field['max'])})"
+    if kind == "float":
+        fn = "Limits.a" if field.get("autoBelow") else "Limits.f"
+        return f"{fn}({name}, {kfloat(field['min'])}, {kfloat(field['max'])}, {kfloat(field['default'])})"
+    if kind == "string":
+        return f"{name}.trim()"
+    if kind == "nameSet":
+        return f"{name}.mapNotNullTo(LinkedHashSet()) {{ it.trim().ifEmpty {{ null }} }}"
+    return name
+
+
+def group_fields(spec, group):
+    return [f for f in spec["fields"] if f["group"] == group]
+
+
+def render_class(spec, group):
+    cls = GROUP_CLASS[group]
+    rows = []
+    sanit = []
+    flow_done = False
+    members = []
+    for f in spec["fields"]:
+        if f["group"] == group:
+            members.append(("field", f))
+        elif group == "edge" and f["group"] == "edge.flow" and not flow_done:
+            members.append(("flow", None))
+            flow_done = True
+    for tag, f in members:
+        if tag == "flow":
+            rows.append("    val flow: FlowSettings = FlowSettings(),")
+            sanit.append("            flow = flow.sanitized(),")
+            continue
+        rows.append(f"    val {f['name']}: {ktype(f)} = {kdefault(f)},")
+        if group == "edge" and f.get("autoBelow"):
+            sanit.append(f"            {f['name']} = {'lo' if f['name'].endswith('Low') else 'hi'},")
+        else:
+            sanit.append(f"            {f['name']} = {ksanitize(f, spec)},")
+    lines = ["@Serializable", f"data class {cls}("] + rows + [") {"]
+    if group == "edge":
+        lo = next(f for f in group_fields(spec, "edge") if f["name"].endswith("Low"))
+        hi = next(f for f in group_fields(spec, "edge") if f["name"].endswith("High"))
+        lines.append(f"    fun sanitized(): {cls} {{")
+        lines.append(f"        var lo = Limits.a({lo['name']}, {kfloat(lo['min'])}, {kfloat(lo['max'])}, AUTO_THRESHOLD)")
+        lines.append(f"        var hi = Limits.a({hi['name']}, {kfloat(hi['min'])}, {kfloat(hi['max'])}, AUTO_THRESHOLD)")
+        lines.append("        if (lo >= 0f && hi >= 0f && lo > hi) {")
+        lines.append("            val t = lo")
+        lines.append("            lo = hi")
+        lines.append("            hi = t")
+        lines.append("        }")
+        lines.append(f"        return {cls}(")
+        lines += [s.replace("            ", "            ", 1) for s in sanit]
+        lines.append("        )")
+        lines.append("    }")
+        lines.append("")
+        lines.append("    companion object {")
+        lines.append(f"        const val AUTO_THRESHOLD = {kfloat(spec['constants']['AUTO_THRESHOLD'])}")
+        lines.append("    }")
+    else:
+        lines.append(f"    fun sanitized(): {cls} = {cls}(")
+        lines += sanit
+        lines.append("    )")
+    lines.append("}\n")
+    return "\n".join(lines)
+
+
+def kleaf(field):
+    key, name, kind = field["key"], field["name"], field["type"]
+    if kind == "bool":
+        value = "v as Boolean"
+    elif kind == "int":
+        value = "(v as Number).toInt()"
+    elif kind == "float":
+        value = "(v as Number).toFloat()"
+    elif kind == "enum":
+        value = f"{field['enum']}.valueOf(v as String)"
+    elif kind == "string":
+        value = "v as String"
+    elif kind == "argb":
+        value = "(v as Number).toLong().toInt()"
+    elif kind == "argbOrNull":
+        value = "(v as Number?)?.toLong()?.toInt()"
+    else:
+        value = "(v as Collection<*>).map { it.toString() }.toSet()"
+    group = field["group"]
+    if group == "edge.flow":
+        return f'            "{key}" -> p.copy(edge = p.edge.copy(flow = p.edge.flow.copy({name} = {value})))'
+    member = GROUP_MEMBER[group]
+    return f'            "{key}" -> p.copy({member} = p.{member}.copy({name} = {value}))'
+
+
+def kopt(value):
+    return "null" if value is None else value
+
+
+def render_kt(spec):
+    out = ["package com.offlinetracer.pipeline\n", "import kotlinx.serialization.Serializable\n"]
+    for name, options in spec["enums"].items():
+        out.append("@Serializable")
+        out.append(f"enum class {name} {{ " + ", ".join(o["value"] for o in options) + " }\n")
+    out.append("object Limits {")
+    for k, v in spec["limits"].items():
+        if isinstance(v, str):
+            out.append(f"    const val {k} = {kstr(v)}")
+        elif isinstance(v, float):
+            out.append(f"    const val {k} = {kfloat(v)}")
+        else:
+            out.append(f"    const val {k} = {v}")
+    out.append(f"    const val XDOG_EPSILON = {kfloat(spec['constants']['XDOG_EPSILON_DEFAULT'])}\n")
+    out.append("    internal fun i(v: Int, lo: Int, hi: Int): Int = if (v < lo) lo else if (v > hi) hi else v\n")
+    out.append("    internal fun f(v: Float, lo: Float, hi: Float, fallback: Float): Float =")
+    out.append("        if (v.isNaN()) fallback else if (v < lo) lo else if (v > hi) hi else v\n")
+    out.append("    internal fun a(v: Float, lo: Float, hi: Float, automatic: Float): Float =")
+    out.append("        if (v.isNaN() || v < lo) automatic else if (v > hi) hi else v")
+    out.append("}\n")
+    out.append("object KnobNames {")
+    for k in spec["knobs"]:
+        out.append(f"    const val {k['id']} = {kstr(k['name'])}")
+    out.append("\n    val ALL: List<String> = listOf(" + ", ".join(k["id"] for k in spec["knobs"]) + ")")
+    out.append("}\n")
+    for group in ("preprocess", "matte", "edge.flow", "edge", "cleanup", "output", "auto"):
+        out.append(render_class(spec, group))
+    out.append("internal fun TraceParams.withLeaves(leaves: Map<String, Any?>): TraceParams {")
+    out.append("    var p = this")
+    out.append("    for ((key, v) in leaves) {")
+    out.append("        p = when (key) {")
+    for f in spec["fields"]:
+        out.append(kleaf(f))
+    out.append('            else -> throw IllegalArgumentException("no parameter called $key")')
+    out.append("        }")
+    out.append("    }")
+    out.append("    return p")
+    out.append("}\n")
+    out.append("data class SpecOption(val value: String, val label: String, val selectable: Boolean)\n")
+    out.append(
+        "data class SpecField(\n    val key: String,\n    val type: String,\n    val enumName: String?,\n"
+        "    val min: Double?,\n    val max: Double?,\n    val control: String,\n    val label: String?,\n"
+        "    val help: String?,\n    val uiGroup: String?,\n    val tier: String?,\n    val uiMin: Double?,\n"
+        "    val uiMax: Double?,\n    val step: Double?,\n    val scale: String?,\n    val whenOn: Double?,\n"
+        "    val hiddenReason: String?,\n)\n"
+    )
+    out.append("data class SpecStyle(\n    val id: String,\n    val name: String,\n    val group: String,\n    val description: String,\n    val overrides: Map<String, Any?>,\n)\n")
+    out.append("data class SpecSubject(\n    val id: String,\n    val name: String,\n    val hint: String,\n    val separatesSubject: Boolean,\n    val overrides: Map<String, Any?>,\n)\n")
+    out.append("object Spec {")
+    out.append("    val STAGE_IDS: List<String> = listOf(" + ", ".join(kstr(s) for s in spec["stages"]) + ")\n")
+    out.append("    val UI_GROUPS: List<String> = listOf(" + ", ".join(kstr(s) for s in spec["uiGroups"]) + ")\n")
+    out.append("    val STYLE_GROUPS: List<String> = listOf(" + ", ".join(kstr(s) for s in spec["styleGroups"]) + ")\n")
+    out.append("    val ENUM_OPTIONS: Map<String, List<SpecOption>> = mapOf(")
+    for name, options in spec["enums"].items():
+        rows = ", ".join(f"SpecOption({kstr(o['value'])}, {kstr(o['label'])}, {'true' if o.get('selectable', True) else 'false'})" for o in options)
+        out.append(f"        {kstr(name)} to listOf({rows}),")
+    out.append("    )\n")
+    out.append("    val FIELDS: List<SpecField> = listOf(")
+    for f in spec["fields"]:
+        def num(key):
+            return "null" if f.get(key) is None else kdouble(f[key])
+
+        def text(key):
+            return "null" if f.get(key) is None else kstr(f[key])
+
+        out.append(
+            f"        SpecField(\n            key = {kstr(f['key'])},\n            type = {kstr(f['type'])},\n"
+            f"            enumName = {text('enum')},\n            min = {num('min')},\n            max = {num('max')},\n"
+            f"            control = {kstr(f.get('control', 'none'))},\n            label = {text('label')},\n"
+            f"            help = {text('help')},\n            uiGroup = {text('uiGroup')},\n            tier = {text('tier')},\n"
+            f"            uiMin = {num('uiMin')},\n            uiMax = {num('uiMax')},\n            step = {num('step')},\n"
+            f"            scale = {text('scale')},\n            whenOn = {num('whenOn')},\n            hiddenReason = {text('hiddenReason')},\n        ),"
+        )
+    out.append("    )\n")
+
+    def kmap(overrides):
+        if not overrides:
+            return "emptyMap()"
+        return "mapOf(" + ", ".join(f"{kstr(k)} to {kany(v)}" for k, v in overrides.items()) + ")"
+
+    out.append("    val STYLES: List<SpecStyle> = listOf(")
+    for s in spec["styles"]:
+        out.append(
+            f"        SpecStyle(\n            id = {kstr(s['id'])},\n            name = {kstr(s['name'])},\n"
+            f"            group = {kstr(s['group'])},\n            description = {kstr(s['description'])},\n"
+            f"            overrides = {kmap(s['overrides'])},\n        ),"
+        )
+    out.append("    )\n")
+    out.append("    val SUBJECTS: List<SpecSubject> = listOf(")
+    for s in spec["subjects"]:
+        out.append(
+            f"        SpecSubject(\n            id = {kstr(s['id'])},\n            name = {kstr(s['name'])},\n"
+            f"            hint = {kstr(s['hint'])},\n            separatesSubject = {'true' if s['separatesSubject'] else 'false'},\n"
+            f"            overrides = {kmap(s['overrides'])},\n        ),"
+        )
+    out.append("    )\n")
+    sg = spec["suggestions"]
+    out.append(f"    const val TEXTURE_COLOUR_SPLIT = {kfloat(sg['textureColourSplit'])}")
+    for k, v in sg.items():
+        if k != "textureColourSplit":
+            out.append(f"    const val SUGGEST_{k} = {kstr(v)}")
+    out.append(f"    const val SUBJECT_BASE_STYLE = {kstr(spec['subjectBaseStyle'])}")
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
+def outputs(spec):
+    ts = render_ts(spec)
+    if not ts.endswith("\n"):
+        ts += "\n"
+    return {TS_OUT: ts, KT_OUT: render_kt(spec), GOLDEN: render_golden(spec)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Generate the trace engine's data files from trace-engine/spec.json")
+    parser.add_argument("--check", action="store_true", help="fail when a generated file is stale")
+    args = parser.parse_args()
+    spec = load_spec()
+    stale = []
+    for path, text in outputs(spec).items():
+        current = path.read_bytes().decode("utf8").replace("\r\n", "\n") if path.exists() else None
+        if args.check:
+            if current != text:
+                stale.append(path.relative_to(ROOT).as_posix())
+        elif current != text:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "w", encoding="utf8", newline="\n") as handle:
+                handle.write(text)
+            print("wrote", path.relative_to(ROOT).as_posix())
+    if stale:
+        print("stale generated files:", ", ".join(stale))
+        print("run: python scripts/tools/trace_engine_spec.py")
+        return 1
+    if args.check:
+        print("generated files are current")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

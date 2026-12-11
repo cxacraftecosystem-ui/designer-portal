@@ -15,357 +15,17 @@ object Subjects {
     private fun separateSubject(m: MatteParams): MatteParams =
         if (m.mode == MatteMode.NONE) m.copy(mode = MatteMode.SUBJECT) else m
 
-    private val PAINTING = SubjectPreset(
-        id = "painting",
-        name = "Painting",
-        hint = "Suppresses canvas weave and brush texture so the drawn forms survive, not the " +
-            "surface.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.BILATERAL,
-                    denoiseStrength = 0.7f,
-                    claheClip = 1.6f,
-                ),
-                edge = p.edge.copy(
-                    flow = p.edge.flow.copy(
-                        sigmaM = 4f,
-                    ),
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 48,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val POTTERY = SubjectPreset(
-        id = "pottery",
-        name = "Pottery & ceramics",
-        hint = "Favours the long continuous profile of a thrown form, ignores glaze speckle, and " +
-            "separates away whatever the pot was standing on.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.BILATERAL,
-                    denoiseStrength = 0.6f,
-                ),
-                matte = separateSubject(p.matte),
-                edge = p.edge.copy(
-                    flow = p.edge.flow.copy(
-                        sigmaM = 5f,
-                    ),
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 64,
-                    maxGap = 20,
-                    closeRadius = 2,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val TEXTILE = SubjectPreset(
-        id = "textile",
-        name = "Textile & weaving",
-        hint = "Weave is periodic texture, not line work: anisotropic diffusion removes it before " +
-            "any edge detector can trace it.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.ANISOTROPIC,
-                    denoiseStrength = 0.85f,
-                    claheClip = 1.4f,
-                ),
-                edge = p.edge.copy(
-                    sensitivity = 0.4f,
-                    flow = p.edge.flow.copy(
-                        sigmaM = 5f,
-                        tensorSigma = 3f,
-                    ),
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 160,
-                    pruneSpurs = 6,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val JEWELLERY = SubjectPreset(
-        id = "jewellery",
-        name = "Jewellery & filigree",
-        hint = "Keeps the thinnest detail: Laplacian-of-Gaussian crossings, almost no blob removal, " +
-            "and the cloth or tray underneath separated away.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.NONE,
-                    claheClip = 2.5f,
-                ),
-                matte = separateSubject(p.matte),
-                edge = p.edge.copy(
-                    logSigma = 1.1f,
-                    logSlope = 0.012f,
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 6,
-                    closeRadius = 0,
-                    pruneSpurs = 2,
-                    removeIsolated = false,
-                ),
-                output = p.output.copy(
-                    simplify = 0.5f,
-                    strokeWidth = 0.8f,
-                    minPathLength = 2f,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val SCULPTURE = SubjectPreset(
-        id = "sculpture",
-        name = "Sculpture",
-        hint = "Form before surface: heavier smoothing, coarse detail, gaps bridged across shadow, " +
-            "and the gallery wall behind the piece separated away.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.BILATERAL,
-                    denoiseStrength = 0.6f,
-                ),
-                matte = separateSubject(p.matte),
-                edge = p.edge.copy(
-                    sensitivity = 0.45f,
-                    flow = p.edge.flow.copy(
-                        sigmaM = 5f,
-                    ),
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 120,
-                    maxGap = 24,
-                    closeRadius = 2,
-                ),
-                output = p.output.copy(
-                    smoothIterations = 2,
-                    simplify = 1.6f,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val ARCHITECTURE = SubjectPreset(
-        id = "architecture",
-        name = "Architecture",
-        hint = "Straight-line bias with corners protected and long bridges across mortar joints and " +
-            "glazing bars.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.BILATERAL,
-                    denoiseStrength = 0.35f,
-                ),
-                edge = p.edge.copy(
-                    blurSigma = 1.4f,
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 48,
-                    maxGap = 32,
-                    maxBridgeAngle = 35f,
-                    pruneSpurs = 6,
-                ),
-                output = p.output.copy(
-                    corner = 150f,
-                    smoothIterations = 0,
-                    simplify = 2f,
-                    fitError = 3f,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val LOGO = SubjectPreset(
-        id = "logo",
-        name = "Logo & flat graphic",
-        hint = "Already bi-level: adaptive thresholding recovers the true strokes, where an edge " +
-            "detector would trace both sides of every one and double it.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.NONE,
-                    claheEnabled = false,
-                ),
-                edge = p.edge.copy(
-                    useSauvola = true,
-                    adaptiveRadius = 21,
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 24,
-                    skeletonize = false,
-                    closeRadius = 1,
-                ),
-                output = p.output.copy(
-                    simplify = 1f,
-                    fitError = 1.2f,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val SKETCH = SubjectPreset(
-        id = "sketch",
-        name = "Sketch & drawing",
-        hint = "Scanned pencil or ink: no denoise, no local contrast, and the strokes taken as they " +
-            "are.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.MEDIAN,
-                    medianRadius = 1,
-                    claheEnabled = false,
-                ),
-                edge = p.edge.copy(
-                    useSauvola = true,
-                    adaptiveRadius = 15,
-                    adaptiveC = 0.02f,
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 16,
-                    pruneSpurs = 3,
-                ),
-                output = p.output.copy(
-                    simplify = 0.8f,
-                    modulateWidth = true,
-                    widthScale = 0.9f,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val PHOTO = SubjectPreset(
-        id = "photo",
-        name = "Photograph",
-        hint = "A general photograph: sensor noise removed, local contrast raised, coherent lines " +
-            "only.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.BILATERAL,
-                    denoiseStrength = 0.5f,
-                    claheEnabled = true,
-                ),
-                edge = p.edge.copy(
-                    sensitivity = 0.5f,
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 32,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val WOOD_CARVING = SubjectPreset(
-        id = "wood-carving",
-        name = "Wood carving",
-        hint = "Grain runs one way and reads as parallel edges, so diffusion flattens it and the " +
-            "flow field is refined harder along the cut lines.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.ANISOTROPIC,
-                    denoiseStrength = 0.75f,
-                    claheClip = 2.5f,
-                ),
-                edge = p.edge.copy(
-                    sensitivity = 0.45f,
-                    flow = p.edge.flow.copy(
-                        sigmaM = 4.5f,
-                        tensorSigma = 2.5f,
-                        etfIterations = 5,
-                    ),
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 60,
-                    closeRadius = 2,
-                    pruneSpurs = 5,
-                ),
-                output = p.output.copy(
-                    simplify = 1.15f,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val STONE_CARVING = SubjectPreset(
-        id = "stone-carving",
-        name = "Stone carving",
-        hint = "Stone is low in contrast and heavy in surface texture, so local contrast rises, " +
-            "small blobs are dropped and gaps are bridged further.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.ANISOTROPIC,
-                    denoiseStrength = 0.8f,
-                    claheEnabled = true,
-                    claheClip = 3f,
-                ),
-                edge = p.edge.copy(
-                    sensitivity = 0.45f,
-                    flow = p.edge.flow.copy(
-                        sigmaM = 4f,
-                        tensorSigma = 2.5f,
-                    ),
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 100,
-                    closeRadius = 2,
-                    maxGap = 18,
-                    pruneSpurs = 6,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val METALWORK = SubjectPreset(
-        id = "metalwork",
-        name = "Metalwork",
-        hint = "Polished or hammered metal turns every light into a false edge, so highlights are " +
-            "pulled down first, and the surface the piece was set on is separated away.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.BILATERAL,
-                    denoiseStrength = 0.7f,
-                    brightness = -0.1f,
-                    gamma = 1.15f,
-                    claheClip = 2.4f,
-                    unsharpAmount = 0.2f,
-                ),
-                matte = separateSubject(p.matte),
-                edge = p.edge.copy(
-                    sensitivity = 0.47f,
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = 48,
-                ),
-            ).sanitized()
-        },
-    )
-
-    val ALL: List<SubjectPreset> = listOf(
-        PAINTING,
-        POTTERY,
-        TEXTILE,
-        JEWELLERY,
-        SCULPTURE,
-        ARCHITECTURE,
-        LOGO,
-        SKETCH,
-        PHOTO,
-        WOOD_CARVING,
-        STONE_CARVING,
-        METALWORK,
-    )
+    val ALL: List<SubjectPreset> = Spec.SUBJECTS.map { spec ->
+        SubjectPreset(
+            id = spec.id,
+            name = spec.name,
+            hint = spec.hint,
+            adjust = { p ->
+                val set = p.withLeaves(spec.overrides).copy(styleId = p.styleId)
+                (if (spec.separatesSubject) set.copy(matte = separateSubject(set.matte)) else set).sanitized()
+            },
+        )
+    }
 
     private val index: Map<String, SubjectPreset> =
         LinkedHashMap<String, SubjectPreset>(ALL.size * 2).apply {
@@ -374,18 +34,22 @@ object Subjects {
 
     fun byId(id: String): SubjectPreset? = index[id.trim()]
 
-    fun default(): SubjectPreset = index["photo"] ?: ALL[0]
+    fun default(): SubjectPreset = index[Spec.SUGGEST_PHOTOGRAPH] ?: ALL[0]
 
-    private const val TEXTURE_COLOUR_SPLIT = 0.12f
+    private fun pick(id: String): SubjectPreset = index[id] ?: ALL[0]
 
     fun suggestFor(profile: Classify.SourceProfile): SubjectPreset =
         when (Classify.kindOf(profile)) {
-            Classify.SourceKind.LINE_ART -> SKETCH
-            Classify.SourceKind.FLAT_GRAPHIC -> LOGO
+            Classify.SourceKind.LINE_ART -> pick(Spec.SUGGEST_LINE_ART)
+            Classify.SourceKind.FLAT_GRAPHIC -> pick(Spec.SUGGEST_FLAT_GRAPHIC)
             Classify.SourceKind.TEXTURED ->
-                if (profile.saturationSpread < TEXTURE_COLOUR_SPLIT) STONE_CARVING else TEXTILE
-            Classify.SourceKind.SMOOTH_OBJECT -> POTTERY
-            Classify.SourceKind.PHOTOGRAPH, Classify.SourceKind.UNKNOWN -> PHOTO
+                if (profile.saturationSpread < Spec.TEXTURE_COLOUR_SPLIT) {
+                    pick(Spec.SUGGEST_TEXTURED_GREY)
+                } else {
+                    pick(Spec.SUGGEST_TEXTURED_COLOUR)
+                }
+            Classify.SourceKind.SMOOTH_OBJECT -> pick(Spec.SUGGEST_SMOOTH_OBJECT)
+            Classify.SourceKind.PHOTOGRAPH, Classify.SourceKind.UNKNOWN -> pick(Spec.SUGGEST_PHOTOGRAPH)
         }
 }
 

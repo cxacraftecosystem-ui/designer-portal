@@ -10,8 +10,10 @@ import {
   knobsChangedBetween,
   restoreHandTuned,
   sanitizeTraceParams,
+  expandLeaves,
   withOverrides,
 } from './params';
+import { SUBJECT_SPECS, SUGGESTIONS } from './spec.generated';
 
 export interface SubjectPreset {
   readonly id: string;
@@ -44,158 +46,9 @@ function subject(
   };
 }
 
-export const ALL: readonly SubjectPreset[] = [
-  subject(
-    'painting',
-    'Painting',
-    'Suppresses canvas weave and brush texture so the drawn forms survive, not the surface.',
-    {
-      preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.7, claheClip: 1.6 },
-      edge: { flow: { sigmaM: 4 } },
-      cleanup: { minBlobArea: 48 },
-    },
-  ),
-  subject(
-    'pottery',
-    'Pottery & ceramics',
-    'Favours the long continuous profile of a thrown form, ignores glaze speckle, and separates ' +
-      'away whatever the pot was standing on.',
-    {
-      preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.6 },
-      edge: { flow: { sigmaM: 5 } },
-      cleanup: { minBlobArea: 64, maxGap: 20, closeRadius: 2 },
-    },
-    true,
-  ),
-  subject(
-    'textile',
-    'Textile & weaving',
-    'Weave is periodic texture, not line work: anisotropic diffusion removes it before any edge ' +
-      'detector can trace it.',
-    {
-      preprocess: { denoise: DenoiseMode.ANISOTROPIC, denoiseStrength: 0.85, claheClip: 1.4 },
-      edge: { sensitivity: 0.4, flow: { sigmaM: 5, tensorSigma: 3 } },
-      cleanup: { minBlobArea: 160, pruneSpurs: 6 },
-    },
-  ),
-  subject(
-    'jewellery',
-    'Jewellery & filigree',
-    'Keeps the thinnest detail: Laplacian-of-Gaussian crossings, almost no blob removal, and the ' +
-      'cloth or tray underneath separated away.',
-    {
-      preprocess: { denoise: DenoiseMode.NONE, claheClip: 2.5 },
-      edge: { logSigma: 1.1, logSlope: 0.012 },
-      cleanup: { minBlobArea: 6, closeRadius: 0, pruneSpurs: 2, removeIsolated: false },
-      output: { simplify: 0.5, strokeWidth: 0.8, minPathLength: 2 },
-    },
-    true,
-  ),
-  subject(
-    'sculpture',
-    'Sculpture',
-    'Form before surface: heavier smoothing, coarse detail, gaps bridged across shadow, and the ' +
-      'gallery wall behind the piece separated away.',
-    {
-      preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.6 },
-      edge: { sensitivity: 0.45, flow: { sigmaM: 5 } },
-      cleanup: { minBlobArea: 120, maxGap: 24, closeRadius: 2 },
-      output: { smoothIterations: 2, simplify: 1.6 },
-    },
-    true,
-  ),
-  subject(
-    'architecture',
-    'Architecture',
-    'Straight-line bias with corners protected and long bridges across mortar joints and glazing bars.',
-    {
-      preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.35 },
-      edge: { blurSigma: 1.4 },
-      cleanup: { minBlobArea: 48, maxGap: 32, maxBridgeAngle: 35, pruneSpurs: 6 },
-      output: { corner: 150, smoothIterations: 0, simplify: 2, fitError: 3 },
-    },
-  ),
-  subject(
-    'logo',
-    'Logo & flat graphic',
-    'Already bi-level: adaptive thresholding recovers the true strokes, where an edge detector would ' +
-      'trace both sides of every one and double it.',
-    {
-      preprocess: { denoise: DenoiseMode.NONE, claheEnabled: false },
-      edge: { useSauvola: true, adaptiveRadius: 21 },
-      cleanup: { minBlobArea: 24, skeletonize: false, closeRadius: 1 },
-      output: { simplify: 1, fitError: 1.2 },
-    },
-  ),
-  subject(
-    'sketch',
-    'Sketch & drawing',
-    'Scanned pencil or ink: no denoise, no local contrast, and the strokes taken as they are.',
-    {
-      preprocess: { denoise: DenoiseMode.MEDIAN, medianRadius: 1, claheEnabled: false },
-      edge: { useSauvola: true, adaptiveRadius: 15, adaptiveC: 0.02 },
-      cleanup: { minBlobArea: 16, pruneSpurs: 3 },
-      output: { simplify: 0.8, modulateWidth: true, widthScale: 0.9 },
-    },
-  ),
-  subject(
-    'photo',
-    'Photograph',
-    'A general photograph: sensor noise removed, local contrast raised, coherent lines only.',
-    {
-      preprocess: { denoise: DenoiseMode.BILATERAL, denoiseStrength: 0.5, claheEnabled: true },
-      edge: { sensitivity: 0.5 },
-      cleanup: { minBlobArea: 32 },
-    },
-  ),
-  subject(
-    'wood-carving',
-    'Wood carving',
-    'Grain runs one way and reads as parallel edges, so diffusion flattens it and the flow field is ' +
-      'refined harder along the cut lines.',
-    {
-      preprocess: { denoise: DenoiseMode.ANISOTROPIC, denoiseStrength: 0.75, claheClip: 2.5 },
-      edge: { sensitivity: 0.45, flow: { sigmaM: 4.5, tensorSigma: 2.5, etfIterations: 5 } },
-      cleanup: { minBlobArea: 60, closeRadius: 2, pruneSpurs: 5 },
-      output: { simplify: 1.15 },
-    },
-  ),
-  subject(
-    'stone-carving',
-    'Stone carving',
-    'Stone is low in contrast and heavy in surface texture, so local contrast rises, small blobs ' +
-      'are dropped and gaps are bridged further.',
-    {
-      preprocess: {
-        denoise: DenoiseMode.ANISOTROPIC,
-        denoiseStrength: 0.8,
-        claheEnabled: true,
-        claheClip: 3,
-      },
-      edge: { sensitivity: 0.45, flow: { sigmaM: 4, tensorSigma: 2.5 } },
-      cleanup: { minBlobArea: 100, closeRadius: 2, maxGap: 18, pruneSpurs: 6 },
-    },
-  ),
-  subject(
-    'metalwork',
-    'Metalwork',
-    'Polished or hammered metal turns every light into a false edge, so highlights are pulled down ' +
-      'first, and the surface the piece was set on is separated away.',
-    {
-      preprocess: {
-        denoise: DenoiseMode.BILATERAL,
-        denoiseStrength: 0.7,
-        brightness: -0.1,
-        gamma: 1.15,
-        claheClip: 2.4,
-        unsharpAmount: 0.2,
-      },
-      edge: { sensitivity: 0.47 },
-      cleanup: { minBlobArea: 48 },
-    },
-    true,
-  ),
-];
+export const ALL: readonly SubjectPreset[] = SUBJECT_SPECS.map((spec) =>
+  subject(spec.id, spec.name, spec.hint, expandLeaves(spec.overrides), spec.separatesSubject),
+);
 
 const BY_ID = new Map<string, SubjectPreset>(ALL.map((s) => [s.id, s]));
 
@@ -207,23 +60,25 @@ export function defaultSubject(): SubjectPreset {
   return byId('photo') ?? ALL[0];
 }
 
-const TEXTURE_COLOUR_SPLIT = 0.12;
-
 export function suggestFor(profile: SourceProfile): SubjectPreset {
   switch (kindOf(profile)) {
     case SourceKind.LINE_ART:
-      return byId('sketch') ?? ALL[7];
+      return pick(SUGGESTIONS.LINE_ART);
     case SourceKind.FLAT_GRAPHIC:
-      return byId('logo') ?? ALL[6];
+      return pick(SUGGESTIONS.FLAT_GRAPHIC);
     case SourceKind.TEXTURED:
-      return profile.saturationSpread < TEXTURE_COLOUR_SPLIT
-        ? byId('stone-carving') ?? ALL[10]
-        : byId('textile') ?? ALL[2];
+      return profile.saturationSpread < SUGGESTIONS.textureColourSplit
+        ? pick(SUGGESTIONS.TEXTURED_GREY)
+        : pick(SUGGESTIONS.TEXTURED_COLOUR);
     case SourceKind.SMOOTH_OBJECT:
-      return byId('pottery') ?? ALL[1];
+      return pick(SUGGESTIONS.SMOOTH_OBJECT);
     default:
-      return byId('photo') ?? ALL[8];
+      return pick(SUGGESTIONS.PHOTOGRAPH);
   }
+}
+
+function pick(id: string): SubjectPreset {
+  return byId(id) ?? ALL[0];
 }
 
 export interface AutoDecision {

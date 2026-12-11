@@ -32,11 +32,11 @@ class StylesTest {
     )
 
     private val knownGroups = setOf(
-        Styles.GROUP_LINE_ART,
-        Styles.GROUP_DRAWING,
-        Styles.GROUP_TECHNICAL,
-        Styles.GROUP_PRINT,
-        Styles.GROUP_MAKING,
+        "Line art",
+        "Drawing",
+        "Technical",
+        "Print & relief",
+        "Making",
     )
 
     @Test
