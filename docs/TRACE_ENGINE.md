@@ -580,6 +580,166 @@ There were four copies: web and Kotlin in each portal.
    `Accel` and `Parallel` for the handset's memory and cores, and separate BMP and TIFF encoders. The
    web has the worker protocol and `exportFormats.ts`. Neither adds a parameter or changes a result.
 
+## Safety limits, memory and the benchmark (2026-12-11)
+
+Every number in this section lives in the `resources` section of `trace-engine/spec.json`. The
+generator writes it into `RESOURCES` in `spec.generated.ts` and into `ResourceSpec.kt` in
+core-pipeline. Both engines read it through `engine/resources.ts` and `Resources.kt`, which hold the
+same functions under the same names.
+
+### Pixel cap at decode time
+
+The security review (F3) found that the pixel cap was applied only after a full-resolution decode.
+Both apps now read the image's size from its header and refuse an oversized image before anything is
+decoded.
+
+- **Web.** `frontend/lib/trace/imageDecode.ts` reads the first `decode.headerBytes` (256 KB) of the
+  file. It reads the size of a JPEG (with the EXIF orientation applied), PNG, GIF, BMP, WebP, HEIC or
+  AVIF image (the HEIC and AVIF size comes from the `ispe` and `irot` boxes). `decodeAtWorkingSize`
+  refuses an image that is over the cap. It then calls `createImageBitmap` with `resizeWidth` and
+  `resizeHeight`, so the browser decodes straight to the working size. Both portals' `decodeToPixels`
+  call it. When the header can't be read, the image is refused with `decode.unreadable`.
+- **Android.** Both apps' decode code (`dwTraceDecodeForTrace` in designer-portal's
+  `DwSketchTrace.kt` and `traceDecodeForTrace` in documentation-portal's `TraceImageDecode.kt`) first
+  reads the bounds. It refuses an image that is over the cap, then decodes with `inSampleSize`.
+- **The cap** is 100,000,000 pixels (`decode.maxSourcePixels`) or 32,768 px on either side
+  (`decode.maxSourceEdge`). The refusal names the image's size and asks for a copy no larger than
+  8,000 px on the long side (`decode.tooLarge`, `decode.suggestedLongEdge`). `decodeRefusal(width,
+  height)` builds that sentence in both languages.
+
+### Working-set accounting
+
+Both pipelines count the large buffers that each stage holds at once, using one set of rules:
+
+- **What a buffer costs.** An RGBA image is 4 bytes a pixel, a grey image 4 and a mask 1. Vector
+  output costs 32 bytes a node (`workingSet.bytes`).
+- **How long a buffer lives.** A stage's output is held until its last reader (`workingSet.lastReader`).
+  The source is held for the whole run, the frame until downscale, and the processed grey and the final
+  mask until assemble. The live set is keyed by object identity, so a stage that returns its input
+  adds nothing.
+- **Scratch.** Each stage adds bytes per pixel of its frame (`workingSet.scratch`, keyed by stage and by
+  variant: the edge engine, the denoise mode, the matte mode, or `on`). The frame is one of four
+  (`workingSet.frames`): the classifier proxy, the source, the scaled image or the working image. Scratch
+  counts only when the stage did some work.
+- **Stage peak.** A stage's peak is the bytes still live after its output is added, plus its scratch.
+  `StageResult.peakBytes` records it for every stage and `TraceResult.peakBytes` records the largest.
+
+This is a model of the canonical pipeline, not a heap measurement. It is deterministic, and the
+conformance runners compare `peakBytes` exactly, stage by stage, on all 17 fixtures. To make the two
+languages hold the same buffers, one change was needed: the web bridge stage now keeps its input mask
+when bridging adds no pixel, as Kotlin already did. No output changed.
+
+### Timing
+
+Both engines record the elapsed milliseconds of every stage (`StageResult.millis`). The worker passes
+`millis` and `peakBytes` to the client. The conformance records never include timings, because they are
+measurements and not part of the contract. The bench reports them and does not gate on them.
+
+### The memory model and its fit
+
+Admission predicts a run's peak before it starts, from the source pixels S, the working pixels W (the
+source scaled to `workingLongEdge`) and the edge engine:
+
+    peak = margin x (4 x S + max(perProxyPixel x min(S, 512 x 512), perWorkingPixel[engine] x W))
+
+| Term | Value | Fitted from |
+|---|---|---|
+| perSourcePixel | 4 | the source image, held for the whole run |
+| perProxyPixel | 44 | the orient stage (classifier) over its 512 px proxy |
+| perWorkingPixel | CANNY 40, ADAPTIVE 40, LOG 40, XDOG 40, FDOG 56, MODEL 56 | every other stage |
+| margin | 1.5 | allowance for the runtime above the logical bytes |
+
+The fit is the upper envelope over a sweep of 17 conformance fixtures by 6 edge engines (102 runs):
+for each engine, the largest `(stagePeak - 4 x S) / W` over every stage except orient, rounded up. So
+every fixture's accounted peak is at or below the model before the margin. MODEL falls back to FDOG
+when no model is installed, so it carries FDOG's figure. The sweep is stored in `baseline.json`
+(`memorySweep`), and `update_baseline.py --check` fails CI when `spec.json` is not its fit. The model
+replaces the guessed 152/51/42/40 bytes per pixel. For example, a 1600 x 1200 trace was 317 MB on
+CANNY and 112 MB on FDOG under the old figures. It is now about 121 MB on CANNY and 165 MB on FDOG,
+before the Android additions below.
+
+- **Android** (both apps) refuses when bitmap + model + result does not fit into the heap minus the
+  reserve. The bitmap is 4 bytes a source pixel (`admission.androidBitmapBytesPerPixel`), the result
+  is 24 MiB and the reserve is 32 MiB (`admission.androidResultBytes`, `admission.androidReserveBytes`).
+- **Web** (both portals, in the shared `Tracer.trace`) refuses before posting to the worker. The budget
+  is `navigator.deviceMemory` x 0.25, capped at 2 GiB. A browser that doesn't report `deviceMemory`
+  gets the conservative default of 1 GiB. `admissionRefusal(width, height, params)` is exported for
+  the UI.
+- **Wording.** Both clients use one sentence (`admission.refusal`): "This trace needs about {need} MB
+  of memory and this device has about {have} MB free, so it was not started. Lower the trace
+  resolution, choose another edge engine, or close other apps and tabs."
+
+### Benchmark harness (trace-engine/bench)
+
+- **Set.** `generate.py` is standard-library Python and reuses the conformance generator. It writes 24
+  images and 3 truth masks to `set/` (2.5 MB) and the list to `set.json`. There are three families
+  (line drawing, flat-colour motif, wood texture with a drawing on it), each clean, with Gaussian noise
+  (sigma 5, 10 and 20), with Poisson noise, and JPEG-like at quality 30, 50 and 70 (an 8x8 DCT with the
+  standard luminance table). Run `--check` to regenerate the set and compare it with the committed one.
+- **Runners.** The web runner is `frontend/e2e/trace-bench-unit.spec.ts` and the Kotlin one is
+  `android/core-pipeline/src/test/java/com/offlinetracer/pipeline/BenchTest.kt`. They trace every
+  image with the default style and with the 12 subject presets, which makes 312 runs per engine.
+- **Metrics.**
+  - Fidelity is the edge F-score at 2 px between the rasterised trace and the truth (the ink for
+    drawings, the boundary of the ink for motifs).
+  - Stability is the same F-score between the traces of the clean and the noisy image.
+  - PSNR and SSIM (7 x 7 window) compare the noisy image's grey and denoised stages with the clean
+    image's grey, as `psnrIn` / `psnrOut` and `ssimIn` / `ssimOut`.
+  - Efficiency is the nodes, paths, SVG bytes, the peak working set, and the peak and milliseconds of
+    every stage.
+- **Baseline and gate.** `baseline.json` holds every deterministic metric per run for each engine,
+  plus the memory sweep.
+  - Each runner fails when a metric gets worse by more than its tolerance. The tolerances are 0.01
+    for fidelity and stability, 0.05 dB for PSNR, 0.002 for SSIM, 2 % for nodes, paths and bytes, and
+    0 % for the peak working set.
+  - A change that is better passes. Timings are never gated.
+  - The web gate runs with the unit specs (Checks). The Kotlin gate runs in `:core-pipeline:test`
+    (Android build). The Checks step also runs `generate.py --check` and `update_baseline.py --check`.
+  - Both portals run all of these.
+- **Updating the baseline.** Run `python trace-engine/bench/update_baseline.py` from designer-portal.
+  It runs both runners, rewrites `baseline.json`, refits the memory model into `spec.json` and
+  regenerates `spec.generated.ts` and `ResourceSpec.kt`. Commit all of them in the same change as the
+  behaviour change that moved them, then sync to documentation-portal.
+
+Baseline means per family (312 runs per engine, 104 per family):
+
+| Engine | Family | Fidelity | Stability | PSNR in -> out | SSIM in -> out | Nodes | SVG bytes | Peak bytes |
+|---|---|---|---|---|---|---|---|---|
+| web | lines | 0.850 | 0.926 | 33.04 -> 32.23 | 0.810 -> 0.956 | 252.3 | 11,231 | 2,949,120 |
+| web | motif | 0.426 | 0.758 | 35.10 -> 37.11 | 0.761 -> 0.940 | 278.8 | 11,617 | 3,168,000 |
+| web | texture | 0.481 | 0.888 | 33.93 -> 33.41 | 0.863 -> 0.956 | 934.9 | 33,798 | 3,932,160 |
+| kotlin | lines | 0.849 | 0.926 | 33.04 -> 32.23 | 0.810 -> 0.956 | 252.2 | 11,698 | 2,949,120 |
+| kotlin | motif | 0.426 | 0.758 | 35.10 -> 37.11 | 0.761 -> 0.940 | 279.0 | 12,127 | 3,168,000 |
+| kotlin | texture | 0.481 | 0.888 | 33.93 -> 33.41 | 0.863 -> 0.956 | 935.8 | 35,260 | 3,932,160 |
+
+What the bench found:
+
+- **Denoising.** On line drawings and textures, the denoise stage lowers PSNR, although SSIM rises
+  everywhere. Fidelity on motifs and textures is low because the default style traces centre lines,
+  not region boundaries. Both are Phase 1 and Phase 2 inputs.
+- **Drift outside the fixtures.** 28 of the 312 runs differ between the engines in node or path count.
+  They are mostly the jewellery (11), metalwork (9) and architecture (4) subject presets, which the
+  conformance fixtures do not cover.
+- **SVG size.** The two SVG writers format numbers differently, so SVG bytes are compared per engine
+  only.
+
+### Private corpus (designer-portal only)
+
+The designer-portal workflow `trace-bench-private.yml` runs only when dispatched. It takes three inputs: the
+bucket (required, and never written into the repository), the prefix (default `trace-bench/v1/`) and
+the region.
+
+1. With `AWS_BACKUP_ACCESS_KEY_ID` and `AWS_BACKUP_SECRET_ACCESS_KEY`, it syncs the prefix into the
+   runner's temporary directory, outside the workspace.
+2. `prepare_corpus.py` uses Pillow in a throwaway virtual environment. It turns each photo into a
+   numbered file at 768 px and adds a twin with sigma 10 noise. The original names are dropped.
+3. Both runners measure the corpus. Without ground truth, they report stability and efficiency only.
+4. The corpus is deleted, and only the aggregate files (`web-corpus.json`, `kotlin-corpus.json`) are
+   uploaded, as the `trace-bench-private` artifact.
+
+No step prints a file name, the job uses no cache, and nothing is committed. The corpus itself is
+populated separately.
+
 ## Still open
 
 - **Classifier accuracy.** The two languages now agree, but the shared classifier names the right
@@ -587,7 +747,11 @@ There were four copies: web and Kotlin in each portal.
   (gradient-sketch, uneven-light), and Canny at sigma 1.0 reads noise and small frames as texture
   (tiny, large-tiled, object-on-backdrop). Tuning it is a behaviour change for both languages at
   once, measured against these fixtures.
-- **The documentation-portal** still runs its own copies. Lane B1 shares this engine with it.
+- **Preset drift outside the fixtures.** 28 of the 312 bench runs differ between the engines in node or
+  path count, mostly the jewellery, metalwork and architecture subject presets. Add conformance
+  fixtures for those presets, then make the two languages agree.
+- **Browser decode.** `createImageBitmap` with a resize can still allocate the full image inside some
+  browsers. The header cap bounds how large that allocation can be, but not every browser avoids it.
 ## How this document is kept true
 
 - Two tests check the parameter table, the constants, the style groups and the subject list: the web
@@ -599,5 +763,7 @@ There were four copies: web and Kotlin in each portal.
 - `python scripts/tools/trace_engine_manifest.py --check` fails when an engine file changes and the
   manifest isn't rewritten. The parity records then name a different engine, and the parity spec
   fails until they are recaptured.
+- The bench runners hold both engines to `trace-engine/bench/baseline.json`, and `update_baseline.py
+  --check` holds the memory model in `spec.json` to the baseline's sweep.
 - A change of behaviour comes with a new entry under "Reconciliation decisions" or "Still open", in
   the same commit.
