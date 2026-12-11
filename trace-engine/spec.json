@@ -1,7 +1,7 @@
 {
   "format": "trace-engine-spec@1",
-  "engineVersion": "1.1.0",
-  "stages": ["orient", "perspective", "downscale", "noise", "matte", "crop", "grayscale", "deblock", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
+  "engineVersion": "1.2.0",
+  "stages": ["orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
   "enums": {
     "AutoMode": [
       {
@@ -37,6 +37,20 @@
       {
         "value": "ANISOTROPIC",
         "label": "Anisotropic"
+      }
+    ],
+    "LightingMode": [
+      {
+        "value": "AUTO",
+        "label": "Auto"
+      },
+      {
+        "value": "ON",
+        "label": "On"
+      },
+      {
+        "value": "OFF",
+        "label": "Off"
       }
     ],
     "EdgeEngine": [
@@ -257,6 +271,19 @@
       "uiMin": 0,
       "uiMax": 8,
       "step": 1
+    },
+    {
+      "key": "preprocess.evenLighting",
+      "group": "preprocess",
+      "name": "evenLighting",
+      "type": "enum",
+      "enum": "LightingMode",
+      "default": "AUTO",
+      "label": "Even out lighting",
+      "help": "Evens out shadows and lamp falloff across the page. Auto does this only when the light is measurably uneven.",
+      "uiGroup": "Source",
+      "control": "choice",
+      "tier": "advanced"
     },
     {
       "key": "preprocess.claheEnabled",
@@ -1942,7 +1969,23 @@
     "despeckleNoiseSpan": 8.0,
     "cleanBandRows": 256,
     "cleanJpegQuality": 92,
-    "cleanBytesPerPixel": 20
+    "cleanBytesPerPixel": 25,
+    "chromaSkipBelow": 2.0,
+    "chromaDownscale": 2,
+    "chromaRadiusMin": 2,
+    "chromaRadiusPerSigma": 0.5,
+    "chromaEps": 0.05,
+    "flattenDownscale": 4,
+    "flattenRadiusMin": 4,
+    "flattenRadiusDivisor": 40.0,
+    "flattenSigmaPerRadius": 0.5,
+    "flattenUnevenAbove": 0.12,
+    "flattenFloor": 8.0,
+    "flattenTarget": 235.0,
+    "flattenPolarityLow": 0.05,
+    "flattenPolarityHigh": 0.95,
+    "flattenPolarityMedian": 0.5,
+    "flattenBins": 4096
   },
   "resources": {
     "decode": {
@@ -1966,10 +2009,12 @@
         "downscale": "crop",
         "noise": "noise",
         "matte": "crop",
-        "crop": "grayscale",
+        "crop": "chroma",
+        "chroma": "grayscale",
         "grayscale": "denoise",
         "deblock": "denoise",
-        "denoise": "contrast",
+        "denoise": "flatten",
+        "flatten": "contrast",
         "contrast": "assemble",
         "edge": "binarise",
         "binarise": "morphology",
@@ -1990,9 +2035,11 @@
         "noise": "scaled",
         "matte": "scaled",
         "crop": "scaled",
+        "chroma": "working",
         "grayscale": "working",
         "deblock": "working",
         "denoise": "working",
+        "flatten": "working",
         "contrast": "working",
         "edge": "working",
         "binarise": "working",
@@ -2026,6 +2073,13 @@
           "MEDIAN": 8,
           "ANISOTROPIC": 20,
           "MEDIAN_BILATERAL": 12
+        },
+        "chroma": {
+          "on": 14
+        },
+        "flatten": {
+          "measured": 1,
+          "on": 1
         },
         "contrast": {
           "on": 8

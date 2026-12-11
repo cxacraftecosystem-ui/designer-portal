@@ -27,9 +27,11 @@ class StagesTest {
         "noise",
         "matte",
         "crop",
+        "chroma",
         "grayscale",
         "deblock",
         "denoise",
+        "flatten",
         "contrast",
         "edge",
         "binarise",
@@ -45,8 +47,8 @@ class StagesTest {
     )
 
     @Test
-    fun thereAreTwentyOneStagesInTheDocumentedOrder() {
-        assertEquals(21, Stages.ALL.size)
+    fun thereAreTwentyThreeStagesInTheDocumentedOrder() {
+        assertEquals(23, Stages.ALL.size)
         assertEquals(expectedIds, Stages.ids())
     }
 
@@ -76,16 +78,16 @@ class StagesTest {
     }
 
     @Test
-    fun tileLocalityPartitionsTheStagesAndOnlyThreeStagesMayBeTiled() {
+    fun tileLocalityPartitionsTheStagesAndOnlyFourStagesMayBeTiled() {
         val local = Stages.tileLocal()
         val global = Stages.global()
         assertEquals(Stages.ALL.size, local.size + global.size, "the partition lost or duplicated a stage")
         assertTrue(local.none { it in global }, "a stage is in both halves of the partition")
 
-        assertEquals(listOf(Stages.GRAYSCALE, Stages.DENOISE, Stages.MORPHOLOGY), local.map { it.id })
+        assertEquals(listOf(Stages.CHROMA, Stages.GRAYSCALE, Stages.DENOISE, Stages.MORPHOLOGY), local.map { it.id })
 
         for (id in listOf(
-            Stages.CONTRAST, Stages.MATTE, Stages.EDGE, Stages.BINARISE,
+            Stages.FLATTEN, Stages.CONTRAST, Stages.MATTE, Stages.EDGE, Stages.BINARISE,
             Stages.BLOBS, Stages.BRIDGE, Stages.SKELETON, Stages.PRUNE, Stages.VECTORISE,
         )) {
             assertFalse(assertNotNull(Stages.byId(id)).isTileLocal, "$id must see the whole frame")

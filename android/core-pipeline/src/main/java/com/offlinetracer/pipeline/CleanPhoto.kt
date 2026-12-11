@@ -1,6 +1,8 @@
 package com.offlinetracer.pipeline
 
+import com.offlinetracer.imaging.Chroma
 import com.offlinetracer.imaging.Color
+import com.offlinetracer.imaging.Flatten
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.NoiseSpec
@@ -45,11 +47,14 @@ data class CleanPhotoReport(
 
 class CleanPhotoResult(val image: RgbaImage, val report: CleanPhotoReport)
 
+data class CleanPhotoCapabilities(val evenLighting: Boolean)
+
 object CleanPhoto {
 
     const val METHOD = "CLEAN_PHOTO"
     const val JPEG_QUALITY = NoiseSpec.CLEAN_JPEG_QUALITY
     const val BYTES_PER_PIXEL = NoiseSpec.CLEAN_BYTES_PER_PIXEL
+    val CAPABILITIES = CleanPhotoCapabilities(evenLighting = true)
 
     private const val MAX_STRENGTH = 2f
 
@@ -104,7 +109,13 @@ object CleanPhoto {
         val blockiness = if (options.deblock) Noise.blockiness(src) else 0.0
         val deblocked = options.deblock && Noise.shouldDeblock(blockiness)
         val plan = Noise.plan(options.mode.name, strength, before.sigmaY, NoiseSpec.STRONG_MEDIAN_RADIUS)
-        var cleaned = src
+        var source = src
+        if (Chroma.applies(before.sigmaCb, before.sigmaCr)) {
+            source = Chroma.denoiseBands(src, Chroma.radius(before.sigmaCb, before.sigmaCr), NoiseSpec.CLEAN_BAND_ROWS) {
+                cancel.throwIfCancelled()
+            }
+        }
+        var cleaned = source
         if (plan.mode != Noise.PLAN_NONE || deblocked) {
             val out = IntArray(w * h)
             val halo = plan.support + 1
@@ -113,12 +124,16 @@ object CleanPhoto {
             while (y0 < h) {
                 cancel.throwIfCancelled()
                 val y1 = min(h, y0 + rows)
-                cleanBand(src, out, max(0, y0 - halo), min(h, y1 + halo), y0, y1, plan, if (deblocked) before.sigmaY else -1.0)
+                cleanBand(source, out, max(0, y0 - halo), min(h, y1 + halo), y0, y1, plan, if (deblocked) before.sigmaY else -1.0)
                 y0 += rows
             }
             cleaned = RgbaImage(w, h, out)
         }
         cancel.throwIfCancelled()
+        if (options.evenLighting) {
+            cleaned = Flatten.applyRgba(cleaned, Flatten.measureRgba(cleaned), cleaned !== src)
+            cancel.throwIfCancelled()
+        }
         val after = if (cleaned === src) before else Noise.estimate(cleaned)
         return CleanPhotoResult(
             cleaned,
@@ -139,7 +154,7 @@ object CleanPhoto {
                 sigmaCr = before.sigmaCr,
                 blockiness = blockiness,
                 deblocked = deblocked,
-                flattened = false,
+                flattened = options.evenLighting,
                 width = w,
                 height = h,
             ),

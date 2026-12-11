@@ -8,6 +8,7 @@ import {
   KNOB_NAMES,
   Knobs,
   Limits,
+  LightingMode,
   MatteMode,
   SPEC_FIELDS,
   ThinningMode,
@@ -25,6 +26,7 @@ export {
   KNOB_NAMES,
   Knobs,
   Limits,
+  LightingMode,
   MatteMode,
   ThinningMode,
   VectorModeParam,
@@ -80,6 +82,7 @@ export interface PreprocessParams {
   readonly denoiseStrength: number;
   readonly deblock: boolean;
   readonly medianRadius: number;
+  readonly evenLighting: LightingMode;
   readonly claheEnabled: boolean;
   readonly claheClip: number;
   readonly claheTiles: number;
