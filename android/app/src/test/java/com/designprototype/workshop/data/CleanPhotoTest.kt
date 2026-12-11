@@ -2,70 +2,24 @@ package com.designprototype.workshop.data
 
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.pipeline.CancellationToken
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
+import com.offlinetracer.pipeline.CancelledException
+import com.offlinetracer.pipeline.CleanPhoto
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
-
-data class FakeCleanOptions(val strength: Float = 1f, val deblock: Boolean = true, val evenLighting: Boolean = false)
-
-@Serializable
-data class FakeCleanParams(val strength: Double, val evenLighting: Boolean)
-
-@Serializable
-data class FakeCleanReport(
-    val method: String = "CLEAN_PHOTO",
-    val engineVersion: String,
-    val params: FakeCleanParams,
-    @SerialName("sigmaY_before") val sigmaYBefore: Double,
-    @SerialName("sigmaY_after") val sigmaYAfter: Double,
-    val flattened: Boolean,
-)
-
-class FakeCleanResult(val image: RgbaImage, val report: FakeCleanReport)
-
-object FakeCleanPhoto {
-    const val JPEG_QUALITY: Int = 91
-    var lastOptions: FakeCleanOptions? = null
-    var lastCancel: CancellationToken? = null
-
-    fun run(
-        src: RgbaImage,
-        options: FakeCleanOptions = FakeCleanOptions(),
-        cancel: CancellationToken = CancellationToken(),
-    ): FakeCleanResult {
-        lastOptions = options
-        lastCancel = cancel
-        val out = RgbaImage(src.width, src.height, IntArray(src.pixels.size) { 0xFF808080.toInt() })
-        return FakeCleanResult(
-            out,
-            FakeCleanReport(
-                engineVersion = "1.1.0",
-                params = FakeCleanParams(options.strength.toDouble(), options.evenLighting),
-                sigmaYBefore = 6.5,
-                sigmaYAfter = 1.25,
-                flattened = false,
-            ),
-        )
-    }
-}
-
-object FakeImageOnlyCleanPhoto {
-    fun run(src: RgbaImage, options: FakeCleanOptions, cancel: CancellationToken): RgbaImage = src
-}
+import java.util.Random
+import kotlin.math.roundToInt
 
 class CleanPhotoTest {
     private val wire = Json { ignoreUnknownKeys = true; explicitNulls = false }
@@ -87,35 +41,101 @@ class CleanPhotoTest {
         derivedCopyIds = copies,
     )
 
-    @Test
-    fun theAdapterRunsTheEngineAndSendsItsReportAsIs() {
-        val engine = CleanPhotoEngines.bind(FakeCleanPhoto::class.java)
-        assertNotNull(engine)
-        engine!!
-        assertFalse(engine.supportsFlatten)
-        assertEquals(91, engine.jpegQuality)
-        val cancel = CancellationToken()
-        val outcome = engine.clean(RgbaImage(2, 1, intArrayOf(0, 0)), evenOutLighting = true, cancel = cancel)
-        assertEquals(FakeCleanOptions(), FakeCleanPhoto.lastOptions)
-        assertSame(cancel, FakeCleanPhoto.lastCancel)
-        assertEquals(2, outcome.image.width)
-        assertEquals(0xFF808080.toInt(), outcome.image.pixels[0])
-        val body = outcome.derivation
-        assertEquals("CLEAN_PHOTO", body["method"]!!.jsonPrimitive.content)
-        assertEquals("1.1.0", body["engineVersion"]!!.jsonPrimitive.content)
-        assertEquals(6.5, body["sigmaY_before"]!!.jsonPrimitive.double, 0.0)
-        assertEquals(1.25, body["sigmaY_after"]!!.jsonPrimitive.double, 0.0)
-        assertFalse(body["flattened"]!!.jsonPrimitive.boolean)
-        assertFalse(body["params"]!!.jsonObject["evenLighting"]!!.jsonPrimitive.boolean)
+    private val outbox = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    private fun noisy(width: Int, height: Int): RgbaImage {
+        val random = Random(7)
+        return RgbaImage(width, height, IntArray(width * height) { i ->
+            val v = (96 + (i % width) * 64 / width + random.nextGaussian() * 12).roundToInt().coerceIn(0, 255)
+            (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        })
     }
 
     @Test
-    fun theAdapterStaysAbsentWithoutTheEngine() {
-        assertNull(CleanPhotoEngines.bind(FakeImageOnlyCleanPhoto::class.java))
-        assertNull(CleanPhotoEngines.bind(String::class.java))
-        assertNull(CleanPhotoEngines.locate("com.offlinetracer.pipeline.NoSuchCleanPhoto"))
-        assertNotNull(CleanPhotoEngines.locate(FakeCleanPhoto::class.java.name))
+    fun theEngineIsAlwaysPresentAndSendsItsReportAsIs() {
+        val engine = CleanPhotoEngines.current
+        assertFalse(engine.supportsFlatten)
+        assertEquals(CleanPhoto.JPEG_QUALITY, engine.jpegQuality)
+        val outcome = engine.clean(noisy(48, 40), evenOutLighting = true, cancel = CancellationToken())
+        assertEquals(48, outcome.image.width)
+        assertEquals(40, outcome.image.height)
+        val body = outcome.derivation
+        assertEquals("CLEAN_PHOTO", body["method"]!!.jsonPrimitive.content)
+        assertTrue("sigmaY_before" in body)
+        assertTrue("sigmaY_after" in body)
+        assertFalse("sigmaYBefore" in body)
+        assertFalse(body["flattened"]!!.jsonPrimitive.boolean)
+        assertFalse(body["params"]!!.jsonObject["evenLighting"]!!.jsonPrimitive.boolean)
+        assertEquals(48, body["width"]!!.jsonPrimitive.int)
     }
+
+    @Test
+    fun evenLightingReachesTheEngineOnlyOnceApplied() {
+        val body = EngineCleanPhoto(supportsFlatten = true)
+            .clean(noisy(24, 24), evenOutLighting = true, cancel = CancellationToken()).derivation
+        assertTrue(body["params"]!!.jsonObject["evenLighting"]!!.jsonPrimitive.boolean)
+    }
+
+    @Test(expected = CancelledException::class)
+    fun aCancelledCleanStops() {
+        CleanPhotoEngines.current.clean(noisy(16, 16), false, CancellationToken().apply { cancel() })
+    }
+
+    @Test
+    fun anOutboxEntryFromBeforeCopiesStillDecodes() {
+        val stored = """{"id":"e1","type":"$OFFLINE_MEDIA_ONLY","payloadJson":"","label":"Media upload","createdAt":"2026-12-01T00:00:00Z","targetId":"p1",""" +
+            """"media":[{"localPath":"/outbox/media/a.jpg","originalFilename":"a.jpg","mimeType":"image/jpeg","mediaType":"IMAGE","linkedType":"product"}]}"""
+        val pm = outbox.decodeFromString(PendingEntry.serializer(), stored).media.single()
+        assertNull(pm.derivedFromId)
+        assertNull(pm.derivation)
+        val body = wire.encodeToJsonElement(MediaCompleteRequest.serializer(), completeFor(pm)).jsonObject
+        assertFalse("derivedFromId" in body)
+        assertFalse("derivation" in body)
+    }
+
+    @Test
+    fun aQueuedCopyCarriesItsOriginalToTheCompleteBody() {
+        val derivation = CleanPhotoEngines.current.clean(noisy(16, 16), false, CancellationToken()).derivation
+        val queued = PendingMedia(
+            localPath = "/outbox/media/u.jpg",
+            originalFilename = "DesignWorkshop_Product_2026-12-11_1100_Cleaned-Photo.jpg",
+            mimeType = "image/jpeg",
+            mediaType = "IMAGE",
+            overrideBaseName = "DesignWorkshop_Product_2026-12-11_1100_Cleaned-Photo",
+            processing = emptyList(),
+            linkedType = "product",
+            derivedFromId = "orig-1",
+            derivation = derivation,
+        )
+        val entry = PendingEntry(
+            id = "e2",
+            type = OFFLINE_MEDIA_ONLY,
+            payloadJson = "",
+            label = CleanPhotoCopy.COPY_LABEL,
+            media = listOf(queued),
+            createdAt = "2026-12-11T05:30:00Z",
+            targetId = "p1",
+        )
+        val back = outbox.decodeFromString(PendingEntry.serializer(), outbox.encodeToString(PendingEntry.serializer(), entry)).media.single()
+        assertEquals(queued, back)
+        val body = wire.encodeToJsonElement(MediaCompleteRequest.serializer(), completeFor(back)).jsonObject
+        assertEquals("orig-1", body["derivedFromId"]!!.jsonPrimitive.content)
+        assertEquals(derivation, body["derivation"])
+        assertEquals("product", body["linkedRecordType"]!!.jsonPrimitive.content)
+        assertEquals("p1", body["linkedRecordId"]!!.jsonPrimitive.content)
+    }
+
+    private fun completeFor(pm: PendingMedia) = pendingMediaCompleteRequest(
+        pm = pm,
+        filename = pm.originalFilename,
+        linkedRecordType = pm.linkedType.orEmpty(),
+        linkedRecordId = "p1",
+        objectKey = "media/u/k/${pm.originalFilename}",
+        bucket = null,
+        publicUrl = null,
+        sizeBytes = 10,
+        recordedAt = "2026-12-11T05:30:00Z",
+    )
 
     @Test
     fun aReportWithoutItsMethodGetsOne() {
@@ -132,8 +152,7 @@ class CleanPhotoTest {
         assertFalse("derivedFromId" in plainJson)
         assertFalse("derivation" in plainJson)
 
-        val derivation = CleanPhotoEngines.bind(FakeCleanPhoto::class.java)!!
-            .clean(RgbaImage(1, 1, intArrayOf(0)), false, CancellationToken()).derivation
+        val derivation = CleanPhotoEngines.current.clean(noisy(8, 8), false, CancellationToken()).derivation
         val copy = plain.copy(derivedFromId = "orig-1", derivation = derivation)
         val copyJson = wire.encodeToJsonElement(MediaCompleteRequest.serializer(), copy).jsonObject
         assertEquals("orig-1", copyJson["derivedFromId"]!!.jsonPrimitive.content)

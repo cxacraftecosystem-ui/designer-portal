@@ -38,14 +38,22 @@ import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import com.designprototype.workshop.data.CleanPhotoCopy
 import com.designprototype.workshop.data.CleanPhotoEngine
+import com.designprototype.workshop.data.CleanPhotoEngines
 import com.designprototype.workshop.data.MediaFileDto
 import com.designprototype.workshop.data.Naming
+import com.designprototype.workshop.data.OfflineMediaSpec
+import com.designprototype.workshop.data.ServerReachability
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.isConnectionFailure
+import com.designprototype.workshop.data.offlineSavedMessage
+import com.designprototype.workshop.data.serverDidNotAnswer
+import com.designprototype.workshop.data.sessionExpired
 import com.designprototype.workshop.data.userMessage
 import com.designprototype.workshop.ui.AppToggle
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
+import coil3.SingletonImageLoader
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.pipeline.CancellationToken
 import com.offlinetracer.pipeline.CancelledException
@@ -57,6 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
@@ -69,7 +78,7 @@ private const val DW_CLEAN_DIR: String = "clean-photo"
 
 class DwCleanPhotoRefusal(message: String) : RuntimeException(message)
 
-private class DwCleanPlates(
+class DwCleanPlates(
     val before: ImageBitmap,
     val after: ImageBitmap,
     val width: Int,
@@ -77,20 +86,26 @@ private class DwCleanPlates(
     val derivation: JsonObject,
 )
 
-private sealed interface DwCleanState {
+sealed interface DwCleanState {
     data object Working : DwCleanState
     class Ready(val plates: DwCleanPlates) : DwCleanState
     class Failed(val message: String) : DwCleanState
+}
+
+private sealed interface DwCleanSaved {
+    class Uploaded(val copy: MediaFileDto) : DwCleanSaved
+    class Queued(val message: String) : DwCleanSaved
 }
 
 @Composable
 fun DwCleanPhotoDialog(
     original: MediaFileDto,
     readableUrl: String,
-    engine: CleanPhotoEngine,
     repository: WorkshopRepository,
     onSaved: (MediaFileDto) -> Unit,
+    onQueued: (String) -> Unit,
     onDismiss: () -> Unit,
+    engine: CleanPhotoEngine = CleanPhotoEngines.current,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -123,85 +138,113 @@ fun DwCleanPhotoDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Column(
+        DwCleanPhotoPanel(
+            state = state,
+            saving = saving,
+            saveError = saveError,
+            showEvenOut = engine.supportsFlatten,
+            evenOut = evenOut,
+            onEvenOut = { evenOut = it },
+            onCancel = onDismiss,
+            onSave = {
+                val ready = state as? DwCleanState.Ready ?: return@DwCleanPhotoPanel
+                saving = true
+                saveError = null
+                scope.launch {
+                    runCatching {
+                        dwCleanSave(context, repository, original, cleanedFile, ready.plates.derivation)
+                    }.onSuccess { saved ->
+                        saving = false
+                        when (saved) {
+                            is DwCleanSaved.Uploaded -> onSaved(saved.copy)
+                            is DwCleanSaved.Queued -> onQueued(saved.message)
+                        }
+                    }.onFailure { failure ->
+                        if (failure is CancellationException) throw failure
+                        saving = false
+                        saveError = failure.userMessage(CleanPhotoCopy.SAVE_FAILED)
+                    }
+                }
+            },
             modifier = Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
-                .padding(16.dp)
-                .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large)
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                CleanPhotoCopy.ACTION,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            when (val now = state) {
-                DwCleanState.Working -> Box(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FieldCircularProgressIndicator()
-                        Text(CleanPhotoCopy.WORKING, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                is DwCleanState.Ready -> DwSketchTraceCompare(
-                    photograph = now.plates.before,
-                    trace = now.plates.after,
-                    tracedWidth = now.plates.width,
-                    tracedHeight = now.plates.height,
-                    enabled = !saving,
-                    labels = DwCompareLabels.CLEAN_PHOTO,
-                )
-                is DwCleanState.Failed -> DwPanelNote(warning = true, text = now.message)
-            }
-            if (engine.supportsFlatten) {
-                AppToggle(
-                    label = CleanPhotoCopy.EVEN_OUT_LIGHTING,
-                    checked = evenOut,
-                    onCheckedChange = { evenOut = it },
-                    enabled = !saving && state !is DwCleanState.Working,
-                )
-            }
-            Text(CleanPhotoCopy.NOTE, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
-            saveError?.let { DwPanelNote(warning = true, text = it) }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        )
+    }
+}
+
+@Composable
+fun DwCleanPhotoPanel(
+    state: DwCleanState,
+    saving: Boolean,
+    saveError: String?,
+    showEvenOut: Boolean,
+    evenOut: Boolean,
+    onEvenOut: (Boolean) -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            CleanPhotoCopy.ACTION,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        when (state) {
+            DwCleanState.Working -> Box(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    enabled = !saving,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(CleanPhotoCopy.CANCEL) }
-                Button(
-                    onClick = {
-                        val ready = state as? DwCleanState.Ready ?: return@Button
-                        saving = true
-                        saveError = null
-                        scope.launch {
-                            runCatching {
-                                dwCleanUpload(context, repository, original, cleanedFile, ready.plates.derivation)
-                            }.onSuccess { copy ->
-                                saving = false
-                                onSaved(copy)
-                            }.onFailure { failure ->
-                                if (failure is CancellationException) throw failure
-                                saving = false
-                                saveError = failure.userMessage(CleanPhotoCopy.SAVE_FAILED)
-                            }
-                        }
-                    },
-                    enabled = !saving && state is DwCleanState.Ready,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(if (saving) CleanPhotoCopy.SAVING else CleanPhotoCopy.SAVE) }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FieldCircularProgressIndicator()
+                    Text(CleanPhotoCopy.WORKING, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+                }
             }
+            is DwCleanState.Ready -> DwSketchTraceCompare(
+                photograph = state.plates.before,
+                trace = state.plates.after,
+                tracedWidth = state.plates.width,
+                tracedHeight = state.plates.height,
+                enabled = !saving,
+                labels = DwCompareLabels.CLEAN_PHOTO,
+            )
+            is DwCleanState.Failed -> DwPanelNote(warning = true, text = state.message)
+        }
+        if (showEvenOut) {
+            AppToggle(
+                label = CleanPhotoCopy.EVEN_OUT_LIGHTING,
+                checked = evenOut,
+                onCheckedChange = onEvenOut,
+                enabled = !saving && state !is DwCleanState.Working,
+            )
+        }
+        Text(CleanPhotoCopy.NOTE, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+        saveError?.let { DwPanelNote(warning = true, text = it) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = onCancel,
+                enabled = !saving,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text(CleanPhotoCopy.CANCEL) }
+            Button(
+                onClick = onSave,
+                enabled = !saving && state is DwCleanState.Ready,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text(if (saving) CleanPhotoCopy.SAVING else CleanPhotoCopy.SAVE) }
         }
     }
 }
@@ -220,13 +263,18 @@ private suspend fun dwCleanFetch(
     val target = File(dwCleanDir(context), "${original.id}.source")
     if (target.isFile && target.length() > 0L) return@withContext target
     val part = File(target.path + ".part")
-    try {
-        repository.fetchMediaInto(url, part)
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (first: Exception) {
-        val fresh = repository.refreshMediaUrl(context, original.id, url) ?: throw first
-        repository.fetchMediaInto(fresh, part)
+    val kept = !repository.isOnline(context) && dwCleanFromImageCache(context, url, part)
+    if (!kept) {
+        try {
+            repository.fetchMediaInto(url, part)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (first: Exception) {
+            if (!dwCleanFromImageCache(context, url, part)) {
+                val fresh = repository.refreshMediaUrl(context, original.id, url) ?: throw first
+                repository.fetchMediaInto(fresh, part)
+            }
+        }
     }
     if (part.length() <= 0L || !part.renameTo(target)) {
         part.delete()
@@ -234,6 +282,14 @@ private suspend fun dwCleanFetch(
     }
     target
 }
+
+private fun dwCleanFromImageCache(context: Context, url: String, part: File): Boolean = runCatching {
+    val cache = SingletonImageLoader.get(context).diskCache ?: return@runCatching false
+    cache.openSnapshot(url)?.use { snapshot ->
+        cache.fileSystem.copy(snapshot.data, part.toOkioPath())
+        part.length() > 0L
+    } ?: false
+}.getOrDefault(false)
 
 private suspend fun dwCleanRun(
     source: File,
@@ -317,6 +373,73 @@ private fun dwCleanDecode(source: File): Bitmap {
     return upright
 }
 
+private suspend fun dwCleanSave(
+    context: Context,
+    repository: WorkshopRepository,
+    original: MediaFileDto,
+    cleaned: File,
+    derivation: JsonObject,
+): DwCleanSaved {
+    val queueable = !original.linkedRecordType.isNullOrBlank() && !original.linkedRecordId.isNullOrBlank()
+    val online = repository.isOnline(context)
+    if (queueable && (!online || ServerReachability.unreachable.value)) {
+        return dwCleanQueue(context, repository, original, cleaned, derivation, serverDown = online, signInNeeded = false)
+    }
+    return try {
+        DwCleanSaved.Uploaded(dwCleanUpload(context, repository, original, cleaned, derivation))
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        val stillOnline = repository.isOnline(context)
+        if (!queueable || (stillOnline && !repository.isConnectionFailure(failure))) throw failure
+        dwCleanQueue(
+            context, repository, original, cleaned, derivation,
+            serverDown = stillOnline && serverDidNotAnswer(failure),
+            signInNeeded = sessionExpired(failure),
+        )
+    }
+}
+
+private fun dwCleanUri(context: Context, cleaned: File) =
+    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cleaned)
+
+private suspend fun dwCleanForget(context: Context, original: MediaFileDto, cleaned: File) = withContext(Dispatchers.IO) {
+    cleaned.delete()
+    File(dwCleanDir(context), "${original.id}.source").delete()
+}
+
+private suspend fun dwCleanQueue(
+    context: Context,
+    repository: WorkshopRepository,
+    original: MediaFileDto,
+    cleaned: File,
+    derivation: JsonObject,
+    serverDown: Boolean,
+    signInNeeded: Boolean,
+): DwCleanSaved {
+    val queued = repository.queueMediaForSavedRecord(
+        context = context,
+        recordType = original.linkedRecordType.orEmpty(),
+        recordId = original.linkedRecordId.orEmpty(),
+        label = CleanPhotoCopy.COPY_LABEL,
+        items = listOf(
+            OfflineMediaSpec(
+                uri = dwCleanUri(context, cleaned),
+                overrideBaseName = Naming.splitExtension(cleaned.name).first,
+                processing = emptyList(),
+                linkedType = original.linkedRecordType,
+                derivedFromId = original.id,
+                derivation = derivation,
+            )
+        ),
+    )
+    if (queued.queuedFiles == 0) throw DwCleanPhotoRefusal(CleanPhotoCopy.SAVE_FAILED)
+    dwCleanForget(context, original, cleaned)
+    return DwCleanSaved.Queued(
+        offlineSavedMessage(queued, isCorrection = false, serverDown = serverDown, signInNeeded = signInNeeded)
+    )
+}
+
 private suspend fun dwCleanUpload(
     context: Context,
     repository: WorkshopRepository,
@@ -324,10 +447,9 @@ private suspend fun dwCleanUpload(
     cleaned: File,
     derivation: JsonObject,
 ): MediaFileDto {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cleaned)
     val copy = repository.uploadMedia(
         context = context,
-        uri = uri,
+        uri = dwCleanUri(context, cleaned),
         linkedRecordType = original.linkedRecordType,
         linkedRecordId = original.linkedRecordId,
         caption = null,
@@ -337,9 +459,6 @@ private suspend fun dwCleanUpload(
         derivedFromId = original.id,
         derivation = derivation,
     )
-    withContext(Dispatchers.IO) {
-        cleaned.delete()
-        File(dwCleanDir(context), "${original.id}.source").delete()
-    }
+    dwCleanForget(context, original, cleaned)
     return copy
 }

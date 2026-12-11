@@ -13544,7 +13544,7 @@ private fun DiscardBadge(
 }
 
 @Composable
-private fun AndroidSavedMediaPreview(
+fun AndroidSavedMediaPreview(
     context: Context,
     media: com.designprototype.workshop.data.MediaFileDto,
     onDelete: (() -> Unit)? = null,
@@ -13557,7 +13557,6 @@ private fun AndroidSavedMediaPreview(
     var showViewer by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val refreshScope = rememberCoroutineScope()
-    val cleanEngine = remember { com.designprototype.workshop.data.CleanPhotoEngines.current }
     var cleaning by remember(media.id) { mutableStateOf(false) }
     var cleanedHere by remember(media.id) { mutableStateOf<List<com.designprototype.workshop.data.MediaFileDto>>(emptyList()) }
     val cleanLabel = com.designprototype.workshop.data.CleanPhotoCopy.rowLabel(media, savedHere = cleanedHere.isNotEmpty())
@@ -13633,23 +13632,26 @@ private fun AndroidSavedMediaPreview(
                 onSave = { saveMediaToDevice(context, readableUrl, media.originalFilename, media.mimeType) },
                 onDismiss = { showViewer = false },
                 expand = com.designprototype.workshop.ui.AudioExpand(media.id, media.originalFilename, sizeBytes = media.byteSize, onSave = { saveMediaToDevice(context, readableUrl, media.originalFilename, media.mimeType) }).takeIf { media.mediaType.equals("AUDIO", ignoreCase = true) },
-                onClean = if (cleanEngine != null && repository != null && com.designprototype.workshop.data.CleanPhotoCopy.mayClean(media)) {
+                onClean = if (repository != null && com.designprototype.workshop.data.CleanPhotoCopy.mayClean(media)) {
                     { showViewer = false; cleaning = true }
                 } else {
                     null
                 }
             )
         }
-        if (cleaning && cleanEngine != null && repository != null && readableUrl != null) {
+        if (cleaning && repository != null && readableUrl != null) {
             com.designprototype.workshop.ui.designworkshop.DwCleanPhotoDialog(
                 original = media,
                 readableUrl = readableUrl,
-                engine = cleanEngine,
                 repository = repository,
                 onSaved = { copy ->
                     cleaning = false
                     cleanedHere = cleanedHere + copy
                     notice(com.designprototype.workshop.data.CleanPhotoCopy.SAVED)
+                },
+                onQueued = { message ->
+                    cleaning = false
+                    notice(message)
                 },
                 onDismiss = { cleaning = false }
             )

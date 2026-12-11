@@ -10,7 +10,6 @@ object CleanPhotoCopy {
     const val EXTENSION: String = "jpg"
     const val MIME_TYPE: String = "image/jpeg"
     const val MEDIA_TYPE: String = "IMAGE"
-    const val JPEG_QUALITY: Int = 92
 
     const val ACTION: String = "Clean photo"
     const val EVEN_OUT_LIGHTING: String = "Even out lighting"

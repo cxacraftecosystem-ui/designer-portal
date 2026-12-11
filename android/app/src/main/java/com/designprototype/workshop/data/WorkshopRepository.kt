@@ -4411,7 +4411,12 @@ class WorkshopRepository(
                     linkedType = spec.linkedType,
                     stepIndex = spec.stepIndex,
                     purpose = spec.purpose
-                ).copy(designWorkshopId = spec.designWorkshopId, location = spec.location)
+                ).copy(
+                    designWorkshopId = spec.designWorkshopId,
+                    location = spec.location,
+                    derivedFromId = spec.derivedFromId,
+                    derivation = spec.derivation,
+                )
             }
             staged.getOrNull()?.let { media.add(it) }
                 ?: unreadable.add(spec.uri.lastPathSegment ?: "file ${position + 1}")
@@ -5387,6 +5392,8 @@ internal fun pendingMediaCompleteRequest(
     extraMetadata = SpokenLanguages.metadata(mediaPurposeMetadata(pm.purpose), pm.spokenLanguage, pm.mediaType),
     designWorkshopId = pm.designWorkshopId.blankToNull(),
     location = pm.location,
+    derivedFromId = pm.derivedFromId.blankToNull(),
+    derivation = pm.derivation,
 )
 
 private fun List<String>?.toQueryCsv(): String? =
