@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.designprototype.workshop.data.DwLearnedStep
 import com.designprototype.workshop.data.FieldDto
+import com.offlinetracer.imaging.LearnedSpec
 import com.designprototype.workshop.ui.LocalAppPreferences
 import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
@@ -761,6 +763,8 @@ private fun DwSketchTraceOpen(
             baseline?.let { dwTraceChangedBehindDisclosure(it, current) }.orEmpty()
         }
 
+        val learnedEdges = rememberDwLearnedEdges(onReady = { patch(dwLearnedEdgePatch()) })
+
         DW_TRACE_CONTROLS.filter { it.tier == DwTraceTier.PRIMARY }.forEach { control ->
             DwTraceControlRow(
                 control = control,
@@ -769,12 +773,14 @@ private fun DwSketchTraceOpen(
                 changed = control.label in changedFromPreset,
                 enabled = enabled && running == null,
                 onPatch = { patch(it) },
+                learnedEdges = learnedEdges,
             )
         }
 
         DwTraceAdvancedSection(
             values = current,
             availability = availability,
+            learnedEdges = learnedEdges,
             open = advancedOpen,
             changedFromPreset = changedFromPreset,
             hiddenChanged = hiddenChanged,
@@ -982,6 +988,7 @@ private fun DwTraceStatsRow(result: DwTraceResult) {
 private fun DwTraceAdvancedSection(
     values: DwTraceValues,
     availability: DwTraceAvailability,
+    learnedEdges: DwTraceLearned?,
     open: Boolean,
     changedFromPreset: Set<String>,
     hiddenChanged: List<String>,
@@ -1067,6 +1074,7 @@ private fun DwTraceAdvancedSection(
                     changed = control.label in changedFromPreset,
                     enabled = rowsEnabled,
                     onPatch = onPatch,
+                    learnedEdges = learnedEdges,
                 )
             }
         }
@@ -1081,6 +1089,7 @@ private fun DwTraceControlRow(
     changed: Boolean,
     enabled: Boolean,
     onPatch: (Map<String, DwTraceValue>) -> Unit,
+    learnedEdges: DwTraceLearned? = null,
 ) {
     val inactive = dwTraceInactiveReason(control, values)
     when (control) {
@@ -1096,7 +1105,15 @@ private fun DwTraceControlRow(
 
         is DwTraceChoice -> {
             val selected = control.read(values) ?: return
-            DwTraceChoiceRow(control, selected, changed, enabled, inactive, onPatch)
+            DwTraceChoiceRow(
+                control = control,
+                selected = selected,
+                changed = changed,
+                enabled = enabled,
+                inactive = inactive,
+                onPatch = onPatch,
+                learned = learnedEdges?.takeIf { control.key == DW_TRACE_EDGE_ENGINE_KEY },
+            )
         }
 
         is DwTraceNumberChoice -> {
@@ -1158,13 +1175,14 @@ private fun DwTraceToggleRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DwTraceChoiceRow(
+internal fun DwTraceChoiceRow(
     control: DwTraceChoice,
     selected: String,
     changed: Boolean,
     enabled: Boolean,
     inactive: String?,
     onPatch: (Map<String, DwTraceValue>) -> Unit,
+    learned: DwTraceLearned? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DwTraceRowHeading(control.label, null, changed)
@@ -1179,6 +1197,18 @@ private fun DwTraceChoiceRow(
                     enabled = enabled,
                 ) { onPatch(control.patch(option.value)) }
             }
+            learned?.let {
+                DwPanelChip(
+                    label = dwLearnedEdgeChipLabel(it),
+                    selected = it.step == DwLearnedStep.READY && selected == LearnedSpec.EDGE_OPTION,
+                    enabled = enabled && it.step != DwLearnedStep.DOWNLOADING,
+                    onClick = it.onTap,
+                )
+            }
+        }
+        learned?.let {
+            if (it.step == DwLearnedStep.DOWNLOADING) DwLearnedDownloadProgress(it.received, it.bytes)
+            if (it.step == DwLearnedStep.DOWNLOAD && it.failed) DwLearnedRetryLine()
         }
         DwTraceRowTail(control, inactive)
     }
@@ -1252,6 +1282,10 @@ private fun DwTraceRowTail(control: DwTraceControl, inactive: String?) {
         )
     }
 }
+
+internal const val DW_TRACE_EDGE_ENGINE_KEY: String = "edge.engine"
+
+internal val DW_TRACE_EDGE_ENGINE_CONTROL: DwTraceChoice? = DW_TRACE_CHOICES.firstOrNull { it.key == DW_TRACE_EDGE_ENGINE_KEY }
 
 private fun traceLog(t: Throwable): String {
     android.util.Log.w("SketchTrace", "trace step failed", t)

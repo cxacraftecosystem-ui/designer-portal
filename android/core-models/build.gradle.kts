@@ -22,9 +22,10 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 dependencies {
     api(project(":core-imaging"))
+    api(project(":core-pipeline"))
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
     compileOnly("com.microsoft.onnxruntime:onnxruntime:1.32.0")
     testImplementation(kotlin("test"))
-    testImplementation(project(":core-pipeline"))
     testImplementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
 }
 

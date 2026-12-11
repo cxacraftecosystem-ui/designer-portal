@@ -10,6 +10,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.designprototype.workshop.data.DW_IMAGE_MODEL_TEED
 import com.designprototype.workshop.data.DwAsrVerification
 import com.designprototype.workshop.data.dwAsrVerify
+import com.offlinetracer.imaging.GrayF
+import com.offlinetracer.imaging.LearnedSpec
+import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.models.LearnedEdges
+import com.offlinetracer.models.OrtRunner
+import com.offlinetracer.models.TeedEdgeModel
+import com.offlinetracer.pipeline.EdgeEngine
+import com.offlinetracer.pipeline.Pipeline
+import com.offlinetracer.pipeline.TraceParams
 import java.nio.FloatBuffer
 import java.security.MessageDigest
 import org.junit.Assert.assertArrayEquals
@@ -98,5 +107,54 @@ class DwTraceOrtProbeTest {
         assumeTrue("sherpa-onnx-jni has no build for this ABI", sherpa.isSuccess)
         runTeed(OrtEnvironment.getEnvironment(), model!!)
         System.loadLibrary("sherpa-onnx-jni")
+    }
+
+    @Test
+    fun teedEdgeModelRunsThroughCoreModels() {
+        val model = teedBytes()
+        assumeTrue("$assetPath is not packed into the test APK", model != null)
+        val width = 96
+        val height = 80
+        val gray = GrayF(width, height, FloatArray(width * height) { i -> if (((i % width) / 8 + (i / width) / 8) % 2 == 0) 0.9f else 0.1f })
+        OrtRunner.teed(model!!, threads = 2).use { runner ->
+            val edges = TeedEdgeModel(runner).infer(gray)
+            assertEquals(width, edges.width)
+            assertEquals(height, edges.height)
+            var low = Float.MAX_VALUE
+            var high = -Float.MAX_VALUE
+            for (v in edges.data) {
+                assertTrue("edge value $v is not finite", v.isFinite())
+                assertTrue("edge value $v is outside [0, 1]", v >= -1e-4f && v <= 1f + 1e-4f)
+                low = minOf(low, v)
+                high = maxOf(high, v)
+            }
+            Log.i(tag, "TeedEdgeModel ${width}x$height through core-models: range $low..$high")
+            assertTrue("a checkerboard produced no edge response", high > low)
+        }
+    }
+
+    @Test
+    fun theLearnedEdgesReachThePipeline() {
+        val model = teedBytes()
+        assumeTrue("$assetPath is not packed into the test APK", model != null)
+        LearnedEdges.load(model!!)
+        try {
+            val width = 160
+            val height = 120
+            val src = RgbaImage(width, height, IntArray(width * height) { i ->
+                if (((i % width) / 16 + (i / width) / 16) % 2 == 0) 0xffe6e6e6.toInt() else 0xff191919.toInt()
+            })
+            val base = TraceParams()
+            val params = base.copy(edge = base.edge.copy(engine = EdgeEngine.MODEL, modelId = LearnedSpec.EDGE_MODEL_ID))
+            assertTrue(LearnedEdges.prepare(LearnedEdges.wanted(params.edge)) {})
+            val result = Pipeline.run(src, params, classify = false)
+            Log.i(tag, "pipeline with learned edges: ${result.notes}")
+            assertTrue(
+                "the pipeline did not use the learned edges: ${result.notes}",
+                result.notes.any { it.contains("Edges came from the \"${LearnedSpec.EDGE_LABEL}\" model") },
+            )
+        } finally {
+            LearnedEdges.unload()
+        }
     }
 }
