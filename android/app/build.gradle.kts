@@ -201,6 +201,8 @@ dependencies {
 
     implementation(":sherpa-onnx-static-link-onnxruntime-1.13.8@aar")
 
+    implementation(":onnxruntime-android-reduced-1.32.0@aar")
+
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
 
     implementation("com.google.zxing:core:3.5.4")
