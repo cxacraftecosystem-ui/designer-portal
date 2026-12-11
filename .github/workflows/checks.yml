@@ -647,6 +647,9 @@ jobs:
       - name: Verify the documentation set
         run: node docs/tools/check-docs.mjs
 
+      - name: Verify the trace engine's generated files are current
+        run: python3 scripts/tools/trace_engine_spec.py --check
+
   packaging:
     name: Container and manifest packaging
     runs-on: ubuntu-26.04

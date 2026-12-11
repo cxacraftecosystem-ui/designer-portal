@@ -1489,7 +1489,7 @@ object Spec {
             label = "Stroke width",
             help = "Painted width of the exported line, in document units.",
             uiGroup = "Output",
-            tier = "primary",
+            tier = "advanced",
             uiMin = 0.05,
             uiMax = 8.0,
             step = 0.05,

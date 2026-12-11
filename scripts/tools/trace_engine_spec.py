@@ -315,7 +315,7 @@ def render_ts(spec):
     )
     fields = []
     for f in spec["fields"]:
-        row = {k: v for k, v in f.items()}
+        row = {k: v for k, v in f.items() if k != "androidTier"}
         row.setdefault("control", "none")
         fields.append(row)
     out.append("export const SPEC_FIELDS: readonly SpecField[] = " + ts_object(fields, 0) + ";\n")
@@ -575,7 +575,7 @@ def render_kt(spec):
             f"        SpecField(\n            key = {kstr(f['key'])},\n            type = {kstr(f['type'])},\n"
             f"            enumName = {text('enum')},\n            min = {num('min')},\n            max = {num('max')},\n"
             f"            control = {kstr(f.get('control', 'none'))},\n            label = {text('label')},\n"
-            f"            help = {text('help')},\n            uiGroup = {text('uiGroup')},\n            tier = {text('tier')},\n"
+            f"            help = {text('help')},\n            uiGroup = {text('uiGroup')},\n            tier = {kstr(f['androidTier']) if f.get('androidTier') else text('tier')},\n"
             f"            uiMin = {num('uiMin')},\n            uiMax = {num('uiMax')},\n            step = {num('step')},\n"
             f"            scale = {text('scale')},\n            whenOn = {num('whenOn')},\n            hiddenReason = {text('hiddenReason')},\n        ),"
         )

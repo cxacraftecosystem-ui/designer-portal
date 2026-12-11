@@ -230,17 +230,11 @@ class DwSketchTraceStagesTest {
         DW_TRACE_CONTROLS.forEach { control ->
             assertEquals(
                 "`${control.key}` claimed to be inactive on a tree that says nothing at all. The " +
-                    "absence of a leaf means this build and the engine are a version apart, which is " +
-                    "what dwTraceMissingKeys reports — it is not evidence that a filter is off.",
+                    "absence of a leaf is not evidence that a filter is off.",
                 null,
                 dwTraceInactiveReason(control, empty),
             )
         }
-        assertEquals(
-            "every control this build draws is missing from an empty tree",
-            DW_TRACE_PARAM_COUNT,
-            dwTraceMissingKeys(empty).size,
-        )
     }
 
     @Test

@@ -85,7 +85,7 @@ db5617eb8358919468be95042038e2b1b2f7ea7480bbf9b6e64a2edbdfe3c683  android/core-p
 342ba529e7d653ae930d6a39094dcde6829f45ff1e7f7bb858ddf51e47390b22  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/Pipeline.kt
 9b8dfa19718a56752c31cd27492503ca2eaa2fa07e2269f9c395ef32c373e18b  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/Preview.kt
 c0baa41c55149e61c63b0128e91e546f04b35dbf3f9486122a96d4d8d199ca99  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/Project.kt
-dcc44ced21cb0e311965094a9b33da17d6a4d1d50db92325c6c3249591819961  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/SpecGenerated.kt
+ebf64d08cd5f884348527550209509b893c568e5facab6cd90c38cde5a764ac4  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/SpecGenerated.kt
 f34924b5493dba4940756fc612cc9ddb325997d1e07b51c0709829dd25de46c1  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/Stages.kt
 7d7eee8f403d5d8345a8fbbdca5bde51a30fa371f0c4cfb9608c959525a2fc95  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/Styles.kt
 cb7411c6d72ef5ee771b2bc9f47b35b2c5320c820e3299d3df4a2a76ca870cac  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/Subject.kt

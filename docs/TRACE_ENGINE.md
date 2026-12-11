@@ -161,16 +161,85 @@ centreline thinning and any flow-field setting. Neither engine knows the retired
 Android adapter refuses it and names Wood carving and Stone carving. The design workshop's DECORATIVE
 category starts on wood-carving.
 
+## One spec as data
+
+`trace-engine/spec.json` is the only place that says what a parameter, a limit, a style or a subject
+is. Everything that lists them is generated from it by `python scripts/tools/trace_engine_spec.py`
+(Python standard library only):
+
+| Output | Holds |
+|---|---|
+| `frontend/lib/trace/engine/spec.generated.ts` | the enums, `Limits`, the constants, the knob names, every field with its default, range and label, the 20 styles, the 12 subjects and the suggestion rules |
+| `android/core-pipeline/src/main/java/com/offlinetracer/pipeline/SpecGenerated.kt` | the same, plus the seven parameter data classes with their defaults and `sanitized()` |
+| `trace-engine/presets.golden.json` | the golden both test suites check, now computed from the spec instead of from the web engine |
+
+The generated files carry no header, because the code carries no comments. Their provenance is this
+section. `python scripts/tools/trace_engine_spec.py --check` fails when any of the three is stale, and the
+"Docs check" job in `checks.yml` runs it.
+
+What the spec holds:
+
+- `enums`: each enum's values, each with the label the settings screens show and whether it can be chosen
+  (`MODEL` and `SUBJECT` cannot).
+- `limits` and `constants`: the shared numeric limits, the automatic-threshold marker and the default
+  auto mode. A float written `32.0` is a float in Kotlin and `32` an integer.
+- `knobs`: the six hand-tuned knob names. The code that restores them stays hand-written.
+- `fields`: one row per parameter. Engine facts are `key`, `type`, `default`, `min`, `max`. Settings-screen
+  facts are `control` (slider, toggle, choice or none), `label`, `help`, `uiGroup`, `tier` (primary,
+  advanced or export), `uiMin`, `uiMax`, `step` and `scale`. A slider's `uiMin` and `uiMax` may be
+  narrower than the engine's range, never wider. `autoBelow` marks a threshold where a negative value
+  means automatic. A field with `control` none says why in `hiddenReason`.
+- `uiGroups`, `styleGroups`, `styles` and `subjects`. A style or subject lists only the values it
+  overrides, by dotted key. The generator rejects an unknown key, a value outside its range and an
+  unknown enum value.
+- `suggestions`: which subject auto-detection picks for each kind of source, and the colour-spread
+  threshold that separates grey from coloured texture.
+- `stages`: left empty. Lane A1c fills it and the generator already emits it as `STAGE_IDS` in the
+  TypeScript and `Spec.STAGE_IDS` in the Kotlin.
+
+### What both settings screens show
+
+Both screens are built from the spec's surfaced fields, so they list the same 69 settings with the same
+labels, hints, groups and slider ranges, and offer the same choices. The web builds its table in
+`traceParamTable.ts`; Android builds its controls in `DwSketchTraceParams.kt`. The groups are Source,
+Sharpening, Edges, Cleanup, Output, Export and Auto-detect.
+
+Four fields are not on either screen, each with its reason in the spec: `edge.modelId`,
+`output.strokeColor`, `auto.subjectId` and `auto.handTuned`. The style sets the stroke colour and there
+is no free colour control yet.
+
+Presentation that stays per platform, on purpose:
+
+- `output.strokeWidth` is a primary control on the web and an advanced one on Android (`androidTier`),
+  because Android's panel leads with the controls that change the trace.
+- The trace resolution is a slider on the web and three stops (Fast, Standard, Detailed) on Android, each
+  inside the spec's slider range.
+- Slider `scale` (linear, square, log) is used by Android's thumb mapping and ignored by the web.
+- The sentences saying why a setting is inactive, and the handset notes, are written in each client.
+
+### How to change a parameter, style or material
+
+1. Edit `trace-engine/spec.json`. A new parameter needs a row in `fields`, in the position it should have
+   in the data class, and the engine code that reads it. A new style or subject needs only a row in
+   `styles` or `subjects`; a new subject is also an id the suggestion rules may name.
+2. Run `python scripts/tools/trace_engine_spec.py`. It validates the spec, then rewrites the three
+   outputs.
+3. Run `python scripts/tools/trace_engine_manifest.py`, recapture the parity records with
+   `TRACE_PARITY_CAPTURE=1 npx playwright test e2e/trace-parity-unit.spec.ts` in `frontend`, and commit the
+   spec and all outputs together.
+
+Never edit a generated file by hand; the next run overwrites it and `--check` fails until it matches.
+
 ## How the two copies are held together
 
-- `trace-engine/presets.golden.json` is generated from the web engine. It holds the enums, constants,
+- `trace-engine/presets.golden.json` is generated from `trace-engine/spec.json`. It holds the enums, constants,
   knobs, defaults, every parameter clamped low and high (so every range is pinned), all 20 styles in
   full, and all 12 subjects applied both to the defaults and to `pencil-sketch`.
   `frontend/e2e/trace-engine-presets-unit.spec.ts` checks that the web still produces it, and
   `android/core-pipeline/src/test/java/com/offlinetracer/pipeline/PresetsGoldenTest.kt` checks the Kotlin against it. Kotlin floats
   are compared with a relative tolerance of 1e-5.
-- To regenerate it after a deliberate change, run `TRACE_GOLDEN_WRITE=1 npx playwright test
-  e2e/trace-engine-presets-unit.spec.ts` in `frontend`, then make the Kotlin pass.
+- To regenerate it after a deliberate change, edit the spec and run the generator. The web spec still
+  checks that the web engine produces exactly what the golden holds.
 - The pixel-level parity harness (`frontend/e2e/trace-parity-unit.spec.ts` with the reference records
   in `frontend/e2e/fixtures/trace-parity/`) is unchanged, apart from the manifest it fingerprints.
 

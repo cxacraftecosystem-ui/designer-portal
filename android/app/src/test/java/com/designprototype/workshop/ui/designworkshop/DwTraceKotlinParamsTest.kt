@@ -98,7 +98,6 @@ class DwTraceKotlinParamsTest {
     fun `every control on the panel names a key this layer knows`() {
         val unknown = DW_TRACE_CONTROLS.map { it.key }.filterNot { dwTraceIsLeafKey(it) }
         assertEquals("controls keyed on leaves the engine does not have", emptyList<String>(), unknown)
-        assertEquals(emptyList<String>(), dwTraceUnknownLeafKeys(DW_TRACE_CUT.keys))
     }
 
     @Test

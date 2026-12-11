@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
@@ -25,7 +25,6 @@ import * as Subjects from "@/lib/trace/engine/subjects";
 import { SourceKind, type SourceProfile } from "@/lib/trace/engine/classify";
 
 const GOLDEN = join(__dirname, "..", "..", "trace-engine", "presets.golden.json");
-const WRITE = process.env.TRACE_GOLDEN_WRITE === "1";
 const SUBJECT_BASE_STYLE = "pencil-sketch";
 const EXTREME = 1_000_000_000;
 
@@ -105,10 +104,6 @@ function profile(kind: SourceKind, saturationSpread: number): SourceProfile {
 
 test("the shared golden is exactly what this engine produces", () => {
   const now = `${JSON.stringify(snapshot(), null, 2)}\n`;
-  if (WRITE) {
-    mkdirSync(dirname(GOLDEN), { recursive: true });
-    writeFileSync(GOLDEN, now);
-  }
   expect(JSON.parse(readFileSync(GOLDEN, "utf8"))).toEqual(JSON.parse(now));
 });
 
