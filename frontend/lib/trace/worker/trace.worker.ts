@@ -208,7 +208,7 @@ function serialize(result: TraceResult): SerializedTraceResult {
     workingHeight: result.workingHeight,
     shapeCount: doc.shapeCount(),
     nodeCount: doc.nodeCount(),
-    stages: result.stages.map((s) => ({ id: s.id, label: s.label, millis: s.millis })),
+    stages: result.stages.map((s) => ({ id: s.id, label: s.label, millis: s.millis, peakBytes: s.peakBytes })),
     totalMillis: result.totalMillis,
     notes: result.notes.slice(),
     profile: result.profile === null ? null : { ...result.profile },

@@ -1,6 +1,7 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import android.graphics.Bitmap
+import com.offlinetracer.pipeline.Resources
 import android.graphics.BitmapFactory
 import android.media.ExifInterface
 import androidx.compose.runtime.Composable
@@ -105,6 +106,7 @@ internal suspend fun dwTraceDecodeForTrace(path: String): Bitmap = withContext(D
     if (storedWidth < 1 || storedHeight < 1) {
         throw DwTraceHostFailure(DwTraceFailureKind.IMAGE_EMPTY, "${storedWidth}x$storedHeight")
     }
+    Resources.decodeRefusal(storedWidth, storedHeight)?.let { throw DwTraceKotlinRefusal(it) }
 
     val (targetWidth, targetHeight) = dwTraceWorkingSize(storedWidth, storedHeight)
     var sample = 1

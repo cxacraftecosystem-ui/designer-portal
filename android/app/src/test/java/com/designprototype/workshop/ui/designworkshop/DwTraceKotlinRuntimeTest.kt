@@ -1,5 +1,7 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.offlinetracer.pipeline.Resources
+import com.offlinetracer.pipeline.ResourceSpec
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.pipeline.EdgeEngine
 import com.offlinetracer.pipeline.Pipeline
@@ -393,21 +395,19 @@ class DwTraceKotlinRuntimeTest {
     }
 
     @Test
-    fun `a trace at the product's input cap costs what the header says it costs`() {
+    fun `a trace costs the bitmap, the fitted engine model and the result`() {
         val pixels = 1600L * 1200L
-        val fdog = dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.FDOG)
-        val canny = dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.CANNY)
-        assertEquals("FDOG, to the nearest MB", 112L, Math.round(fdog / (1024.0 * 1024.0)))
-        assertEquals("CANNY, to the nearest MB", 317L, Math.round(canny / (1024.0 * 1024.0)))
-        assertTrue("CANNY is about three times FDOG", canny > fdog * 2.5)
-
-        assertEquals(
-            dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.CANNY),
-            dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.XDOG),
-        )
+        for (engine in EdgeEngine.values()) {
+            assertEquals(
+                "${engine.name} follows the fitted model in spec.json",
+                pixels * ResourceSpec.ANDROID_BITMAP_BYTES_PER_PIXEL +
+                    Resources.predictPeakBytes(engine.name, pixels, pixels) + ResourceSpec.ANDROID_RESULT_BYTES,
+                dwTraceKotlinPeakBytes(pixels, pixels, engine),
+            )
+        }
         assertTrue(
             "a downscaled trace must cost less",
-            dwTraceKotlinPeakBytes(pixels, 720L * 540L, EdgeEngine.CANNY) < canny,
+            dwTraceKotlinPeakBytes(pixels, 720L * 540L, EdgeEngine.FDOG) < dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.FDOG),
         )
     }
 
@@ -433,18 +433,19 @@ class DwTraceKotlinRuntimeTest {
         val pixels = 1600L * 1200L
         val plenty = 1024L * 1024L * 1024L
         assertNull(
-            "half a gigabyte of headroom fits a CANNY trace",
+            "a gigabyte fits a CANNY trace",
             dwTraceKotlinMemoryRefusal(pixels, pixels, EdgeEngine.CANNY, plenty),
         )
 
         val cramped = 128L * 1024L * 1024L
+        val need = Resources.megabytes(dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.CANNY))
         val refusal = dwTraceKotlinMemoryRefusal(pixels, pixels, EdgeEngine.CANNY, cramped)
-        assertNotNull("128 MB cannot hold a 317 MB trace", refusal)
-        assertTrue("it names what is needed: $refusal", refusal!!.contains("317 MB"))
-        assertTrue("and what there is", refusal.contains("96 MB"))
-        assertTrue("and that nothing was started", refusal.contains("has not been started"))
-        assertTrue("and the resolution remedy", refusal.contains("trace resolution"))
-        assertTrue("and the engine remedy", refusal.contains("Canny"))
+        assertNotNull("128 MB cannot hold a $need MB trace", refusal)
+        assertEquals(
+            ResourceSpec.REFUSAL.replace("{need}", "$need").replace("{have}", "96"),
+            refusal,
+        )
+        assertTrue("and that nothing was started", refusal!!.contains("was not started"))
 
         val exact = dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.FDOG)
         assertNotNull(
@@ -453,12 +454,7 @@ class DwTraceKotlinRuntimeTest {
         )
         assertNull(
             "and one with the reserve on top must not",
-            dwTraceKotlinMemoryRefusal(
-                pixels,
-                pixels,
-                EdgeEngine.FDOG,
-                exact + DW_TRACE_KOTLIN_HEAP_RESERVE_BYTES,
-            ),
+            dwTraceKotlinMemoryRefusal(pixels, pixels, EdgeEngine.FDOG, exact + ResourceSpec.ANDROID_RESERVE_BYTES),
         )
     }
 

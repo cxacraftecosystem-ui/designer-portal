@@ -25,6 +25,7 @@ export interface SerializedStage {
   readonly id: string;
   readonly label: string;
   readonly millis: number;
+  readonly peakBytes: number;
 }
 
 export interface SerializedProfile {
