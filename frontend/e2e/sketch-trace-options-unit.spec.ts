@@ -439,12 +439,24 @@ test("the inert-control sentences name the right rows, and only under the settin
     "cleanup.maxGap",
     "preprocess.claheClip",
     "preprocess.unsharpSigma",
-    "preprocess.denoiseStrength"
+    "preprocess.denoiseStrength",
+    "preprocess.medianRadius",
+    "matte.feather",
+    "matte.tolerance",
+    "matte.threshold",
+    "output.widthScale",
+    "edge.cannyLow",
+    "edge.cannyHigh",
+    "edge.adaptiveRadius",
+    "edge.adaptiveC",
+    "edge.useSauvola",
+    "edge.logSigma",
+    "edge.logSlope"
   ];
   for (const key of answered) expect(keys.has(key)).toBe(true);
 
   expect(inactiveReason("preprocess.denoiseStrength", withOverrides(base, { preprocess: { denoise: DenoiseMode.MEDIAN } }))).toBe(
-    "The median filter works from a fixed radius the panel does not expose, not from this."
+    "The median filter works from a fixed radius set under “Median radius”, not from this."
   );
   expect(inactiveReason("preprocess.denoiseStrength", withOverrides(base, { preprocess: { denoise: DenoiseMode.NONE } }))).toBe(
     "The noise filter is set to None."
