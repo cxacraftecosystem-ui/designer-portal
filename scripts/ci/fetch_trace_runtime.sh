@@ -6,7 +6,7 @@ assets="${2:-app/src/androidTest/assets/trace-models}"
 
 ORT_AAR="onnxruntime-android-reduced-1.32.0"
 ORT_AAR_SHA256="f4e51eed9a18908093d9f5da82aba0d7b52fe3e80543a157fa0dc08efda210df"
-ORT_AAR_BYTES="14974950"
+ORT_AAR_BYTES="14974950"
 TEED_ID="teed-biped-5-opset17"
 TEED_FILE="model.fp32.onnx"
 TEED_SHA256="040cd759d5a59d4718fd69a07bf555c6341e4a54ef39f449847d1526553777be"
