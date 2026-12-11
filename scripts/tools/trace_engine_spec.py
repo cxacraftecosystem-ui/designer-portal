@@ -253,6 +253,7 @@ def validate_resources(spec):
         if variant not in engines:
             fail(f"resources.workingSet.scratch.edge.{variant} is not an edge engine")
     positive_int(model["perSourcePixel"], "resources.memoryModel.perSourcePixel")
+    positive_int(model["perProxyPixel"], "resources.memoryModel.perProxyPixel")
     if not isinstance(model["margin"], (int, float)) or model["margin"] < 1:
         fail("resources.memoryModel.margin must be at least 1")
     adm = res["admission"]
@@ -779,6 +780,7 @@ def render_kt_resources(spec):
     model = res["memoryModel"]
     out.append(f"    const val MODEL_FITTED_ON: String = {kstr(model['fittedOn'])}")
     out.append(f"    const val MODEL_PER_SOURCE_PIXEL: Long = {klong(model['perSourcePixel'])}")
+    out.append(f"    const val MODEL_PER_PROXY_PIXEL: Long = {klong(model['perProxyPixel'])}")
     out.append(f"    val MODEL_PER_WORKING_PIXEL: Map<String, Long> = {kmap_literal(model['perWorkingPixel'], klong)}")
     out.append(f"    const val MODEL_MARGIN: Double = {kdouble(model['margin'])}")
     for name, value in res["admission"].items():

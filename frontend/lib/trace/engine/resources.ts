@@ -84,7 +84,8 @@ export function workingPixelsFor(width: number, height: number, longEdge: number
 export function predictPeakBytes(engine: string, sourcePixels: number, workingPixels: number): number {
   const model = RESOURCES.memoryModel;
   const perWorking = PER_WORKING_PIXEL[engine] ?? Math.max(...Object.values(PER_WORKING_PIXEL));
-  return Math.ceil((model.perSourcePixel * sourcePixels + perWorking * workingPixels) * model.margin);
+  const transient = Math.max(model.perProxyPixel * proxyPixels(sourcePixels), perWorking * workingPixels);
+  return Math.ceil((model.perSourcePixel * sourcePixels + transient) * model.margin);
 }
 
 export function megabytes(bytes: number): number {

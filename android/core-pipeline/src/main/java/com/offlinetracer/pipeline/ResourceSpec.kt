@@ -29,9 +29,10 @@ object ResourceSpec {
         "distance" to mapOf("on" to 12L),
         "vectorise" to mapOf("on" to 5L),
     )
-    const val MODEL_FITTED_ON: String = ""
+    const val MODEL_FITTED_ON: String = "17 conformance fixtures x 6 edge engines, upper envelope"
     const val MODEL_PER_SOURCE_PIXEL: Long = 4L
-    val MODEL_PER_WORKING_PIXEL: Map<String, Long> = mapOf("CANNY" to 0L, "ADAPTIVE" to 0L, "LOG" to 0L, "FDOG" to 0L, "XDOG" to 0L, "MODEL" to 0L)
+    const val MODEL_PER_PROXY_PIXEL: Long = 44L
+    val MODEL_PER_WORKING_PIXEL: Map<String, Long> = mapOf("CANNY" to 40L, "ADAPTIVE" to 40L, "LOG" to 40L, "FDOG" to 56L, "XDOG" to 40L, "MODEL" to 56L)
     const val MODEL_MARGIN: Double = 1.5
     const val ANDROID_RESERVE_BYTES: Long = 33554432L
     const val ANDROID_RESULT_BYTES: Long = 25165824L
@@ -39,5 +40,5 @@ object ResourceSpec {
     const val WEB_DEVICE_MEMORY_FRACTION: Double = 0.25
     const val WEB_DEFAULT_BUDGET_BYTES: Long = 1073741824L
     const val WEB_MAX_BUDGET_BYTES: Long = 2147483648L
-    const val REFUSAL: String = "This trace needs about {need} MB of memory and this device can spare about {have} MB, so it has not been started rather than started and lost part-way. Set the trace resolution lower or pick an edge engine that needs less memory, and close other apps or tabs if you can."
+    const val REFUSAL: String = "This trace needs about {need} MB of memory and this device has about {have} MB free, so it was not started. Lower the trace resolution, choose another edge engine, or close other apps and tabs."
 }

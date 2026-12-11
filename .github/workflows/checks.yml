@@ -211,13 +211,15 @@ jobs:
           PEER_ENV_NAMES: CROSS_PORTAL_PEER_REPO SIBLING_REPO
         run: bash scripts/ci/peer_checkout.sh
 
-      - name: Trace engine manifest and conformance pairing
+      - name: Trace engine manifest, conformance pairing and bench set
         working-directory: .
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           python3 scripts/tools/trace_engine_manifest.py --check
           python3 scripts/tools/trace_engine_pairing.py --base "${BASE_SHA:-}"
+          python3 trace-engine/bench/generate.py --check
+          python3 trace-engine/bench/update_baseline.py --check
 
       - name: Unit specs
         run: npm run test:unit

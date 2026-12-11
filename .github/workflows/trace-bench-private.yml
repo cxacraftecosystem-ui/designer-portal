@@ -1,0 +1,118 @@
+name: Trace bench on the private photo corpus
+
+on:
+  workflow_dispatch:
+    inputs:
+      bucket:
+        description: S3 bucket that holds the private corpus
+        required: true
+        type: string
+      prefix:
+        description: Key prefix of the corpus inside the bucket
+        required: false
+        default: trace-bench/v1/
+        type: string
+      region:
+        description: AWS region of the bucket
+        required: false
+        default: ap-south-1
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-bench-private
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    name: Both engines on the private corpus
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Name the temporary directories outside the workspace
+        run: |
+          {
+            echo "CORPUS_RAW=${RUNNER_TEMP}/trace-corpus-raw"
+            echo "TRACE_BENCH_CORPUS=${RUNNER_TEMP}/trace-corpus"
+            echo "TRACE_BENCH_OUT=${RUNNER_TEMP}/trace-bench-out"
+          } >> "${GITHUB_ENV}"
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+
+      - name: Set up Java
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install the web dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Fetch the corpus into the runner's temporary directory
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ inputs.region }}
+          BUCKET: ${{ inputs.bucket }}
+          PREFIX: ${{ inputs.prefix }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+            echo "::error::AWS_BACKUP_ACCESS_KEY_ID and AWS_BACKUP_SECRET_ACCESS_KEY are not set, so the corpus cannot be fetched."
+            exit 1
+          fi
+          mkdir -p "${CORPUS_RAW}"
+          aws s3 sync "s3://${BUCKET}/${PREFIX}" "${CORPUS_RAW}" --only-show-errors --no-progress > /dev/null
+          count="$(find "${CORPUS_RAW}" -type f | wc -l)"
+          if [ "${count}" -eq 0 ]; then
+            echo "::error::the prefix holds no files, so there is nothing to measure."
+            exit 1
+          fi
+          echo "fetched ${count} files"
+
+      - name: Prepare the corpus for both engines
+        run: |
+          set -euo pipefail
+          python -m venv "${RUNNER_TEMP}/bench-venv"
+          "${RUNNER_TEMP}/bench-venv/bin/pip" install --quiet --disable-pip-version-check pillow==12.0.0
+          "${RUNNER_TEMP}/bench-venv/bin/python" trace-engine/bench/prepare_corpus.py "${CORPUS_RAW}" "${TRACE_BENCH_CORPUS}"
+          rm -rf "${CORPUS_RAW}"
+
+      - name: Web engine
+        working-directory: frontend
+        run: npx playwright test e2e/trace-bench-unit.spec.ts --reporter=line
+
+      - name: Make the Gradle wrapper executable
+        working-directory: android
+        run: chmod +x gradlew
+
+      - name: Kotlin engine
+        working-directory: android
+        run: ./gradlew :core-pipeline:test --tests com.offlinetracer.pipeline.BenchTest --console=plain
+
+      - name: Remove the corpus
+        if: always()
+        run: rm -rf "${CORPUS_RAW}" "${TRACE_BENCH_CORPUS}"
+
+      - name: Keep the aggregate metrics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-bench-private
+          path: ${{ runner.temp }}/trace-bench-out/*-corpus.json
+          if-no-files-found: warn
+          retention-days: 30

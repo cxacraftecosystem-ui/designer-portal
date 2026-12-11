@@ -96,7 +96,8 @@ object Resources {
     fun predictPeakBytes(engine: String, sourcePixels: Long, workingPixels: Long): Long {
         val perWorking = ResourceSpec.MODEL_PER_WORKING_PIXEL[engine]
             ?: ResourceSpec.MODEL_PER_WORKING_PIXEL.values.max()
-        val logical = ResourceSpec.MODEL_PER_SOURCE_PIXEL * sourcePixels + perWorking * workingPixels
+        val transient = max(ResourceSpec.MODEL_PER_PROXY_PIXEL * proxyPixels(sourcePixels), perWorking * workingPixels)
+        val logical = ResourceSpec.MODEL_PER_SOURCE_PIXEL * sourcePixels + transient
         return ceil(logical * ResourceSpec.MODEL_MARGIN).toLong()
     }
 
