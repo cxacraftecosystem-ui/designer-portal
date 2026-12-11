@@ -31,15 +31,15 @@
   "web": {
    "summary": {
     "lines": {
-     "fidelity": 0.8495,
-     "stability": 0.9262,
+     "fidelity": 0.8493,
+     "stability": 0.9263,
      "psnrIn": 33.0355,
      "psnrOut": 32.2331,
      "ssimIn": 0.8099,
      "ssimOut": 0.9561,
-     "nodes": 252.25,
+     "nodes": 252.2404,
      "paths": 60.2115,
-     "svgBytes": 11230.8558,
+     "svgBytes": 11230.3654,
      "peakBytes": 2949120.0,
      "runs": 104
     },
@@ -50,22 +50,22 @@
      "psnrOut": 37.1093,
      "ssimIn": 0.7608,
      "ssimOut": 0.9397,
-     "nodes": 278.8269,
-     "paths": 61.5192,
-     "svgBytes": 11617.3269,
+     "nodes": 278.8462,
+     "paths": 61.5288,
+     "svgBytes": 11619.0769,
      "peakBytes": 3168000.0,
      "runs": 104
     },
     "texture": {
-     "fidelity": 0.4811,
+     "fidelity": 0.4812,
      "stability": 0.8876,
      "psnrIn": 33.9318,
      "psnrOut": 33.4141,
      "ssimIn": 0.8633,
      "ssimOut": 0.9561,
-     "nodes": 934.9038,
-     "paths": 172.9519,
-     "svgBytes": 33798.4519,
+     "nodes": 935.6154,
+     "paths": 173.2885,
+     "svgBytes": 33850.7885,
      "peakBytes": 3932160.0,
      "runs": 104
     }
@@ -276,15 +276,15 @@
      "peakBytes": 2949120
     },
     "lines-gauss-10|subject:metalwork": {
-     "fidelity": 0.881649,
-     "stability": 0.99112,
+     "fidelity": 0.871331,
+     "stability": 1,
      "psnrIn": 41.54496,
      "psnrOut": 31.799352,
      "ssimIn": 0.981937,
      "ssimOut": 0.984443,
      "nodes": 82,
      "paths": 34,
-     "svgBytes": 5991,
+     "svgBytes": 5978,
      "peakBytes": 2949120
     },
     "lines-gauss-10|subject:painting": {
@@ -432,15 +432,15 @@
      "peakBytes": 2949120
     },
     "lines-gauss-20|subject:metalwork": {
-     "fidelity": 0.924744,
-     "stability": 0.925848,
+     "fidelity": 0.924178,
+     "stability": 0.925719,
      "psnrIn": 19.915824,
      "psnrOut": 21.166468,
      "ssimIn": 0.509705,
      "ssimOut": 0.969492,
-     "nodes": 68,
+     "nodes": 67,
      "paths": 25,
-     "svgBytes": 4805,
+     "svgBytes": 4767,
      "peakBytes": 2949120
     },
     "lines-gauss-20|subject:painting": {
@@ -555,7 +555,7 @@
      "fidelity": 0.941495,
      "stability": 0.827034,
      "psnrIn": 37.766497,
-     "psnrOut": 36.269282,
+     "psnrOut": 36.269283,
      "ssimIn": 0.888592,
      "ssimOut": 0.994963,
      "nodes": 65,
@@ -903,7 +903,7 @@
      "fidelity": 0.857941,
      "stability": 0.999664,
      "psnrIn": 38.391657,
-     "psnrOut": 31.27066,
+     "psnrOut": 31.270661,
      "ssimIn": 0.992261,
      "ssimOut": 0.982532,
      "nodes": 84,
@@ -939,7 +939,7 @@
      "fidelity": 0.974742,
      "stability": 1,
      "psnrIn": 38.391657,
-     "psnrOut": 33.168495,
+     "psnrOut": 33.168494,
      "ssimIn": 0.992261,
      "ssimOut": 0.988087,
      "nodes": 139,
@@ -951,7 +951,7 @@
      "fidelity": 0.933511,
      "stability": 1,
      "psnrIn": 38.391657,
-     "psnrOut": 33.168495,
+     "psnrOut": 33.168494,
      "ssimIn": 0.992261,
      "ssimOut": 0.988087,
      "nodes": 136,
@@ -1056,7 +1056,7 @@
      "peakBytes": 2949120
     },
     "lines-jpeg-70|subject:metalwork": {
-     "fidelity": 0.879072,
+     "fidelity": 0.874231,
      "stability": 1,
      "psnrIn": 41.402585,
      "psnrOut": 31.537689,
@@ -1676,7 +1676,7 @@
      "ssimOut": 0.361245,
      "nodes": 230,
      "paths": 113,
-     "svgBytes": 16932,
+     "svgBytes": 16947,
      "peakBytes": 3168000
     },
     "motif-gauss-20|subject:metalwork": {
@@ -1851,7 +1851,7 @@
      "fidelity": 0.523728,
      "stability": 0.819714,
      "psnrIn": 37.626941,
-     "psnrOut": 40.214291,
+     "psnrOut": 40.214292,
      "ssimIn": 0.863368,
      "ssimOut": 0.982477,
      "nodes": 37,
@@ -1988,7 +1988,7 @@
      "ssimOut": 0.981823,
      "nodes": 4,
      "paths": 2,
-     "svgBytes": 622,
+     "svgBytes": 634,
      "peakBytes": 3168000
     },
     "motif-jpeg-30|subject:metalwork": {
@@ -2216,7 +2216,7 @@
      "ssimOut": 0.995575,
      "nodes": 1300,
      "paths": 44,
-     "svgBytes": 20165,
+     "svgBytes": 20164,
      "peakBytes": 3168000
     },
     "motif-jpeg-50|subject:stone-carving": {
@@ -2424,15 +2424,15 @@
      "peakBytes": 3168000
     },
     "motif-poisson|subject:architecture": {
-     "fidelity": 0.461803,
-     "stability": 0.694375,
+     "fidelity": 0.461434,
+     "stability": 0.693842,
      "psnrIn": 26.432732,
      "psnrOut": 38.016713,
      "ssimIn": 0.396396,
      "ssimOut": 0.933334,
-     "nodes": 108,
-     "paths": 48,
-     "svgBytes": 7755,
+     "nodes": 110,
+     "paths": 49,
+     "svgBytes": 7903,
      "peakBytes": 3168000
     },
     "motif-poisson|subject:jewellery": {
@@ -2448,15 +2448,15 @@
      "peakBytes": 3168000
     },
     "motif-poisson|subject:logo": {
-     "fidelity": 0.013006,
-     "stability": 0.002829,
+     "fidelity": 0.012996,
+     "stability": 0.002825,
      "psnrIn": 26.432732,
      "psnrOut": 26.432732,
      "ssimIn": 0.396396,
      "ssimOut": 0.396396,
      "nodes": 315,
      "paths": 156,
-     "svgBytes": 23276,
+     "svgBytes": 23288,
      "peakBytes": 3168000
     },
     "motif-poisson|subject:metalwork": {
@@ -2520,15 +2520,15 @@
      "peakBytes": 3168000
     },
     "motif-poisson|subject:sketch": {
-     "fidelity": 0.459418,
-     "stability": 0.641583,
+     "fidelity": 0.459273,
+     "stability": 0.641412,
      "psnrIn": 26.432732,
      "psnrOut": 33.162422,
      "ssimIn": 0.396396,
      "ssimOut": 0.761347,
      "nodes": 3320,
      "paths": 107,
-     "svgBytes": 49659,
+     "svgBytes": 49655,
      "peakBytes": 3168000
     },
     "motif-poisson|subject:stone-carving": {
@@ -2616,15 +2616,15 @@
      "peakBytes": 3932160
     },
     "texture-clean|subject:metalwork": {
-     "fidelity": 0.539344,
+     "fidelity": 0.539719,
      "stability": null,
      "psnrIn": null,
      "psnrOut": null,
      "ssimIn": null,
      "ssimOut": null,
-     "nodes": 313,
-     "paths": 135,
-     "svgBytes": 22304,
+     "nodes": 316,
+     "paths": 136,
+     "svgBytes": 22502,
      "peakBytes": 3932160
     },
     "texture-clean|subject:painting": {
@@ -2739,7 +2739,7 @@
      "fidelity": 0.54033,
      "stability": 0.94981,
      "psnrIn": 31.595234,
-     "psnrOut": 37.468938,
+     "psnrOut": 37.468939,
      "ssimIn": 0.837054,
      "ssimOut": 0.988083,
      "nodes": 340,
@@ -2760,27 +2760,27 @@
      "peakBytes": 3932160
     },
     "texture-gauss-10|subject:logo": {
-     "fidelity": 0.030154,
-     "stability": 0.166054,
+     "fidelity": 0.030137,
+     "stability": 0.165741,
      "psnrIn": 31.595234,
      "psnrOut": 31.595234,
      "ssimIn": 0.837054,
      "ssimOut": 0.837054,
      "nodes": 191,
      "paths": 94,
-     "svgBytes": 14049,
+     "svgBytes": 14052,
      "peakBytes": 3932160
     },
     "texture-gauss-10|subject:metalwork": {
-     "fidelity": 0.515378,
-     "stability": 0.964984,
+     "fidelity": 0.519966,
+     "stability": 0.963193,
      "psnrIn": 31.595234,
      "psnrOut": 30.595859,
      "ssimIn": 0.837054,
      "ssimOut": 0.96354,
-     "nodes": 349,
-     "paths": 155,
-     "svgBytes": 25197,
+     "nodes": 356,
+     "paths": 158,
+     "svgBytes": 25683,
      "peakBytes": 3932160
     },
     "texture-gauss-10|subject:painting": {
@@ -2811,7 +2811,7 @@
      "fidelity": 0.560473,
      "stability": 0.98299,
      "psnrIn": 31.595234,
-     "psnrOut": 32.577677,
+     "psnrOut": 32.577676,
      "ssimIn": 0.837054,
      "ssimOut": 0.975043,
      "nodes": 313,
@@ -2823,7 +2823,7 @@
      "fidelity": 0.556609,
      "stability": 0.961407,
      "psnrIn": 31.595234,
-     "psnrOut": 32.577677,
+     "psnrOut": 32.577676,
      "ssimIn": 0.837054,
      "ssimOut": 0.975043,
      "nodes": 298,
@@ -2916,27 +2916,27 @@
      "peakBytes": 3932160
     },
     "texture-gauss-20|subject:logo": {
-     "fidelity": 0.014849,
-     "stability": 0.077694,
+     "fidelity": 0.014841,
+     "stability": 0.077597,
      "psnrIn": 25.635174,
      "psnrOut": 25.635174,
      "ssimIn": 0.606463,
      "ssimOut": 0.606463,
      "nodes": 322,
      "paths": 160,
-     "svgBytes": 23630,
+     "svgBytes": 23639,
      "peakBytes": 3932160
     },
     "texture-gauss-20|subject:metalwork": {
-     "fidelity": 0.519417,
-     "stability": 0.963679,
+     "fidelity": 0.524294,
+     "stability": 0.963771,
      "psnrIn": 25.635174,
      "psnrOut": 30.067916,
      "ssimIn": 0.606463,
      "ssimOut": 0.952119,
-     "nodes": 363,
-     "paths": 159,
-     "svgBytes": 25896,
+     "nodes": 365,
+     "paths": 161,
+     "svgBytes": 26184,
      "peakBytes": 3932160
     },
     "texture-gauss-20|subject:painting": {
@@ -2967,7 +2967,7 @@
      "fidelity": 0.557575,
      "stability": 0.962589,
      "psnrIn": 25.635174,
-     "psnrOut": 31.627881,
+     "psnrOut": 31.62788,
      "ssimIn": 0.606463,
      "ssimOut": 0.959823,
      "nodes": 351,
@@ -2979,7 +2979,7 @@
      "fidelity": 0.575497,
      "stability": 0.953479,
      "psnrIn": 25.635174,
-     "psnrOut": 31.627881,
+     "psnrOut": 31.62788,
      "ssimIn": 0.606463,
      "ssimOut": 0.959823,
      "nodes": 340,
@@ -3080,19 +3080,19 @@
      "ssimOut": 0.950581,
      "nodes": 90,
      "paths": 44,
-     "svgBytes": 6825,
+     "svgBytes": 6828,
      "peakBytes": 3932160
     },
     "texture-gauss-5|subject:metalwork": {
-     "fidelity": 0.533522,
-     "stability": 0.984436,
+     "fidelity": 0.534152,
+     "stability": 0.98062,
      "psnrIn": 37.65766,
      "psnrOut": 30.657836,
      "ssimIn": 0.950581,
      "ssimOut": 0.965205,
-     "nodes": 306,
-     "paths": 133,
-     "svgBytes": 21950,
+     "nodes": 336,
+     "paths": 146,
+     "svgBytes": 24025,
      "peakBytes": 3932160
     },
     "texture-gauss-5|subject:painting": {
@@ -3123,7 +3123,7 @@
      "fidelity": 0.535258,
      "stability": 0.970046,
      "psnrIn": 37.65766,
-     "psnrOut": 32.742829,
+     "psnrOut": 32.742828,
      "ssimIn": 0.950581,
      "ssimOut": 0.977275,
      "nodes": 333,
@@ -3135,7 +3135,7 @@
      "fidelity": 0.55729,
      "stability": 0.979517,
      "psnrIn": 37.65766,
-     "psnrOut": 32.742829,
+     "psnrOut": 32.742828,
      "ssimIn": 0.950581,
      "ssimOut": 0.977275,
      "nodes": 316,
@@ -3207,7 +3207,7 @@
      "fidelity": 0.538975,
      "stability": 0.968412,
      "psnrIn": 36.115761,
-     "psnrOut": 35.954829,
+     "psnrOut": 35.95483,
      "ssimIn": 0.980719,
      "ssimOut": 0.98869,
      "nodes": 356,
@@ -3240,15 +3240,15 @@
      "peakBytes": 3932160
     },
     "texture-jpeg-30|subject:metalwork": {
-     "fidelity": 0.551528,
-     "stability": 0.974957,
+     "fidelity": 0.55307,
+     "stability": 0.974163,
      "psnrIn": 36.115761,
      "psnrOut": 29.651456,
      "ssimIn": 0.980719,
      "ssimOut": 0.957551,
-     "nodes": 316,
-     "paths": 142,
-     "svgBytes": 22944,
+     "nodes": 324,
+     "paths": 144,
+     "svgBytes": 23371,
      "peakBytes": 3932160
     },
     "texture-jpeg-30|subject:painting": {
@@ -3308,7 +3308,7 @@
      "ssimOut": 0.986271,
      "nodes": 6768,
      "paths": 208,
-     "svgBytes": 101634,
+     "svgBytes": 101633,
      "peakBytes": 3932160
     },
     "texture-jpeg-30|subject:stone-carving": {
@@ -3360,15 +3360,15 @@
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:architecture": {
-     "fidelity": 0.536904,
-     "stability": 0.981574,
+     "fidelity": 0.536699,
+     "stability": 0.981579,
      "psnrIn": 38.168112,
      "psnrOut": 36.928371,
      "ssimIn": 0.988066,
      "ssimOut": 0.991008,
-     "nodes": 364,
-     "paths": 161,
-     "svgBytes": 25838,
+     "nodes": 366,
+     "paths": 162,
+     "svgBytes": 25994,
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:jewellery": {
@@ -3396,27 +3396,27 @@
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:metalwork": {
-     "fidelity": 0.534145,
-     "stability": 0.960559,
+     "fidelity": 0.531035,
+     "stability": 0.963209,
      "psnrIn": 38.168112,
      "psnrOut": 30.033867,
      "ssimIn": 0.988066,
      "ssimOut": 0.960724,
-     "nodes": 309,
+     "nodes": 308,
      "paths": 137,
-     "svgBytes": 22339,
+     "svgBytes": 22318,
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:painting": {
-     "fidelity": 0.540457,
-     "stability": 0.963218,
+     "fidelity": 0.540353,
+     "stability": 0.96336,
      "psnrIn": 38.168112,
      "psnrOut": 30.033867,
      "ssimIn": 0.988066,
      "ssimOut": 0.960724,
      "nodes": 305,
      "paths": 135,
-     "svgBytes": 22016,
+     "svgBytes": 22028,
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:photo": {
@@ -3435,7 +3435,7 @@
      "fidelity": 0.563834,
      "stability": 0.992248,
      "psnrIn": 38.168112,
-     "psnrOut": 31.858377,
+     "psnrOut": 31.858376,
      "ssimIn": 0.988066,
      "ssimOut": 0.973304,
      "nodes": 327,
@@ -3447,7 +3447,7 @@
      "fidelity": 0.559515,
      "stability": 0.996755,
      "psnrIn": 38.168112,
-     "psnrOut": 31.858377,
+     "psnrOut": 31.858376,
      "ssimIn": 0.988066,
      "ssimOut": 0.973304,
      "nodes": 310,
@@ -3516,15 +3516,15 @@
      "peakBytes": 3932160
     },
     "texture-jpeg-70|subject:architecture": {
-     "fidelity": 0.513518,
-     "stability": 0.96896,
+     "fidelity": 0.513325,
+     "stability": 0.968969,
      "psnrIn": 40.841387,
      "psnrOut": 37.720814,
      "ssimIn": 0.992792,
      "ssimOut": 0.992342,
-     "nodes": 350,
-     "paths": 152,
-     "svgBytes": 24460,
+     "nodes": 352,
+     "paths": 153,
+     "svgBytes": 24616,
      "peakBytes": 3932160
     },
     "texture-jpeg-70|subject:jewellery": {
@@ -3552,15 +3552,15 @@
      "peakBytes": 3932160
     },
     "texture-jpeg-70|subject:metalwork": {
-     "fidelity": 0.524489,
-     "stability": 0.967773,
+     "fidelity": 0.526179,
+     "stability": 0.966104,
      "psnrIn": 40.841387,
      "psnrOut": 30.373247,
      "ssimIn": 0.992792,
      "ssimOut": 0.963193,
-     "nodes": 324,
-     "paths": 139,
-     "svgBytes": 23065,
+     "nodes": 336,
+     "paths": 146,
+     "svgBytes": 24038,
      "peakBytes": 3932160
     },
     "texture-jpeg-70|subject:painting": {
@@ -3672,15 +3672,15 @@
      "peakBytes": 3932160
     },
     "texture-poisson|subject:architecture": {
-     "fidelity": 0.530979,
-     "stability": 0.923839,
+     "fidelity": 0.530784,
+     "stability": 0.92386,
      "psnrIn": 27.509361,
-     "psnrOut": 35.998242,
+     "psnrOut": 35.998243,
      "ssimIn": 0.687289,
      "ssimOut": 0.971946,
-     "nodes": 389,
-     "paths": 168,
-     "svgBytes": 27064,
+     "nodes": 391,
+     "paths": 169,
+     "svgBytes": 27220,
      "peakBytes": 3932160
     },
     "texture-poisson|subject:jewellery": {
@@ -3704,19 +3704,19 @@
      "ssimOut": 0.687289,
      "nodes": 261,
      "paths": 130,
-     "svgBytes": 19219,
+     "svgBytes": 19222,
      "peakBytes": 3932160
     },
     "texture-poisson|subject:metalwork": {
-     "fidelity": 0.537047,
-     "stability": 0.94317,
+     "fidelity": 0.537452,
+     "stability": 0.944516,
      "psnrIn": 27.509361,
      "psnrOut": 30.494524,
      "ssimIn": 0.687289,
      "ssimOut": 0.959008,
-     "nodes": 302,
-     "paths": 132,
-     "svgBytes": 21668,
+     "nodes": 309,
+     "paths": 136,
+     "svgBytes": 22189,
      "peakBytes": 3932160
     },
     "texture-poisson|subject:painting": {
@@ -3776,7 +3776,7 @@
      "ssimOut": 0.917895,
      "nodes": 10718,
      "paths": 348,
-     "svgBytes": 162116,
+     "svgBytes": 162115,
      "peakBytes": 3932160
     },
     "texture-poisson|subject:stone-carving": {
@@ -3826,22 +3826,22 @@
      "psnrOut": 32.2331,
      "ssimIn": 0.8099,
      "ssimOut": 0.9561,
-     "nodes": 252.1827,
-     "paths": 60.1538,
-     "svgBytes": 11698.4615,
+     "nodes": 252.2404,
+     "paths": 60.2115,
+     "svgBytes": 11705.0865,
      "peakBytes": 2949120.0,
      "runs": 104
     },
     "motif": {
-     "fidelity": 0.4256,
-     "stability": 0.758,
+     "fidelity": 0.4255,
+     "stability": 0.7581,
      "psnrIn": 35.0993,
      "psnrOut": 37.1093,
      "ssimIn": 0.7608,
      "ssimOut": 0.9397,
-     "nodes": 279.0385,
-     "paths": 61.625,
-     "svgBytes": 12126.7885,
+     "nodes": 278.8462,
+     "paths": 61.5288,
+     "svgBytes": 12112.0673,
      "peakBytes": 3168000.0,
      "runs": 104
     },
@@ -3852,9 +3852,9 @@
      "psnrOut": 33.4141,
      "ssimIn": 0.8633,
      "ssimOut": 0.9561,
-     "nodes": 935.7596,
+     "nodes": 935.6154,
      "paths": 173.2885,
-     "svgBytes": 35260.2115,
+     "svgBytes": 35254.2596,
      "peakBytes": 3932160.0,
      "runs": 104
     }
@@ -4049,7 +4049,7 @@
      "ssimOut": 0.981937,
      "nodes": 146,
      "paths": 60,
-     "svgBytes": 10932,
+     "svgBytes": 10934,
      "peakBytes": 2949120
     },
     "lines-gauss-10|subject:logo": {
@@ -4197,15 +4197,15 @@
      "peakBytes": 2949120
     },
     "lines-gauss-20|subject:jewellery": {
-     "fidelity": 0.276214,
-     "stability": 0.277613,
+     "fidelity": 0.275141,
+     "stability": 0.276532,
      "psnrIn": 19.915824,
      "psnrOut": 19.915824,
      "ssimIn": 0.509705,
      "ssimOut": 0.509705,
-     "nodes": 1875,
-     "paths": 808,
-     "svgBytes": 139227,
+     "nodes": 1888,
+     "paths": 814,
+     "svgBytes": 140202,
      "peakBytes": 2949120
     },
     "lines-gauss-20|subject:logo": {
@@ -4757,7 +4757,7 @@
      "ssimOut": 0.988881,
      "nodes": 1802,
      "paths": 57,
-     "svgBytes": 27057,
+     "svgBytes": 27060,
      "peakBytes": 2949120
     },
     "lines-jpeg-50|subject:stone-carving": {
@@ -4823,8 +4823,8 @@
     "lines-jpeg-70|subject:jewellery": {
      "fidelity": 0.973687,
      "stability": 0.999669,
-     "psnrIn": 41.402606,
-     "psnrOut": 41.402606,
+     "psnrIn": 41.402585,
+     "psnrOut": 41.402585,
      "ssimIn": 0.994946,
      "ssimOut": 0.994946,
      "nodes": 126,
@@ -4847,8 +4847,8 @@
     "lines-jpeg-70|subject:metalwork": {
      "fidelity": 0.874231,
      "stability": 1.0,
-     "psnrIn": 41.402606,
-     "psnrOut": 31.537695,
+     "psnrIn": 41.402585,
+     "psnrOut": 31.537689,
      "ssimIn": 0.994946,
      "ssimOut": 0.983661,
      "nodes": 82,
@@ -4883,10 +4883,10 @@
     "lines-jpeg-70|subject:pottery": {
      "fidelity": 0.961179,
      "stability": 0.987541,
-     "psnrIn": 41.402606,
-     "psnrOut": 33.494459,
+     "psnrIn": 41.402585,
+     "psnrOut": 33.494454,
      "ssimIn": 0.994946,
-     "ssimOut": 0.989021,
+     "ssimOut": 0.98902,
      "nodes": 126,
      "paths": 58,
      "svgBytes": 9860,
@@ -4895,10 +4895,10 @@
     "lines-jpeg-70|subject:sculpture": {
      "fidelity": 0.933994,
      "stability": 1.0,
-     "psnrIn": 41.402606,
-     "psnrOut": 33.494459,
+     "psnrIn": 41.402585,
+     "psnrOut": 33.494454,
      "ssimIn": 0.994946,
-     "ssimOut": 0.989021,
+     "ssimOut": 0.98902,
      "nodes": 123,
      "paths": 58,
      "svgBytes": 9711,
@@ -4977,15 +4977,15 @@
      "peakBytes": 2949120
     },
     "lines-poisson|subject:jewellery": {
-     "fidelity": 0.2635,
-     "stability": 0.26344,
+     "fidelity": 0.264567,
+     "stability": 0.264535,
      "psnrIn": 19.693475,
      "psnrOut": 19.693475,
      "ssimIn": 0.482526,
      "ssimOut": 0.482526,
-     "nodes": 1930,
+     "nodes": 1923,
      "paths": 833,
-     "svgBytes": 143379,
+     "svgBytes": 143088,
      "peakBytes": 2949120
     },
     "lines-poisson|subject:logo": {
@@ -5289,15 +5289,15 @@
      "peakBytes": 3168000
     },
     "motif-gauss-10|subject:jewellery": {
-     "fidelity": 0.157424,
-     "stability": 0.457441,
-     "psnrIn": 36.420313,
-     "psnrOut": 36.420313,
+     "fidelity": 0.157459,
+     "stability": 0.458696,
+     "psnrIn": 36.42031,
+     "psnrOut": 36.42031,
      "ssimIn": 0.893369,
      "ssimOut": 0.893369,
-     "nodes": 681,
-     "paths": 288,
-     "svgBytes": 50343,
+     "nodes": 667,
+     "paths": 280,
+     "svgBytes": 49117,
      "peakBytes": 3168000
     },
     "motif-gauss-10|subject:logo": {
@@ -5315,8 +5315,8 @@
     "motif-gauss-10|subject:metalwork": {
      "fidelity": 0.230406,
      "stability": 0.756666,
-     "psnrIn": 36.420313,
-     "psnrOut": 37.085942,
+     "psnrIn": 36.42031,
+     "psnrOut": 37.085933,
      "ssimIn": 0.893369,
      "ssimOut": 0.981316,
      "nodes": 120,
@@ -5349,27 +5349,27 @@
      "peakBytes": 3168000
     },
     "motif-gauss-10|subject:pottery": {
-     "fidelity": 0.313218,
-     "stability": 0.838393,
-     "psnrIn": 36.420313,
-     "psnrOut": 37.533996,
+     "fidelity": 0.309592,
+     "stability": 0.838994,
+     "psnrIn": 36.42031,
+     "psnrOut": 37.533989,
      "ssimIn": 0.893369,
      "ssimOut": 0.98393,
-     "nodes": 66,
-     "paths": 29,
-     "svgBytes": 5217,
+     "nodes": 67,
+     "paths": 30,
+     "svgBytes": 5332,
      "peakBytes": 3168000
     },
     "motif-gauss-10|subject:sculpture": {
-     "fidelity": 0.235391,
-     "stability": 0.803911,
-     "psnrIn": 36.420313,
-     "psnrOut": 37.533996,
+     "fidelity": 0.222655,
+     "stability": 0.807889,
+     "psnrIn": 36.42031,
+     "psnrOut": 37.533989,
      "ssimIn": 0.893369,
      "ssimOut": 0.98393,
-     "nodes": 63,
-     "paths": 29,
-     "svgBytes": 5103,
+     "nodes": 65,
+     "paths": 30,
+     "svgBytes": 5254,
      "peakBytes": 3168000
     },
     "motif-gauss-10|subject:sketch": {
@@ -5445,15 +5445,15 @@
      "peakBytes": 3168000
     },
     "motif-gauss-20|subject:jewellery": {
-     "fidelity": 0.148936,
-     "stability": 0.191864,
+     "fidelity": 0.148428,
+     "stability": 0.191242,
      "psnrIn": 18.428569,
      "psnrOut": 18.428569,
      "ssimIn": 0.349543,
      "ssimOut": 0.349543,
-     "nodes": 2361,
-     "paths": 1035,
-     "svgBytes": 177121,
+     "nodes": 2376,
+     "paths": 1042,
+     "svgBytes": 178292,
      "peakBytes": 3168000
     },
     "motif-gauss-20|subject:logo": {
@@ -5601,15 +5601,15 @@
      "peakBytes": 3168000
     },
     "motif-gauss-5|subject:jewellery": {
-     "fidelity": 0.215981,
-     "stability": 0.546756,
-     "psnrIn": 42.361882,
-     "psnrOut": 42.361882,
+     "fidelity": 0.223672,
+     "stability": 0.54717,
+     "psnrIn": 42.36193,
+     "psnrOut": 42.36193,
      "ssimIn": 0.960547,
      "ssimOut": 0.960547,
-     "nodes": 483,
+     "nodes": 482,
      "paths": 203,
-     "svgBytes": 35342,
+     "svgBytes": 35312,
      "peakBytes": 3168000
     },
     "motif-gauss-5|subject:logo": {
@@ -5627,8 +5627,8 @@
     "motif-gauss-5|subject:metalwork": {
      "fidelity": 0.232673,
      "stability": 0.895055,
-     "psnrIn": 42.361882,
-     "psnrOut": 38.053442,
+     "psnrIn": 42.36193,
+     "psnrOut": 38.053447,
      "ssimIn": 0.960547,
      "ssimOut": 0.984339,
      "nodes": 119,
@@ -5663,8 +5663,8 @@
     "motif-gauss-5|subject:pottery": {
      "fidelity": 0.254767,
      "stability": 0.850631,
-     "psnrIn": 42.361882,
-     "psnrOut": 38.450574,
+     "psnrIn": 42.36193,
+     "psnrOut": 38.450579,
      "ssimIn": 0.960547,
      "ssimOut": 0.987053,
      "nodes": 87,
@@ -5675,8 +5675,8 @@
     "motif-gauss-5|subject:sculpture": {
      "fidelity": 0.243956,
      "stability": 0.885411,
-     "psnrIn": 42.361882,
-     "psnrOut": 38.450574,
+     "psnrIn": 42.36193,
+     "psnrOut": 38.450579,
      "ssimIn": 0.960547,
      "ssimOut": 0.987053,
      "nodes": 87,
@@ -5697,15 +5697,15 @@
      "peakBytes": 3168000
     },
     "motif-gauss-5|subject:stone-carving": {
-     "fidelity": 0.448367,
-     "stability": 0.879665,
+     "fidelity": 0.448994,
+     "stability": 0.880886,
      "psnrIn": 37.626941,
      "psnrOut": 39.296013,
      "ssimIn": 0.863368,
      "ssimOut": 0.981962,
-     "nodes": 81,
-     "paths": 36,
-     "svgBytes": 6352,
+     "nodes": 79,
+     "paths": 35,
+     "svgBytes": 6191,
      "peakBytes": 3168000
     },
     "motif-gauss-5|subject:textile": {
@@ -5721,15 +5721,15 @@
      "peakBytes": 3168000
     },
     "motif-gauss-5|subject:wood-carving": {
-     "fidelity": 0.476682,
-     "stability": 0.79194,
+     "fidelity": 0.475905,
+     "stability": 0.791822,
      "psnrIn": 37.626941,
      "psnrOut": 39.296013,
      "ssimIn": 0.863368,
      "ssimOut": 0.981962,
-     "nodes": 70,
-     "paths": 32,
-     "svgBytes": 5609,
+     "nodes": 68,
+     "paths": 31,
+     "svgBytes": 5453,
      "peakBytes": 3168000
     },
     "motif-jpeg-30|default": {
@@ -6225,15 +6225,15 @@
      "peakBytes": 3168000
     },
     "motif-poisson|subject:jewellery": {
-     "fidelity": 0.14829,
-     "stability": 0.198081,
+     "fidelity": 0.147387,
+     "stability": 0.198631,
      "psnrIn": 18.434043,
      "psnrOut": 18.434043,
      "ssimIn": 0.381266,
      "ssimOut": 0.381266,
-     "nodes": 2563,
-     "paths": 1120,
-     "svgBytes": 191956,
+     "nodes": 2544,
+     "paths": 1111,
+     "svgBytes": 190561,
      "peakBytes": 3168000
     },
     "motif-poisson|subject:logo": {
@@ -6473,7 +6473,7 @@
      "ssimOut": null,
      "nodes": 5134,
      "paths": 163,
-     "svgBytes": 76984,
+     "svgBytes": 76985,
      "peakBytes": 3932160
     },
     "texture-clean|subject:stone-carving": {
@@ -6537,15 +6537,15 @@
      "peakBytes": 3932160
     },
     "texture-gauss-10|subject:jewellery": {
-     "fidelity": 0.312016,
-     "stability": 0.693566,
+     "fidelity": 0.312617,
+     "stability": 0.694548,
      "psnrIn": 31.595234,
      "psnrOut": 31.595234,
      "ssimIn": 0.837054,
      "ssimOut": 0.837054,
-     "nodes": 1294,
-     "paths": 556,
-     "svgBytes": 96298,
+     "nodes": 1282,
+     "paths": 553,
+     "svgBytes": 95604,
      "peakBytes": 3932160
     },
     "texture-gauss-10|subject:logo": {
@@ -6581,7 +6581,7 @@
      "ssimOut": 0.96354,
      "nodes": 304,
      "paths": 135,
-     "svgBytes": 23233,
+     "svgBytes": 23240,
      "peakBytes": 3932160
     },
     "texture-gauss-10|subject:photo": {
@@ -6693,15 +6693,15 @@
      "peakBytes": 3932160
     },
     "texture-gauss-20|subject:jewellery": {
-     "fidelity": 0.214038,
-     "stability": 0.51899,
+     "fidelity": 0.214262,
+     "stability": 0.521242,
      "psnrIn": 25.635174,
      "psnrOut": 25.635174,
      "ssimIn": 0.606463,
      "ssimOut": 0.606463,
-     "nodes": 2156,
-     "paths": 928,
-     "svgBytes": 160844,
+     "nodes": 2131,
+     "paths": 921,
+     "svgBytes": 159261,
      "peakBytes": 3932160
     },
     "texture-gauss-20|subject:logo": {
@@ -6777,15 +6777,15 @@
      "peakBytes": 3932160
     },
     "texture-gauss-20|subject:sketch": {
-     "fidelity": 0.35517,
-     "stability": 0.816734,
+     "fidelity": 0.35515,
+     "stability": 0.816701,
      "psnrIn": 25.635174,
      "psnrOut": 31.866043,
      "ssimIn": 0.606463,
      "ssimOut": 0.882933,
      "nodes": 11008,
      "paths": 353,
-     "svgBytes": 164055,
+     "svgBytes": 164054,
      "peakBytes": 3932160
     },
     "texture-gauss-20|subject:stone-carving": {
@@ -6849,15 +6849,15 @@
      "peakBytes": 3932160
     },
     "texture-gauss-5|subject:jewellery": {
-     "fidelity": 0.456226,
-     "stability": 0.90784,
+     "fidelity": 0.454976,
+     "stability": 0.906026,
      "psnrIn": 37.65766,
      "psnrOut": 37.65766,
      "ssimIn": 0.950581,
      "ssimOut": 0.950581,
-     "nodes": 630,
-     "paths": 262,
-     "svgBytes": 46362,
+     "nodes": 636,
+     "paths": 267,
+     "svgBytes": 46995,
      "peakBytes": 3932160
     },
     "texture-gauss-5|subject:logo": {
@@ -7011,9 +7011,9 @@
      "psnrOut": 36.115761,
      "ssimIn": 0.980719,
      "ssimOut": 0.980719,
-     "nodes": 646,
-     "paths": 276,
-     "svgBytes": 48299,
+     "nodes": 644,
+     "paths": 275,
+     "svgBytes": 48138,
      "peakBytes": 3932160
     },
     "texture-jpeg-30|subject:logo": {
@@ -7097,7 +7097,7 @@
      "ssimOut": 0.986271,
      "nodes": 6768,
      "paths": 208,
-     "svgBytes": 100715,
+     "svgBytes": 100714,
      "peakBytes": 3932160
     },
     "texture-jpeg-30|subject:stone-carving": {
@@ -7161,15 +7161,15 @@
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:jewellery": {
-     "fidelity": 0.495094,
-     "stability": 0.942583,
+     "fidelity": 0.49662,
+     "stability": 0.942767,
      "psnrIn": 38.168112,
      "psnrOut": 38.168112,
      "ssimIn": 0.988066,
      "ssimOut": 0.988066,
      "nodes": 532,
      "paths": 228,
-     "svgBytes": 39774,
+     "svgBytes": 39773,
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:logo": {
@@ -7221,8 +7221,8 @@
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:pottery": {
-     "fidelity": 0.56315,
-     "stability": 0.992246,
+     "fidelity": 0.563834,
+     "stability": 0.992248,
      "psnrIn": 38.168112,
      "psnrOut": 31.858376,
      "ssimIn": 0.988066,
@@ -7233,15 +7233,15 @@
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:sculpture": {
-     "fidelity": 0.558509,
-     "stability": 0.996754,
+     "fidelity": 0.559515,
+     "stability": 0.996755,
      "psnrIn": 38.168112,
      "psnrOut": 31.858376,
      "ssimIn": 0.988066,
      "ssimOut": 0.973304,
      "nodes": 310,
      "paths": 143,
-     "svgBytes": 24108,
+     "svgBytes": 24107,
      "peakBytes": 3932160
     },
     "texture-jpeg-50|subject:sketch": {
@@ -7473,15 +7473,15 @@
      "peakBytes": 3932160
     },
     "texture-poisson|subject:jewellery": {
-     "fidelity": 0.240096,
-     "stability": 0.567898,
+     "fidelity": 0.239683,
+     "stability": 0.563876,
      "psnrIn": 27.509361,
      "psnrOut": 27.509361,
      "ssimIn": 0.687289,
      "ssimOut": 0.687289,
-     "nodes": 1843,
-     "paths": 816,
-     "svgBytes": 139533,
+     "nodes": 1861,
+     "paths": 822,
+     "svgBytes": 140721,
      "peakBytes": 3932160
     },
     "texture-poisson|subject:logo": {
@@ -7533,32 +7533,32 @@
      "peakBytes": 3932160
     },
     "texture-poisson|subject:pottery": {
-     "fidelity": 0.554774,
-     "stability": 0.964341,
+     "fidelity": 0.55488,
+     "stability": 0.964336,
      "psnrIn": 27.509361,
      "psnrOut": 32.342998,
      "ssimIn": 0.687289,
      "ssimOut": 0.968899,
      "nodes": 328,
      "paths": 147,
-     "svgBytes": 25191,
+     "svgBytes": 25184,
      "peakBytes": 3932160
     },
     "texture-poisson|subject:sculpture": {
-     "fidelity": 0.557379,
-     "stability": 0.976985,
+     "fidelity": 0.557055,
+     "stability": 0.976997,
      "psnrIn": 27.509361,
      "psnrOut": 32.342998,
      "ssimIn": 0.687289,
      "ssimOut": 0.968899,
      "nodes": 303,
      "paths": 143,
-     "svgBytes": 23918,
+     "svgBytes": 23919,
      "peakBytes": 3932160
     },
     "texture-poisson|subject:sketch": {
-     "fidelity": 0.367211,
-     "stability": 0.851602,
+     "fidelity": 0.367233,
+     "stability": 0.851638,
      "psnrIn": 27.509361,
      "psnrOut": 33.797186,
      "ssimIn": 0.687289,
