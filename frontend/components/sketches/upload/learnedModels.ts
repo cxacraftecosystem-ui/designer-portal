@@ -51,7 +51,7 @@ export function learnedOffer(
 
 export function learnedSizeLine(offer: LearnedOffer, progress: LearnedDownloadProgress | null, failed: boolean): string {
   if (progress !== null) return `${bytes(progress.received)} of ${bytes(progress.total)}`;
-  if (failed) return `Download stopped · ${bytes(offer.bytes)}`;
+  if (failed) return `Stopped · ${bytes(offer.bytes)}`;
   return `${bytes(offer.bytes)} download`;
 }
 

@@ -98,7 +98,7 @@ test("an offered model shows its label and the whole download size, and becomes 
   ]);
   expect(learnedSizeLine(edge, null, false)).toBe("14.4 MB download");
   expect(learnedSizeLine(edge, { received: 7_550_000, total: edge.bytes }, false)).toBe("7.2 MB of 14.4 MB");
-  expect(learnedSizeLine(edge, null, true)).toBe("Download stopped · 14.4 MB");
+  expect(learnedSizeLine(edge, null, true)).toBe("Stopped · 14.4 MB");
   expect(learnedPercent({ received: 50, total: 200 })).toBe(25);
   expect(learnedPercent(null)).toBe(0);
 

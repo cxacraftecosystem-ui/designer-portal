@@ -24,7 +24,7 @@ export function LearnedModelDownload({ state, disabled }: { state: LearnedModelS
             {learnedSizeLine(offer, progress, failed)}
           </p>
         </div>
-        <ActionGroup inline align="end">
+        <ActionGroup inline align="end" className="ml-auto">
           {busy ? (
             <button type="button" className="field-button-secondary" onClick={cancel}>
               <X className="h-4 w-4" aria-hidden />
