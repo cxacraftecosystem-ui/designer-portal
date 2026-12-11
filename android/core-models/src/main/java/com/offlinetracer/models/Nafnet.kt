@@ -57,9 +57,9 @@ object Nafnet {
         return Math.round((if (d < 0.0) 0.0 else if (d > 1.0) 1.0 else d) * 255.0).toInt()
     }
 
-    private fun flush(band: FloatArray, src: RgbaImage, out: IntArray, top: Int, rows: Int) {
+    private fun flush(band: FloatArray, bandRows: Int, src: RgbaImage, out: IntArray, top: Int, rows: Int) {
         val w = src.width
-        val plane = w * rows
+        val plane = w * bandRows
         val px = src.pixels
         for (y in 0 until rows) {
             for (x in 0 until w) {
@@ -103,7 +103,7 @@ object Nafnet {
         for (visit in Tiles.visits(plan)) {
             check()
             if (visit.y0 != top) {
-                flush(band, image, out, top, visit.y0 - top)
+                flush(band, rows, image, out, top, visit.y0 - top)
                 shift(band, w, rows, visit.y0 - top)
                 top = visit.y0
             }
@@ -131,7 +131,7 @@ object Nafnet {
             onTile(visit.index + 1, plan.count)
         }
         check()
-        flush(band, image, out, top, rows)
+        flush(band, rows, image, out, top, rows)
         return DenoiseRun(RgbaImage(w, plan.height, out), plan.count, firstTileMs, estimateMs, nowMs() - started)
     }
 

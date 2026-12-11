@@ -1,0 +1,25 @@
+{
+  "format": "trace-models-tolerances@1",
+  "reference": {
+    "edge": { "maxAbs": 0.002 },
+    "denoise": { "maxAbs": 0.00784313725490196, "meanAbs": 0.000980392156862745 }
+  },
+  "crossRuntime": {
+    "edge": { "maxAbs": 0.002 },
+    "denoise": { "maxAbs": 0.00784313725490196, "meanAbs": 0.000980392156862745 },
+    "denoiseTiledLevels": { "maxAbs": 1, "meanAbs": 0.01 }
+  },
+  "tiling": {
+    "width": 128,
+    "height": 96,
+    "tile": 64,
+    "overlap": 16,
+    "single": 128,
+    "edge": { "maxAbs": 0.45, "meanAbs": 0.02 },
+    "denoiseLevels": { "maxAbs": 128, "meanAbs": 24 },
+    "denoiseBlendLevels": { "maxAbs": 1, "meanAbs": 0.01 }
+  },
+  "postEdge": {
+    "images": ["lines-clean", "motif-clean", "texture-clean"]
+  }
+}

@@ -66,9 +66,9 @@ function byte(v: number): number {
   return Math.round((v < 0 ? 0 : v > 1 ? 1 : v) * 255);
 }
 
-function flush(band: Float32Array, src: RgbaImage, out: Uint32Array, top: number, rows: number): void {
+function flush(band: Float32Array, bandRows: number, src: RgbaImage, out: Uint32Array, top: number, rows: number): void {
   const w = src.width;
-  const plane = w * rows;
+  const plane = w * bandRows;
   const px = src.pixels;
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < w; x++) {
@@ -106,7 +106,7 @@ export async function nafnetDenoise(image: RgbaImage, run: TensorRunner, options
   for (const visit of visitTiles(plan)) {
     check();
     if (visit.y0 !== top) {
-      flush(band, image, out, top, visit.y0 - top);
+      flush(band, rows, image, out, top, visit.y0 - top);
       shift(band, w, rows, visit.y0 - top);
       top = visit.y0;
     }
@@ -134,7 +134,7 @@ export async function nafnetDenoise(image: RgbaImage, run: TensorRunner, options
     options.onTile?.(visit.index + 1, plan.count);
   }
   check();
-  flush(band, image, out, top, rows);
+  flush(band, rows, image, out, top, rows);
   return { image: new RgbaImage(w, plan.height, out), tiles: plan.count, firstTileMs, estimateMs, millis: now() - started };
 }
 
