@@ -156,12 +156,10 @@ export function warpPerspective(
   for (let y = 0; y < oh; y++) {
     const row = y * ow;
     for (let x = 0; x < ow; x++) {
-      const dx = x + 0.5;
-      const dy = y + 0.5;
-      const wz = inv[6] * dx + inv[7] * dy + inv[8];
+      const wz = inv[6] * x + inv[7] * y + inv[8];
       if (wz === 0) continue;
-      const sx = (inv[0] * dx + inv[1] * dy + inv[2]) / wz - 0.5;
-      const sy = (inv[3] * dx + inv[4] * dy + inv[5]) / wz - 0.5;
+      const sx = (inv[0] * x + inv[1] * y + inv[2]) / wz;
+      const sy = (inv[3] * x + inv[4] * y + inv[5]) / wz;
       if (sx < -0.5 || sy < -0.5 || sx > sw - 0.5 || sy > sh - 0.5) continue;
       out[row + x] = sampleBilinearArgb(px, sw, sh, sx, sy);
     }
@@ -203,50 +201,53 @@ function sampleBilinearArgb(
 
 export function orderQuad(quad: Float32Array | number[]): Float32Array {
   const out = new Float32Array(8);
-  if (quad.length < 8) {
-    for (let i = 0; i < quad.length; i++) out[i] = quad[i];
+  if (quad.length !== 8) {
+    for (let i = 0; i < Math.min(8, quad.length); i++) out[i] = quad[i];
     return out;
   }
-  let tl = 0;
-  let br = 0;
-  let tr = 0;
-  let bl = 0;
-  let minSum = Infinity;
-  let maxSum = -Infinity;
-  let minDiff = Infinity;
-  let maxDiff = -Infinity;
+  let cx = 0;
+  let cy = 0;
   for (let i = 0; i < 4; i++) {
-    const x = quad[i * 2];
-    const y = quad[i * 2 + 1];
-    const s = x + y;
-    const d = x - y;
-    if (s < minSum) {
-      minSum = s;
-      tl = i;
+    cx += quad[i * 2];
+    cy += quad[i * 2 + 1];
+  }
+  cx *= 0.25;
+  cy *= 0.25;
+  const angle = new Float64Array(4);
+  for (let i = 0; i < 4; i++) angle[i] = Math.atan2(quad[i * 2 + 1] - cy, quad[i * 2] - cx);
+  const order = [0, 1, 2, 3];
+  for (let i = 1; i < 4; i++) {
+    const key = order[i];
+    let j = i - 1;
+    while (j >= 0 && angle[order[j]] > angle[key]) {
+      order[j + 1] = order[j];
+      j--;
     }
-    if (s > maxSum) {
-      maxSum = s;
-      br = i;
-    }
-    if (d > maxDiff) {
-      maxDiff = d;
-      tr = i;
-    }
-    if (d < minDiff) {
-      minDiff = d;
-      bl = i;
+    order[j + 1] = key;
+  }
+  let first = 0;
+  let best = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const s = quad[order[i] * 2] + quad[order[i] * 2 + 1];
+    if (s < best) {
+      best = s;
+      first = i;
     }
   }
-  const order = [tl, tr, br, bl];
   for (let i = 0; i < 4; i++) {
-    out[i * 2] = quad[order[i] * 2];
-    out[i * 2 + 1] = quad[order[i] * 2 + 1];
+    const k = order[(first + i) % 4];
+    out[i * 2] = quad[k * 2];
+    out[i * 2 + 1] = quad[k * 2 + 1];
   }
   return out;
 }
 
 const QUAD_PROXY = 256;
 const QUAD_MIN_AREA_FRACTION = 0.2;
+const QUAD_SIDE_BAND = 8;
+const QUAD_SIDE_MARGIN = 0.15;
+const QUAD_SIDE_MIN_PIXELS = 8;
+const QUAD_CORNER_SHIFT = 16;
 
 export function detectDocumentQuad(src: GrayF): Float32Array | null {
   const longEdge = Math.max(src.width, src.height);
@@ -275,10 +276,108 @@ export function detectDocumentQuad(src: GrayF): Float32Array | null {
   if (quad === null) return null;
   const area = Math.abs(shoelace(quad));
   if (area < QUAD_MIN_AREA_FRACTION * pw * ph) return null;
-  const invScale = 1 / scale;
+  const corners = refineQuad(quad, mag, t);
+  const sx = src.width / pw;
+  const sy = src.height / ph;
   const full = new Float32Array(8);
-  for (let i = 0; i < 8; i++) full[i] = quad[i] * invScale;
+  for (let i = 0; i < 4; i++) {
+    full[i * 2] = (corners[i * 2] + 0.5) * sx - 0.5;
+    full[i * 2 + 1] = (corners[i * 2 + 1] + 0.5) * sy - 0.5;
+  }
   return orderQuad(full);
+}
+
+function refineQuad(quad: Float32Array, mag: GrayF, t: number): Float64Array {
+  const lines = new Float64Array(16);
+  for (let k = 0; k < 4; k++) {
+    const ax = quad[k * 2];
+    const ay = quad[k * 2 + 1];
+    const bx = quad[((k + 1) % 4) * 2];
+    const by = quad[((k + 1) % 4) * 2 + 1];
+    if (!fitSide(ax, ay, bx, by, mag, t, lines, k * 4)) {
+      lines[k * 4] = ax;
+      lines[k * 4 + 1] = ay;
+      lines[k * 4 + 2] = bx - ax;
+      lines[k * 4 + 3] = by - ay;
+    }
+  }
+  const out = new Float64Array(8);
+  for (let k = 0; k < 4; k++) {
+    const p = ((k + 3) % 4) * 4;
+    const c = k * 4;
+    const cross = lines[p + 2] * lines[c + 3] - lines[p + 3] * lines[c + 2];
+    let x = quad[k * 2];
+    let y = quad[k * 2 + 1];
+    if (Math.abs(cross) > 1e-9) {
+      const s =
+        ((lines[c] - lines[p]) * lines[c + 3] - (lines[c + 1] - lines[p + 1]) * lines[c + 2]) / cross;
+      const ix = lines[p] + s * lines[p + 2];
+      const iy = lines[p + 1] + s * lines[p + 3];
+      if (Math.hypot(ix - x, iy - y) <= QUAD_CORNER_SHIFT) {
+        x = ix;
+        y = iy;
+      }
+    }
+    out[k * 2] = x;
+    out[k * 2 + 1] = y;
+  }
+  return out;
+}
+
+function fitSide(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  mag: GrayF,
+  t: number,
+  out: Float64Array,
+  at: number,
+): boolean {
+  const len = Math.hypot(bx - ax, by - ay);
+  if (len < 1) return false;
+  const ux = (bx - ax) / len;
+  const uy = (by - ay) / len;
+  const w = mag.width;
+  const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - QUAD_SIDE_BAND));
+  const x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx) + QUAD_SIDE_BAND));
+  const y0 = Math.max(0, Math.floor(Math.min(ay, by) - QUAD_SIDE_BAND));
+  const y1 = Math.min(mag.height - 1, Math.ceil(Math.max(ay, by) + QUAD_SIDE_BAND));
+  const d = mag.data;
+  let sw = 0;
+  let sx = 0;
+  let sy = 0;
+  let sxx = 0;
+  let sxy = 0;
+  let syy = 0;
+  let count = 0;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const m = d[y * w + x];
+      if (!(m > t)) continue;
+      const rx = x - ax;
+      const ry = y - ay;
+      const along = (rx * ux + ry * uy) / len;
+      if (along < QUAD_SIDE_MARGIN || along > 1 - QUAD_SIDE_MARGIN) continue;
+      if (Math.abs(ry * ux - rx * uy) > QUAD_SIDE_BAND) continue;
+      sw += m;
+      sx += m * x;
+      sy += m * y;
+      sxx += m * x * x;
+      sxy += m * x * y;
+      syy += m * y * y;
+      count++;
+    }
+  }
+  if (count < QUAD_SIDE_MIN_PIXELS || !(sw > 0)) return false;
+  const mx = sx / sw;
+  const my = sy / sw;
+  const angle = 0.5 * Math.atan2(2 * (sxy / sw - mx * my), sxx / sw - mx * mx - (syy / sw - my * my));
+  out[at] = mx;
+  out[at + 1] = my;
+  out[at + 2] = Math.cos(angle);
+  out[at + 3] = Math.sin(angle);
+  return true;
 }
 
 function convexHull(xs: number[], ys: number[]): Float64Array {
