@@ -64,7 +64,10 @@ class CleanPhotoTest {
         assertEquals(Noise.PLAN_ANISOTROPIC, Noise.plan("AUTO", 2f, 3.0, 1).mode)
         assertEquals(Noise.PLAN_NONE, Noise.plan("AUTO", 0f, 30.0, 1).mode)
         assertEquals(Noise.PLAN_NONE, Noise.plan("NONE", 1f, 30.0, 1).mode)
-        assertEquals(Noise.PLAN_MEDIAN_BILATERAL, Noise.plan("MEDIAN", 1f, 3.0, 2).mode)
+        assertEquals(Noise.PLAN_MEDIAN_BILATERAL, Noise.plan("MEDIAN", 1f, 20.0, 2).mode)
+        assertEquals(Noise.PLAN_BILATERAL, Noise.plan("MEDIAN", 1f, 3.0, 2).mode)
+        assertEquals(Noise.PLAN_ANISOTROPIC, Noise.plan("MEDIAN", 1f, 10.0, 2).mode)
+        assertEquals(Noise.PLAN_BILATERAL, Noise.plan("ANISOTROPIC", 1f, 3.0, 2).mode)
     }
 
     @Test
@@ -72,8 +75,9 @@ class CleanPhotoTest {
         assertEquals(96, Noise.effectiveMinBlobArea(24, 2048, 0.0))
         assertEquals(48, Noise.effectiveMinBlobArea(24, 1024, 12.0))
         assertEquals(24, Noise.effectiveMinBlobArea(24, 1024, 4.0))
-        assertEquals(6, Noise.effectiveLength(12, 512))
-        assertEquals(0, Noise.effectiveLength(1, 300))
+        assertEquals(12, Noise.effectiveLength(12, 512))
+        assertEquals(1, Noise.effectiveLength(1, 300))
+        assertEquals(16, Noise.effectiveMinBlobArea(16, 256, 0.0))
     }
 
     @Test

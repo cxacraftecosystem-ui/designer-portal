@@ -94,6 +94,10 @@ class ChromaFlattenTest {
         assertTrue(dark.lightOnDark)
         val even = GrayF(120, 90).also { it.data.fill(0.9f) }
         assertFalse(Flatten.uneven(Flatten.measureGray(even)))
+        val shapes = GrayF(240, 160).also { it.data.fill(0.92f) }
+        for (y in 30 until 130) for (x in 20 until 110) shapes.data[y * 240 + x] = 0.3f
+        for (y in 50 until 150) for (x in 150 until 230) shapes.data[y * 240 + x] = 0.55f
+        assertFalse(Flatten.uneven(Flatten.measureGray(shapes)))
     }
 
     @Test

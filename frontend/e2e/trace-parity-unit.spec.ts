@@ -231,7 +231,7 @@ for (const parityCase of PARITY_CASES) {
       expect(record.preview).toBe(true);
       expect([record.docWidth, record.docHeight]).toEqual([1024, 768]);
       expect(record.notes[0]).toMatch(/^Preview at 256x192\./);
-      expectBoundsNear(record, discBounds(1024, 768), 9);
+      expectBoundsNear(record, discBounds(1024, 768), 8);
     }
     if (parityCase.fixture === "blank-256x192") {
       expect(record.shapeCount).toBe(0);

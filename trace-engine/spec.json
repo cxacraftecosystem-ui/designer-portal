@@ -1,6 +1,6 @@
 {
   "format": "trace-engine-spec@1",
-  "engineVersion": "1.2.0",
+  "engineVersion": "1.3.0",
   "stages": ["orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
   "enums": {
     "AutoMode": [
@@ -2006,6 +2006,7 @@
     "lineArtDarkMode": 0.35,
     "lineArtLightMode": 0.65,
     "lineArtStrokeConsistency": 0.6,
+    "lineArtMaxCoverage": 0.3,
     "highTextureEdgeDensity": 0.18,
     "flatGraphicEntropy": 0.72,
     "flatGraphicMaxColours": 16,
@@ -2087,7 +2088,11 @@
     "flattenPolarityLow": 0.05,
     "flattenPolarityHigh": 0.95,
     "flattenPolarityMedian": 0.5,
-    "flattenBins": 4096
+    "flattenBins": 4096,
+    "flattenSurfaceIterations": 8,
+    "flattenSurfaceTolerance": 6.0,
+    "flattenSurfaceFit": 0.9,
+    "flattenSurfaceMinCells": 12
   },
   "resources": {
     "decode": {

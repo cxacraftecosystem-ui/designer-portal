@@ -150,6 +150,15 @@ object Pipeline {
         val matted = stage(Stages.MATTE, variant = { if (it !== scaled) p.matte.mode.name else "off" }) {
             StageOps.matte(scaled, p.matte, notes)
         }
+        val denoisePlan = if (matted !== scaled) {
+            val left = Noise.estimate(matted).sigmaY
+            Noise.plan(p.preprocess.denoise.name, p.preprocess.denoiseStrength, left, p.preprocess.medianRadius).also {
+                notes.add(Noise.describeMatted(left, it))
+            }
+        } else {
+            noiseOutcome.plan
+        }
+        val noiseReport = noiseOutcome.report.copy(mode = denoisePlan.mode, effectiveSigma = denoisePlan.sigma)
         val crop = stage<StageOps.CropOutcome>(Stages.CROP, { it.image }) {
             StageOps.cropToSubject(matted, p, notes).also { frames.working = it.image.width.toLong() * it.image.height.toLong() }
         }
@@ -158,18 +167,19 @@ object Pipeline {
         val tiled = max(cropped.width, cropped.height) > StageOps.TILE_THRESHOLD
 
         val working = stage(Stages.CHROMA, variant = { if (it !== cropped) "on" else "off" }) {
-            StageOps.chroma(cropped, noiseOutcome.report, tiled, notes)
+            StageOps.chroma(cropped, noiseReport, tiled, notes)
         }
         val gray = stage(Stages.GRAYSCALE) { StageOps.grayscale(working, p.preprocess) }
         val deblocked = stage(Stages.DEBLOCK, variant = { if (it !== gray) "on" else "off" }) {
-            StageOps.deblock(gray, noiseOutcome.measured.sigmaY, noiseOutcome.report.deblocked, crop.offsetX, crop.offsetY)
+            StageOps.deblock(gray, noiseOutcome.measured.sigmaY, noiseReport.deblocked, crop.offsetX, crop.offsetY)
         }
-        val denoised = stage(Stages.DENOISE, variant = { if (it !== deblocked) Noise.scratchVariant(noiseOutcome.plan) else "off" }) {
-            StageOps.denoise(deblocked, noiseOutcome.plan, tiled, cancel)
+        val denoised = stage(Stages.DENOISE, variant = { if (it !== deblocked) Noise.scratchVariant(denoisePlan) else "off" }) {
+            StageOps.denoise(deblocked, denoisePlan, tiled, cancel)
         }
-        val flattened = stage<StageOps.FlattenOutcome>(Stages.FLATTEN, { it.image }, { it.variant }) {
+        val flattenOutcome = stage<StageOps.FlattenOutcome>(Stages.FLATTEN, { it.image }, { it.variant }) {
             StageOps.flatten(denoised, p.preprocess.evenLighting, notes)
-        }.image
+        }
+        val flattened = flattenOutcome.image
         val cleanupParams = noiseOutcome.cleanup
         val processedGray = stage(Stages.CONTRAST, variant = { if (it !== flattened) "on" else "off" }) {
             StageOps.contrast(flattened, p.preprocess, cancel)
@@ -188,6 +198,7 @@ object Pipeline {
                         smoothIterations = p.output.smoothIterations,
                     ),
                     max(scaled.width, scaled.height),
+                    flattenOutcome.lighting,
                 ).also {
                     notes.addAll(ColourRegions.describe(it))
                     BezierFit.curveReport(it.shapes)?.let { n -> notes.add(n) }
@@ -256,7 +267,7 @@ object Pipeline {
             appliedParams = p,
             autoSubjectId = if (decision.applied) decision.subject?.id ?: "" else "",
             peakBytes = workingSet.peakBytes,
-            noise = noiseOutcome.report,
+            noise = noiseReport,
         )
     }
 

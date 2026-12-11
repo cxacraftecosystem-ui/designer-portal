@@ -334,7 +334,7 @@ export async function run(
   await ctx.begin(STAGE_NOISE);
   const measured = Noise.estimate(working);
   const blockiness = p.preprocess.deblock && frame === src ? Noise.blockiness(frame) : 0;
-  const denoisePlan = Noise.plan(
+  let denoisePlan = Noise.plan(
     p.preprocess.denoise,
     p.preprocess.denoiseStrength,
     measured.sigmaY,
@@ -342,7 +342,7 @@ export async function run(
   );
   const deblockApplies =
     p.preprocess.deblock && frame === src && working === frame && Noise.shouldDeblock(blockiness);
-  const noise: NoiseReport = {
+  let noise: NoiseReport = {
     sigmaY: measured.sigmaY,
     sigmaCb: measured.sigmaCb,
     sigmaCr: measured.sigmaCr,
@@ -405,6 +405,12 @@ export async function run(
         );
       }
     }
+  }
+  if (working !== beforeMatte) {
+    const left = Noise.estimate(working).sigmaY;
+    denoisePlan = Noise.plan(p.preprocess.denoise, p.preprocess.denoiseStrength, left, p.preprocess.medianRadius);
+    noise = { ...noise, mode: denoisePlan.mode, effectiveSigma: denoisePlan.sigma };
+    ctx.note(Noise.describeMatted(left, denoisePlan));
   }
   ctx.end(STAGE_MATTE, working, working !== beforeMatte ? String(p.matte.mode) : 'off');
 
@@ -482,12 +488,14 @@ export async function run(
 
   await ctx.begin(STAGE_FLATTEN);
   let flattenVariant = 'off';
+  let flattened: Flatten.Lighting | null = null;
   if (p.preprocess.evenLighting !== LightingMode.OFF) {
     const lighting = Flatten.measureGray(grey);
     const forced = p.preprocess.evenLighting === LightingMode.ON;
     flattenVariant = 'measured';
     if (forced || Flatten.uneven(lighting)) {
       grey = Flatten.applyGray(grey, lighting);
+      flattened = lighting;
       flattenVariant = 'on';
       ctx.note(Flatten.describe(lighting, forced));
     }
@@ -519,7 +527,7 @@ export async function run(
   const m = Mat2D.scale(sx, sy).times(Mat2D.translate(cropX, cropY));
   const widthScale = m.meanScale();
   const { finalMask, dt, styled } = colourMode
-    ? await traceColour(ctx, working, p, scaledLongEdge)
+    ? await traceColour(ctx, working, p, scaledLongEdge, flattened)
     : await traceLines(ctx, processedGray, p, q, widthScale);
 
   await ctx.begin(STAGE_ASSEMBLE);
@@ -582,6 +590,7 @@ async function traceColour(
   working: RgbaImage,
   p: TraceParams,
   longEdge: number,
+  lighting: Flatten.Lighting | null,
 ): Promise<TracedShapes> {
   for (const stage of LINE_ONLY_STAGES) {
     await ctx.begin(stage);
@@ -598,6 +607,7 @@ async function traceColour(
       smoothIterations: p.output.smoothIterations,
     },
     longEdge,
+    lighting,
   );
   for (const note of ColourRegions.describe(regions)) ctx.note(note);
   const curves = curveReport(regions.shapes);

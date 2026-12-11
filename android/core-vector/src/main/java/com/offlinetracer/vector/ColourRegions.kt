@@ -1,6 +1,8 @@
 package com.offlinetracer.vector
 
+import com.offlinetracer.imaging.Flatten
 import com.offlinetracer.imaging.Mask
+import com.offlinetracer.imaging.NoiseSpec
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.imaging.Xorshift32
 import kotlin.math.PI
@@ -802,11 +804,39 @@ object ColourRegions {
 
     fun ringPathOf(ring: List<EdgeRef>, edges: List<Edge>): VecPath = ringPath(ring, edges, arrayOfNulls(edges.size), "")
 
-    fun trace(src: RgbaImage, params: FitParams, longEdge: Int): Result {
+    private fun greyLightness(v: Double): Double {
+        val c = (if (v < 0.0) 0.0 else if (v > 255.0) 255.0 else v) / 255.0
+        return snap(116.0 * labF(snap(if (c <= 0.04045) c / 12.92 else StrictMath.pow((c + 0.055) / 1.055, 2.4))) - 16.0)
+    }
+
+    fun evenLightness(lab: DoubleArray, w: Int, h: Int, l: Flatten.Lighting) {
+        val rows = Flatten.BackgroundRows(l)
+        val dark = l.lightOnDark
+        val target = greyLightness(if (dark) 255.0 - NoiseSpec.FLATTEN_TARGET else NoiseSpec.FLATTEN_TARGET)
+        val floor = greyLightness(if (dark) 255.0 - NoiseSpec.FLATTEN_FLOOR else NoiseSpec.FLATTEN_FLOOR)
+        for (y in 0 until h) {
+            val row = rows.fill(y)
+            for (x in 0 until w) {
+                val i = 3 * (y * w + x)
+                val ground = greyLightness(row[x])
+                val v = lab[i]
+                val o = if (dark) {
+                    100.0 - ((100.0 - v) / (if (100.0 - ground > 100.0 - floor) 100.0 - ground else 100.0 - floor)) * (100.0 - target)
+                } else {
+                    (v / (if (ground > floor) ground else floor)) * target
+                }
+                lab[i] = snap(if (o < 0.0) 0.0 else if (o > 100.0) 100.0 else o)
+            }
+        }
+    }
+
+    fun trace(src: RgbaImage, params: FitParams, longEdge: Int, lighting: Flatten.Lighting? = null): Result {
         val w = src.width
         val h = src.height
         val n = w * h
-        val smooth = bilateral(toLab(src), w, h)
+        val lab = toLab(src)
+        if (lighting != null) evenLightness(lab, w, h, lighting)
+        val smooth = bilateral(lab, w, h)
         val (cents, k) = palette(smooth, n, params.colours)
         var labels = ByteArray(n)
         for (p in 0 until n) labels[p] = nearest(smooth, 3 * p, cents, k).toByte()

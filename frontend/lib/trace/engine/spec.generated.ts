@@ -2142,6 +2142,7 @@ export const CLASSIFIER = {
   "lineArtDarkMode": 0.35,
   "lineArtLightMode": 0.65,
   "lineArtStrokeConsistency": 0.6,
+  "lineArtMaxCoverage": 0.3,
   "highTextureEdgeDensity": 0.18,
   "flatGraphicEntropy": 0.72,
   "flatGraphicMaxColours": 16,
@@ -2360,6 +2361,10 @@ export const NOISE = {
   "flattenPolarityHigh": 0.95,
   "flattenPolarityMedian": 0.5,
   "flattenBins": 4096,
+  "flattenSurfaceIterations": 8,
+  "flattenSurfaceTolerance": 6,
+  "flattenSurfaceFit": 0.9,
+  "flattenSurfaceMinCells": 12,
 } as const;
 
 export const COLOUR = {
@@ -2382,4 +2387,4 @@ export const COLOUR = {
   "flattenTolerance": 0.25,
 } as const;
 
-export const ENGINE_VERSION = "1.2.0";
+export const ENGINE_VERSION = "1.3.0";

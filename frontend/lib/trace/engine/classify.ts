@@ -1,10 +1,13 @@
 import { GrayF, RgbaImage } from './buffers';
+import * as Chroma from './chroma';
 import { toGray } from './color';
 import { rectSum, summedAreaTable } from './convolve';
 import * as Distance from './distance';
 import { detectAuto } from './edgeCanny';
+import * as Flatten from './flatten';
+import * as Noise from './noise';
 import { scaleToLongEdge } from './resample';
-import { CLASSIFIER } from './spec.generated';
+import { CLASSIFIER, DenoiseMode } from './spec.generated';
 import { fixed, otsu, otsuSeparability } from './threshold';
 
 export enum SourceKind {
@@ -79,9 +82,53 @@ export function suggestedStyle(kind: SourceKind): string {
   return SUGGESTED_STYLES[kind] ?? SUGGESTED_STYLES[SourceKind.UNKNOWN];
 }
 
+interface Content {
+  readonly rgb: RgbaImage;
+  readonly gray: GrayF;
+}
+
+function channel(v: number, delta: number): number {
+  const o = Math.floor(v + delta + 0.5);
+  return o < 0 ? 0 : o > 255 ? 255 : o;
+}
+
+function contentOf(proxy: RgbaImage): Content {
+  const measured = Noise.estimate(proxy);
+  const rgb = Chroma.applies(measured.sigmaCb, measured.sigmaCr)
+    ? Chroma.denoise(proxy, Chroma.radius(measured.sigmaCb, measured.sigmaCr))
+    : proxy;
+  const before = toGray(rgb);
+  const denoised = Noise.apply(before, Noise.plan(DenoiseMode.AUTO, 1, measured.sigmaY, 0));
+  const lighting = Flatten.measureGray(denoised);
+  const even = Flatten.uneven(lighting) ? Flatten.applyGray(denoised, lighting) : denoised;
+  let out = rgb;
+  if (even !== before) {
+    const px = rgb.pixels;
+    const moved = new Uint32Array(px.length);
+    const a = before.data;
+    const b = even.data;
+    for (let i = 0; i < px.length; i++) {
+      const v = px[i];
+      const delta = (b[i] - a[i]) * 255;
+      moved[i] =
+        ((v & 0xff000000) |
+          (channel((v >>> 16) & 0xff, delta) << 16) |
+          (channel((v >>> 8) & 0xff, delta) << 8) |
+          channel(v & 0xff, delta)) >>>
+        0;
+    }
+    out = new RgbaImage(rgb.width, rgb.height, moved);
+  }
+  if (!lighting.lightOnDark) return { rgb: out, gray: even };
+  const inverted = new Float32Array(even.data.length);
+  for (let i = 0; i < inverted.length; i++) inverted[i] = 1 - even.data[i];
+  return { rgb: out, gray: new GrayF(even.width, even.height, inverted) };
+}
+
 export function profile(src: RgbaImage): SourceProfile {
-  const proxy = scaleToLongEdge(src, CLASSIFIER.proxyLongEdge);
-  const gray = toGray(proxy);
+  const content = contentOf(scaleToLongEdge(src, CLASSIFIER.proxyLongEdge));
+  const proxy = content.rgb;
+  const gray = content.gray;
 
   const bimodality = clamp01(otsuSeparability(gray));
   const t = otsu(gray);
@@ -99,8 +146,9 @@ export function profile(src: RgbaImage): SourceProfile {
     bimodality > CLASSIFIER.lineArtBimodality &&
     modes.low < CLASSIFIER.lineArtDarkMode &&
     modes.high > CLASSIFIER.lineArtLightMode &&
-    strokes.consistency >= CLASSIFIER.lineArtStrokeConsistency;
-  const isHighTexture = edgeDensity > CLASSIFIER.highTextureEdgeDensity;
+    strokes.consistency >= CLASSIFIER.lineArtStrokeConsistency &&
+    ground.coverage <= CLASSIFIER.lineArtMaxCoverage;
+  const isHighTexture = edgeDensity > CLASSIFIER.highTextureEdgeDensity && bimodality <= CLASSIFIER.lineArtBimodality;
   const isFlatGraphic =
     !isLineArt &&
     !isHighTexture &&
@@ -558,21 +606,22 @@ interface ScoreInput {
 
 function score(s: ScoreInput): ClassScores {
   let lineArt =
-    0.25 * ramp(s.bimodality, 0.55, 0.85) +
-    0.22 * ramp(s.modeSplit, 0.25, 0.6) +
-    0.35 * s.strokeConsistency +
-    0.18 * ramp(s.paletteFlatness, 0.45, 0.95);
+    (0.25 * ramp(s.bimodality, 0.55, 0.85) +
+      0.22 * ramp(s.modeSplit, 0.25, 0.6) +
+      0.35 * s.strokeConsistency +
+      0.18 * ramp(s.paletteFlatness, 0.45, 0.95)) *
+    (1 - ramp(s.subjectCoverage, 0.25, 0.45));
 
   let flatGraphic =
     0.3 * (1 - ramp(s.colourCount, 4, 40)) +
     0.3 * ramp(s.paletteFlatness, 0.4, 0.9) +
     0.2 * (1 - ramp(s.textureEnergy, 0.1, 0.45)) +
-    0.2 * (1 - ramp(s.orientationEntropy, 0.55, 0.9));
+    0.2 * ramp(s.bimodality, 0.7, 0.9);
 
   let textured =
-    0.3 * ramp(s.edgeDensity, 0.1, 0.3) +
-    0.6 * ramp(s.textureEnergy, 0.25, 0.75) +
-    0.1 * (1 - s.strokeConsistency);
+    0.35 * (1 - ramp(s.bimodality, 0.65, 0.85)) +
+    0.35 * ramp(s.orientationEntropy, 0.85, 0.95) +
+    0.3 * ramp(s.textureEnergy, 0.1, 0.3);
 
   const isolated =
     ramp(s.subjectCoverage, 0.02, 0.1) * (1 - ramp(s.subjectCoverage, 0.7, 0.95));
@@ -581,7 +630,8 @@ function score(s: ScoreInput): ClassScores {
     (0.35 * isolated +
       0.2 * (1 - ramp(s.textureEnergy, 0.12, 0.45)) +
       0.2 * (1 - ramp(s.edgeDensity, 0.08, 0.25)) +
-      0.25 * (1 - ramp(s.paletteFlatness, 0.35, 0.85)));
+      0.25 * (1 - ramp(s.paletteFlatness, 0.35, 0.85))) *
+    (1 - ramp(s.paletteFlatness, 0.6, 0.9));
 
   const clutter =
     0.5 * (1 - s.backgroundUniformity) + 0.5 * ramp(s.edgeDensity, 0.05, 0.18);

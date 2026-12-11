@@ -239,14 +239,14 @@ object BezierFit {
 
             val u = chordLengthParameterize(xs, ys, first, last)
             var bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y)
-            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut)
+            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true)
 
             if (maxErr > err2) {
                 var previousErr = maxErr
                 for (i in 0 until NEWTON_ITERATIONS) {
                     reparameterize(xs, ys, first, last, u, bez)
                     bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y)
-                    maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut)
+                    maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true)
                     if (maxErr <= err2) break
                     if (maxErr >= previousErr) break
                     previousErr = maxErr
@@ -319,13 +319,13 @@ object BezierFit {
             val last = c.last
             val u = chordLengthParameterize(xs, ys, first, last)
             var bez = generateBezier(xs, ys, first, last, u, a.t1x, a.t1y, c.t2x, c.t2y)
-            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut)
+            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true)
             if (maxErr > err2) {
                 var previousErr = maxErr
                 for (k in 0 until NEWTON_ITERATIONS) {
                     reparameterize(xs, ys, first, last, u, bez)
                     bez = generateBezier(xs, ys, first, last, u, a.t1x, a.t1y, c.t2x, c.t2y)
-                    maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut)
+                    maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true)
                     if (maxErr <= err2) break
                     if (maxErr >= previousErr) break
                     previousErr = maxErr
@@ -415,7 +415,7 @@ object BezierFit {
 
             val u = chordLengthParameterize(xs, ys, first, last)
             var bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y)
-            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut)
+            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, false)
 
             if (maxErr < err) {
                 emit(out, bez[2], bez[3], bez[4], bez[5], bez[6], bez[7])
@@ -426,7 +426,7 @@ object BezierFit {
             for (i in 0 until NEWTON_ITERATIONS) {
                 reparameterize(xs, ys, first, last, u, bez)
                 bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y)
-                maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut)
+                maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, false)
                 if (maxErr < err) break
                 if (maxErr >= previousErr) break
                 previousErr = maxErr
@@ -633,6 +633,7 @@ object BezierFit {
     private fun computeMaxError(
         xs: DoubleArray, ys: DoubleArray, first: Int, last: Int, b: DoubleArray, u: DoubleArray,
         splitOut: IntArray,
+        between: Boolean,
     ): Double {
         var maxDist = 0.0
         splitOut[0] = (first + last) / 2
@@ -651,6 +652,31 @@ object BezierFit {
             if (d > maxDist) {
                 maxDist = d
                 splitOut[0] = i
+            }
+        }
+        if (between) {
+            for (i in first until last) {
+                val um = (u[i - first] + u[i + 1 - first]) * 0.5
+                val omu = 1.0 - um
+                val b0 = omu * omu * omu
+                val b1 = 3.0 * um * omu * omu
+                val b2 = 3.0 * um * um * omu
+                val b3 = um * um * um
+                val qx = b[0] * b0 + b[2] * b1 + b[4] * b2 + b[6] * b3
+                val qy = b[1] * b0 + b[3] * b1 + b[5] * b2 + b[7] * b3
+                val ex = xs[i + 1] - xs[i]
+                val ey = ys[i + 1] - ys[i]
+                val l2 = ex * ex + ey * ey
+                var t = if (l2 > 0.0) ((qx - xs[i]) * ex + (qy - ys[i]) * ey) / l2 else 0.0
+                if (t < 0.0) t = 0.0
+                if (t > 1.0) t = 1.0
+                val dx = qx - (xs[i] + ex * t)
+                val dy = qy - (ys[i] + ey * t)
+                val d = dx * dx + dy * dy
+                if (d > maxDist) {
+                    maxDist = d
+                    splitOut[0] = if (i + 1 < last) i + 1 else i
+                }
             }
         }
         return maxDist

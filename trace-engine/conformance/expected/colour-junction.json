@@ -199,34 +199,34 @@
       "kind": "gray",
       "width": 160,
       "height": 120,
-      "mean": 0.9183938606021305,
-      "std": 0.03255508123746226,
+      "mean": 0.3947703862578298,
+      "std": 0.05285180735510144,
       "q": [
-        0.7796204686164856,
-        0.8565416932106018,
-        0.921567976474762,
-        0.9215686321258545,
-        0.9216267466545105,
-        0.9606223702430725,
-        1
+        0.30705881118774414,
+        0.30705881118774414,
+        0.30705881118774414,
+        0.4049411714076996,
+        0.4353097975254059,
+        0.4353097975254059,
+        0.4353097975254059
       ],
-      "peakBytes": 249600
+      "peakBytes": 172800
     },
     {
       "id": "contrast",
       "kind": "gray",
       "width": 160,
       "height": 120,
-      "mean": 0.9089584033408513,
-      "std": 0.0453922883669181,
+      "mean": 0.4122013145421321,
+      "std": 0.05745966040443197,
       "q": [
-        0.7054509520530701,
-        0.8246078491210938,
-        0.9069607853889465,
-        0.9215686321258545,
-        0.9215686321258545,
-        0.9488431215286255,
-        1
+        0.30588236451148987,
+        0.30588236451148987,
+        0.38558170199394226,
+        0.43529412150382996,
+        0.43529412150382996,
+        0.4978431463241577,
+        0.5194117426872253
       ],
       "peakBytes": 384000
     },
@@ -322,15 +322,14 @@
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
-    "Auto-detection read this as flat graphic (65% sure) and applied \"Logo & flat graphic\", which changed the noise filter (off), local contrast, now off, the curve fitting tolerance and centreline thinning.",
+    "Auto-detection read this as flat graphic (73% sure) and applied \"Logo & flat graphic\", which changed the noise filter (off), local contrast, now off, the curve fitting tolerance and centreline thinning.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed.",
-    "The lighting across the light background varied by 29%, so it was evened out before tracing.",
     "Colour regions: 4 colours (chosen automatically), 9 regions and 28 borders, each border traced once and shared by the regions on either side.",
     "Fitted 9 paths with 58 nodes, 6.4 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",
-    "confidence": 0.652,
+    "confidence": 0.73,
     "subject": "logo"
   },
   "outline": {

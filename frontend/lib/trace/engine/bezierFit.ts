@@ -93,7 +93,7 @@ function fitInternal(
 
     const u = chordLengthParameterize(xs, ys, first, last);
     let bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y);
-    let maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+    let maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, false);
 
     if (maxErr < err) {
       emit(out, bez[2], bez[3], bez[4], bez[5], bez[6], bez[7]);
@@ -104,7 +104,7 @@ function fitInternal(
     for (let i = 0; i < NEWTON_ITERATIONS; i++) {
       reparameterize(xs, ys, first, last, u, bez);
       bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y);
-      maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+      maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, false);
       if (maxErr < err) break;
       if (maxErr >= previousErr) break;
       previousErr = maxErr;
@@ -385,14 +385,14 @@ function fitPieces(poly: Poly, err2: number, override: Float64Array | null): Pie
 
     const u = chordLengthParameterize(xs, ys, first, last);
     let bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y);
-    let maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+    let maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true);
 
     if (maxErr > err2) {
       let previousErr = maxErr;
       for (let i = 0; i < NEWTON_ITERATIONS; i++) {
         reparameterize(xs, ys, first, last, u, bez);
         bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y);
-        maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+        maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true);
         if (maxErr <= err2) break;
         if (maxErr >= previousErr) break;
         previousErr = maxErr;
@@ -474,13 +474,13 @@ function mergePieces(poly: Poly, pieces: Piece[], err2: number): void {
     const last = c.last;
     const u = chordLengthParameterize(xs, ys, first, last);
     let bez = generateBezier(xs, ys, first, last, u, a.t1x, a.t1y, c.t2x, c.t2y);
-    let maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+    let maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true);
     if (maxErr > err2) {
       let previousErr = maxErr;
       for (let k = 0; k < NEWTON_ITERATIONS; k++) {
         reparameterize(xs, ys, first, last, u, bez);
         bez = generateBezier(xs, ys, first, last, u, a.t1x, a.t1y, c.t2x, c.t2y);
-        maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut);
+        maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true);
         if (maxErr <= err2) break;
         if (maxErr >= previousErr) break;
         previousErr = maxErr;
@@ -702,6 +702,7 @@ function computeMaxError(
   b: Float64Array,
   u: Float64Array,
   splitOut: Int32Array,
+  between: boolean,
 ): number {
   let maxDist = 0;
   splitOut[0] = (first + last) >> 1;
@@ -720,6 +721,31 @@ function computeMaxError(
     if (d > maxDist) {
       maxDist = d;
       splitOut[0] = i;
+    }
+  }
+  if (between) {
+    for (let i = first; i < last; i++) {
+      const um = (u[i - first] + u[i + 1 - first]) * 0.5;
+      const omu = 1 - um;
+      const b0 = omu * omu * omu;
+      const b1 = 3 * um * omu * omu;
+      const b2 = 3 * um * um * omu;
+      const b3 = um * um * um;
+      const qx = b[0] * b0 + b[2] * b1 + b[4] * b2 + b[6] * b3;
+      const qy = b[1] * b0 + b[3] * b1 + b[5] * b2 + b[7] * b3;
+      const ex = xs[i + 1] - xs[i];
+      const ey = ys[i + 1] - ys[i];
+      const l2 = ex * ex + ey * ey;
+      let t = l2 > 0 ? ((qx - xs[i]) * ex + (qy - ys[i]) * ey) / l2 : 0;
+      if (t < 0) t = 0;
+      if (t > 1) t = 1;
+      const dx = qx - (xs[i] + ex * t);
+      const dy = qy - (ys[i] + ey * t);
+      const d = dx * dx + dy * dy;
+      if (d > maxDist) {
+        maxDist = d;
+        splitOut[0] = i + 1 < last ? i + 1 : i;
+      }
     }
   }
   return maxDist;

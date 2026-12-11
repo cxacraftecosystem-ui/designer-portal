@@ -58,7 +58,7 @@ test("the estimate reads zero on a flat image and close to the added sigma on a 
   }
 });
 
-test("the mode table follows the spec rows and a pinned mode still takes its strength from sigma", () => {
+test("the mode table follows the spec rows, a pinned mode takes its strength from sigma and never a heavier rung", () => {
   expect(Noise.plan(DenoiseMode.AUTO, 1, 1.4, 1).mode).toBe(Noise.PLAN_NONE);
   const bilateral = Noise.plan(DenoiseMode.AUTO, 1, 3, 1);
   expect(bilateral.mode).toBe(Noise.PLAN_BILATERAL);
@@ -77,7 +77,10 @@ test("the mode table follows the spec rows and a pinned mode still takes its str
   expect(Noise.plan(DenoiseMode.NONE, 1, 30, 1).mode).toBe(Noise.PLAN_NONE);
   expect(Noise.plan(DenoiseMode.BILATERAL, 1, 20, 1).sigma).toBe(20);
   expect(Noise.plan(DenoiseMode.BILATERAL, 1, 20, 1).sigmaSpace).toBe(1 + 14 / 4);
-  expect(Noise.plan(DenoiseMode.MEDIAN, 1, 3, 2).mode).toBe(Noise.PLAN_MEDIAN_BILATERAL);
+  expect(Noise.plan(DenoiseMode.MEDIAN, 1, 20, 2).mode).toBe(Noise.PLAN_MEDIAN_BILATERAL);
+  expect(Noise.plan(DenoiseMode.MEDIAN, 1, 3, 2).mode).toBe(Noise.PLAN_BILATERAL);
+  expect(Noise.plan(DenoiseMode.MEDIAN, 1, 10, 2).mode).toBe(Noise.PLAN_ANISOTROPIC);
+  expect(Noise.plan(DenoiseMode.ANISOTROPIC, 1, 3, 2).mode).toBe(Noise.PLAN_BILATERAL);
   expect(Noise.plan(DenoiseMode.MEDIAN, 1, 1, 2).mode).toBe(Noise.PLAN_NONE);
 });
 
@@ -94,12 +97,13 @@ test("blockiness finds an 8-pixel grid and deblocking softens only small steps o
   expect(out.data[3]).toBe(g.data[3]);
 });
 
-test("despeckle sizes scale with the working size and with noise above the knee", () => {
+test("despeckle sizes scale up with the working size, never below the preset, and with noise above the knee", () => {
   expect(Noise.effectiveMinBlobArea(24, 2048, 0)).toBe(96);
   expect(Noise.effectiveMinBlobArea(24, 1024, 12)).toBe(48);
   expect(Noise.effectiveMinBlobArea(24, 1024, 4)).toBe(24);
-  expect(Noise.effectiveLength(12, 512)).toBe(6);
-  expect(Noise.effectiveLength(1, 300)).toBe(0);
+  expect(Noise.effectiveLength(12, 512)).toBe(12);
+  expect(Noise.effectiveLength(1, 300)).toBe(1);
+  expect(Noise.effectiveMinBlobArea(16, 256, 0)).toBe(16);
 });
 
 test("cleanPhoto lowers the noise, leaves a clean photo alone and reports provenance", () => {

@@ -10,8 +10,15 @@ object Flatten {
         @JvmField val lightOnDark: Boolean,
         @JvmField val radius: Int,
         @JvmField val unevenness: Double,
+        @JvmField val fit: Double,
         @JvmField val background: GrayF,
+        @JvmField val surface: DoubleArray?,
     )
+
+    private class Surface(val coef: DoubleArray?, val unevenness: Double, val fit: Double)
+
+    private const val SURFACE_TERMS = 6
+    private const val SINGULAR = 1e-12
 
     private fun binOf(v: Double, bins: Int): Int {
         val b = floor(v * (bins / 256.0)).toInt()
@@ -124,11 +131,133 @@ object Flatten {
         return Axis(lo, hi, t)
     }
 
-    private class Rows(private val l: Lighting) {
+    private fun terms(u: Double, v: Double, out: DoubleArray) {
+        out[0] = 1.0
+        out[1] = u
+        out[2] = v
+        out[3] = u * u
+        out[4] = u * v
+        out[5] = v * v
+    }
+
+    fun surfaceAt(c: DoubleArray, u: Double, v: Double): Double =
+        c[0] + c[1] * u + c[2] * v + c[3] * (u * u) + c[4] * (u * v) + c[5] * (v * v)
+
+    private fun solve(q: FloatArray, qw: Int, qh: Int, keep: ByteArray, out: DoubleArray): Boolean {
+        val n = SURFACE_TERMS
+        val a = DoubleArray(n * n)
+        val b = DoubleArray(n)
+        val phi = DoubleArray(n)
+        for (cy in 0 until qh) {
+            val v = (cy + 0.5) / qh - 0.5
+            for (cx in 0 until qw) {
+                val i = cy * qw + cx
+                if (keep[i].toInt() == 0) continue
+                terms((cx + 0.5) / qw - 0.5, v, phi)
+                val value = q[i].toDouble()
+                for (r in 0 until n) {
+                    b[r] += phi[r] * value
+                    for (c in 0 until n) a[r * n + c] += phi[r] * phi[c]
+                }
+            }
+        }
+        for (k in 0 until n) {
+            var p = k
+            for (r in k + 1 until n) if (Math.abs(a[r * n + k]) > Math.abs(a[p * n + k])) p = r
+            if (Math.abs(a[p * n + k]) < SINGULAR) return false
+            if (p != k) {
+                for (c in 0 until n) {
+                    val t = a[k * n + c]
+                    a[k * n + c] = a[p * n + c]
+                    a[p * n + c] = t
+                }
+                val t = b[k]
+                b[k] = b[p]
+                b[p] = t
+            }
+            for (r in k + 1 until n) {
+                val f = a[r * n + k] / a[k * n + k]
+                for (c in k until n) a[r * n + c] -= f * a[k * n + c]
+                b[r] -= f * b[k]
+            }
+        }
+        for (k in n - 1 downTo 0) {
+            var v = b[k]
+            for (c in k + 1 until n) v -= a[k * n + c] * out[c]
+            out[k] = v / a[k * n + k]
+        }
+        return true
+    }
+
+    private fun surfaceOf(background: GrayF, dark: Boolean): Surface {
+        val qw = background.width
+        val qh = background.height
+        val q = background.data
+        val cells = qw * qh
+        if (cells < NoiseSpec.FLATTEN_SURFACE_MIN_CELLS) return Surface(null, 0.0, 0.0)
+        val keep = ByteArray(cells) { 1 }
+        val coef = DoubleArray(SURFACE_TERMS)
+        for (it in 0..NoiseSpec.FLATTEN_SURFACE_ITERATIONS) {
+            if (!solve(q, qw, qh, keep, coef)) return Surface(null, 0.0, 0.0)
+            if (it == NoiseSpec.FLATTEN_SURFACE_ITERATIONS) break
+            val tolerance = if (it == 0) 0.0 else NoiseSpec.FLATTEN_SURFACE_TOLERANCE
+            var kept = 0
+            for (cy in 0 until qh) {
+                val v = (cy + 0.5) / qh - 0.5
+                for (cx in 0 until qw) {
+                    val i = cy * qw + cx
+                    val r = q[i] - surfaceAt(coef, (cx + 0.5) / qw - 0.5, v)
+                    val above = if (dark) -r else r
+                    keep[i] = if (above >= -tolerance) 1 else 0
+                    kept += keep[i]
+                }
+            }
+            if (kept < NoiseSpec.FLATTEN_SURFACE_MIN_CELLS) return Surface(null, 0.0, 0.0)
+        }
+        val hist = DoubleArray(NoiseSpec.FLATTEN_BINS)
+        var kept = 0
+        var mean = 0.0
+        for (i in 0 until cells) {
+            if (keep[i].toInt() == 0) continue
+            kept++
+            mean += q[i]
+        }
+        mean /= kept
+        var residual = 0.0
+        var spread = 0.0
+        for (cy in 0 until qh) {
+            val v = (cy + 0.5) / qh - 0.5
+            for (cx in 0 until qw) {
+                val i = cy * qw + cx
+                if (keep[i].toInt() == 0) continue
+                val s = surfaceAt(coef, (cx + 0.5) / qw - 0.5, v)
+                hist[binOf(s, NoiseSpec.FLATTEN_BINS)] += 1.0
+                val r = q[i] - s
+                val d = q[i] - mean
+                residual += r * r
+                spread += d * d
+            }
+        }
+        val low = percentile(hist, kept.toDouble(), NoiseSpec.FLATTEN_POLARITY_LOW)
+        val high = percentile(hist, kept.toDouble(), NoiseSpec.FLATTEN_POLARITY_HIGH)
+        return Surface(
+            coef,
+            (high - low) / (if (high > 1.0) high else 1.0),
+            if (spread > SINGULAR) 1 - residual / spread else 1.0,
+        )
+    }
+
+    class BackgroundRows(private val l: Lighting) {
         private val xs = axis(l.width, l.background.width)
         private val ys = axis(l.height, l.background.height)
         private val mix = DoubleArray(l.background.width)
+        private val us = DoubleArray(l.width)
         val row = DoubleArray(l.width)
+
+        init {
+            val span = (NoiseSpec.FLATTEN_DOWNSCALE * l.background.width).toDouble()
+            for (x in 0 until l.width) us[x] = (x + 0.5) / span - 0.5
+        }
 
         fun fill(y: Int): DoubleArray {
             val b = l.background
@@ -142,6 +271,16 @@ object Flatten {
                 val fx = xs.f[x]
                 row[x] = (1 - fx) * mix[xs.lo[x]] + fx * mix[xs.hi[x]]
             }
+            val coef = l.surface
+            if (coef != null) {
+                val v = (y + 0.5) / (NoiseSpec.FLATTEN_DOWNSCALE * b.height).toDouble() - 0.5
+                val dark = l.lightOnDark
+                for (x in 0 until l.width) {
+                    val s = surfaceAt(coef, us[x], v)
+                    val r = row[x]
+                    row[x] = if (dark) (if (s < r) s else r) else if (s > r) s else r
+                }
+            }
             return row
         }
     }
@@ -154,16 +293,8 @@ object Flatten {
         val dark = lightOnDark(hist, total)
         val radius = radiusFor(width, height)
         val background = backgroundOf(quarter, qw, qh, radius, dark)
-        val partial = Lighting(width, height, dark, radius, 0.0, background)
-        val rows = Rows(partial)
-        val bh = DoubleArray(NoiseSpec.FLATTEN_BINS)
-        for (y in 0 until height) {
-            val row = rows.fill(y)
-            for (x in 0 until width) bh[binOf(row[x], NoiseSpec.FLATTEN_BINS)] += 1.0
-        }
-        val low = percentile(bh, total, NoiseSpec.FLATTEN_POLARITY_LOW)
-        val high = percentile(bh, total, NoiseSpec.FLATTEN_POLARITY_HIGH)
-        return Lighting(width, height, dark, radius, (high - low) / (if (high > 1.0) high else 1.0), background)
+        val surface = surfaceOf(background, dark)
+        return Lighting(width, height, dark, radius, surface.unevenness, surface.fit, background, surface.coef)
     }
 
     fun measureGray(src: GrayF): Lighting {
@@ -217,7 +348,8 @@ object Flatten {
         return measure(w, h, quarter, hist)
     }
 
-    fun uneven(l: Lighting): Boolean = l.unevenness > NoiseSpec.FLATTEN_UNEVEN_ABOVE
+    fun uneven(l: Lighting): Boolean =
+        l.unevenness > NoiseSpec.FLATTEN_UNEVEN_ABOVE && l.fit >= NoiseSpec.FLATTEN_SURFACE_FIT
 
     private fun level(v: Double, b: Double, dark: Boolean): Double {
         val floor = NoiseSpec.FLATTEN_FLOOR
@@ -233,7 +365,7 @@ object Flatten {
         val w = src.width
         val d = src.data
         val out = FloatArray(d.size)
-        val rows = Rows(l)
+        val rows = BackgroundRows(l)
         for (y in 0 until src.height) {
             val row = rows.fill(y)
             val base = y * w
@@ -248,7 +380,7 @@ object Flatten {
         val w = src.width
         val px = src.pixels
         val out = if (inPlace) px else IntArray(px.size)
-        val rows = Rows(l)
+        val rows = BackgroundRows(l)
         val dark = l.lightOnDark
         for (y in 0 until src.height) {
             val row = rows.fill(y)

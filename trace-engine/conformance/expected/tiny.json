@@ -263,19 +263,19 @@
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 41,
-      "components": 2,
-      "hash": "cd50fe995da2dce3",
-      "peakBytes": 972
+      "count": 38,
+      "components": 1,
+      "hash": "406a18f52f9c78a3",
+      "peakBytes": 1296
     },
     {
       "id": "blobs",
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 41,
-      "components": 2,
-      "hash": "cd50fe995da2dce3",
+      "count": 0,
+      "components": 0,
+      "hash": "77133f431d5e12dd",
       "peakBytes": 1620
     },
     {
@@ -283,9 +283,9 @@
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 7,
-      "components": 2,
-      "hash": "ab7ac64bf9baab41",
+      "count": 0,
+      "components": 0,
+      "hash": "77133f431d5e12dd",
       "peakBytes": 1620
     },
     {
@@ -293,9 +293,9 @@
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 7,
-      "components": 2,
-      "hash": "ab7ac64bf9baab41",
+      "count": 0,
+      "components": 0,
+      "hash": "77133f431d5e12dd",
       "peakBytes": 1728
     },
     {
@@ -303,9 +303,9 @@
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 7,
-      "components": 2,
-      "hash": "ab7ac64bf9baab41",
+      "count": 0,
+      "components": 0,
+      "hash": "77133f431d5e12dd",
       "peakBytes": 1080
     },
     {
@@ -313,90 +313,90 @@
       "kind": "gray",
       "width": 12,
       "height": 9,
-      "mean": 0.5164747381651843,
-      "std": 0.721311917815948,
+      "mean": 0,
+      "std": 0,
       "q": [
         0,
         0,
         0,
         0,
-        1,
-        2,
-        2.2360680103302
+        0,
+        0,
+        0
       ],
       "peakBytes": 2808
     },
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 1,
-      "nodes": 2,
-      "length": 3,
+      "paths": 0,
+      "nodes": 0,
+      "length": 0,
       "bbox": [
-        10,
-        1,
-        10,
-        4
+        0,
+        0,
+        0,
+        0
       ],
-      "peakBytes": 2008
+      "peakBytes": 1944
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 1,
-      "nodes": 2,
-      "length": 3,
+      "paths": 0,
+      "nodes": 0,
+      "length": 0,
       "bbox": [
-        10,
-        1,
-        10,
-        4
+        0,
+        0,
+        0,
+        0
       ],
-      "peakBytes": 1532
+      "peakBytes": 1404
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 12,
       "height": 9,
-      "paths": 1,
-      "nodes": 2,
-      "length": 3,
+      "paths": 0,
+      "nodes": 0,
+      "length": 0,
       "bbox": [
-        10,
-        1,
-        10,
-        4
+        0,
+        0,
+        0,
+        0
       ],
-      "peakBytes": 1532
+      "peakBytes": 1404
     }
   ],
   "raster": {
     "width": 12,
     "height": 9,
-    "bits": "eNpjYGBiUGBiUGAAAwACWABF"
+    "bits": "eNpjYEAGAAAOAAE="
   },
   "notes": [
-    "Auto-detection was not sure enough to act — its best guess was textured surface at 53% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
+    "Auto-detection was not sure enough to act — its best guess was flat graphic at 42% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 13.3 on 0 to 255 (effective 13.3), so it was smoothed with anisotropic diffusion.",
-    "Dropped 1 path shorter than 3 px, and kept 1 path.",
-    "Fitted 1 path with 2 nodes, 2.0 nodes per path."
+    "Dropped 1 blob smaller than 52 px as dust.",
+    "No ink survived the cleanup stages, so the drawing is empty. Raise the sensitivity or lower the minimum blob area."
   ],
   "classifier": {
-    "kind": "TEXTURED",
-    "confidence": 0.529,
-    "subject": "stone-carving"
+    "kind": "FLAT_GRAPHIC",
+    "confidence": 0.42,
+    "subject": "logo"
   },
   "outline": {
     "kind": "outline",
-    "paths": 1,
-    "nodes": 6,
-    "length": 10.525483399593908,
+    "paths": 0,
+    "nodes": 0,
+    "length": 0,
     "bbox": [
-      9.2,
-      0.19999999999999996,
-      10.8,
-      4.8
+      0,
+      0,
+      0,
+      0
     ]
   }
 }

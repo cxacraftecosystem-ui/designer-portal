@@ -87,7 +87,7 @@ test("a preview traces at a smaller working resolution and still answers in sour
 
   expect(result.notes[0]).toMatch(/^Preview at 256x192\./);
 
-  expectBoundsNear(result.document.bounds(), discBounds(1024, 768), 9);
+  expectBoundsNear(result.document.bounds(), discBounds(1024, 768), 8);
 });
 
 test("a blank sheet produces no paths and says so, rather than throwing", async () => {

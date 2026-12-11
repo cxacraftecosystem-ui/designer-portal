@@ -6,6 +6,7 @@ import { inflateSync } from "node:zlib";
 import { GrayF, RgbaImage } from "@/lib/trace/engine/buffers";
 import { withOverrides, type TraceParams, type TraceParamsInput } from "@/lib/trace/engine/params";
 import { FillRule, VecDocument, compoundRuns, type VecPath } from "@/lib/trace/engine/path";
+import { profile } from "@/lib/trace/engine/classify";
 import * as ColourRegions from "@/lib/trace/engine/colourRegions";
 import { fill as fillPaths } from "@/lib/trace/engine/raster";
 import { run, type StageOutput, type TraceResult } from "@/lib/trace/engine/pipeline";
@@ -497,6 +498,21 @@ for (const family of families) {
     expect(problems, problems.join("\n")).toEqual([]);
   });
 }
+
+test("bench: the classifier names the labelled kinds", async () => {
+  test.skip(CORPUS !== "", "a private corpus run measures the corpus only");
+  test.setTimeout(600_000);
+  const doc = JSON.parse(readFileSync(path.join(BENCH, "classifier.json"), "utf8")) as {
+    accuracy: Record<string, number>;
+    items: { id: string; input: string; kind: string; split: string }[];
+  };
+  const right: Record<string, number> = {};
+  for (const item of doc.items) {
+    const kind = profile(readImage(path.resolve(BENCH, "..", item.input))).kind;
+    right[item.split] = (right[item.split] ?? 0) + (kind === item.kind ? 1 : 0);
+  }
+  for (const [split, floor] of Object.entries(doc.accuracy)) expect(right[split] ?? 0, split).toBeGreaterThanOrEqual(floor);
+});
 
 test("bench: memory sweep over the conformance fixtures", async () => {
   test.skip(OUT === "" || CORPUS !== "", "the sweep only runs when the baseline is being updated");
