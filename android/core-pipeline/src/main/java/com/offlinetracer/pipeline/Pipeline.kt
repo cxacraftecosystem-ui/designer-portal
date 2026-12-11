@@ -8,7 +8,7 @@ import com.offlinetracer.vector.VecDocument
 import kotlin.jvm.Volatile
 import kotlin.math.max
 
-data class StageResult(val id: String, val label: String, val millis: Long)
+data class StageResult(val id: String, val label: String, val millis: Long, val peakBytes: Long = 0L)
 
 data class TraceResult(
     val document: VecDocument,
@@ -26,6 +26,7 @@ data class TraceResult(
     val cropY: Int = 0,
     val appliedParams: TraceParams = TraceParams(),
     val autoSubjectId: String = "",
+    val peakBytes: Long = 0L,
 ) {
     val totalMillis: Long
         get() {
@@ -78,22 +79,33 @@ object Pipeline {
         val stages = ArrayList<StageResult>(Stages.ALL.size)
         val stageCount = Stages.ALL.size
         var finished = 0
+        val workingSet = WorkingSet()
+        val frames = FramePixels(source = src.width.toLong() * src.height.toLong())
+        frames.proxy = Resources.proxyPixels(frames.source)
 
-        fun <T> stage(id: String, view: (T) -> Any? = { it }, body: () -> T): T {
+        fun <T> stage(
+            id: String,
+            view: (T) -> Any? = { it },
+            variant: (T) -> String = { "off" },
+            body: () -> T,
+        ): T {
             val spec = Stages.byId(id) ?: Stage(id, id, false)
             cancel.throwIfCancelled()
             progress?.onProgress(spec.id, spec.label, finished.toFloat() / stageCount)
             val started = System.nanoTime()
             val result = body()
-            stages.add(StageResult(spec.id, spec.label, (System.nanoTime() - started) / 1_000_000L))
+            val millis = (System.nanoTime() - started) / 1_000_000L
+            val shown = view(result)
+            val peak = workingSet.measure(spec.id, shown, Resources.scratchBytes(spec.id, variant(result), frames))
+            stages.add(StageResult(spec.id, spec.label, millis, peak))
             finished++
             progress?.onProgress(spec.id, spec.label, finished.toFloat() / stageCount)
-            observer?.onStage(spec.id, view(result))
+            observer?.onStage(spec.id, shown)
             return result
         }
 
         var profile: Classify.SourceProfile? = null
-        val oriented = stage(Stages.ORIENT) {
+        val oriented = stage(Stages.ORIENT, variant = { if (profile != null) "on" else "off" }) {
             if (classify || requested.auto.mode == AutoMode.APPLY) profile = Classify.profile(src)
             StageOps.orient(src, requested.preprocess)
         }
@@ -102,44 +114,58 @@ object Pipeline {
         notes.addAll(decision.notes)
         val p = decision.params
 
-        val frame = stage(Stages.PERSPECTIVE) { StageOps.perspective(oriented, p.preprocess, notes) }
-        val scaled = stage(Stages.DOWNSCALE) { StageOps.downscale(frame, p.preprocess, notes) }
-        val matted = stage(Stages.MATTE) { StageOps.matte(scaled, p.matte, notes) }
-        val crop = stage<StageOps.CropOutcome>(Stages.CROP, { it.image }) { StageOps.cropToSubject(matted, p, notes) }
+        val frame = stage(Stages.PERSPECTIVE, variant = { if (it !== oriented) "on" else "off" }) {
+            StageOps.perspective(oriented, p.preprocess, notes)
+        }
+        val scaled = stage(Stages.DOWNSCALE, variant = { if (it !== frame) "on" else "off" }) {
+            StageOps.downscale(frame, p.preprocess, notes).also { frames.scaled = it.width.toLong() * it.height.toLong() }
+        }
+        val matted = stage(Stages.MATTE, variant = { if (it !== scaled) p.matte.mode.name else "off" }) {
+            StageOps.matte(scaled, p.matte, notes)
+        }
+        val crop = stage<StageOps.CropOutcome>(Stages.CROP, { it.image }) {
+            StageOps.cropToSubject(matted, p, notes).also { frames.working = it.image.width.toLong() * it.image.height.toLong() }
+        }
         val working = crop.image
 
         val tiled = max(working.width, working.height) > StageOps.TILE_THRESHOLD
 
         val gray = stage(Stages.GRAYSCALE) { StageOps.grayscale(working, p.preprocess) }
-        val denoised = stage(Stages.DENOISE) {
+        val denoised = stage(Stages.DENOISE, variant = { if (it !== gray) p.preprocess.denoise.name else "off" }) {
             StageOps.denoise(gray, p.preprocess, tiled, notes, cancel)
         }
-        val processedGray = stage(Stages.CONTRAST) { StageOps.contrast(denoised, p.preprocess, cancel) }
+        val processedGray = stage(Stages.CONTRAST, variant = { if (it !== denoised) "on" else "off" }) {
+            StageOps.contrast(denoised, p.preprocess, cancel)
+        }
 
-        val edge = stage<EdgeOutcome>(Stages.EDGE, { it.mask ?: it.response }) {
+        val edge = stage<EdgeOutcome>(Stages.EDGE, { it.mask ?: it.response }, { p.edge.engine.name }) {
             StageOps.edges(processedGray, p.edge, notes, cancel)
         }
 
         val binary = stage(Stages.BINARISE) { StageOps.binarise(edge, p.edge) }
-        val cleaned = stage(Stages.MORPHOLOGY) { StageOps.morphology(binary, p.cleanup, cancel) }
-        val filtered = stage(Stages.BLOBS) { StageOps.blobFilter(cleaned, p.cleanup, notes, cancel) }
+        val cleaned = stage(Stages.MORPHOLOGY, variant = { if (it !== binary) "on" else "off" }) {
+            StageOps.morphology(binary, p.cleanup, cancel)
+        }
+        val filtered = stage(Stages.BLOBS, variant = { if (it !== cleaned) "on" else "off" }) {
+            StageOps.blobFilter(cleaned, p.cleanup, notes, cancel)
+        }
 
         val skeletonise = p.output.vectorMode == VectorModeParam.CENTERLINE && p.cleanup.skeletonize
-        val thinned = stage(Stages.SKELETON) {
+        val thinned = stage(Stages.SKELETON, variant = { if (it !== filtered) "on" else "off" }) {
             if (skeletonise) StageOps.thin(filtered, p.cleanup) else filtered
         }
-        val pruned = stage(Stages.PRUNE) {
+        val pruned = stage(Stages.PRUNE, variant = { if (it !== thinned) "on" else "off" }) {
             if (skeletonise) StageOps.prune(thinned, p.cleanup) else thinned
         }
-        val bridged = stage(Stages.BRIDGE) {
+        val bridged = stage(Stages.BRIDGE, variant = { if (it !== pruned) "on" else "off" }) {
             StageOps.bridge(pruned, p.cleanup, notes, cancel, skeletonise)
         }
 
-        val dt = stage(Stages.DISTANCE) {
+        val dt = stage(Stages.DISTANCE, variant = { if (it != null) "on" else "off" }) {
             if (p.output.modulateWidth) StageOps.distance(filtered) else null
         }
 
-        val traced = stage(Stages.VECTORISE) {
+        val traced = stage(Stages.VECTORISE, variant = { "on" }) {
             StageOps.vectorise(bridged, p.output, dt, notes, cancel)
         }
         val styled = stage(Stages.STYLE) { StageOps.style(traced, p.output) }
@@ -169,6 +195,7 @@ object Pipeline {
             cropY = crop.offsetY,
             appliedParams = p,
             autoSubjectId = if (decision.applied) decision.subject?.id ?: "" else "",
+            peakBytes = workingSet.peakBytes,
         )
     }
 

@@ -36,6 +36,7 @@ import {
   vecStyle,
 } from './path';
 import * as Resample from './resample';
+import { WorkingSet, proxyPixels, scratchBytes, type FramePixels } from './resources';
 import * as Thinning from './thinning';
 import * as Threshold from './threshold';
 import * as Vectorize from './vectorize';
@@ -44,6 +45,7 @@ export interface StageResult {
   readonly id: string;
   readonly label: string;
   readonly millis: number;
+  readonly peakBytes: number;
 }
 
 export interface TraceResult {
@@ -63,6 +65,7 @@ export interface TraceResult {
   readonly autoSubjectId: string;
   readonly notes: readonly string[];
   readonly totalMillis: number;
+  readonly peakBytes: number;
 }
 
 export type ProgressListener = (stageId: string, label: string, fraction: number) => void;
@@ -180,6 +183,8 @@ function yieldToEventLoop(): Promise<void> {
 class RunContext {
   readonly stages: StageResult[] = [];
   readonly notes: string[] = [];
+  readonly workingSet = new WorkingSet();
+  readonly frames: FramePixels = { proxy: 0, source: 0, scaled: 0, working: 0 };
   private index = 0;
   private startedAt = 0;
 
@@ -199,8 +204,10 @@ class RunContext {
     }
   }
 
-  end(spec: StageSpec, output: StageOutput): void {
-    this.stages.push({ id: spec.id, label: spec.label, millis: Date.now() - this.startedAt });
+  end(spec: StageSpec, output: StageOutput, variant = 'off'): void {
+    const millis = Date.now() - this.startedAt;
+    const peakBytes = this.workingSet.measure(spec.id, output, scratchBytes(spec.id, variant, this.frames));
+    this.stages.push({ id: spec.id, label: spec.label, millis, peakBytes });
     this.index++;
     if (this.observe !== undefined) this.observe(spec.id, output);
   }
@@ -254,6 +261,8 @@ export async function run(
   const requested = sanitizeTraceParams(params as TraceParamsInput);
   const ctx = new RunContext(progress, cancel, observe);
   const startedAt = Date.now();
+  ctx.frames.source = src.width * src.height;
+  ctx.frames.proxy = proxyPixels(ctx.frames.source);
 
   await ctx.begin(STAGE_ORIENT);
   const sourceProfile =
@@ -261,7 +270,7 @@ export async function run(
   const decision = autoDecide(sourceProfile, requested);
   for (const note of decision.notes) ctx.note(note);
   const p = decision.params;
-  ctx.end(STAGE_ORIENT, src);
+  ctx.end(STAGE_ORIENT, src, sourceProfile !== null ? 'on' : 'off');
 
   await ctx.begin(STAGE_PERSPECTIVE);
   let frame = src;
@@ -286,10 +295,11 @@ export async function run(
   }
   const sourceWidth = frame.width;
   const sourceHeight = frame.height;
-  ctx.end(STAGE_PERSPECTIVE, frame);
+  ctx.end(STAGE_PERSPECTIVE, frame, frame !== src ? 'on' : 'off');
 
   await ctx.begin(STAGE_DOWNSCALE);
-  let working = Resample.scaleToLongEdge(frame, p.preprocess.workingLongEdge);
+  const resized = Resample.scaleToLongEdge(frame, p.preprocess.workingLongEdge);
+  let working = resized.width === frame.width && resized.height === frame.height ? frame : resized;
   if (working.width !== sourceWidth || working.height !== sourceHeight) {
     ctx.note(
       `Traced at ${working.width}x${working.height} and scaled back to ${sourceWidth}x${sourceHeight}. ` +
@@ -298,9 +308,11 @@ export async function run(
   }
   const uncroppedWidth = working.width;
   const uncroppedHeight = working.height;
-  ctx.end(STAGE_DOWNSCALE, working);
+  ctx.frames.scaled = working.width * working.height;
+  ctx.end(STAGE_DOWNSCALE, working, working !== frame ? 'on' : 'off');
 
   await ctx.begin(STAGE_MATTE);
+  const beforeMatte = working;
   if (p.matte.mode !== MatteMode.NONE) {
     let alpha: GrayF | null = null;
     let which = '';
@@ -341,7 +353,7 @@ export async function run(
       }
     }
   }
-  ctx.end(STAGE_MATTE, working);
+  ctx.end(STAGE_MATTE, working, working !== beforeMatte ? String(p.matte.mode) : 'off');
 
   await ctx.begin(STAGE_CROP);
   let cropX = 0;
@@ -390,6 +402,7 @@ export async function run(
   }
   const workingWidth = working.width;
   const workingHeight = working.height;
+  ctx.frames.working = workingWidth * workingHeight;
   ctx.end(STAGE_CROP, working);
 
   await ctx.begin(STAGE_GRAYSCALE);
@@ -398,6 +411,7 @@ export async function run(
   ctx.end(STAGE_GRAYSCALE, grey);
 
   await ctx.begin(STAGE_DENOISE);
+  const beforeDenoise = grey;
   const strength = p.preprocess.denoiseStrength;
   switch (p.preprocess.denoise) {
     case DenoiseMode.BILATERAL:
@@ -414,9 +428,10 @@ export async function run(
     default:
       break;
   }
-  ctx.end(STAGE_DENOISE, grey);
+  ctx.end(STAGE_DENOISE, grey, grey !== beforeDenoise ? String(p.preprocess.denoise) : 'off');
 
   await ctx.begin(STAGE_CONTRAST);
+  const beforeContrast = grey;
   if (p.preprocess.claheEnabled) {
     grey = Contrast.clahe(
       grey,
@@ -433,23 +448,25 @@ export async function run(
     grey = Contrast.unsharpMask(grey, p.preprocess.unsharpSigma, p.preprocess.unsharpAmount);
   }
   const processedGray = grey;
-  ctx.end(STAGE_CONTRAST, processedGray);
+  ctx.end(STAGE_CONTRAST, processedGray, processedGray !== beforeContrast ? 'on' : 'off');
 
   await ctx.begin(STAGE_EDGE);
   const edge = runEdgeStage(processedGray, p, ctx);
-  ctx.end(STAGE_EDGE, edge.mask ?? edge.response);
+  ctx.end(STAGE_EDGE, edge.mask ?? edge.response, String(p.edge.engine));
 
   await ctx.begin(STAGE_BINARISE);
   let mask = edge.mask ?? Threshold.fixed(edge.response, edge.threshold, edge.invert);
   ctx.end(STAGE_BINARISE, mask);
 
   await ctx.begin(STAGE_MORPHOLOGY);
+  const beforeMorphology = mask;
   if (p.cleanup.closeRadius > 0) mask = Morphology.close(mask, p.cleanup.closeRadius);
   if (p.cleanup.openRadius > 0) mask = Morphology.open(mask, p.cleanup.openRadius);
   if (p.cleanup.fillHolesUpTo > 0) mask = Components.fillHoles(mask, p.cleanup.fillHolesUpTo);
-  ctx.end(STAGE_MORPHOLOGY, mask);
+  ctx.end(STAGE_MORPHOLOGY, mask, mask !== beforeMorphology ? 'on' : 'off');
 
   await ctx.begin(STAGE_BLOBS);
+  const beforeBlobs = mask;
   if (p.cleanup.minBlobArea > 1) {
     const lab = Components.label(mask, 8);
     let droppedBlobs = 0;
@@ -490,29 +507,33 @@ export async function run(
     }
   }
   const preSkeletonMask = mask;
-  ctx.end(STAGE_BLOBS, mask);
+  ctx.end(STAGE_BLOBS, mask, mask !== beforeBlobs ? 'on' : 'off');
 
   const outlineMode = p.output.vectorMode === VectorModeParam.OUTLINE;
   const skeletonize = p.cleanup.skeletonize && !outlineMode;
 
   await ctx.begin(STAGE_SKELETON);
+  const beforeSkeleton = mask;
   if (skeletonize) {
     mask =
       p.cleanup.thinning === ThinningMode.GUO_HALL
         ? Thinning.guoHall(mask)
         : Thinning.zhangSuen(mask);
   }
-  ctx.end(STAGE_SKELETON, mask);
+  ctx.end(STAGE_SKELETON, mask, mask !== beforeSkeleton ? 'on' : 'off');
 
   await ctx.begin(STAGE_PRUNE);
+  const beforePrune = mask;
   if (skeletonize && p.cleanup.pruneSpurs > 0) mask = Thinning.pruneSpurs(mask, p.cleanup.pruneSpurs);
-  ctx.end(STAGE_PRUNE, mask);
+  ctx.end(STAGE_PRUNE, mask, mask !== beforePrune ? 'on' : 'off');
 
   await ctx.begin(STAGE_BRIDGE);
+  const beforeBridge = mask;
   if (p.cleanup.bridgeGaps && p.cleanup.maxGap > 0) {
     if (skeletonize) {
       const before = Thinning.endpoints(mask).length;
-      mask = Thinning.bridgeEndpoints(mask, p.cleanup.maxGap, p.cleanup.maxBridgeAngle);
+      const joined = Thinning.bridgeEndpoints(mask, p.cleanup.maxGap, p.cleanup.maxBridgeAngle);
+      if (joined.countTrue() !== mask.countTrue()) mask = joined;
       const after = Thinning.endpoints(mask).length;
       if (after < before) {
         ctx.note(
@@ -535,14 +556,14 @@ export async function run(
     }
   }
   const finalMask = mask;
-  ctx.end(STAGE_BRIDGE, finalMask);
+  ctx.end(STAGE_BRIDGE, finalMask, finalMask !== beforeBridge ? 'on' : 'off');
 
   await ctx.begin(STAGE_DISTANCE);
   let dt: GrayF | null = null;
   if (p.output.modulateWidth) {
     dt = Distance.euclidean(preSkeletonMask, true);
   }
-  ctx.end(STAGE_DISTANCE, dt);
+  ctx.end(STAGE_DISTANCE, dt, dt !== null ? 'on' : 'off');
 
   await ctx.begin(STAGE_VECTORISE);
   const shapes = Vectorize.run(
@@ -577,7 +598,7 @@ export async function run(
             'the minimum path length.',
     );
   }
-  ctx.end(STAGE_VECTORISE, shapes);
+  ctx.end(STAGE_VECTORISE, shapes, 'on');
 
   await ctx.begin(STAGE_STYLE);
   const sx = uncroppedWidth > 0 ? sourceWidth / uncroppedWidth : 1;
@@ -652,6 +673,7 @@ export async function run(
     autoSubjectId: decision.applied ? decision.subject?.id ?? '' : '',
     notes: ctx.notes,
     totalMillis: Date.now() - startedAt,
+    peakBytes: ctx.workingSet.peakBytes,
   };
 }
 

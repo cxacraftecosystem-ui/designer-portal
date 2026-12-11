@@ -96,6 +96,7 @@ class ConformanceTest {
                 val actual = buildJsonObject {
                     put("id", stages[index].first)
                     for ((k, v) in stages[index].second) put(k, v)
+                    put("peakBytes", result.stages[index].peakBytes)
                 }
                 if (from in 0..index) {
                     compare(where, stage, actual, drifted, LinkedHashMap())

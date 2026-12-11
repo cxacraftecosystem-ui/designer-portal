@@ -38,7 +38,8 @@
         1,
         1,
         1
-      ]
+      ],
+      "peakBytes": 5184
     },
     {
       "id": "perspective",
@@ -55,7 +56,8 @@
         1,
         1,
         1
-      ]
+      ],
+      "peakBytes": 432
     },
     {
       "id": "downscale",
@@ -72,7 +74,8 @@
         1,
         1,
         1
-      ]
+      ],
+      "peakBytes": 432
     },
     {
       "id": "matte",
@@ -89,7 +92,8 @@
         1,
         1,
         1
-      ]
+      ],
+      "peakBytes": 432
     },
     {
       "id": "crop",
@@ -106,7 +110,8 @@
         1,
         1,
         1
-      ]
+      ],
+      "peakBytes": 432
     },
     {
       "id": "grayscale",
@@ -123,7 +128,8 @@
         1,
         1,
         1
-      ]
+      ],
+      "peakBytes": 864
     },
     {
       "id": "denoise",
@@ -140,7 +146,8 @@
         0.9981869459152222,
         0.9989395141601562,
         0.9991642236709595
-      ]
+      ],
+      "peakBytes": 2160
     },
     {
       "id": "contrast",
@@ -157,7 +164,8 @@
         1,
         1,
         1
-      ]
+      ],
+      "peakBytes": 2160
     },
     {
       "id": "edge",
@@ -174,7 +182,8 @@
         1,
         1,
         1
-      ]
+      ],
+      "peakBytes": 6480
     },
     {
       "id": "binarise",
@@ -183,7 +192,8 @@
       "height": 9,
       "count": 56,
       "components": 1,
-      "hash": "a807851b75b1b592"
+      "hash": "a807851b75b1b592",
+      "peakBytes": 1404
     },
     {
       "id": "morphology",
@@ -192,7 +202,8 @@
       "height": 9,
       "count": 53,
       "components": 1,
-      "hash": "a5bf312550b3bdfd"
+      "hash": "a5bf312550b3bdfd",
+      "peakBytes": 1296
     },
     {
       "id": "blobs",
@@ -201,7 +212,8 @@
       "height": 9,
       "count": 53,
       "components": 1,
-      "hash": "a5bf312550b3bdfd"
+      "hash": "a5bf312550b3bdfd",
+      "peakBytes": 1620
     },
     {
       "id": "skeleton",
@@ -210,7 +222,8 @@
       "height": 9,
       "count": 4,
       "components": 1,
-      "hash": "3b12fb4b9959e026"
+      "hash": "3b12fb4b9959e026",
+      "peakBytes": 1620
     },
     {
       "id": "prune",
@@ -219,7 +232,8 @@
       "height": 9,
       "count": 4,
       "components": 1,
-      "hash": "3b12fb4b9959e026"
+      "hash": "3b12fb4b9959e026",
+      "peakBytes": 1728
     },
     {
       "id": "bridge",
@@ -228,11 +242,13 @@
       "height": 9,
       "count": 4,
       "components": 1,
-      "hash": "3b12fb4b9959e026"
+      "hash": "3b12fb4b9959e026",
+      "peakBytes": 1080
     },
     {
       "id": "distance",
-      "kind": "none"
+      "kind": "none",
+      "peakBytes": 1080
     },
     {
       "id": "vectorise",
@@ -245,7 +261,8 @@
         4,
         6,
         5
-      ]
+      ],
+      "peakBytes": 1576
     },
     {
       "id": "style",
@@ -258,7 +275,8 @@
         4,
         6,
         5
-      ]
+      ],
+      "peakBytes": 1100
     },
     {
       "id": "assemble",
@@ -273,7 +291,8 @@
         4,
         6,
         5
-      ]
+      ],
+      "peakBytes": 1100
     }
   ],
   "raster": {

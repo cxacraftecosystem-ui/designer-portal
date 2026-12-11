@@ -1901,5 +1901,140 @@
       "SMOOTH_OBJECT": "silhouette",
       "PHOTOGRAPH": "clean-line"
     }
+  },
+  "resources": {
+    "decode": {
+      "maxSourcePixels": 100000000,
+      "maxSourceEdge": 32768,
+      "suggestedLongEdge": 8000,
+      "headerBytes": 262144,
+      "tooLarge": "This image is {width} x {height} pixels, more than the tracer opens safely. Save a copy no larger than {edge} px on the long side and trace that.",
+      "unreadable": "The size of this image could not be read before opening it, so it was not traced. Save it as JPEG or PNG and try again."
+    },
+    "workingSet": {
+      "bytes": {
+        "rgba": 4,
+        "gray": 4,
+        "mask": 1,
+        "node": 32
+      },
+      "lastReader": {
+        "orient": "assemble",
+        "perspective": "downscale",
+        "downscale": "crop",
+        "matte": "crop",
+        "crop": "grayscale",
+        "grayscale": "denoise",
+        "denoise": "contrast",
+        "contrast": "assemble",
+        "edge": "binarise",
+        "binarise": "morphology",
+        "morphology": "blobs",
+        "blobs": "distance",
+        "skeleton": "prune",
+        "prune": "bridge",
+        "bridge": "assemble",
+        "distance": "assemble",
+        "vectorise": "style",
+        "style": "assemble",
+        "assemble": "assemble"
+      },
+      "frames": {
+        "orient": "proxy",
+        "perspective": "source",
+        "downscale": "scaled",
+        "matte": "scaled",
+        "crop": "scaled",
+        "grayscale": "working",
+        "denoise": "working",
+        "contrast": "working",
+        "edge": "working",
+        "binarise": "working",
+        "morphology": "working",
+        "blobs": "working",
+        "skeleton": "working",
+        "prune": "working",
+        "bridge": "working",
+        "distance": "working",
+        "vectorise": "working",
+        "style": "working",
+        "assemble": "working"
+      },
+      "scratch": {
+        "orient": {
+          "on": 44
+        },
+        "perspective": {
+          "on": 16
+        },
+        "downscale": {
+          "on": 16
+        },
+        "matte": {
+          "BORDER_FLOOD": 12,
+          "SALIENCY": 36,
+          "SUBJECT": 36
+        },
+        "denoise": {
+          "BILATERAL": 8,
+          "MEDIAN": 8,
+          "ANISOTROPIC": 20
+        },
+        "contrast": {
+          "on": 8
+        },
+        "edge": {
+          "CANNY": 24,
+          "XDOG": 16,
+          "FDOG": 48,
+          "LOG": 9,
+          "ADAPTIVE": 17,
+          "MODEL": 48
+        },
+        "morphology": {
+          "on": 2
+        },
+        "blobs": {
+          "on": 5
+        },
+        "skeleton": {
+          "on": 5
+        },
+        "prune": {
+          "on": 5
+        },
+        "bridge": {
+          "on": 13
+        },
+        "distance": {
+          "on": 12
+        },
+        "vectorise": {
+          "on": 5
+        }
+      }
+    },
+    "memoryModel": {
+      "fittedOn": "",
+      "perSourcePixel": 4,
+      "perWorkingPixel": {
+        "CANNY": 0,
+        "ADAPTIVE": 0,
+        "LOG": 0,
+        "FDOG": 0,
+        "XDOG": 0,
+        "MODEL": 0
+      },
+      "margin": 1.5
+    },
+    "admission": {
+      "androidReserveBytes": 33554432,
+      "androidResultBytes": 25165824,
+      "androidBitmapBytesPerPixel": 4,
+      "webDeviceMemoryFraction": 0.25,
+      "webDefaultBudgetBytes": 1073741824,
+      "webMaxBudgetBytes": 2147483648,
+      "refusal": "This trace needs about {need} MB of memory and this device can spare about {have} MB, so it has not been started rather than started and lost part-way. Set the trace resolution lower or pick an edge engine that needs less memory, and close other apps or tabs if you can."
+    }
   }
 }

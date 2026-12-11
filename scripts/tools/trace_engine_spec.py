@@ -32,6 +32,19 @@ KT_CLASSIFIER_OUT = (
     / "imaging"
     / "ClassifierSpec.kt"
 )
+KT_RESOURCES_OUT = (
+    ROOT
+    / "android"
+    / "core-pipeline"
+    / "src"
+    / "main"
+    / "java"
+    / "com"
+    / "offlinetracer"
+    / "pipeline"
+    / "ResourceSpec.kt"
+)
+FRAME_KINDS = ("proxy", "source", "scaled", "working")
 CLASSIFIER_INTS = ("proxyLongEdge", "orientationBins", "flatGraphicMaxColours", "textureRadius")
 SOURCE_KINDS = ("UNKNOWN", "LINE_ART", "FLAT_GRAPHIC", "TEXTURED", "SMOOTH_OBJECT", "PHOTOGRAPH")
 
@@ -172,6 +185,7 @@ def validate(spec):
         if name != "textureColourSplit" and target not in sub_ids:
             fail(f"suggestion {name} names a subject that does not exist")
     validate_classifier(spec, ids)
+    validate_resources(spec)
 
 
 def validate_classifier(spec, style_ids):
@@ -193,6 +207,60 @@ def validate_classifier(spec, style_ids):
             continue
         if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
             fail(f"classifier.{name} must be a non-negative number")
+
+
+def positive_int(value, where):
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        fail(f"{where} must be a non-negative whole number")
+
+
+def validate_resources(spec):
+    res = spec.get("resources")
+    if not isinstance(res, dict):
+        fail("the resources section is missing")
+    decode = res["decode"]
+    for name in ("maxSourcePixels", "maxSourceEdge", "suggestedLongEdge", "headerBytes"):
+        positive_int(decode.get(name), f"resources.decode.{name}")
+    for token in ("{width}", "{height}", "{edge}"):
+        if token not in decode["tooLarge"]:
+            fail(f"resources.decode.tooLarge must name {token}")
+    if decode["suggestedLongEdge"] > decode["maxSourceEdge"]:
+        fail("resources.decode.suggestedLongEdge must fit inside maxSourceEdge")
+    ws = res["workingSet"]
+    stages = spec["stages"]
+    for kind in ("rgba", "gray", "mask", "node"):
+        positive_int(ws["bytes"].get(kind), f"resources.workingSet.bytes.{kind}")
+    if list(ws["lastReader"]) != stages or list(ws["frames"]) != stages:
+        fail("resources.workingSet.lastReader and frames must list every stage in order")
+    for stage, reader in ws["lastReader"].items():
+        if reader not in stages or stages.index(reader) < stages.index(stage):
+            fail(f"resources.workingSet.lastReader.{stage} must be a later stage")
+    for stage, frame in ws["frames"].items():
+        if frame not in FRAME_KINDS:
+            fail(f"resources.workingSet.frames.{stage} must be one of {', '.join(FRAME_KINDS)}")
+    for stage, variants in ws["scratch"].items():
+        if stage not in stages:
+            fail(f"resources.workingSet.scratch.{stage} is not a stage")
+        for variant, value in variants.items():
+            positive_int(value, f"resources.workingSet.scratch.{stage}.{variant}")
+    engines = [o["value"] for o in spec["enums"]["EdgeEngine"]]
+    model = res["memoryModel"]
+    if sorted(model["perWorkingPixel"]) != sorted(engines):
+        fail("resources.memoryModel.perWorkingPixel must give every edge engine")
+    for engine, value in model["perWorkingPixel"].items():
+        positive_int(value, f"resources.memoryModel.perWorkingPixel.{engine}")
+    for variant in ws["scratch"]["edge"]:
+        if variant not in engines:
+            fail(f"resources.workingSet.scratch.edge.{variant} is not an edge engine")
+    positive_int(model["perSourcePixel"], "resources.memoryModel.perSourcePixel")
+    if not isinstance(model["margin"], (int, float)) or model["margin"] < 1:
+        fail("resources.memoryModel.margin must be at least 1")
+    adm = res["admission"]
+    for token in ("{need}", "{have}"):
+        if token not in adm["refusal"]:
+            fail(f"resources.admission.refusal must name {token}")
+    if not 0 < adm["webDeviceMemoryFraction"] <= 1:
+        fail("resources.admission.webDeviceMemoryFraction must be in (0, 1]")
 
 
 def defaults_flat(spec):
@@ -373,6 +441,7 @@ def render_ts(spec):
     out.append(f"export const SUBJECT_BASE_STYLE = {js(spec['subjectBaseStyle'])};\n")
     out.append("export const SUGGESTIONS = " + ts_object(spec["suggestions"], 0) + " as const;\n")
     out.append("export const CLASSIFIER = " + ts_object(spec["classifier"], 0) + " as const;\n")
+    out.append("export const RESOURCES = " + ts_object(spec["resources"], 0) + " as const;\n")
     return "\n".join(out)
 
 
@@ -673,6 +742,52 @@ def render_kt_classifier(spec):
     return "\n".join(out) + "\n"
 
 
+def klong(value):
+    return f"{int(value)}L"
+
+
+def kvalue(value):
+    if isinstance(value, str):
+        return kstr(value)
+    if isinstance(value, float):
+        return kdouble(value)
+    return klong(value)
+
+
+def kmap_literal(mapping, render):
+    if not mapping:
+        return "emptyMap()"
+    rows = ", ".join(f"{kstr(k)} to {render(v)}" for k, v in mapping.items())
+    return f"mapOf({rows})"
+
+
+def render_kt_resources(spec):
+    res = spec["resources"]
+    out = ["package com.offlinetracer.pipeline\n", "object ResourceSpec {"]
+    for name, value in res["decode"].items():
+        kind = "String" if isinstance(value, str) else "Long"
+        out.append(f"    const val {kconst(name)}: {kind} = {kvalue(value)}")
+    ws = res["workingSet"]
+    for kind, value in ws["bytes"].items():
+        out.append(f"    const val {kconst(kind)}_BYTES: Long = {klong(value)}")
+    out.append(f"    val LAST_READER: Map<String, String> = {kmap_literal(ws['lastReader'], kstr)}")
+    out.append(f"    val FRAMES: Map<String, String> = {kmap_literal(ws['frames'], kstr)}")
+    out.append("    val SCRATCH: Map<String, Map<String, Long>> = mapOf(")
+    for stage, variants in ws["scratch"].items():
+        out.append(f"        {kstr(stage)} to {kmap_literal(variants, klong)},")
+    out.append("    )")
+    model = res["memoryModel"]
+    out.append(f"    const val MODEL_FITTED_ON: String = {kstr(model['fittedOn'])}")
+    out.append(f"    const val MODEL_PER_SOURCE_PIXEL: Long = {klong(model['perSourcePixel'])}")
+    out.append(f"    val MODEL_PER_WORKING_PIXEL: Map<String, Long> = {kmap_literal(model['perWorkingPixel'], klong)}")
+    out.append(f"    const val MODEL_MARGIN: Double = {kdouble(model['margin'])}")
+    for name, value in res["admission"].items():
+        kind = "String" if isinstance(value, str) else ("Double" if isinstance(value, float) else "Long")
+        out.append(f"    const val {kconst(name)}: {kind} = {kvalue(value)}")
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def outputs(spec):
     ts = render_ts(spec)
     if not ts.endswith("\n"):
@@ -681,6 +796,7 @@ def outputs(spec):
         TS_OUT: ts,
         KT_OUT: render_kt(spec),
         KT_CLASSIFIER_OUT: render_kt_classifier(spec),
+        KT_RESOURCES_OUT: render_kt_resources(spec),
         GOLDEN: render_golden(spec),
     }
 

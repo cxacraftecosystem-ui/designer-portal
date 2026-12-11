@@ -334,6 +334,9 @@ async function trace(fixture: Fixture): Promise<Expectation> {
   const result = await run(decodeInput(fixture), params, undefined, undefined, true, (id, output) => {
     stages.push({ id, ...summarise(output) });
   });
+  result.stages.forEach((stage, i) => {
+    stages[i] = { ...stages[i], peakBytes: stage.peakBytes };
+  });
   return {
     format: "trace-conformance-expected@1",
     id: fixture.id,
