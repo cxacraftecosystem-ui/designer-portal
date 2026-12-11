@@ -1,0 +1,488 @@
+import argparse
+import hashlib
+import json
+import math
+import pathlib
+import struct
+import sys
+import zlib
+
+HERE = pathlib.Path(__file__).resolve().parent
+INPUTS = HERE / "inputs"
+FIXTURES = HERE / "fixtures.json"
+IMAGE_MAGIC = b"TRC1"
+TRUTH_MAGIC = b"TRM1"
+
+
+class Rng:
+    def __init__(self, seed):
+        self.state = (seed * 0x9E3779B97F4A7C15 + 1) & 0xFFFFFFFFFFFFFFFF
+        self.spare = None
+
+    def next_u64(self):
+        self.state = (self.state + 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
+        z = self.state
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+        return z ^ (z >> 31)
+
+    def uniform(self):
+        return (self.next_u64() >> 11) / float(1 << 53)
+
+    def gauss(self):
+        if self.spare is not None:
+            value, self.spare = self.spare, None
+            return value
+        u1 = max(self.uniform(), 1e-12)
+        u2 = self.uniform()
+        radius = math.sqrt(-2.0 * math.log(u1))
+        self.spare = radius * math.sin(2.0 * math.pi * u2)
+        return radius * math.cos(2.0 * math.pi * u2)
+
+
+class Canvas:
+    def __init__(self, width, height, colour):
+        self.width = width
+        self.height = height
+        n = width * height
+        self.r = [float(colour[0])] * n
+        self.g = [float(colour[1])] * n
+        self.b = [float(colour[2])] * n
+        self.ink = bytearray(n)
+
+    def blend(self, i, colour, cover):
+        if cover <= 0.0:
+            return
+        if cover > 1.0:
+            cover = 1.0
+        keep = 1.0 - cover
+        self.r[i] = self.r[i] * keep + colour[0] * cover
+        self.g[i] = self.g[i] * keep + colour[1] * cover
+        self.b[i] = self.b[i] * keep + colour[2] * cover
+
+    def segment(self, x0, y0, x1, y1, width, colour, truth=True):
+        half = width / 2.0
+        pad = half + 1.5
+        xa = max(0, int(math.floor(min(x0, x1) - pad)))
+        xb = min(self.width - 1, int(math.ceil(max(x0, x1) + pad)))
+        ya = max(0, int(math.floor(min(y0, y1) - pad)))
+        yb = min(self.height - 1, int(math.ceil(max(y0, y1) + pad)))
+        dx = x1 - x0
+        dy = y1 - y0
+        length2 = dx * dx + dy * dy
+        for y in range(ya, yb + 1):
+            py = y + 0.5
+            row = y * self.width
+            for x in range(xa, xb + 1):
+                px = x + 0.5
+                if length2 == 0.0:
+                    t = 0.0
+                else:
+                    t = ((px - x0) * dx + (py - y0) * dy) / length2
+                    t = 0.0 if t < 0.0 else 1.0 if t > 1.0 else t
+                ex = px - (x0 + t * dx)
+                ey = py - (y0 + t * dy)
+                d = math.sqrt(ex * ex + ey * ey)
+                cover = half + 0.5 - d
+                if cover > 0.0:
+                    self.blend(row + x, colour, cover)
+                    if truth and cover >= 0.5:
+                        self.ink[row + x] = 1
+
+    def polyline(self, points, width, colour, closed=False, truth=True):
+        count = len(points)
+        last = count if closed else count - 1
+        for k in range(last):
+            a = points[k]
+            b = points[(k + 1) % count]
+            self.segment(a[0], a[1], b[0], b[1], width, colour, truth)
+
+    def ellipse_outline(self, cx, cy, rx, ry, width, colour, steps=72):
+        points = [
+            (cx + rx * math.cos(2.0 * math.pi * k / steps), cy + ry * math.sin(2.0 * math.pi * k / steps))
+            for k in range(steps)
+        ]
+        self.polyline(points, width, colour, closed=True)
+
+    def fill(self, inside, box, colour, truth=True):
+        xa, ya, xb, yb = box
+        xa = max(0, xa)
+        ya = max(0, ya)
+        xb = min(self.width - 1, xb)
+        yb = min(self.height - 1, yb)
+        sub = ((0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75))
+        covered = {}
+        for y in range(ya, yb + 1):
+            for x in range(xa, xb + 1):
+                hits = 0
+                for ox, oy in sub:
+                    if inside(x + ox, y + oy):
+                        hits += 1
+                if hits:
+                    self.blend(y * self.width + x, colour, hits / 4.0)
+                    if hits >= 2:
+                        covered[(x, y)] = True
+        if truth:
+            for (x, y) in covered:
+                if (
+                    (x - 1, y) not in covered
+                    or (x + 1, y) not in covered
+                    or (x, y - 1) not in covered
+                    or (x, y + 1) not in covered
+                ):
+                    self.ink[y * self.width + x] = 1
+
+    def disc(self, cx, cy, radius, colour, truth=True):
+        box = (int(cx - radius - 1), int(cy - radius - 1), int(cx + radius + 1), int(cy + radius + 1))
+        self.fill(lambda x, y: (x - cx) ** 2 + (y - cy) ** 2 <= radius * radius, box, colour, truth)
+
+    def polygon(self, points, colour, truth=True):
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        box = (int(min(xs)) - 1, int(min(ys)) - 1, int(max(xs)) + 1, int(max(ys)) + 1)
+
+        def inside(x, y):
+            hit = False
+            j = len(points) - 1
+            for i in range(len(points)):
+                xi, yi = points[i]
+                xj, yj = points[j]
+                if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+                    hit = not hit
+                j = i
+            return hit
+
+        self.fill(inside, box, colour, truth)
+
+    def each(self, fn):
+        for y in range(self.height):
+            row = y * self.width
+            for x in range(self.width):
+                i = row + x
+                self.r[i], self.g[i], self.b[i] = fn(x, y, self.r[i], self.g[i], self.b[i])
+
+    def rgba(self):
+        out = bytearray(self.width * self.height * 4)
+        for i in range(self.width * self.height):
+            out[4 * i] = clamp_byte(self.r[i])
+            out[4 * i + 1] = clamp_byte(self.g[i])
+            out[4 * i + 2] = clamp_byte(self.b[i])
+            out[4 * i + 3] = 255
+        return bytes(out)
+
+
+def clamp_byte(v):
+    v = int(math.floor(v + 0.5))
+    return 0 if v < 0 else 255 if v > 255 else v
+
+
+INK = (28, 24, 22)
+PAPER = (246, 243, 236)
+
+
+def sketch(canvas, scale=1.0, ox=0.0, oy=0.0, width=2.6, colour=INK):
+    def p(x, y):
+        return (ox + x * scale, oy + y * scale)
+
+    canvas.polyline([p(20, 150), p(60, 40), p(110, 120), p(160, 30), p(220, 140)], width * scale, colour)
+    canvas.ellipse_outline(ox + 128 * scale, oy + 96 * scale, 46 * scale, 30 * scale, width * scale, colour)
+    spiral = []
+    for k in range(90):
+        t = k / 89.0 * 4.0 * math.pi
+        radius = 4.0 + 5.0 * t
+        spiral.append(p(196 + radius * math.cos(t) * 0.55, 150 + radius * math.sin(t) * 0.45))
+    canvas.polyline(spiral, width * 0.8 * scale, colour)
+    canvas.polyline([p(30, 175), p(90, 182), p(150, 170), p(230, 180)], width * 1.6 * scale, colour)
+    canvas.segment(*p(70, 60), *p(70, 160), width * scale, colour)
+
+
+def add_gauss(canvas, rng, sigma):
+    canvas.each(lambda x, y, r, g, b: (r + sigma * rng.gauss(), g + sigma * rng.gauss(), b + sigma * rng.gauss()))
+
+
+def add_impulse(canvas, rng, fraction):
+    def fn(x, y, r, g, b):
+        u = rng.uniform()
+        if u < fraction / 2.0:
+            return (0.0, 0.0, 0.0)
+        if u < fraction:
+            return (255.0, 255.0, 255.0)
+        return (r, g, b)
+
+    canvas.each(fn)
+
+
+def dct_matrix():
+    m = []
+    for k in range(8):
+        alpha = math.sqrt(1.0 / 8.0) if k == 0 else math.sqrt(2.0 / 8.0)
+        m.append([alpha * math.cos(math.pi * (2 * n + 1) * k / 16.0) for n in range(8)])
+    return m
+
+
+def jpeg_block(canvas, quality_step):
+    m = dct_matrix()
+    for channel in (canvas.r, canvas.g, canvas.b):
+        for by in range(0, canvas.height - canvas.height % 8, 8):
+            for bx in range(0, canvas.width - canvas.width % 8, 8):
+                block = [[channel[(by + y) * canvas.width + bx + x] - 128.0 for x in range(8)] for y in range(8)]
+                rows = [[sum(m[k][n] * block[y][n] for n in range(8)) for k in range(8)] for y in range(8)]
+                coef = [[sum(m[k][n] * rows[n][u] for n in range(8)) for u in range(8)] for k in range(8)]
+                for v in range(8):
+                    for u in range(8):
+                        step = quality_step * (1.0 + (u + v) * 0.75)
+                        coef[v][u] = round(coef[v][u] / step) * step
+                cols = [[sum(m[k][n] * coef[k][u] for k in range(8)) for u in range(8)] for n in range(8)]
+                for y in range(8):
+                    for x in range(8):
+                        value = sum(m[k][x] * cols[y][k] for k in range(8)) + 128.0
+                        channel[(by + y) * canvas.width + bx + x] = value
+
+
+def line_drawing(seed, sigma=0.0):
+    c = Canvas(256, 192, PAPER)
+    sketch(c)
+    if sigma > 0.0:
+        add_gauss(c, Rng(seed), sigma)
+    return c
+
+
+def fixture_line_clean():
+    return line_drawing(1)
+
+
+def fixture_line_gauss(sigma):
+    return lambda: line_drawing(10 + int(sigma), sigma)
+
+
+def fixture_line_impulse():
+    c = line_drawing(3)
+    add_impulse(c, Rng(3), 0.03)
+    return c
+
+
+def fixture_thin_strokes():
+    c = Canvas(200, 150, (250, 250, 250))
+    grey = (110, 110, 110)
+    for k in range(6):
+        c.segment(12, 14 + k * 22, 188, 20 + k * 21, 1.0, grey)
+    c.ellipse_outline(100, 75, 60, 40, 1.0, grey, steps=96)
+    c.polyline([(20, 140), (60, 100), (100, 135), (140, 95), (180, 130)], 1.0, grey)
+    return c
+
+
+def motif(c, ox, oy, s):
+    c.disc(ox + 60 * s, oy + 60 * s, 38 * s, (200, 40, 50))
+    c.polygon([(ox + 110 * s, oy + 25 * s), (ox + 190 * s, oy + 25 * s), (ox + 190 * s, oy + 100 * s), (ox + 110 * s, oy + 100 * s)], (30, 70, 170))
+    c.polygon([(ox + 40 * s, oy + 190 * s), (ox + 100 * s, oy + 115 * s), (ox + 160 * s, oy + 190 * s)], (235, 190, 30))
+    c.disc(ox + 185 * s, oy + 160 * s, 22 * s, (20, 120, 60))
+
+
+def fixture_flat_motif():
+    c = Canvas(240, 220, (236, 222, 196))
+    motif(c, 10, 5, 1.0)
+    return c
+
+
+def fixture_flat_motif_matte():
+    c = Canvas(320, 240, (70, 150, 90))
+    c.polygon([(70, 30), (250, 30), (250, 210), (70, 210)], (244, 238, 226), truth=False)
+    motif(c, 75, 35, 0.8)
+    add_gauss(c, Rng(21), 4.0)
+    return c
+
+
+def fixture_object_on_backdrop():
+    c = Canvas(300, 240, (0, 0, 0))
+    c.each(lambda x, y, r, g, b: (150 + 60 * y / 240.0, 160 + 50 * y / 240.0, 175 + 40 * y / 240.0))
+    c.fill(lambda x, y: ((x - 150) / 70.0) ** 2 + ((y - 125) / 85.0) ** 2 <= 1.0, (78, 38, 222, 212), (150, 80, 45))
+    for k in range(4):
+        y = 75 + k * 28
+        half = 70.0 * math.sqrt(max(0.0, 1.0 - ((y - 125) / 85.0) ** 2)) - 6
+        c.segment(150 - half, y, 150 + half, y, 3.0, (60, 30, 15))
+    c.ellipse_outline(150, 125, 30, 24, 3.0, (240, 220, 180))
+    add_gauss(c, Rng(23), 3.0)
+    return c
+
+
+def fixture_texture():
+    c = Canvas(256, 256, (0, 0, 0))
+    rng = Rng(31)
+    phase = [rng.uniform() * 6.28 for _ in range(4)]
+
+    def grain(x, y, r, g, b):
+        warp = 9.0 * math.sin(y / 23.0 + phase[0]) + 4.0 * math.sin(y / 7.0 + phase[1])
+        ring = math.sin((x + warp) / 5.5 + phase[2])
+        knot = math.exp(-(((x - 170) ** 2 + (y - 90) ** 2) / 700.0))
+        base = 150 + 38 * ring - 60 * knot
+        return (base * 1.15, base * 0.85, base * 0.55)
+
+    c.each(grain)
+    c.ink = bytearray(c.width * c.height)
+    sketch(c, scale=0.9, ox=12, oy=40, width=3.2)
+    add_gauss(c, rng, 6.0)
+    return c
+
+
+def fixture_gradient():
+    c = Canvas(256, 192, (0, 0, 0))
+    c.each(lambda x, y, r, g, b: (250 - 120 * x / 255.0, 245 - 110 * x / 255.0, 240 - 90 * x / 255.0))
+    sketch(c, width=2.2)
+    return c
+
+
+def fixture_jpeg():
+    c = line_drawing(41)
+    jpeg_block(c, 14.0)
+    return c
+
+
+def fixture_uneven_light():
+    c = line_drawing(51)
+
+    def light(x, y, r, g, b):
+        dx = (x - 60) / 256.0
+        dy = (y - 40) / 192.0
+        f = 1.0 - 0.55 * min(1.0, math.sqrt(dx * dx + dy * dy) * 1.2) - 0.15 * x / 256.0
+        return (r * f, g * f, b * f)
+
+    c.each(light)
+    add_gauss(c, Rng(51), 3.0)
+    return c
+
+
+def fixture_tiny():
+    c = Canvas(12, 9, (255, 255, 255))
+    c.segment(2, 4.5, 10, 4.5, 2.0, (0, 0, 0))
+    c.segment(6, 1, 6, 8, 2.0, (0, 0, 0))
+    return c
+
+
+def fixture_large_tiled():
+    c = Canvas(4200, 240, PAPER)
+    for k in range(17):
+        sketch(c, scale=1.0, ox=k * 246.0, oy=20, width=2.8)
+    return c
+
+
+def fixture_speckle_cleanup():
+    c = line_drawing(71)
+    rng = Rng(71)
+    c.polyline([(3, 3), (252, 3), (252, 188), (3, 188)], 2.0, INK, closed=True, truth=False)
+    for _ in range(140):
+        x = 8 + rng.uniform() * 240
+        y = 8 + rng.uniform() * 176
+        c.disc(x, y, 0.6 + rng.uniform() * 1.4, INK, truth=False)
+    add_gauss(c, rng, 4.0)
+    return c
+
+
+def fixture_perspective_page():
+    c = Canvas(320, 240, (52, 46, 40))
+    quad = [(58.0, 34.0), (272.0, 22.0), (296.0, 214.0), (36.0, 200.0)]
+    c.polygon(quad, (240, 236, 228), truth=False)
+
+    def to_quad(u, v):
+        top = (quad[0][0] + (quad[1][0] - quad[0][0]) * u, quad[0][1] + (quad[1][1] - quad[0][1]) * u)
+        bottom = (quad[3][0] + (quad[2][0] - quad[3][0]) * u, quad[3][1] + (quad[2][1] - quad[3][1]) * u)
+        return (top[0] + (bottom[0] - top[0]) * v, top[1] + (bottom[1] - top[1]) * v)
+
+    for k in range(5):
+        v = 0.2 + 0.15 * k
+        c.polyline([to_quad(0.15 + 0.07 * j, v + 0.04 * math.sin(j)) for j in range(11)], 2.4, INK)
+    return c
+
+
+FIXTURE_LIST = [
+    ("line-clean", fixture_line_clean, "A clean line drawing: open strokes, an ellipse, a spiral and a thick underline.", ["line drawing"], "clean-line", {}),
+    ("line-gauss-5", fixture_line_gauss(5.0), "The line drawing with Gaussian noise, sigma 5.", ["noise"], "clean-line", {}),
+    ("line-gauss-10", fixture_line_gauss(10.0), "The line drawing with Gaussian noise, sigma 10.", ["noise"], "clean-line", {}),
+    ("line-gauss-20", fixture_line_gauss(20.0), "The line drawing with Gaussian noise, sigma 20, under a strong bilateral filter.", ["noise"], "clean-line", {"preprocess": {"denoiseStrength": 0.9}}),
+    ("line-impulse", fixture_line_impulse, "The line drawing with 3% salt-and-pepper noise, under a median filter.", ["noise", "median"], "clean-line", {"preprocess": {"denoise": "MEDIAN", "medianRadius": 1}}),
+    ("thin-strokes", fixture_thin_strokes, "One-pixel grey strokes on near-white, traced with automatic Canny.", ["thin strokes", "canny"], "clean-line", {"edge": {"engine": "CANNY"}}),
+    ("flat-motif", fixture_flat_motif, "Flat-colour shapes on a beige ground, traced as filled outlines with Sauvola.", ["flat colour", "outline", "adaptive"], "clean-line", {"edge": {"engine": "ADAPTIVE", "useSauvola": True, "adaptiveRadius": 25}, "output": {"vectorMode": "OUTLINE", "fillClosed": True}}),
+    ("flat-motif-matte", fixture_flat_motif_matte, "Flat-colour shapes on a card lying on green cloth, separated by border flood and cropped to the card.", ["flat colour", "matte", "crop"], "clean-line", {"matte": {"mode": "BORDER_FLOOD", "tolerance": 0.2}, "auto": {"mode": "APPLY", "allowCrop": True, "minConfidence": 0.99}}),
+    ("object-on-backdrop", fixture_object_on_backdrop, "A glazed pot on a graded studio backdrop, separated by the subject matte.", ["matte", "gradient"], "clean-line", {"matte": {"mode": "SUBJECT", "tolerance": 0.18, "feather": 1.0}}),
+    ("texture-wood", fixture_texture, "A sketch drawn over warped wood grain with a knot, traced with XDoG.", ["texture", "xdog"], "clean-line", {"edge": {"engine": "XDOG"}, "cleanup": {"minBlobArea": 40}}),
+    ("gradient-sketch", fixture_gradient, "The sketch over a left-to-right paper gradient, traced with Laplacian of Gaussian.", ["gradient", "log"], "clean-line", {"edge": {"engine": "LOG"}}),
+    ("jpeg-blocking", fixture_jpeg, "The line drawing after 8x8 DCT quantisation, under anisotropic diffusion with width-modulated strokes.", ["jpeg blocking", "anisotropic", "distance"], "clean-line", {"preprocess": {"denoise": "ANISOTROPIC", "denoiseStrength": 0.5}, "cleanup": {"thinning": "GUO_HALL"}, "output": {"modulateWidth": True}}),
+    ("uneven-light", fixture_uneven_light, "The line drawing under a vignette and side shading, traced with Sauvola as centrelines.", ["uneven illumination", "adaptive"], "clean-line", {"edge": {"engine": "ADAPTIVE", "useSauvola": True}}),
+    ("tiny", fixture_tiny, "A 12x9 cross, the smallest useful input.", ["tiny"], "clean-line", {}),
+    ("large-tiled", fixture_large_tiled, "A 4200x240 frieze, long enough that the Kotlin engine tiles denoise and morphology.", ["large", "tiling"], "clean-line", {"preprocess": {"workingLongEdge": 8192}, "cleanup": {"closeRadius": 1}}),
+    ("speckle-cleanup", fixture_speckle_cleanup, "The line drawing with dust, a border frame and noise, through every cleanup filter.", ["cleanup"], "clean-line", {"cleanup": {"minBlobArea": 30, "removeBorderTouching": True, "keepLargest": 4, "fillHolesUpTo": 20, "openRadius": 1}}),
+    ("perspective-page", fixture_perspective_page, "A page photographed at an angle on a dark table, rectified before tracing.", ["perspective"], "clean-line", {"preprocess": {"perspectiveCorrect": True}}),
+]
+
+
+def encode(magic, width, height, payload):
+    return zlib.compress(magic + struct.pack("<II", width, height) + payload, 9)
+
+
+def payload_digest(blob):
+    return hashlib.sha256(zlib.decompress(blob)).hexdigest()
+
+
+def build():
+    entries = []
+    files = {}
+    for fid, make, description, covers, style, overrides in FIXTURE_LIST:
+        canvas = make()
+        image = encode(IMAGE_MAGIC, canvas.width, canvas.height, canvas.rgba())
+        truth = encode(TRUTH_MAGIC, canvas.width, canvas.height, bytes(canvas.ink))
+        files[f"{fid}.rgba.z"] = image
+        files[f"{fid}.truth.z"] = truth
+        entries.append(
+            {
+                "id": fid,
+                "description": description,
+                "covers": covers,
+                "width": canvas.width,
+                "height": canvas.height,
+                "input": f"inputs/{fid}.rgba.z",
+                "truth": f"inputs/{fid}.truth.z",
+                "inputSha256": payload_digest(image),
+                "truthSha256": payload_digest(truth),
+                "style": style,
+                "overrides": overrides,
+            }
+        )
+    manifest = {"format": "trace-conformance-fixtures@1", "generator": "trace-engine/conformance/generate_inputs.py", "fixtures": entries}
+    return json.dumps(manifest, indent=2) + "\n", files
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Write or check the conformance fixture inputs.")
+    parser.add_argument("--check", action="store_true", help="fail if the committed inputs differ from a fresh generation")
+    args = parser.parse_args()
+    text, files = build()
+    if args.check:
+        problems = []
+        current = FIXTURES.read_text(encoding="utf-8").replace("\r\n", "\n") if FIXTURES.exists() else ""
+        if current != text:
+            problems.append("fixtures.json differs from a fresh generation")
+        for name, blob in files.items():
+            path = INPUTS / name
+            if not path.exists():
+                problems.append(f"inputs/{name} is missing")
+            elif payload_digest(path.read_bytes()) != payload_digest(blob):
+                problems.append(f"inputs/{name} differs from a fresh generation")
+        for problem in problems:
+            print(problem)
+        if problems:
+            print("Run python trace-engine/conformance/generate_inputs.py and commit the result.")
+            return 1
+        print(f"{len(files) // 2} conformance inputs match their generator.")
+        return 0
+    INPUTS.mkdir(parents=True, exist_ok=True)
+    for stale in INPUTS.glob("*.z"):
+        if stale.name not in files:
+            stale.unlink()
+    for name, blob in files.items():
+        (INPUTS / name).write_bytes(blob)
+    FIXTURES.write_text(text, encoding="utf-8", newline="\n")
+    print(f"Wrote {len(files) // 2} fixtures to {INPUTS}.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,359 @@
+{
+  "format": "trace-conformance-fixtures@1",
+  "generator": "trace-engine/conformance/generate_inputs.py",
+  "fixtures": [
+    {
+      "id": "line-clean",
+      "description": "A clean line drawing: open strokes, an ellipse, a spiral and a thick underline.",
+      "covers": [
+        "line drawing"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-clean.rgba.z",
+      "truth": "inputs/line-clean.truth.z",
+      "inputSha256": "c6ef1a37edf10ca76251e402b0f963ee71e1af33b25534b1a37869ec8160fd92",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-5",
+      "description": "The line drawing with Gaussian noise, sigma 5.",
+      "covers": [
+        "noise"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-5.rgba.z",
+      "truth": "inputs/line-gauss-5.truth.z",
+      "inputSha256": "3b9b77b1f18debef290a222a1abb57e18f4ea94cae8bd86ee36023ea60c03508",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-10",
+      "description": "The line drawing with Gaussian noise, sigma 10.",
+      "covers": [
+        "noise"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-10.rgba.z",
+      "truth": "inputs/line-gauss-10.truth.z",
+      "inputSha256": "3e00090c3d42c2a43031e4a0575f50cf5e361b1f301a3aea3e3d32ace7516990",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-20",
+      "description": "The line drawing with Gaussian noise, sigma 20, under a strong bilateral filter.",
+      "covers": [
+        "noise"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-20.rgba.z",
+      "truth": "inputs/line-gauss-20.truth.z",
+      "inputSha256": "cb895caa0e2dfe9294e24a7c1e9b8c5576cf04074fd71243671ea9d2dea65d04",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "overrides": {
+        "preprocess": {
+          "denoiseStrength": 0.9
+        }
+      }
+    },
+    {
+      "id": "line-impulse",
+      "description": "The line drawing with 3% salt-and-pepper noise, under a median filter.",
+      "covers": [
+        "noise",
+        "median"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-impulse.rgba.z",
+      "truth": "inputs/line-impulse.truth.z",
+      "inputSha256": "fce7b1cd6f71de7b2f5faf0eafea358bd5107c8aef5b32a3993d33e6ff5937e9",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "overrides": {
+        "preprocess": {
+          "denoise": "MEDIAN",
+          "medianRadius": 1
+        }
+      }
+    },
+    {
+      "id": "thin-strokes",
+      "description": "One-pixel grey strokes on near-white, traced with automatic Canny.",
+      "covers": [
+        "thin strokes",
+        "canny"
+      ],
+      "width": 200,
+      "height": 150,
+      "input": "inputs/thin-strokes.rgba.z",
+      "truth": "inputs/thin-strokes.truth.z",
+      "inputSha256": "a1a3a78a3978ef4d01050af499e19fc4f5468b4d996a3ad2817cb23dbc045f55",
+      "truthSha256": "8454fc7699080716b6da08a2b71cffae62a0c073c442a0a5275fd5c97793b4fe",
+      "style": "clean-line",
+      "overrides": {
+        "edge": {
+          "engine": "CANNY"
+        }
+      }
+    },
+    {
+      "id": "flat-motif",
+      "description": "Flat-colour shapes on a beige ground, traced as filled outlines with Sauvola.",
+      "covers": [
+        "flat colour",
+        "outline",
+        "adaptive"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/flat-motif.rgba.z",
+      "truth": "inputs/flat-motif.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "overrides": {
+        "edge": {
+          "engine": "ADAPTIVE",
+          "useSauvola": true,
+          "adaptiveRadius": 25
+        },
+        "output": {
+          "vectorMode": "OUTLINE",
+          "fillClosed": true
+        }
+      }
+    },
+    {
+      "id": "flat-motif-matte",
+      "description": "Flat-colour shapes on a card lying on green cloth, separated by border flood and cropped to the card.",
+      "covers": [
+        "flat colour",
+        "matte",
+        "crop"
+      ],
+      "width": 320,
+      "height": 240,
+      "input": "inputs/flat-motif-matte.rgba.z",
+      "truth": "inputs/flat-motif-matte.truth.z",
+      "inputSha256": "998f017895e1844f00a3779c3742dbc5ac8dbe082da21636cd33f8b9556afb68",
+      "truthSha256": "a23267f2768705d6705fab455efa6c4a58c42bc4d31194ff731c0b71a4ca0eab",
+      "style": "clean-line",
+      "overrides": {
+        "matte": {
+          "mode": "BORDER_FLOOD",
+          "tolerance": 0.2
+        },
+        "auto": {
+          "mode": "APPLY",
+          "allowCrop": true,
+          "minConfidence": 0.99
+        }
+      }
+    },
+    {
+      "id": "object-on-backdrop",
+      "description": "A glazed pot on a graded studio backdrop, separated by the subject matte.",
+      "covers": [
+        "matte",
+        "gradient"
+      ],
+      "width": 300,
+      "height": 240,
+      "input": "inputs/object-on-backdrop.rgba.z",
+      "truth": "inputs/object-on-backdrop.truth.z",
+      "inputSha256": "3ad0d6168725352ffc37b58e455c81d2a82a8653859f290aed858c6f846aef06",
+      "truthSha256": "2c1a72a448818c5002e7f5e076b29bfdb79645b657476b8c7ced5099ec4bb1bc",
+      "style": "clean-line",
+      "overrides": {
+        "matte": {
+          "mode": "SUBJECT",
+          "tolerance": 0.18,
+          "feather": 1.0
+        }
+      }
+    },
+    {
+      "id": "texture-wood",
+      "description": "A sketch drawn over warped wood grain with a knot, traced with XDoG.",
+      "covers": [
+        "texture",
+        "xdog"
+      ],
+      "width": 256,
+      "height": 256,
+      "input": "inputs/texture-wood.rgba.z",
+      "truth": "inputs/texture-wood.truth.z",
+      "inputSha256": "c6340fefef766c62925043000e2572ebd10348e1e2a23f0ec3aa362c308b51af",
+      "truthSha256": "c925e569d515e606e4b2a91669e84af471b39da2cc060ebe2f2849fe27cc73ab",
+      "style": "clean-line",
+      "overrides": {
+        "edge": {
+          "engine": "XDOG"
+        },
+        "cleanup": {
+          "minBlobArea": 40
+        }
+      }
+    },
+    {
+      "id": "gradient-sketch",
+      "description": "The sketch over a left-to-right paper gradient, traced with Laplacian of Gaussian.",
+      "covers": [
+        "gradient",
+        "log"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/gradient-sketch.rgba.z",
+      "truth": "inputs/gradient-sketch.truth.z",
+      "inputSha256": "66357f19de135151db127e23be26906d88586c9a710f45ef684fbd621e607a72",
+      "truthSha256": "38e39c69850ab1e8ab98a27a6078702e1ea8e1849e0fcd006f7e87c6c2abb9e4",
+      "style": "clean-line",
+      "overrides": {
+        "edge": {
+          "engine": "LOG"
+        }
+      }
+    },
+    {
+      "id": "jpeg-blocking",
+      "description": "The line drawing after 8x8 DCT quantisation, under anisotropic diffusion with width-modulated strokes.",
+      "covers": [
+        "jpeg blocking",
+        "anisotropic",
+        "distance"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/jpeg-blocking.rgba.z",
+      "truth": "inputs/jpeg-blocking.truth.z",
+      "inputSha256": "b4101fb81f4db1b104e85339a812db979db684c791337765a10704cd8d7b90e9",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "overrides": {
+        "preprocess": {
+          "denoise": "ANISOTROPIC",
+          "denoiseStrength": 0.5
+        },
+        "cleanup": {
+          "thinning": "GUO_HALL"
+        },
+        "output": {
+          "modulateWidth": true
+        }
+      }
+    },
+    {
+      "id": "uneven-light",
+      "description": "The line drawing under a vignette and side shading, traced with Sauvola as centrelines.",
+      "covers": [
+        "uneven illumination",
+        "adaptive"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/uneven-light.rgba.z",
+      "truth": "inputs/uneven-light.truth.z",
+      "inputSha256": "79268473917cd988c974d5f73044d081c0940cfcf3b2e8d17d06927587eecac2",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "overrides": {
+        "edge": {
+          "engine": "ADAPTIVE",
+          "useSauvola": true
+        }
+      }
+    },
+    {
+      "id": "tiny",
+      "description": "A 12x9 cross, the smallest useful input.",
+      "covers": [
+        "tiny"
+      ],
+      "width": 12,
+      "height": 9,
+      "input": "inputs/tiny.rgba.z",
+      "truth": "inputs/tiny.truth.z",
+      "inputSha256": "6f423bcefec8430ed875e0be2374960c90e15812730a41962815bec0c4c13562",
+      "truthSha256": "5f6c3e942cd0a74e140e4f735fa70eb16194b4b1cd321e1076fcb9bb9cbf1ea3",
+      "style": "clean-line",
+      "overrides": {}
+    },
+    {
+      "id": "large-tiled",
+      "description": "A 4200x240 frieze, long enough that the Kotlin engine tiles denoise and morphology.",
+      "covers": [
+        "large",
+        "tiling"
+      ],
+      "width": 4200,
+      "height": 240,
+      "input": "inputs/large-tiled.rgba.z",
+      "truth": "inputs/large-tiled.truth.z",
+      "inputSha256": "ce2afe572b300d7e95b480eb28594a543537d5df6408f0066463e54ebb5350e4",
+      "truthSha256": "65df5fe6370afcfa181f0741e83ba24622150a72b34f1872e5fbb36a071cc433",
+      "style": "clean-line",
+      "overrides": {
+        "preprocess": {
+          "workingLongEdge": 8192
+        },
+        "cleanup": {
+          "closeRadius": 1
+        }
+      }
+    },
+    {
+      "id": "speckle-cleanup",
+      "description": "The line drawing with dust, a border frame and noise, through every cleanup filter.",
+      "covers": [
+        "cleanup"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/speckle-cleanup.rgba.z",
+      "truth": "inputs/speckle-cleanup.truth.z",
+      "inputSha256": "0d6cb53532496caf45c2583135ebd624084d5b767e93f7025d9faf7cecdc0af6",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "overrides": {
+        "cleanup": {
+          "minBlobArea": 30,
+          "removeBorderTouching": true,
+          "keepLargest": 4,
+          "fillHolesUpTo": 20,
+          "openRadius": 1
+        }
+      }
+    },
+    {
+      "id": "perspective-page",
+      "description": "A page photographed at an angle on a dark table, rectified before tracing.",
+      "covers": [
+        "perspective"
+      ],
+      "width": 320,
+      "height": 240,
+      "input": "inputs/perspective-page.rgba.z",
+      "truth": "inputs/perspective-page.truth.z",
+      "inputSha256": "a7e37ac8cd8a28669864e28ad1886e95b8282199425b67de9be0b3ac6d9aece0",
+      "truthSha256": "1f3151b659328c76b0f44c2843aedf2d851941a0a1b2d49fc98bf9abf28df83f",
+      "style": "clean-line",
+      "overrides": {
+        "preprocess": {
+          "perspectiveCorrect": true
+        }
+      }
+    }
+  ]
+}

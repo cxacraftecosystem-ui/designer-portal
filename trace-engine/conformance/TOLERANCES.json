@@ -1,0 +1,24 @@
+{
+  "format": "trace-conformance-tolerances@1",
+  "exact": ["id", "kind", "width", "height", "count", "components", "hash", "paths", "nodes"],
+  "numeric": {
+    "mean": { "abs": 1e-5 },
+    "std": { "abs": 2e-5 },
+    "q": { "abs": 5e-5 },
+    "length": { "abs": 1e-3, "rel": 1e-5 },
+    "bbox": { "abs": 1e-3 }
+  },
+  "raster": { "minIoU": 0.999 },
+  "knownDrift": [
+    {
+      "fixture": "jpeg-blocking",
+      "from": "vectorise",
+      "reason": "Width-modulated strokes become ribbons through two different outline algorithms: the web flattens each curve, Kotlin offsets the anchors only. Masks, path counts and widths agree up to that stage."
+    },
+    {
+      "fixture": "perspective-page",
+      "from": "perspective",
+      "reason": "The page-outline detector finds a 261x191 page on the web and a 260x192 page in Kotlin, so every later stage works on a different frame."
+    }
+  ]
+}
