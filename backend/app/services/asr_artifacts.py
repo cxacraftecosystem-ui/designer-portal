@@ -95,7 +95,7 @@ class AsrArtifact:
         return next((f for f in self.files if f.file_name == file_name), None)
 
 
-IMAGE_MODEL_ROLES = ("edge", "denoise")
+IMAGE_MODEL_ROLES = ("edge", "denoise", "runtime")
 
 DEVICE_CLASSES = ("LOW_RAM", "SMALL_4GB", "MID_6_TO_8GB", "LARGE_12GB_PLUS")
 
@@ -275,6 +275,39 @@ IMAGE_MODEL_ARTIFACTS: tuple[ImageModelArtifact, ...] = (
                 file_name="model.fp16.onnx",
                 sha256="2ebb2a0b6787aac210c26b7e4fa971bf4bfafa29623d076844b75c3f913f3246",
                 bytes=58_852_486,
+            ),
+        ),
+    ),
+    ImageModelArtifact(
+        artifact_id="onnxruntime-web-1.31.1",
+        version="2026-12-12",
+        role="runtime",
+        precision="WebAssembly",
+        min_device_class="LOW_RAM",
+        required_abis=(),
+        web_min_device_memory_gb=2,
+        web_requires_webgpu=False,
+        licence="onnxruntime-web 1.31.1 (microsoft/onnxruntime), MIT.",
+        upstream_version=(
+            "npm onnxruntime-web 1.31.1: dist/ort-wasm-simd-threaded.wasm for the CPU build and "
+            "dist/ort-wasm-simd-threaded.asyncify.wasm for the WebGPU build"
+        ),
+        provenance=(
+            "Copied byte for byte from the npm package by .github/workflows/trace-ort-web.yml into "
+            "model-artifacts/onnxruntime-web-1.31.1/. The trace worker hands the file to ONNX Runtime "
+            "as wasmBinary after the digest check; only the small loader modules stay under /ort/ on "
+            "the web host."
+        ),
+        files=(
+            AsrArtifactFile(
+                file_name="ort-wasm-simd-threaded.wasm",
+                sha256="4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+                bytes=14_848_852,
+            ),
+            AsrArtifactFile(
+                file_name="ort-wasm-simd-threaded.asyncify.wasm",
+                sha256="ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec",
+                bytes=28_747_738,
             ),
         ),
     ),

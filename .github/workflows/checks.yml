@@ -259,6 +259,17 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
         run: npm run build
 
+      - name: Measure the static payload a deploy uploads
+        run: |
+          {
+            echo '### Static payload after next build'
+            echo '```'
+            du -sb public public/ort .next/static .next/server 2>/dev/null || true
+            find public/ort -type f -printf '%s %p
+' 2>/dev/null | sort -n || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Run the spec against the built site
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000

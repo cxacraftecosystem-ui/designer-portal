@@ -116,7 +116,7 @@ def _ids(payload: dict[str, Any]) -> list[str]:
 
 def test_the_two_trace_models_are_pinned_to_the_published_exports():
     rows = {a.artifact_id: a for a in asr_artifacts.IMAGE_MODEL_ARTIFACTS}
-    assert set(rows) == {"teed-biped-5-opset17", "nafnet-sidd-width32-opset17"}
+    assert set(rows) == {"teed-biped-5-opset17", "nafnet-sidd-width32-opset17", "onnxruntime-web-1.31.1"}
     teed = rows["teed-biped-5-opset17"]
     assert (teed.role, teed.min_device_class, teed.web_requires_webgpu) == (
         "edge",
@@ -138,13 +138,28 @@ def test_the_two_trace_models_are_pinned_to_the_published_exports():
     assert (
         nafnet.files[0].sha256 == "2ebb2a0b6787aac210c26b7e4fa971bf4bfafa29623d076844b75c3f913f3246"
     )
-    for row in rows.values():
+    for row in (teed, nafnet):
         assert row.kind == "image"
         assert "model-artifacts/trace-models-opset17/manifest.json" in row.provenance
         assert "pending" in row.licence
         for spec in row.files:
             assert re.fullmatch(r"[0-9a-f]{64}", spec.sha256)
 
+
+
+def test_the_web_runtime_binaries_are_listed_as_one_artifact_beside_the_models():
+    rows = {a.artifact_id: a for a in asr_artifacts.IMAGE_MODEL_ARTIFACTS}
+    runtime = rows["onnxruntime-web-1.31.1"]
+    assert (runtime.kind, runtime.role, runtime.web_requires_webgpu) == ("image", "runtime", False)
+    assert [(f.file_name, f.bytes) for f in runtime.files] == [
+        ("ort-wasm-simd-threaded.wasm", 14_848_852),
+        ("ort-wasm-simd-threaded.asyncify.wasm", 28_747_738),
+    ]
+    assert [f.sha256 for f in runtime.files] == [
+        "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+        "ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec",
+    ]
+    assert "MIT" in runtime.licence
 
 @pytest.mark.parametrize(
     "override, message",
