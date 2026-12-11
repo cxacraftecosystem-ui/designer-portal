@@ -217,15 +217,15 @@ internal object StageOps {
         return out
     }
 
-    internal class FlattenOutcome(val image: GrayF, val variant: String)
+    internal class FlattenOutcome(val image: GrayF, val variant: String, val lighting: Flatten.Lighting?)
 
     fun flatten(gray: GrayF, mode: LightingMode, notes: MutableList<String>): FlattenOutcome {
-        if (mode == LightingMode.OFF) return FlattenOutcome(gray, "off")
+        if (mode == LightingMode.OFF) return FlattenOutcome(gray, "off", null)
         val lighting = Flatten.measureGray(gray)
         val forced = mode == LightingMode.ON
-        if (!forced && !Flatten.uneven(lighting)) return FlattenOutcome(gray, "measured")
+        if (!forced && !Flatten.uneven(lighting)) return FlattenOutcome(gray, "measured", null)
         notes.add(Flatten.describe(lighting, forced))
-        return FlattenOutcome(Flatten.applyGray(gray, lighting), "on")
+        return FlattenOutcome(Flatten.applyGray(gray, lighting), "on", lighting)
     }
 
     fun contrast(gray: GrayF, p: PreprocessParams, cancel: CancellationToken): GrayF {

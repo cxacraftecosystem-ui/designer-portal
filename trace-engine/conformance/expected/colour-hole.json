@@ -199,34 +199,34 @@
       "kind": "gray",
       "width": 180,
       "height": 140,
-      "mean": 0.7470601060040414,
-      "std": 0.2738984614449557,
+      "mean": 0.6738374689694435,
+      "std": 0.28107067332052826,
       "q": [
-        0.2969852089881897,
-        0.2969852089881897,
-        0.47011709213256836,
-        0.9215685725212097,
-        0.9215685725212097,
-        1,
-        1
+        0.28860393166542053,
+        0.28860393166542053,
+        0.3691921532154083,
+        0.8955608010292053,
+        0.8955608010292053,
+        0.8955608010292053,
+        0.8955608010292053
       ],
-      "peakBytes": 327600
+      "peakBytes": 226800
     },
     {
       "id": "contrast",
       "kind": "gray",
       "width": 180,
       "height": 140,
-      "mean": 0.7651518977480748,
-      "std": 0.23570124711101836,
+      "mean": 0.7169897780449145,
+      "std": 0.24640175988057747,
       "q": [
-        0.3651416003704071,
-        0.38656458258628845,
-        0.418474942445755,
-        0.9132897853851318,
-        0.9338188767433167,
-        1,
-        1
+        0.35891690850257874,
+        0.3778400123119354,
+        0.4000049829483032,
+        0.8941176533699036,
+        0.9145969748497009,
+        0.9321008324623108,
+        0.9329972267150879
       ],
       "peakBytes": 504000
     },
@@ -322,15 +322,14 @@
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
-    "Auto-detection read this as line art (59% sure) and applied \"Sketch & drawing\", which changed the noise filter (median), local contrast, now off, background separation, simplify, minimum blob area and spur pruning.",
+    "Auto-detection read this as flat graphic (74% sure) and applied \"Logo & flat graphic\", which changed the noise filter (off), local contrast, now off, background separation, the curve fitting tolerance and centreline thinning.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
-    "The lighting across the light background varied by 50%, so it was evened out before tracing.",
     "Colour regions: 4 colours (chosen automatically), 8 regions and 18 borders, each border traced once and shared by the regions on either side."
   ],
   "classifier": {
-    "kind": "LINE_ART",
-    "confidence": 0.593,
-    "subject": "sketch"
+    "kind": "FLAT_GRAPHIC",
+    "confidence": 0.742,
+    "subject": "logo"
   },
   "outline": {
     "kind": "outline",

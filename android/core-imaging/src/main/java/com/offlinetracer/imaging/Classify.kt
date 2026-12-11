@@ -61,9 +61,50 @@ object Classify {
     fun suggestedStyle(kind: SourceKind): String =
         ClassifierSpec.STYLES[kind.name] ?: ClassifierSpec.STYLES.getValue(SourceKind.UNKNOWN.name)
 
+    private class Content(val rgb: RgbaImage, val gray: GrayF)
+
+    private fun channel(v: Int, delta: Double): Int {
+        val o = Math.floor(v + delta + 0.5).toInt()
+        return if (o < 0) 0 else if (o > 255) 255 else o
+    }
+
+    private fun contentOf(proxy: RgbaImage): Content {
+        val measured = Noise.estimate(proxy)
+        val rgb = if (Chroma.applies(measured.sigmaCb, measured.sigmaCr)) {
+            Chroma.denoise(proxy, Chroma.radius(measured.sigmaCb, measured.sigmaCr))
+        } else {
+            proxy
+        }
+        val before = Color.toGray(rgb)
+        val denoised = Noise.apply(before, Noise.plan("AUTO", 1f, measured.sigmaY, 0))
+        val lighting = Flatten.measureGray(denoised)
+        val even = if (Flatten.uneven(lighting)) Flatten.applyGray(denoised, lighting) else denoised
+        var out = rgb
+        if (even !== before) {
+            val px = rgb.pixels
+            val moved = IntArray(px.size)
+            val a = before.data
+            val b = even.data
+            for (i in px.indices) {
+                val v = px[i]
+                val delta = (b[i].toDouble() - a[i].toDouble()) * 255.0
+                moved[i] = (v and 0xFF000000.toInt()) or
+                    (channel((v ushr 16) and 0xFF, delta) shl 16) or
+                    (channel((v ushr 8) and 0xFF, delta) shl 8) or
+                    channel(v and 0xFF, delta)
+            }
+            out = RgbaImage(rgb.width, rgb.height, moved)
+        }
+        if (!lighting.lightOnDark) return Content(out, even)
+        val inverted = FloatArray(even.data.size)
+        for (i in inverted.indices) inverted[i] = 1f - even.data[i]
+        return Content(out, GrayF(even.width, even.height, inverted))
+    }
+
     fun profile(src: RgbaImage): SourceProfile {
-        val proxy = Resample.scaleToLongEdge(src, PROXY_LONG_EDGE)
-        val gray = Color.toGray(proxy)
+        val content = contentOf(Resample.scaleToLongEdge(src, PROXY_LONG_EDGE))
+        val proxy = content.rgb
+        val gray = content.gray
 
         val bimodality = clamp01(Threshold.otsuSeparability(gray).toDouble())
         val threshold = Threshold.otsu(gray)
@@ -80,8 +121,9 @@ object Classify {
         val isLineArt = bimodality > ClassifierSpec.LINE_ART_BIMODALITY &&
             modes.low < ClassifierSpec.LINE_ART_DARK_MODE &&
             modes.high > ClassifierSpec.LINE_ART_LIGHT_MODE &&
-            strokes.consistency >= ClassifierSpec.LINE_ART_STROKE_CONSISTENCY
-        val isHighTexture = edgeDensity > ClassifierSpec.HIGH_TEXTURE_EDGE_DENSITY
+            strokes.consistency >= ClassifierSpec.LINE_ART_STROKE_CONSISTENCY &&
+            ground.coverage <= ClassifierSpec.LINE_ART_MAX_COVERAGE
+        val isHighTexture = edgeDensity > ClassifierSpec.HIGH_TEXTURE_EDGE_DENSITY && bimodality <= ClassifierSpec.LINE_ART_BIMODALITY
         val isFlatGraphic = !isLineArt &&
             !isHighTexture &&
             orientation.entropy < ClassifierSpec.FLAT_GRAPHIC_ENTROPY &&
@@ -518,19 +560,21 @@ object Classify {
         isHighTexture: Boolean,
         isFlatGraphic: Boolean,
     ): DoubleArray {
-        var lineArt = 0.25 * ramp(bimodality, 0.55, 0.85) +
-            0.22 * ramp(modeSplit, 0.25, 0.6) +
-            0.35 * strokeConsistency +
-            0.18 * ramp(paletteFlatness, 0.45, 0.95)
+        var lineArt = (
+            0.25 * ramp(bimodality, 0.55, 0.85) +
+                0.22 * ramp(modeSplit, 0.25, 0.6) +
+                0.35 * strokeConsistency +
+                0.18 * ramp(paletteFlatness, 0.45, 0.95)
+            ) * (1 - ramp(subjectCoverage, 0.25, 0.45))
 
         var flatGraphic = 0.3 * (1 - ramp(colourCount.toDouble(), 4.0, 40.0)) +
             0.3 * ramp(paletteFlatness, 0.4, 0.9) +
             0.2 * (1 - ramp(textureEnergy, 0.1, 0.45)) +
-            0.2 * (1 - ramp(orientationEntropy, 0.55, 0.9))
+            0.2 * ramp(bimodality, 0.7, 0.9)
 
-        var textured = 0.3 * ramp(edgeDensity, 0.1, 0.3) +
-            0.6 * ramp(textureEnergy, 0.25, 0.75) +
-            0.1 * (1 - strokeConsistency)
+        var textured = 0.35 * (1 - ramp(bimodality, 0.65, 0.85)) +
+            0.35 * ramp(orientationEntropy, 0.85, 0.95) +
+            0.3 * ramp(textureEnergy, 0.1, 0.3)
 
         val isolated = ramp(subjectCoverage, 0.02, 0.1) * (1 - ramp(subjectCoverage, 0.7, 0.95))
         val smoothObject = ramp(backgroundUniformity, 0.55, 0.9) * (
@@ -538,7 +582,7 @@ object Classify {
                 0.2 * (1 - ramp(textureEnergy, 0.12, 0.45)) +
                 0.2 * (1 - ramp(edgeDensity, 0.08, 0.25)) +
                 0.25 * (1 - ramp(paletteFlatness, 0.35, 0.85))
-            )
+            ) * (1 - ramp(paletteFlatness, 0.6, 0.9))
 
         val clutter = 0.5 * (1 - backgroundUniformity) + 0.5 * ramp(edgeDensity, 0.05, 0.18)
         val photograph = 0.45 + 0.3 * clamp01(clutter)

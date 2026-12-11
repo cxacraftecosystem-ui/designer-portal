@@ -199,15 +199,15 @@
       "kind": "gray",
       "width": 240,
       "height": 220,
-      "mean": 0.8677300509573384,
-      "std": 0.14443297811218742,
+      "mean": 0.774357199899175,
+      "std": 0.23867868791673444,
       "q": [
-        0.3445427417755127,
-        0.49960246682167053,
-        0.8811457753181458,
-        0.9169696569442749,
-        0.9286396503448486,
-        1,
+        0.2999242842197418,
+        0.3086830675601959,
+        0.765555739402771,
+        0.9001619219779968,
+        0.9248620867729187,
+        0.9680426716804504,
         1
       ],
       "peakBytes": 686400
@@ -217,15 +217,15 @@
       "kind": "gray",
       "width": 240,
       "height": 220,
-      "mean": 0.8199133256613983,
-      "std": 0.16726951883989774,
+      "mean": 0.7529035922732543,
+      "std": 0.22522165770725508,
       "q": [
-        0.3047272861003876,
-        0.36729294061660767,
-        0.7962923645973206,
-        0.8718122243881226,
-        0.9124895930290222,
-        1,
+        0.2968520522117615,
+        0.31716102361679077,
+        0.7289007902145386,
+        0.8606060743331909,
+        0.9027201533317566,
+        0.9615911841392517,
         1
       ],
       "peakBytes": 1056000
@@ -273,64 +273,64 @@
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 18,
-      "nodes": 168,
-      "length": 3832.5264651537886,
+      "paths": 13,
+      "nodes": 85,
+      "length": 3872.242565796557,
       "bbox": [
         0,
         0,
         240,
         220
       ],
-      "peakBytes": 5074176
+      "peakBytes": 5071520
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 18,
-      "nodes": 168,
-      "length": 3832.5264651537886,
+      "paths": 13,
+      "nodes": 85,
+      "length": 3872.242565796557,
       "bbox": [
         0,
         0,
         240,
         220
       ],
-      "peakBytes": 433152
+      "peakBytes": 427840
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 240,
       "height": 220,
-      "paths": 18,
-      "nodes": 168,
-      "length": 3832.5264651537886,
+      "paths": 13,
+      "nodes": 85,
+      "length": 3872.242565796557,
       "bbox": [
         0,
         0,
         240,
         220
       ],
-      "peakBytes": 433152
+      "peakBytes": 427840
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrd2M2O5DQQAOBy3DhBCnTfyEqDOo8QJA6NNOrJo0TaF+jjHlaiVruCCxKvwiMYwRXxCjkgThxG4jKH0YTt7tgu2+XSsqs9QB9GPfk6if9d5WWRPgj0M0L8ifW5qOMHqBVU3aOg9ZcgaGsk7UDQ+iTpZ1bSASTtRZ1EtZIqFLStQdAvHiXdwX9PO1FbQevl6RAufrssM9VHUH8FswAHohoBvl7vWi59ZYjeAMA+6kVN9LT2YOjF6zcMHT+7O8Jt6F57GXUmGSkYinATVXr0er1oogYL2rliDpwOriB9Mn6RjOSRDuneq3VTZWTUtUHHq+9E7smuhQwtlddqvVCxuvH9IqlCThvfLztJLaf+2ijqxKkvS9+8vw6c+rbfNUz/BuXGVdANo34CdJz6CdB8PDW5honXVIzC/1i12BpKbEnFrEjvqLt/r1ZUP+oGUXtOJ1H9TJlEHTn1a6fl1M9p5LTzaw6nbl4q4DSsZpy6GfAJq268fMqqu/aM17ULv2LL7Lpw4nXtBsu21dqUCk+sduvCvydhLSY73du/yOl1ChyigCqo8mXj9Lwxg7IlPT+0hpJ+vkYGvGoLcF9UeAFbLGu9PEBZs6BIccrGKnQ3UJc84k9OB1DL9/MJ4JbTDu4A7yyfEUBb/2axlC9A/bJGW9RzoaeyxhE6o52oZo+C6p8khVlU+HhqtRV0uhkZ3brWOnH6bH3g3k6MDpMLw7h7py4ZX5HaNqlKpLgRVPmVi1Md4mdGTdj0Xtk8lwz/vp64XNJtL2+GTHd+PKp2l2nvN5C6625Tnfxo1afmj1St30CU3b5J9Fwd39Abk6imYSmkWpENJFugLr82EGViGDVV6IZr6TGeXZrJCMKvVVHp/9trYpbmzuuAOlxrnubOazfMl2U3y517l8XpWDVJOE221Fdk0WizbcKQhLNbK4gQJ6LGV72LtCNvn9ZfY7KIKb+pmkj7UGvl8iJMz2Mm19oqUhteoN07MD1m6HzVqWpSMeNehXFTXWWT6SYbeyOTsyv/fWTy/XPpGtcAmK33ltOetEquE/mSqyUPyVTRAmSqaT837hWYNNWFmrS+ho6gTFs6+hpXTsy2t8r9lPTgjqylay8Q7el+Y9KRM9G5WEEy6siGvX/Uro6Y71pdvUA8nlW+EJO5QNKXc4ltPI/oGWB1HflkDrbR9nCpAZm/DUSr6bDWApkTKDy/U5EMZojPP9s4CJziMMrEa6yNgxWN0SoabYdv95ZZhdOe5BSwATje0ROqOMha1zKn8XGpSUKLTRzoJNpEqmRFSdNIphXv3QBocqCdPMSAekpLHrSCOxebM6r1Ja5/4PX8XO4kEfkm5LT6ADW3Zd3C8lDWF8vf5fN2jcdj+b039S9zUdX8cCwHpdv967ms39wfywGteqrnsm6nl0IwfPgRy6p+fhACab2cBFW/iyfMr36Q1P4q6fgdp/8AL2Ntyw=="
+    "bits": "eNrt2c1u00AQAODZOLVTEZoIpCr9gUSo4mwVVCqBqB+AB+DoU8Uhhz4Agn2EHnvkEfoIPnLogWOPfoQceygJ2N6x92dmxE8lVJQcLGe+xj+7O7Nrd7WSPhqkz1rX+j/q51LQqDgR9C2oktWkBNhntZKk2unSz9IUAFRh34KytALInRvU7UbV2wmjUf19yGgMuKV0CHgESseAZ6c0bwIZrUUTyGk1sZRUZWITUiMTGJAam8CQ1L4JxKQOTaBH6sAEIlInXZ8SOkbVlM66yG9rjpGM0uzXNKe0wMiMUn0XmhKq2tCYUrjPOvgL/YPzii0J/0oLUTNpbHQ6E3NhJuYRqamYKWNRMfd/3ppQN+j8lbUvVpVYrEiRWM1w6PTFCjwUa/tEnBfo2o4NPaN1Is4pTYGuJlF+puPmskhL82BzS/uc1rd0xul+MLPbmuCqgNTqd29YhY9mNUJr8n0JvDZnZbUdsziKKD3Bhcxyvdq8jzrVkqalpKtU0Ki4EvShPhX0NbwQ9BR2BL2CTV7VBWxoVqMxxLzGKUQFq/0cVMbqoAgeGizd0QCXrFZN8Y3VZwDwgdWqkQ9YfQcAR6xeAMAep+q87kROq6m0z2lUFctexmivwD+htO4fdclo07fXjI7q7ZzRrXr7nNHmme5Q1B1Gj82Ip7XJobigtWmHXi6pSmk1hzyn1ex9JRWn9zmpuHA4ItVMKu7YaRWXJJua0i3MJlLxwTrOKD3Gq5tJ6oydVs9w55rSBe7MCVVfMHJAaXuph4T22l7fIzTRXbUMddTlRBHqrpttnr50M9VTq5xchmq10HWgduvOw/cq1qUcBWrfxm6gdhNsBvrAar6NYIxvW2qdRfuN4VyhDhrD6mpUpy6fe+qWqfeeuiVu7qkzxK1L1GF6wFNP3Uqz5ak7O/q662ji6SNXtavbjnZjm9JIS0dWnj52NPb0ibMmufU0sVrjRPtHhm5WHpXW43K7usbPTVe6Wn2FB5ta74ZanZgfq4X99Ig6TJr2qd40WksDzAX4VLdS6XRCm0da3dYvIp0rbDO0hOQG6sNPibpxDDBaVj+fLpiaUy/pF2T1XsKq4NeTEfXPhPXa+670B6+zaTA="
   },
   "notes": [
-    "Auto-detection was not sure enough to act — its best guess was textured surface at 45% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
+    "Auto-detection was not sure enough to act — its best guess was flat graphic at 33% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 4.7 on 0 to 255 (effective 4.7), so it was smoothed with an edge-keeping bilateral filter.",
     "Colour speckle (about 5 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
-    "The lighting across the light background varied by 65%, so it was evened out before tracing.",
-    "Colour regions: 6 colours (as set), 16 regions and 44 borders, each border traced once and shared by the regions on either side."
+    "The lighting across the light background varied by 20%, so it was evened out before tracing.",
+    "Colour regions: 6 colours (as set), 9 regions and 19 borders, each border traced once and shared by the regions on either side."
   ],
   "classifier": {
-    "kind": "TEXTURED",
-    "confidence": 0.452,
-    "subject": "textile"
+    "kind": "FLAT_GRAPHIC",
+    "confidence": 0.331,
+    "subject": "logo"
   },
   "outline": {
     "kind": "outline",

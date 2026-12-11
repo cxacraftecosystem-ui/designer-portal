@@ -338,7 +338,7 @@ class PipelineTest {
             classify = false,
         )
         assertTrue(
-            result.notes.any { it.contains("smaller than 15625 px") },
+            result.notes.any { it.contains("smaller than 1000000 px") },
             "the blob cap was not reported: ${result.notes}",
         )
         assertEquals(0, result.document.shapeCount())

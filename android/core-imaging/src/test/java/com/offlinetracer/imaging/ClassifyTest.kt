@@ -19,8 +19,10 @@ class ClassifyTest {
     private fun texture(): RgbaImage {
         val img = RgbaImage(128, 128)
         for (y in 0 until 128) for (x in 0 until 128) {
-            val v = ((x * 37 + y * 53) % 97) * 255 / 96
-            val u = ((x * 13 + y * 7) % 61) * 255 / 60
+            val weave = Math.sin(x * 0.785) * Math.cos(y * 0.785)
+            val grain = Math.sin((x + 2 * y) * 0.31) + Math.sin((3 * x - y) * 0.17)
+            val v = (128 + 80 * weave + 30 * grain).toInt().coerceIn(0, 255)
+            val u = (110 + 60 * weave - 25 * grain).toInt().coerceIn(0, 255)
             img[x, y] = opaque(v, u, (v + u) / 2)
         }
         return img

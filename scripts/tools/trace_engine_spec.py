@@ -50,7 +50,7 @@ FRAME_KINDS = ("proxy", "source", "scaled", "working")
 COLOUR_INTS = ("maxLongEdge", "bilateralRadius", "rangeTableScale", "sampleStride", "seed", "autoStartK", "maxIterations", "majorityPasses")
 NOISE_INTS = (
     "gradientBins", "strongMedianRadius", "deblockGrid", "cleanBandRows", "cleanJpegQuality", "cleanBytesPerPixel",
-    "chromaDownscale", "chromaRadiusMin", "flattenDownscale", "flattenRadiusMin", "flattenBins",
+    "chromaDownscale", "chromaRadiusMin", "flattenDownscale", "flattenRadiusMin", "flattenBins", "flattenSurfaceIterations", "flattenSurfaceMinCells",
 )
 CLASSIFIER_INTS = ("proxyLongEdge", "orientationBins", "flatGraphicMaxColours", "textureRadius")
 SOURCE_KINDS = ("UNKNOWN", "LINE_ART", "FLAT_GRAPHIC", "TEXTURED", "SMOOTH_OBJECT", "PHOTOGRAPH")
