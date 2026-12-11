@@ -70,6 +70,10 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Content-Type", value: "application/json" }]
       },
       {
+        source: "/ort/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }]
+      },
+      {
         source: "/:path*",
         headers: [
           ...securityHeaders,
