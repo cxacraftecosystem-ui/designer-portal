@@ -491,6 +491,16 @@ export function vecShape(path: VecPath, style: VecStyle = DEFAULT_STYLE): VecSha
   return { path, style };
 }
 
+export function compoundRuns(shapes: readonly VecShape[]): VecShape[][] {
+  const runs: VecShape[][] = [];
+  for (const shape of shapes) {
+    const last = runs.length > 0 ? runs[runs.length - 1] : null;
+    if (last !== null && shape.path.id !== '' && last[0].path.id === shape.path.id) last.push(shape);
+    else runs.push([shape]);
+  }
+  return runs;
+}
+
 export interface VecLayer {
   readonly id: string;
   readonly name: string;

@@ -103,6 +103,76 @@
       {
         "value": "OUTLINE",
         "label": "Outline (one region, one closed path)"
+      },
+      {
+        "value": "COLOUR_REGIONS",
+        "label": "Colour regions (flat fills with shared borders)"
+      }
+    ],
+    "ColourCount": [
+      {
+        "value": "AUTO",
+        "label": "Auto"
+      },
+      {
+        "value": "K2",
+        "label": "2 colours"
+      },
+      {
+        "value": "K3",
+        "label": "3 colours"
+      },
+      {
+        "value": "K4",
+        "label": "4 colours"
+      },
+      {
+        "value": "K5",
+        "label": "5 colours"
+      },
+      {
+        "value": "K6",
+        "label": "6 colours"
+      },
+      {
+        "value": "K7",
+        "label": "7 colours"
+      },
+      {
+        "value": "K8",
+        "label": "8 colours"
+      },
+      {
+        "value": "K9",
+        "label": "9 colours"
+      },
+      {
+        "value": "K10",
+        "label": "10 colours"
+      },
+      {
+        "value": "K11",
+        "label": "11 colours"
+      },
+      {
+        "value": "K12",
+        "label": "12 colours"
+      },
+      {
+        "value": "K13",
+        "label": "13 colours"
+      },
+      {
+        "value": "K14",
+        "label": "14 colours"
+      },
+      {
+        "value": "K15",
+        "label": "15 colours"
+      },
+      {
+        "value": "K16",
+        "label": "16 colours"
       }
     ]
   },
@@ -1049,7 +1119,20 @@
       "enum": "VectorModeParam",
       "default": "CENTERLINE",
       "label": "Vector mode",
-      "help": "Centreline turns one stroke into one open path; outline turns one region into one closed path. The most consequential choice here.",
+      "help": "Centreline turns one stroke into one open path; outline turns one region into one closed path; colour regions fill each flat colour, and neighbouring regions share one border. The most consequential choice here.",
+      "uiGroup": "Output",
+      "control": "choice",
+      "tier": "primary"
+    },
+    {
+      "key": "output.colourCount",
+      "group": "output",
+      "name": "colourCount",
+      "type": "enum",
+      "enum": "ColourCount",
+      "default": "AUTO",
+      "label": "Colours",
+      "help": "How many flat colours the colour regions use. Auto starts from 12 and merges colours that look alike.",
       "uiGroup": "Output",
       "control": "choice",
       "tier": "primary"
@@ -1919,6 +2002,25 @@
       "PHOTOGRAPH": "clean-line"
     }
   },
+  "colour": {
+    "maxLongEdge": 1600,
+    "bilateralSigmaSpace": 2.0,
+    "bilateralSigmaRange": 6.0,
+    "bilateralRadius": 4,
+    "rangeCutoffSigmas": 4.0,
+    "rangeTableScale": 16,
+    "sampleStride": 4,
+    "seed": 2654435769,
+    "autoStartK": 12,
+    "mergeBelow": 6.0,
+    "maxIterations": 12,
+    "moveBelow": 0.5,
+    "majorityPasses": 2,
+    "minRegionBase": 24.0,
+    "minRegionReferenceEdge": 1024.0,
+    "snapScale": 1048576.0,
+    "flattenTolerance": 0.25
+  },
   "noise": {
     "edgePercentile": 0.9,
     "gradientBins": 2048,
@@ -2057,7 +2159,8 @@
           "on": 12
         },
         "vectorise": {
-          "on": 5
+          "on": 5,
+          "colour": 88
         }
       }
     },

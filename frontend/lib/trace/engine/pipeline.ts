@@ -1,6 +1,7 @@
 import { GrayF, Mask, RgbaImage } from './buffers';
 import { SourceProfile, profile as profileSource } from './classify';
 import * as Color from './color';
+import * as ColourRegions from './colourRegions';
 import * as Components from './components';
 import * as Contrast from './contrast';
 import * as Denoise from './denoise';
@@ -41,6 +42,7 @@ import { WorkingSet, proxyPixels, scratchBytes, type FramePixels } from './resou
 import * as Thinning from './thinning';
 import * as Threshold from './threshold';
 import * as Vectorize from './vectorize';
+import { COLOUR } from './spec.generated';
 
 export interface StageResult {
   readonly id: string;
@@ -304,7 +306,11 @@ export async function run(
   ctx.end(STAGE_PERSPECTIVE, frame, frame !== src ? 'on' : 'off');
 
   await ctx.begin(STAGE_DOWNSCALE);
-  const resized = Resample.scaleToLongEdge(frame, p.preprocess.workingLongEdge);
+  const colourMode = p.output.vectorMode === VectorModeParam.COLOUR_REGIONS;
+  const longEdgeTarget = colourMode
+    ? Math.min(p.preprocess.workingLongEdge, COLOUR.maxLongEdge)
+    : p.preprocess.workingLongEdge;
+  const resized = Resample.scaleToLongEdge(frame, longEdgeTarget);
   let working = resized.width === frame.width && resized.height === frame.height ? frame : resized;
   if (working.width !== sourceWidth || working.height !== sourceHeight) {
     ctx.note(
@@ -478,6 +484,106 @@ export async function run(
   const processedGray = grey;
   ctx.end(STAGE_CONTRAST, processedGray, processedGray !== beforeContrast ? 'on' : 'off');
 
+  const sx = uncroppedWidth > 0 ? sourceWidth / uncroppedWidth : 1;
+  const sy = uncroppedHeight > 0 ? sourceHeight / uncroppedHeight : 1;
+  const m = Mat2D.scale(sx, sy).times(Mat2D.translate(cropX, cropY));
+  const widthScale = m.meanScale();
+  const { finalMask, dt, styled } = colourMode
+    ? await traceColour(ctx, working, p, scaledLongEdge)
+    : await traceLines(ctx, processedGray, p, q, widthScale);
+
+  await ctx.begin(STAGE_ASSEMBLE);
+  const finalShapes: VecShape[] = new Array<VecShape>(styled.length);
+  for (let i = 0; i < styled.length; i++) {
+    finalShapes[i] = { path: styled[i].path.transform(m), style: styled[i].style };
+  }
+  const layer: VecLayer = {
+    id: 'trace',
+    name: 'Trace',
+    shapes: finalShapes,
+    visible: true,
+    locked: false,
+    opacity: 1,
+  };
+  const traced = new VecDocument(sourceWidth, sourceHeight, [layer], p.output.background);
+  ctx.end(STAGE_ASSEMBLE, traced);
+
+  return {
+    document: traced,
+    preview: finalMask,
+    processedGray,
+    distanceTransform: dt,
+    stages: ctx.stages,
+    workingWidth,
+    workingHeight,
+    cropX,
+    cropY,
+    sourceWidth,
+    sourceHeight,
+    profile: sourceProfile,
+    appliedParams: p,
+    autoSubjectId: decision.applied ? decision.subject?.id ?? '' : '',
+    noise,
+    notes: ctx.notes,
+    totalMillis: Date.now() - startedAt,
+    peakBytes: ctx.workingSet.peakBytes,
+  };
+}
+
+interface TracedShapes {
+  readonly finalMask: Mask;
+  readonly dt: GrayF | null;
+  readonly styled: VecShape[];
+}
+
+const LINE_ONLY_STAGES: readonly StageSpec[] = [
+  STAGE_EDGE,
+  STAGE_BINARISE,
+  STAGE_MORPHOLOGY,
+  STAGE_BLOBS,
+  STAGE_SKELETON,
+  STAGE_PRUNE,
+  STAGE_BRIDGE,
+  STAGE_DISTANCE,
+];
+
+async function traceColour(
+  ctx: RunContext,
+  working: RgbaImage,
+  p: TraceParams,
+  longEdge: number,
+): Promise<TracedShapes> {
+  for (const stage of LINE_ONLY_STAGES) {
+    await ctx.begin(stage);
+    ctx.end(stage, null, 'off');
+  }
+  await ctx.begin(STAGE_VECTORISE);
+  const regions = ColourRegions.trace(
+    working,
+    {
+      colourCount: p.output.colourCount,
+      simplify: p.output.simplify,
+      fitError: p.output.fitError,
+      corner: p.output.corner,
+      smoothIterations: p.output.smoothIterations,
+    },
+    longEdge,
+  );
+  for (const note of ColourRegions.describe(regions)) ctx.note(note);
+  ctx.end(STAGE_VECTORISE, regions.shapes, 'colour');
+  await ctx.begin(STAGE_STYLE);
+  const styled = regions.shapes.slice();
+  ctx.end(STAGE_STYLE, styled);
+  return { finalMask: ColourRegions.boundaryMask(regions), dt: null, styled };
+}
+
+async function traceLines(
+  ctx: RunContext,
+  processedGray: GrayF,
+  p: TraceParams,
+  q: TraceParams,
+  widthScale: number,
+): Promise<TracedShapes> {
   await ctx.begin(STAGE_EDGE);
   const edge = runEdgeStage(processedGray, p, ctx);
   ctx.end(STAGE_EDGE, edge.mask ?? edge.response, String(p.edge.engine));
@@ -629,10 +735,6 @@ export async function run(
   ctx.end(STAGE_VECTORISE, shapes, 'on');
 
   await ctx.begin(STAGE_STYLE);
-  const sx = uncroppedWidth > 0 ? sourceWidth / uncroppedWidth : 1;
-  const sy = uncroppedHeight > 0 ? sourceHeight / uncroppedHeight : 1;
-  const m = Mat2D.scale(sx, sy).times(Mat2D.translate(cropX, cropY));
-  const widthScale = m.meanScale();
   const styled: VecShape[] = new Array<VecShape>(shapes.length);
   for (let i = 0; i < shapes.length; i++) {
     const shape = shapes[i];
@@ -667,43 +769,7 @@ export async function run(
     styled[i] = { path: shape.path, style: restyled };
   }
   ctx.end(STAGE_STYLE, styled);
-
-  await ctx.begin(STAGE_ASSEMBLE);
-  const finalShapes: VecShape[] = new Array<VecShape>(styled.length);
-  for (let i = 0; i < styled.length; i++) {
-    finalShapes[i] = { path: styled[i].path.transform(m), style: styled[i].style };
-  }
-  const layer: VecLayer = {
-    id: 'trace',
-    name: 'Trace',
-    shapes: finalShapes,
-    visible: true,
-    locked: false,
-    opacity: 1,
-  };
-  const traced = new VecDocument(sourceWidth, sourceHeight, [layer], p.output.background);
-  ctx.end(STAGE_ASSEMBLE, traced);
-
-  return {
-    document: traced,
-    preview: finalMask,
-    processedGray,
-    distanceTransform: dt,
-    stages: ctx.stages,
-    workingWidth,
-    workingHeight,
-    cropX,
-    cropY,
-    sourceWidth,
-    sourceHeight,
-    profile: sourceProfile,
-    appliedParams: p,
-    autoSubjectId: decision.applied ? decision.subject?.id ?? '' : '',
-    noise,
-    notes: ctx.notes,
-    totalMillis: Date.now() - startedAt,
-    peakBytes: ctx.workingSet.peakBytes,
-  };
+  return { finalMask, dt, styled };
 }
 
 interface EdgeOutcome {

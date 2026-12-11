@@ -4,18 +4,12 @@ import { RgbaImage } from "@/lib/trace/engine/buffers";
 import { cleanPhoto } from "@/lib/trace/engine/cleanPhoto";
 import * as Color from "@/lib/trace/engine/color";
 import * as Noise from "@/lib/trace/engine/noise";
+import { Xorshift32 } from "@/lib/trace/engine/random";
 import { DenoiseMode, ENGINE_VERSION, NOISE } from "@/lib/trace/engine/spec.generated";
 
 function xorshift(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s ^= s << 13;
-    s >>>= 0;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    s >>>= 0;
-    return s / 4294967296;
-  };
+  const rng = new Xorshift32(seed);
+  return () => rng.next();
 }
 
 function gaussian(next: () => number): number {

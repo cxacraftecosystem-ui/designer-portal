@@ -18,7 +18,10 @@ enum class MatteMode { NONE, BORDER_FLOOD, SALIENCY, SUBJECT }
 enum class ThinningMode { ZHANG_SUEN, GUO_HALL }
 
 @Serializable
-enum class VectorModeParam { CENTERLINE, OUTLINE }
+enum class VectorModeParam { CENTERLINE, OUTLINE, COLOUR_REGIONS }
+
+@Serializable
+enum class ColourCount { AUTO, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16 }
 
 object Limits {
     const val MIN_WORKING_EDGE = 256
@@ -217,6 +220,7 @@ data class CleanupParams(
 @Serializable
 data class OutputParams(
     val vectorMode: VectorModeParam = VectorModeParam.CENTERLINE,
+    val colourCount: ColourCount = ColourCount.AUTO,
     val simplify: Float = 1.0f,
     val fitError: Float = 1.6f,
     val corner: Float = 100.0f,
@@ -231,6 +235,7 @@ data class OutputParams(
 ) {
     fun sanitized(): OutputParams = OutputParams(
             vectorMode = vectorMode,
+            colourCount = colourCount,
             simplify = Limits.f(simplify, 0.0f, 64.0f, 1.0f),
             fitError = Limits.f(fitError, 0.01f, 64.0f, 1.6f),
             corner = Limits.f(corner, 0.0f, 180.0f, 100.0f),
@@ -325,6 +330,7 @@ internal fun TraceParams.withLeaves(leaves: Map<String, Any?>): TraceParams {
             "cleanup.keepLargest" -> p.copy(cleanup = p.cleanup.copy(keepLargest = (v as Number).toInt()))
             "cleanup.removeBorderTouching" -> p.copy(cleanup = p.cleanup.copy(removeBorderTouching = v as Boolean))
             "output.vectorMode" -> p.copy(output = p.output.copy(vectorMode = VectorModeParam.valueOf(v as String)))
+            "output.colourCount" -> p.copy(output = p.output.copy(colourCount = ColourCount.valueOf(v as String)))
             "output.simplify" -> p.copy(output = p.output.copy(simplify = (v as Number).toFloat()))
             "output.fitError" -> p.copy(output = p.output.copy(fitError = (v as Number).toFloat()))
             "output.corner" -> p.copy(output = p.output.copy(corner = (v as Number).toFloat()))
@@ -398,7 +404,8 @@ object Spec {
         "EdgeEngine" to listOf(SpecOption("CANNY", "Canny (straight geometric edges)", true), SpecOption("XDOG", "XDoG (drawn look, tunable hardness)", true), SpecOption("FDOG", "Flow (long coherent strokes)", true), SpecOption("ADAPTIVE", "Adaptive threshold (already line art)", true), SpecOption("LOG", "Laplacian (thinnest, most delicate)", true), SpecOption("MODEL", "Learned model", false)),
         "MatteMode" to listOf(SpecOption("NONE", "None", true), SpecOption("BORDER_FLOOD", "Flood from the border", true), SpecOption("SALIENCY", "Keep the salient subject", true), SpecOption("SUBJECT", "Separate the subject (set by a material)", false)),
         "ThinningMode" to listOf(SpecOption("ZHANG_SUEN", "Zhang–Suen", true), SpecOption("GUO_HALL", "Guo–Hall", true)),
-        "VectorModeParam" to listOf(SpecOption("CENTERLINE", "Centreline (one stroke, one path)", true), SpecOption("OUTLINE", "Outline (one region, one closed path)", true)),
+        "VectorModeParam" to listOf(SpecOption("CENTERLINE", "Centreline (one stroke, one path)", true), SpecOption("OUTLINE", "Outline (one region, one closed path)", true), SpecOption("COLOUR_REGIONS", "Colour regions (flat fills with shared borders)", true)),
+        "ColourCount" to listOf(SpecOption("AUTO", "Auto", true), SpecOption("K2", "2 colours", true), SpecOption("K3", "3 colours", true), SpecOption("K4", "4 colours", true), SpecOption("K5", "5 colours", true), SpecOption("K6", "6 colours", true), SpecOption("K7", "7 colours", true), SpecOption("K8", "8 colours", true), SpecOption("K9", "9 colours", true), SpecOption("K10", "10 colours", true), SpecOption("K11", "11 colours", true), SpecOption("K12", "12 colours", true), SpecOption("K13", "13 colours", true), SpecOption("K14", "14 colours", true), SpecOption("K15", "15 colours", true), SpecOption("K16", "16 colours", true)),
     )
 
     val FIELDS: List<SpecField> = listOf(
@@ -1418,7 +1425,25 @@ object Spec {
             max = null,
             control = "choice",
             label = "Vector mode",
-            help = "Centreline turns one stroke into one open path; outline turns one region into one closed path. The most consequential choice here.",
+            help = "Centreline turns one stroke into one open path; outline turns one region into one closed path; colour regions fill each flat colour, and neighbouring regions share one border. The most consequential choice here.",
+            uiGroup = "Output",
+            tier = "primary",
+            uiMin = null,
+            uiMax = null,
+            step = null,
+            scale = null,
+            whenOn = null,
+            hiddenReason = null,
+        ),
+        SpecField(
+            key = "output.colourCount",
+            type = "enum",
+            enumName = "ColourCount",
+            min = null,
+            max = null,
+            control = "choice",
+            label = "Colours",
+            help = "How many flat colours the colour regions use. Auto starts from 12 and merges colours that look alike.",
             uiGroup = "Output",
             tier = "primary",
             uiMin = null,

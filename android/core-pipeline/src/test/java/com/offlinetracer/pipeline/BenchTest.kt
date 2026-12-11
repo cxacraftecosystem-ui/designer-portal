@@ -5,7 +5,11 @@ import com.offlinetracer.export.ExportOptions
 import com.offlinetracer.export.SvgExport
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.vector.ColourRegions
+import com.offlinetracer.vector.FillRule
+import com.offlinetracer.vector.Raster
 import com.offlinetracer.vector.VecDocument
+import com.offlinetracer.vector.compoundRuns
 import com.offlinetracer.vector.VecPath
 import com.offlinetracer.vector.VecSeg
 import java.io.File
@@ -134,6 +138,21 @@ class BenchTest {
                     put("psnrOut", if (denoise) JsonPrimitive(psnr(traced.denoised!!, refGray!!)) else JsonNull)
                     put("ssimIn", if (denoise) JsonPrimitive(ssim(traced.gray!!, refGray!!)) else JsonNull)
                     put("ssimOut", if (denoise) JsonPrimitive(ssim(traced.denoised!!, refGray!!)) else JsonNull)
+                    put("regionIoU", JsonNull)
+                    put("deltaE", JsonNull)
+                    for ((k, v) in efficiency(traced.result)) put(k, v)
+                }
+            }
+            val labelsFile = image["labels"]?.jsonPrimitive?.content
+            if (labelsFile != null) {
+                val base = Styles.default().params
+                val params = base.copy(output = base.output.copy(vectorMode = VectorModeParam.COLOUR_REGIONS))
+                val traced = traceOnce(pixels, params)
+                val cleanImage = readImage(File(bench, "set/${image["clean"]!!.jsonPrimitive.content}.rgba.z"))
+                val fidelity = colourFidelity(traced.result.document, readLabels(File(bench, labelsFile)), cleanImage)
+                runs["$id|colour"] = buildJsonObject {
+                    for (k in listOf("fidelity", "stability", "psnrIn", "psnrOut", "ssimIn", "ssimOut")) put(k, JsonNull)
+                    for ((k, v) in fidelity) put(k, v)
                     for ((k, v) in efficiency(traced.result)) put(k, v)
                 }
             }
@@ -403,6 +422,68 @@ class BenchTest {
         File(dir, name).writeText(json.encodeToString(JsonObject.serializer(), body) + "\n")
     }
 
+    private fun readLabels(file: File): ByteArray {
+        val raw = InflaterInputStream(file.inputStream()).use { it.readBytes() }
+        assertEquals("TRM1", String(raw, 0, 4, Charsets.ISO_8859_1), "not a bench label map")
+        return raw.copyOfRange(12, raw.size)
+    }
+
+    private fun colourFidelity(doc: VecDocument, labels: ByteArray, clean: RgbaImage): Map<String, JsonElement> {
+        val w = clean.width
+        val h = clean.height
+        val painted = IntArray(w * h) { -1 }
+        val fills = ArrayList<Int>()
+        for (layer in doc.layers) {
+            for (run in compoundRuns(layer.shapes)) {
+                val fill = run[0].style.fill ?: continue
+                var fi = fills.indexOf(fill)
+                if (fi < 0) {
+                    fi = fills.size
+                    fills.add(fill)
+                }
+                val cover = Raster.fill(run.map { it.path }, w, h, FillRule.EVENODD, 4)
+                for (p in 0 until w * h) if (cover.data[p] >= 0.5f) painted[p] = fi
+            }
+        }
+        var truthLabels = 0
+        for (v in labels) if (v.toInt() + 1 > truthLabels) truthLabels = v.toInt() + 1
+        var iouSum = 0.0
+        var present = 0
+        for (l in 0 until truthLabels) {
+            val overlap = IntArray(fills.size)
+            var truthCount = 0
+            for (p in labels.indices) {
+                if (labels[p].toInt() != l) continue
+                truthCount++
+                if (painted[p] >= 0) overlap[painted[p]]++
+            }
+            if (truthCount == 0) continue
+            present++
+            var best = -1
+            for (f in fills.indices) if (best < 0 || overlap[f] > overlap[best]) best = f
+            if (best < 0) continue
+            var predicted = 0
+            for (p in painted.indices) if (painted[p] == best) predicted++
+            iouSum += overlap[best].toDouble() / (truthCount + predicted - overlap[best])
+        }
+        val fillLab = DoubleArray(3 * fills.size)
+        for (f in fills.indices) ColourRegions.labOf(fills[f], fillLab, 3 * f)
+        val lab = DoubleArray(3)
+        var sum = 0.0
+        var count = 0
+        for (p in painted.indices) {
+            val f = painted[p]
+            if (f < 0) continue
+            ColourRegions.labOf(clean.pixels[p], lab, 0)
+            sum += ColourRegions.deltaE00(fillLab[3 * f], fillLab[3 * f + 1], fillLab[3 * f + 2], lab[0], lab[1], lab[2])
+            count++
+        }
+        return linkedMapOf(
+            "regionIoU" to (if (present > 0) JsonPrimitive(floor((iouSum / present) * 1e6 + 0.5) / 1e6) else JsonNull),
+            "deltaE" to (if (count > 0) JsonPrimitive(floor((sum / count) * 1e6 + 0.5) / 1e6) else JsonNull),
+        )
+    }
+
     private fun readImage(file: File): RgbaImage {
         val raw = InflaterInputStream(file.inputStream()).use { it.readBytes() }
         assertEquals("TRC1", String(raw, 0, 4, Charsets.ISO_8859_1), "${file.name} is not a bench image")
@@ -460,7 +541,7 @@ class BenchTest {
         const val RASTER_STEP = 0.25
         const val SSIM_WINDOW = 7
         const val PSNR_CAP = 99.0
-        val HIGHER_IS_BETTER = listOf("fidelity", "stability", "psnrOut", "ssimOut")
-        val LOWER_IS_BETTER = listOf("nodes", "paths", "svgBytes", "peakBytes")
+        val HIGHER_IS_BETTER = listOf("fidelity", "stability", "psnrOut", "ssimOut", "regionIoU")
+        val LOWER_IS_BETTER = listOf("nodes", "paths", "svgBytes", "peakBytes", "deltaE")
     }
 }

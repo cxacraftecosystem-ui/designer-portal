@@ -144,6 +144,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca"
     },
     {
@@ -160,6 +161,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "3a7dc9b1e097a06c5a6fbf77a2bdbc47088169e420bf1b186dcf3e38c3c2eb29"
     },
     {
@@ -176,6 +178,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "13a4969f8e45f0c81a16ade4d7abf72c7c0ef9d33cf930344f13e909b785a243"
     },
     {
@@ -192,6 +195,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "91b81aca2a95a39a0d3b86dee71160c74cef58b35b06144644e4e56f95665a00"
     },
     {
@@ -208,6 +212,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "808e4e0edc9014783de4e8ac9f4295bb684a92db7ba67305c078c1cbef52a499"
     },
     {
@@ -224,6 +229,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "6ba494d6df3a66b8630cea6dce0d75813939878770cb29c26bc35e00f4d13e94"
     },
     {
@@ -240,6 +246,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "a98ef57f72c966785d3a8bbbf825cb9064043cb543256e367973aeec99938a08"
     },
     {
@@ -256,6 +263,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "7234934152c96e4cc4aff66d2bd6cd5fe954e486ef67126ec6e3e99cb46c25a9"
     },
     {

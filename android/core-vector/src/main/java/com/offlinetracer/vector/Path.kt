@@ -411,6 +411,15 @@ data class VecStyle(
 
 data class VecShape(val path: VecPath, val style: VecStyle)
 
+fun compoundRuns(shapes: List<VecShape>): List<List<VecShape>> {
+    val runs = ArrayList<ArrayList<VecShape>>()
+    for (shape in shapes) {
+        val last = runs.lastOrNull()
+        if (last != null && shape.path.id.isNotEmpty() && last[0].path.id == shape.path.id) last.add(shape) else runs.add(arrayListOf(shape))
+    }
+    return runs
+}
+
 data class VecLayer(
     val id: String,
     val name: String,

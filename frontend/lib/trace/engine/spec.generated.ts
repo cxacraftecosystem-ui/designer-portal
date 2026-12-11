@@ -36,9 +36,29 @@ export enum ThinningMode {
 export enum VectorModeParam {
   CENTERLINE = 'CENTERLINE',
   OUTLINE = 'OUTLINE',
+  COLOUR_REGIONS = 'COLOUR_REGIONS',
 }
 
-export const ENUM_TABLES: Readonly<Record<string, Readonly<Record<string, string>>>> = { AutoMode, DenoiseMode, EdgeEngine, MatteMode, ThinningMode, VectorModeParam };
+export enum ColourCount {
+  AUTO = 'AUTO',
+  K2 = 'K2',
+  K3 = 'K3',
+  K4 = 'K4',
+  K5 = 'K5',
+  K6 = 'K6',
+  K7 = 'K7',
+  K8 = 'K8',
+  K9 = 'K9',
+  K10 = 'K10',
+  K11 = 'K11',
+  K12 = 'K12',
+  K13 = 'K13',
+  K14 = 'K14',
+  K15 = 'K15',
+  K16 = 'K16',
+}
+
+export const ENUM_TABLES: Readonly<Record<string, Readonly<Record<string, string>>>> = { AutoMode, DenoiseMode, EdgeEngine, MatteMode, ThinningMode, VectorModeParam, ColourCount };
 
 export interface SpecOption {
   readonly value: string;
@@ -166,6 +186,93 @@ export const ENUM_OPTIONS: Readonly<Record<string, readonly SpecOption[]>> = {
     {
       "value": "OUTLINE",
       "label": "Outline (one region, one closed path)",
+      "selectable": true,
+    },
+    {
+      "value": "COLOUR_REGIONS",
+      "label": "Colour regions (flat fills with shared borders)",
+      "selectable": true,
+    },
+  ],
+  "ColourCount": [
+    {
+      "value": "AUTO",
+      "label": "Auto",
+      "selectable": true,
+    },
+    {
+      "value": "K2",
+      "label": "2 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K3",
+      "label": "3 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K4",
+      "label": "4 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K5",
+      "label": "5 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K6",
+      "label": "6 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K7",
+      "label": "7 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K8",
+      "label": "8 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K9",
+      "label": "9 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K10",
+      "label": "10 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K11",
+      "label": "11 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K12",
+      "label": "12 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K13",
+      "label": "13 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K14",
+      "label": "14 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K15",
+      "label": "15 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K16",
+      "label": "16 colours",
       "selectable": true,
     },
   ],
@@ -1118,7 +1225,20 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "enum": "VectorModeParam",
     "default": "CENTERLINE",
     "label": "Vector mode",
-    "help": "Centreline turns one stroke into one open path; outline turns one region into one closed path. The most consequential choice here.",
+    "help": "Centreline turns one stroke into one open path; outline turns one region into one closed path; colour regions fill each flat colour, and neighbouring regions share one border. The most consequential choice here.",
+    "uiGroup": "Output",
+    "control": "choice",
+    "tier": "primary",
+  },
+  {
+    "key": "output.colourCount",
+    "group": "output",
+    "name": "colourCount",
+    "type": "enum",
+    "enum": "ColourCount",
+    "default": "AUTO",
+    "label": "Colours",
+    "help": "How many flat colours the colour regions use. Auto starts from 12 and merges colours that look alike.",
     "uiGroup": "Output",
     "control": "choice",
     "tier": "primary",
@@ -2124,6 +2244,7 @@ export const RESOURCES = {
       },
       "vectorise": {
         "on": 5,
+        "colour": 88,
       },
     },
   },
@@ -2176,6 +2297,26 @@ export const NOISE = {
   "cleanBandRows": 256,
   "cleanJpegQuality": 92,
   "cleanBytesPerPixel": 20,
+} as const;
+
+export const COLOUR = {
+  "maxLongEdge": 1600,
+  "bilateralSigmaSpace": 2,
+  "bilateralSigmaRange": 6,
+  "bilateralRadius": 4,
+  "rangeCutoffSigmas": 4,
+  "rangeTableScale": 16,
+  "sampleStride": 4,
+  "seed": 2654435769,
+  "autoStartK": 12,
+  "mergeBelow": 6,
+  "maxIterations": 12,
+  "moveBelow": 0.5,
+  "majorityPasses": 2,
+  "minRegionBase": 24,
+  "minRegionReferenceEdge": 1024,
+  "snapScale": 1048576,
+  "flattenTolerance": 0.25,
 } as const;
 
 export const ENGINE_VERSION = "1.1.0";

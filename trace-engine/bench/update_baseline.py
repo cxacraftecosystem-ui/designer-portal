@@ -14,12 +14,14 @@ BASELINE = HERE / "baseline.json"
 SPEC = ROOT / "trace-engine" / "spec.json"
 CONTRACT = ROOT / "trace-engine" / "conformance" / "TOLERANCES.json"
 ENGINES = ("web", "kotlin")
-GATED = ("fidelity", "stability", "psnrIn", "psnrOut", "ssimIn", "ssimOut", "nodes", "paths", "svgBytes", "peakBytes")
+GATED = ("fidelity", "stability", "psnrIn", "psnrOut", "ssimIn", "ssimOut", "regionIoU", "deltaE", "nodes", "paths", "svgBytes", "peakBytes")
 TOLERANCE = {
     "fidelity": {"abs": 0.01},
     "stability": {"abs": 0.01},
     "psnrOut": {"abs": 0.05},
     "ssimOut": {"abs": 0.002},
+    "regionIoU": {"abs": 0.01},
+    "deltaE": {"abs": 0.05},
     "nodes": {"rel": 0.02},
     "paths": {"rel": 0.02},
     "svgBytes": {"rel": 0.02},

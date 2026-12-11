@@ -95,6 +95,7 @@ class PresetsGoldenTest {
         assertEquals(names("MatteMode"), MatteMode.entries.map { it.name })
         assertEquals(names("ThinningMode"), ThinningMode.entries.map { it.name })
         assertEquals(names("VectorModeParam"), VectorModeParam.entries.map { it.name })
+        assertEquals(names("ColourCount"), ColourCount.entries.map { it.name })
     }
 
     @Test

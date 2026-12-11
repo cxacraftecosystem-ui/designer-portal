@@ -3,6 +3,7 @@ package com.designprototype.workshop.ui.designworkshop
 import com.offlinetracer.pipeline.AutoMode
 import com.offlinetracer.pipeline.AutoParams
 import com.offlinetracer.pipeline.CleanupParams
+import com.offlinetracer.pipeline.ColourCount
 import com.offlinetracer.pipeline.DenoiseMode
 import com.offlinetracer.pipeline.EdgeEngine
 import com.offlinetracer.pipeline.EdgeParams
@@ -177,6 +178,12 @@ private fun dwTraceOutputOf(base: OutputParams, p: DwTraceLeaves) = OutputParams
         base.vectorMode,
         VectorModeParam.CENTERLINE,
         VectorModeParam.entries,
+    ),
+    colourCount = p.pick(
+        "output.colourCount",
+        base.colourCount,
+        ColourCount.AUTO,
+        ColourCount.entries,
     ),
     simplify = p.num("output.simplify", base.simplify),
     fitError = p.num("output.fitError", base.fitError),

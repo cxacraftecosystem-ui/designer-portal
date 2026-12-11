@@ -472,6 +472,70 @@
       }
     },
     {
+      "id": "colour-hole",
+      "description": "Flat-colour vectorisation of a blue ring around a hole and a red bar: the ring's hole is its own region, so the ring's path carries a hole drawn even-odd.",
+      "covers": [
+        "colour regions",
+        "hole"
+      ],
+      "width": 180,
+      "height": 140,
+      "input": "inputs/colour-hole.rgba.z",
+      "truth": "inputs/colour-hole.truth.z",
+      "inputSha256": "60c959007b78e2edbd6089d5f94e4121b3cf54f723ac32f70875c1618d451284",
+      "truthSha256": "3bae1c8a899c46546e6871835f25d984ce2f26e098c74a90bb66d2936184694c",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "COLOUR_REGIONS"
+        }
+      }
+    },
+    {
+      "id": "colour-junction",
+      "description": "Flat-colour vectorisation of three regions meeting at one point inside the frame, with the palette chosen automatically.",
+      "covers": [
+        "colour regions",
+        "junction"
+      ],
+      "width": 160,
+      "height": 120,
+      "input": "inputs/colour-junction.rgba.z",
+      "truth": "inputs/colour-junction.truth.z",
+      "inputSha256": "fe2a124386cd831ea34b7f306e7a9ad8e257da3718fa07a65a35a18443a931b9",
+      "truthSha256": "089b8fe42e3907ca339c7368160f1f745332d56beba169a9bef2d5d549e390ca",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "COLOUR_REGIONS"
+        }
+      }
+    },
+    {
+      "id": "colour-photo",
+      "description": "The flat-colour motif photographed under uneven light with sensor noise, vectorised with six colours.",
+      "covers": [
+        "colour regions",
+        "noise"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/colour-photo.rgba.z",
+      "truth": "inputs/colour-photo.truth.z",
+      "inputSha256": "6eadb648381045d3403aa220c452b6fc613b998afe68fb1e46019ffbdae59b04",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "COLOUR_REGIONS",
+          "colourCount": "K6"
+        }
+      }
+    },
+    {
       "id": "perspective-page",
       "description": "A page photographed at an angle on a dark table, rectified before tracing.",
       "covers": [

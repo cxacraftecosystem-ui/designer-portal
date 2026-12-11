@@ -45,7 +45,9 @@ KT_RESOURCES_OUT = (
     / "ResourceSpec.kt"
 )
 KT_NOISE_OUT = ROOT / "android" / "core-imaging" / "src" / "main" / "java" / "com" / "offlinetracer" / "imaging" / "NoiseSpec.kt"
+KT_COLOUR_OUT = ROOT / "android" / "core-vector" / "src" / "main" / "java" / "com" / "offlinetracer" / "vector" / "ColourSpec.kt"
 FRAME_KINDS = ("proxy", "source", "scaled", "working")
+COLOUR_INTS = ("maxLongEdge", "bilateralRadius", "rangeTableScale", "sampleStride", "seed", "autoStartK", "maxIterations", "majorityPasses")
 NOISE_INTS = ("gradientBins", "strongMedianRadius", "deblockGrid", "cleanBandRows", "cleanJpegQuality", "cleanBytesPerPixel")
 CLASSIFIER_INTS = ("proxyLongEdge", "orientationBins", "flatGraphicMaxColours", "textureRadius")
 SOURCE_KINDS = ("UNKNOWN", "LINE_ART", "FLAT_GRAPHIC", "TEXTURED", "SMOOTH_OBJECT", "PHOTOGRAPH")
@@ -189,6 +191,24 @@ def validate(spec):
     validate_classifier(spec, ids)
     validate_resources(spec)
     validate_noise(spec)
+    validate_colour(spec)
+
+
+def validate_colour(spec):
+    colour = spec.get("colour")
+    if not isinstance(colour, dict):
+        fail("the colour section is missing")
+    for name in COLOUR_INTS:
+        positive_int(colour.get(name), f"colour.{name}")
+    for name, value in colour.items():
+        if name not in COLOUR_INTS and (isinstance(value, bool) or not isinstance(value, float) or value <= 0):
+            fail(f"colour.{name} must be a positive number written with a decimal point")
+    if colour["seed"] > 0xFFFFFFFF:
+        fail("colour.seed must fit in 32 bits")
+    if not 2 <= colour["autoStartK"] <= 16:
+        fail("colour.autoStartK must be in 2..16")
+    if "COLOUR_REGIONS" not in [o["value"] for o in spec["enums"]["VectorModeParam"]]:
+        fail("VectorModeParam must offer COLOUR_REGIONS")
 
 
 def validate_noise(spec):
@@ -467,6 +487,7 @@ def render_ts(spec):
     out.append("export const CLASSIFIER = " + ts_object(spec["classifier"], 0) + " as const;\n")
     out.append("export const RESOURCES = " + ts_object(spec["resources"], 0) + " as const;\n")
     out.append("export const NOISE = " + ts_object(spec["noise"], 0) + " as const;\n")
+    out.append("export const COLOUR = " + ts_object(spec["colour"], 0) + " as const;\n")
     out.append(f"export const ENGINE_VERSION = {js(spec['engineVersion'])};\n")
     return "\n".join(out)
 
@@ -780,6 +801,18 @@ def render_kt_noise(spec):
     return "\n".join(out) + "\n"
 
 
+def render_kt_colour(spec):
+    out = ["package com.offlinetracer.vector\n", "object ColourSpec {"]
+    for name, value in spec["colour"].items():
+        if name in COLOUR_INTS:
+            suffix = "L" if int(value) > 0x7FFFFFFF else ""
+            out.append(f"    const val {kconst(name)} = {int(value)}{suffix}")
+        else:
+            out.append(f"    const val {kconst(name)} = {kdouble(value)}")
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def klong(value):
     return f"{int(value)}L"
 
@@ -837,6 +870,7 @@ def outputs(spec):
         KT_CLASSIFIER_OUT: render_kt_classifier(spec),
         KT_RESOURCES_OUT: render_kt_resources(spec),
         KT_NOISE_OUT: render_kt_noise(spec),
+        KT_COLOUR_OUT: render_kt_colour(spec),
         GOLDEN: render_golden(spec),
     }
 

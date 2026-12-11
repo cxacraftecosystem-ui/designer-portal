@@ -1,0 +1,307 @@
+{
+  "format": "trace-conformance-expected@1",
+  "id": "colour-photo",
+  "stageIds": [
+    "orient",
+    "perspective",
+    "downscale",
+    "noise",
+    "matte",
+    "crop",
+    "grayscale",
+    "deblock",
+    "denoise",
+    "contrast",
+    "edge",
+    "binarise",
+    "morphology",
+    "blobs",
+    "skeleton",
+    "prune",
+    "bridge",
+    "distance",
+    "vectorise",
+    "style",
+    "assemble"
+  ],
+  "stages": [
+    {
+      "id": "orient",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.6516594622697905,
+      "std": 0.19532654446389686,
+      "q": [
+        0.23398692810457516,
+        0.32287581699346407,
+        0.4993464052287582,
+        0.7333333333333333,
+        0.7973856209150327,
+        0.8718954248366013,
+        0.9006535947712418
+      ],
+      "peakBytes": 2534400
+    },
+    {
+      "id": "perspective",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.6516594622697905,
+      "std": 0.19532654446389686,
+      "q": [
+        0.23398692810457516,
+        0.32287581699346407,
+        0.4993464052287582,
+        0.7333333333333333,
+        0.7973856209150327,
+        0.8718954248366013,
+        0.9006535947712418
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "downscale",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.6516594622697905,
+      "std": 0.19532654446389686,
+      "q": [
+        0.23398692810457516,
+        0.32287581699346407,
+        0.4993464052287582,
+        0.7333333333333333,
+        0.7973856209150327,
+        0.8718954248366013,
+        0.9006535947712418
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "noise",
+      "kind": "none",
+      "peakBytes": 211200
+    },
+    {
+      "id": "matte",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.6516594622697905,
+      "std": 0.19532654446389686,
+      "q": [
+        0.23398692810457516,
+        0.32287581699346407,
+        0.4993464052287582,
+        0.7333333333333333,
+        0.7973856209150327,
+        0.8718954248366013,
+        0.9006535947712418
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "crop",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.6516594622697905,
+      "std": 0.19532654446389686,
+      "q": [
+        0.23398692810457516,
+        0.32287581699346407,
+        0.4993464052287582,
+        0.7333333333333333,
+        0.7973856209150327,
+        0.8718954248366013,
+        0.9006535947712418
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "grayscale",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.6644897544539223,
+      "std": 0.21543261663002444,
+      "q": [
+        0.24018824100494385,
+        0.26331764459609985,
+        0.6097137331962585,
+        0.7502509951591492,
+        0.8168980479240417,
+        0.89264315366745,
+        0.9241019487380981
+      ],
+      "peakBytes": 422400
+    },
+    {
+      "id": "deblock",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.6644897544539223,
+      "std": 0.21543261663002444,
+      "q": [
+        0.24018824100494385,
+        0.26331764459609985,
+        0.6097137331962585,
+        0.7502509951591492,
+        0.8168980479240417,
+        0.89264315366745,
+        0.9241019487380981
+      ],
+      "peakBytes": 422400
+    },
+    {
+      "id": "denoise",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.6644980950156848,
+      "std": 0.2147089861395738,
+      "q": [
+        0.2543376684188843,
+        0.26586395502090454,
+        0.6137306094169617,
+        0.7536062002182007,
+        0.8166031241416931,
+        0.8909918665885925,
+        0.9152137041091919
+      ],
+      "peakBytes": 1056000
+    },
+    {
+      "id": "contrast",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.6762722539438895,
+      "std": 0.2167882439095962,
+      "q": [
+        0.2549910843372345,
+        0.2764206826686859,
+        0.597014844417572,
+        0.7744408845901489,
+        0.8330196142196655,
+        0.8934640288352966,
+        0.9204277992248535
+      ],
+      "peakBytes": 1056000
+    },
+    {
+      "id": "edge",
+      "kind": "none",
+      "peakBytes": 422400
+    },
+    {
+      "id": "binarise",
+      "kind": "none",
+      "peakBytes": 422400
+    },
+    {
+      "id": "morphology",
+      "kind": "none",
+      "peakBytes": 422400
+    },
+    {
+      "id": "blobs",
+      "kind": "none",
+      "peakBytes": 422400
+    },
+    {
+      "id": "skeleton",
+      "kind": "none",
+      "peakBytes": 422400
+    },
+    {
+      "id": "prune",
+      "kind": "none",
+      "peakBytes": 422400
+    },
+    {
+      "id": "bridge",
+      "kind": "none",
+      "peakBytes": 422400
+    },
+    {
+      "id": "distance",
+      "kind": "none",
+      "peakBytes": 422400
+    },
+    {
+      "id": "vectorise",
+      "kind": "shapes",
+      "paths": 77,
+      "nodes": 523,
+      "length": 4803.097785134688,
+      "bbox": [
+        0,
+        0,
+        240,
+        220
+      ],
+      "peakBytes": 5085536
+    },
+    {
+      "id": "style",
+      "kind": "shapes",
+      "paths": 77,
+      "nodes": 523,
+      "length": 4803.097785134688,
+      "bbox": [
+        0,
+        0,
+        240,
+        220
+      ],
+      "peakBytes": 455872
+    },
+    {
+      "id": "assemble",
+      "kind": "document",
+      "width": 240,
+      "height": 220,
+      "paths": 77,
+      "nodes": 523,
+      "length": 4803.097785134688,
+      "bbox": [
+        0,
+        0,
+        240,
+        220
+      ],
+      "peakBytes": 455872
+    }
+  ],
+  "raster": {
+    "width": 240,
+    "height": 220,
+    "bits": "eNq92D9v5EQUAPA3Ht/YKGbXSBQ+Lso6ipS74iQcIcEihcRCJySkfABKh4KKIogmxSk3ESeuiUSuo6DgA1BcSTknThBqGuiMaCORji2iLKzH88/zPDoo2CK5ze9szzzPvJl5y2Xow0F/0o8zGHwszd9cBLSoIKBxHtAyhoAesZCeB689Xx/X/faXq3GdlCcwrtNZFNCNd78Y1yRfPh/XW8+uPx/XtK03AtoABLQM6HFQj1L1fbkUnpZKKYdHQ61AaQZAFq5eVVCo0bMKKreVnM9BDanu90NbWQ6JakrXbf1tpVkO1+prDc7FHCAt/uB0Kdsir6Ktde10G24gaa3Q7RuN1z+dcojmlqperXR2MV2NHXswJDe6zWtFJsNkDVF61WtU5PO+RcQEYl1plTd9X4kJIlPabIo+ipZSFUmxpd+AUdI3g8In6l5k8PY47Cf8QN3L180X4iP13VbR/SW/qI/UK7C17nR2Vtfq5frK4oqrgeErRDM1qBHNKFVJB7v2RKWTCFMR6+Ah+oFKjwRR8tfXOrS+UtAZENHIaI1pFVAGeu42vu4aLX0toQlqrXP/v9ZGoCrHxjtm1Sn8cbXOtKa+WpPn/1ECL6OJ1gxR06MYURpUQDV6KW3RVin9Fu1Rr+QZqsy7s61xr3VQ4T9oprTGRk7qaY5pE9QS00Jphc2UXGke1AKboVpTbHZr1VsyYWmlNMZyTqk0wvKVVoplQq1qFWKo9isnZLY2Whske9daSyTzG+2DdYhrH44lR1Umd/LUvlZolR2mTm7n+ofsMBtR2aWM/P4c1bls+c4pqpm8wW38zlS2MsMV2u5/xCM6B9gAYCOacLgCiEYUut0/Je6mwN63w5R8xZ0NhaOvwOJRd4hoVehtfVVAur/6w77oX5utSQvThZD7q8JTaGHtSbcJI1eVrwKSazmKZq2vqyFWjpxE+kPFekjz10OavR1Sdh1S+n1QF5QH9M8fxbhG8YN6XAEeNCE9uIvrnjwevIfrD/LbaxxTCt2biQ5RZTKFJU+rXUQzOSKy2/NtRAs5mtK1e5uIVnIkZtN7O9zXRo7i+NZ3M+RaIWcAiy8zRLnMJTT7FekR6fMQuRCIUpX1juaIMr28TLCzs86JFNFULyD62MDd1St2/8rdVYRZSdLV0jyxLjxtQB8J6sxTk3Oh9vOGtYA0/eaHu9semW2bkt4MlJpl6LjcG17LzNIJZQtHrsZmQYct7h7T1MLS/ZzvmfORvQ2Qd7i/q/exzmItV9vtom8fdxdN2fLdqg87dxfN7nH0vOmfxN2lTR7juh116ijX0Za7NWarGg+rm/6mdgODZC4b85mKO3f2gH3H7qibcTfMsqmRagh3Ayl/M09T62XEnhbWE3ytdNtpG6ueczfMq6ayXf9anRw561O0rXrOiog+Hqo5jzeM+GqmU+IrNWOECk9NaSulR56a0laWfHM21NSM+vgnTwtrYTjMhm/Q1OpI/FY2fPtm6SSP34iGalWZXkwiGIwrqz50EtOhOtmFgDtiiZPEidrd8mEgAQqhd8Z8GEiArO1aYc0ju0bIvuyGgjUHU3sVTbreW/O3sJTE3YSojdpFT8JXt7LzRuluWSamJuOMSL0uTdw57QRLgFV0Is4ynAMcE6tgRZylPQWYLq3ou5XLbJBL3GIrG6hbHqYDTR0lA81HirSoDtbQwr0z9587Xe1Cr7HnxgDTRVeCuUHazGT9bpV9F35/KezBP5HlssA4jBU5bYHunHK5UUqHXVsCsDvytEBF5Xd8djl5X/7rIbI3q+Zw0G+U/V0fbQo4Hq0/E7ELzXhVvL7LR6vEVNS1CFTUxWFI+VagKl7xQO0ajnk6rosP+Xh1mp79HKhds+RJQC8jFtAFQKhmHlAq8oBGxxXh4zopR/Rv1Cmbrw=="
+  },
+  "notes": [
+    "Auto-detection was not sure enough to act — its best guess was textured surface at 45% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
+    "Measured noise 4.7 on 0 to 255 (effective 4.7), so it was smoothed with an edge-keeping bilateral filter.",
+    "Colour regions: 6 colours (as set), 54 regions and 108 borders, each border traced once and shared by the regions on either side."
+  ],
+  "classifier": {
+    "kind": "TEXTURED",
+    "confidence": 0.452,
+    "subject": "textile"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 0,
+    "nodes": 0,
+    "length": 0,
+    "bbox": [
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+}

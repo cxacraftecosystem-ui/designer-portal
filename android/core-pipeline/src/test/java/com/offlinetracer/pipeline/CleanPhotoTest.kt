@@ -4,6 +4,7 @@ import com.offlinetracer.imaging.Color
 import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.NoiseSpec
 import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.imaging.Xorshift32
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.math.abs
@@ -19,19 +20,8 @@ import kotlin.test.assertTrue
 
 class CleanPhotoTest {
 
-    private class Xorshift(seed: Int) {
-        private var s = seed
-
-        fun next(): Double {
-            s = s xor (s shl 13)
-            s = s xor (s ushr 17)
-            s = s xor (s shl 5)
-            return (s.toLong() and 0xFFFFFFFFL).toDouble() / 4294967296.0
-        }
-    }
-
     private fun grey(w: Int, h: Int, sigma: Double): RgbaImage {
-        val rng = Xorshift(0x9E3779B9.toInt())
+        val rng = Xorshift32(0x9E3779B9.toInt())
         val px = IntArray(w * h)
         for (y in 0 until h) {
             for (x in 0 until w) {

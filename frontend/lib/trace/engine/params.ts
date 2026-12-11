@@ -1,6 +1,7 @@
 import {
   AUTO_THRESHOLD,
   AutoMode,
+  ColourCount,
   DEFAULT_AUTO_MODE,
   DenoiseMode,
   EdgeEngine,
@@ -19,6 +20,7 @@ import {
 export {
   AUTO_THRESHOLD,
   AutoMode,
+  ColourCount,
   DEFAULT_AUTO_MODE,
   DenoiseMode,
   EdgeEngine,
@@ -146,6 +148,7 @@ export interface CleanupParams {
 
 export interface OutputParams {
   readonly vectorMode: VectorModeParam;
+  readonly colourCount: ColourCount;
   readonly simplify: number;
   readonly fitError: number;
   readonly corner: number;

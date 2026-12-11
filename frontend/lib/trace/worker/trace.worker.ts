@@ -208,6 +208,7 @@ function serializeGeometry(result: TraceResult): SerializedGeometry {
   const coordStarts = new Uint32Array(shapes.length + 1);
   const closed = new Uint8Array(shapes.length);
   const styleIndex = new Uint32Array(shapes.length);
+  const runStart = new Uint32Array(shapes.length);
   const styleTable: VecStyle[] = [];
   const styleKeys = new Map<string, number>();
 
@@ -218,6 +219,7 @@ function serializeGeometry(result: TraceResult): SerializedGeometry {
     verbStarts[s] = v;
     coordStarts[s] = c;
     closed[s] = shape.path.closed ? 1 : 0;
+    runStart[s] = s > 0 && shape.path.id !== '' && shapes[s - 1].path.id === shape.path.id ? runStart[s - 1] : s;
 
     const key = styleKeyOf(shape.style);
     let index = styleKeys.get(key);
@@ -255,7 +257,7 @@ function serializeGeometry(result: TraceResult): SerializedGeometry {
   verbStarts[shapes.length] = v;
   coordStarts[shapes.length] = c;
 
-  return { coords, verbs, verbStarts, coordStarts, closed, styleTable, styleIndex };
+  return { coords, verbs, verbStarts, coordStarts, closed, styleTable, styleIndex, runStart };
 }
 
 function styleKeyOf(style: VecStyle): string {
