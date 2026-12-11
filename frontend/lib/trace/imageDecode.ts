@@ -1,4 +1,4 @@
-import { decodeRefusal, unreadableSizeSentence } from "./engine/resources";
+import { decodeRefusal, unreadableSizeSentence } from "./engine/decodeLimits";
 import { RESOURCES } from "./engine/spec.generated";
 
 export interface ImageSize {
