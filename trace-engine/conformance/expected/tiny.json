@@ -8,9 +8,11 @@
     "noise",
     "matte",
     "crop",
+    "chroma",
     "grayscale",
     "deblock",
     "denoise",
+    "flatten",
     "contrast",
     "edge",
     "binarise",
@@ -121,6 +123,24 @@
       "peakBytes": 432
     },
     {
+      "id": "chroma",
+      "kind": "rgba",
+      "width": 12,
+      "height": 9,
+      "mean": 0.6975308641975304,
+      "std": 0.41033749705566647,
+      "q": [
+        0,
+        0,
+        0.5019607843137255,
+        1,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 432
+    },
+    {
       "id": "grayscale",
       "kind": "gray",
       "width": 12,
@@ -173,6 +193,24 @@
         1
       ],
       "peakBytes": 3456
+    },
+    {
+      "id": "flatten",
+      "kind": "gray",
+      "width": 12,
+      "height": 9,
+      "mean": 0.6975308739194033,
+      "std": 0.4096078314923103,
+      "q": [
+        0.000004741024440590991,
+        0.00010136514174519107,
+        0.5189770460128784,
+        0.9999998807907104,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 972
     },
     {
       "id": "contrast",
