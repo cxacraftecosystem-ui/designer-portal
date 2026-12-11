@@ -188,12 +188,12 @@ class DwSketchTraceStagesTest {
         assertTrue(
             "`pipeline.ts` no longer computes `skeletonize && !outlineMode`, so the outline-mode " +
                 "sentence may no longer be true",
-            pipeline.contains("p.cleanup.skeletonize && !outlineMode"),
+            pipeline.contains("q.cleanup.skeletonize && !outlineMode"),
         )
         assertTrue(
-            "the MEDIAN branch no longer reads `medianRadius`, so the sentence about the noise slider " +
-                "being inert may no longer be true",
-            pipeline.contains("Denoise.median(grey, p.preprocess.medianRadius)"),
+            "the denoise plan no longer reads `medianRadius`, so the sentence that only the Median " +
+                "filter reads it may no longer be true",
+            pipeline.contains("p.preprocess.medianRadius,"),
         )
 
         val outline = values(
