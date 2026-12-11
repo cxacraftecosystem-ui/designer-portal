@@ -5,7 +5,7 @@
   "inputSha256": "79dfad351f79ef0e65a11fff0a9ed44bf628f9390ff06b92ee4ee5e2477616ea",
   "inputWidth": 1,
   "inputHeight": 1,
-  "engineManifestSha256": "573b9cbb38fe75c3c7c0e4e3b21b52abaa8b3c5a186f1df32eb79656f3cc40c9",
+  "engineManifestSha256": "7550aa3888ff34f29a98872f97dbddf44b179bba0c295bf2e39ec2e261b68feb",
   "preview": false,
   "docWidth": 1,
   "docHeight": 1,
@@ -25,7 +25,7 @@
   "styles": [],
   "notes": [
     "Auto-detection found nothing in this frame it could classify, so every setting was left exactly as you had it.",
-    "No paths were produced. Raise sensitivity, lower the minimum blob area, or try another edge engine."
+    "No ink survived the cleanup stages, so the drawing is empty. Raise the sensitivity or lower the minimum blob area."
   ],
   "autoSubjectId": "",
   "coordsB64": "",

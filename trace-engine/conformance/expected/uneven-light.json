@@ -272,5 +272,9 @@
     "width": 256,
     "height": 192,
     "bits": "eNrtmE1u5DYQhR8lQiISTbuXCtCwdQTNrhdGrOQCOcLoCF56ESQcIAcjkIvoCL2YhReD6TH/WaSkxgDZxYQhyPpEiaz3qig28N7e23v7H7X6Bm/kPhfqBp/2eT/s8+O4z8fjPp/7G7zb54rf4M3KmOMpk1XJ/0z4mgC/p/KwUoB/4+nb00v+OZEPKARiMnbhQCEQS7p0wFzy2KUHhtJScxqKQqAKUdPRPCLnscsAiMKSOEX5zBBp4ziE88lMcZsrE6LMsvGSDn5V8irNnkLAPl6qTbgKewTe6oMseJXIU/IxcuHmSNqAWqV8Lng1pzwXcEJlBbq+CqdRxhuj2ZNsXzO7u5hy3U8P4pPzCGkSXGv2COC3BaXAElzPW6PphEJgJsGbt9DqsEwtCoEZwCvXa9JPaQreMTcriXMhcA0IJk0OMKkfU+f2fBuxNGlZmz+2wm1ZaAGm8gzmms8Hl51anRU+9C779DhpBneaj6PnfW4Aof/6xUde5AYw/IP0yvHcAL3mrc9OfTbm1c1niO5Yy8wAhnOfnToAIrNv4JM9iMyeEC5DlX0IL/nPPjv1/01mTwj8IgMfM4ENP6qQucdMYMsneGMcM4Glif8Mb6w+E9jwYQzGFFRgJoO+neeK2lP7Q4TEEFRgy6cuJFZWomvLeUjMTODK8iokNqcZ7HgdCgenGdxYzkLh4TSDuePST4vTDHZcQ+kvcGpPwycf1o5msOezl0XQDO4dH7ysgmbw0cY3VllBM9jyAb1/aw8i8Gj4GDxsOkhiT51/6HxURhCBLe/Q+KgOtITPsP4Pq+BMS/QEm5+1T0tFS7TlTDLfSdISrbyl5Bz8lAosLR+gpqB3KrDjIyY7qRNIiWbu9hNmG5RnkBLteYOPli/hJYTX8sHaWQKpwJUfzmJLxCH7ig38bN95zniYzoHH1ycCc8/rf+LrE4MEji/6cI+sfxe4QRfzkOtVkhXbHOoFuDPX/0oMEDmeZG3WV3ZJMrxP5Lh+sx8R0k/TK00L6gev0gZ/TAUYS/6cTnAouQ4hWza5+Rhh58SelLemVB82uSHMCWEzSWTroR6fivak3HrbuX2FD8DdAjkmQhI+Ay+PUOfECIKuF0y19ktllSu0YHK4T4wo6Hpx0IvkT9G+hDOpZ7A4hVb5s5atjvam3MygdyPjBa9NTLtNbncYnncrXMesITP/QR6OezytsTmvsiU+G7/a4zUw73EGnG/wQ7PHJdjXHY6swK34B/k3LM/8ubLJoQsWdna5PVa+wfPB7Oyi+doeIQ2wXNmDpHzByiY1CeAFa5vg2F5W9nBp+9WWuJ2fQNpljzOctl7PTGGXL1tdn6BLtHrdwK0CewX+2Hq9/qHgbmGXjejYbd7T9bPMohknbtsFKxeTWx8kDbdt9/HiNXnAncpv1DckQ/xbZi8yF5O7TdDymKcOvH7Dw9ddSa6X95/u/vv2HZbvr8A="
-  }
+  },
+  "notes": [
+    "Dropped 2 blobs smaller than 24 px as dust.",
+    "Dropped 156 paths shorter than 3 px, and kept 56 paths."
+  ]
 }

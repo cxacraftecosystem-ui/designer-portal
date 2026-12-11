@@ -319,20 +319,62 @@ Never edit a generated file by hand; the next run overwrites it and `--check` fa
   within 2e-5, quantiles within 5e-5, path lengths within 1e-3 + 1e-5 of the length, bounding boxes
   within 1e-3 px, and the rasters' IoU at least 0.999. The largest measured drift on 2026-12-11 was
   5.1e-6 (a CLAHE quantile), 2.1e-6 (an edge standard deviation) and none at all in geometry.
+- **Notes.** Each expectation also holds the notes the web engine wrote, and both runners require the
+  same notes word for word. Notes that start with "Auto-detection" are left out, because the two
+  classifiers still score photos differently (see Still open).
 - **Known drift.** `knownDrift` names a fixture and the first stage where the engines are known to
   differ, with the reason. The Kotlin runner compares that fixture up to the stage and fails if the
   drift has gone, so a fixed entry must be removed. `trace_engine_pairing.py --base` fails a pull
-  request that adds an entry. Two remain:
-  - `jpeg-blocking` from `vectorise`: the variable-width ribbon is built by different outline
-    algorithms (the web flattens each curve, Kotlin offsets the anchors only). Masks, path counts and
-    widths agree.
-  - `perspective-page` from `perspective`: the page-outline detectors disagree by a pixel (261x191
-    on the web, 260x192 in Kotlin).
+  request that adds an entry. The list is empty: both entries were cleared on 2026-12-11 (below).
 - **Runners.** `frontend/e2e/trace-conformance-unit.spec.ts` (in `npm run test:unit`) and
   `android/core-pipeline/src/test/java/com/offlinetracer/pipeline/ConformanceTest.kt` (in
   `:core-pipeline:test`) each replay every fixture through their engine's `run`, with a stage
   observer, summarise each stage the same way and compare against the expectations under the
   contract. The Kotlin runner prints the largest deviation per field.
+
+## Clearing the known drift (2026-12-11)
+
+**The width-modulated ribbon (`jpeg-blocking`, from `vectorise`).** The two languages built the
+ribbon with different algorithms. The web flattened every curve and offset the flattened points;
+Kotlin offset the anchors only and joined them with miters, so node counts and outlines differed.
+Kotlin now runs the web's algorithm (`StrokeStyle.variableWidthOutline`, computed in `Double`), and
+three defects in it are fixed in both languages:
+
+- The widths belong to the anchors, but the web spread them evenly over the flattened points, so a
+  long curve next to a short line took its neighbour's width. Each flattened point now takes the
+  width of its own place between two anchors.
+- A closed stroke was outlined as an open one: the closing stretch was dropped and round caps were
+  drawn at the seam. A closed stroke is now a ring with a hole, with no caps.
+- At a corner the offset was the half width along the bisector, which pinched the ribbon to
+  `cos(angle / 2)` of its width. The offset is now scaled by `1 / cos(angle / 2)`, up to twice the
+  half width.
+
+**The page detector (`perspective-page`, from `perspective`).** The two languages ran different
+detectors: the web took the convex hull of every strong gradient on a 256 px proxy and dropped hull
+corners until four were left; Kotlin ran Canny at full size, kept the largest edge component and
+simplified its hull. Both cut the page's corners, so both pages came out short (the true page is
+261x194). Both languages now run one detector (`Geometry.detectDocumentQuad`):
+
+1. the proxy, gradient threshold, hull and four-corner reduction from the web, which is far cheaper
+   on a 12 MP handset photo than a full-size Canny;
+2. each side refitted as a line through the gradient pixels within 8 proxy px of it, weighted by
+   gradient strength and leaving out the 15% nearest each corner, and the corners placed where the
+   lines meet (a corner moves at most 16 proxy px; otherwise the hull corner stays);
+3. corners mapped back to the photo through pixel centres, `(p + 0.5) * scale - 0.5`, where the web
+   had multiplied by the scale and shifted every corner by up to half a proxy pixel times the scale;
+4. Kotlin's corner order, by angle around the centre from the corner nearest the origin, which never
+   names one corner twice on a rotated page. The web's sum and difference rule could.
+
+The web's `warpPerspective` also sampled half a pixel off: it mapped pixel centres through a
+homography built on pixel indices. It now maps indices, as Kotlin did. Both engines now rectify
+`perspective-page` to 261x194, the true page.
+
+**Notes.** Each event now writes one sentence in both languages. The web's wording was kept, except
+where Kotlin said more: an empty drawing says whether no ink survived cleanup or no path was long
+enough, and a learned edge model that is missing, not ready, failing or the wrong size says which.
+Kotlin now also says which model drew the edges. Three Kotlin-only notes are gone: the tiling note
+(tiling is internal and changes no result), the skeleton note in outline mode (the settings screen
+already says it), and a note about an engine swap that cannot happen.
 
 ## Double-precision accumulation
 
@@ -415,9 +457,13 @@ There were four copies: web and Kotlin in each portal.
 
 ## Still open
 
-- **Known drift.** The variable-width ribbon (`jpeg-blocking`) and the page-outline detector
-  (`perspective-page`), above. Each needs one algorithm ported to the other language.
-- **Notes.** Both engines write the same kinds of notes, but in different words.
+- **Auto-detection scores.** The two classifiers give different confidences for the same photo
+  (for example 41% on the web and 73% in Kotlin for `uneven-light`), so their "Auto-detection" notes
+  differ and the runners skip those notes. In suggest-only mode nothing changes; in apply mode the
+  two could choose different subjects. `classify.ts` and `Classify.kt` need one profile.
+- **Constant-width outlines.** `outlineStroke` still differs (the web closes a ring with butt caps
+  and steps arcs every 0.3 rad; Kotlin builds two rings and steps arcs by sag). The document
+  rasters agree within the IoU contract. `taper` also differs, but no stage calls it.
 - **The documentation-portal** still runs its own copies. Lane B1 shares this engine with it.
 ## How this document is kept true
 

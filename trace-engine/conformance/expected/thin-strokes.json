@@ -272,5 +272,9 @@
     "width": 200,
     "height": 150,
     "bits": "eNrtVjFrFEEUfpPZuxU8d4OCXJJNTtBaLqZIxHh3chAbC3+BnCjGwmIxhULEWyGFRYiWIkEsrMVSrDZEYhOMZQqLDQHtwnZe4LgnO7sz8ybZbRKszDb7dr/dee/N+973BuDkOv5lI2JYBHYRB0UYR8S4CKwhYlAEImL/SOFcOCnX0a5mQaHcqIa9POApwCk3NMuSfMjFu87hmqU0qR9aKPDErQpdjExgWtzOYABNgyrBjmAAhsOCKjqIF6EgZCAAQga2khn+8AESytS8A8CCivxAwJtqTZP2/LMyrxu0tjUlS0Z+jt6jkuFkVCdUekOBKb1weZkCN0kcGxT4Tux1Gq1HHu6SeO0ZAsyQ8pZ9AlRa2vZoUmUK0CblkSZCTD4C9kmbiV6gbH1e1cArQiPsO/rvVZpsmetEDMrytagmueWbZda0Nxk7oc2WAThFQFmbpjoNEeL+K4AXASzHOjbAC4Ei5+UwF+BodfLysAesb/adna5sAbgzZj3UymxTr4/Yn9UuN/RUAbD3ESUZdlOJw/RpTEe/lpi2JNFpUvMQgPdyat6pAzzXDUKAKhCZJH1XdyhLCTDMqNqRdKtG5n4uKU362cbmEqBEC2KTB1qQnkMoPqQLwgcV8gdpVP52hETOXmoPjQVKjSUVu/XkNw2xrRraazfIKSJoq60+O1ch3YC/7Ew0osklI9tnbhZX8z2uUY26rLQeV/xmwNX8uNiTwIdtzyLHmqlqVYqVX7bIUvNOFgurxpwCe9zNxqfbYktkS76wb6m78QrAV7KJj8FP2TA5CvCAyMp9mNgTW7gbAzSIBm8DF5I+eyXxo4GRGGArBGBxgwhvkkYE8KgLHDtJjZkeWPMBgHcDB9AMjREHW1Lr6wJQ8bJ3UusnRVlVvFy4TIB7qUvFnoTGLFIjqSbpMCQE+LZyy2Q10h69BQDbKeBLjREDdS5JsJv8zDzZjN3kCNIGcKaDGgIwO6XPQHSEvYPY84Q2YObEckUUdwJoxZn8dIVXK206vgzrQQbUje4YwEepND+MYfeQy4nNX4vb1Qy4ZKs2SYHFbAeabt3s6D/y5OWY2sj2pLFqqin/Ka19E7BVia+Zwuz6+coBTlRwPBwvOnGPFZ3hzxUB54uOoN5/evT+C0bQFT0="
-  }
+  },
+  "notes": [
+    "Dropped 1 blob smaller than 24 px as dust.",
+    "Dropped 424 paths shorter than 3 px, and kept 135 paths."
+  ]
 }
