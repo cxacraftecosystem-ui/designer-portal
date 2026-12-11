@@ -152,7 +152,7 @@ object StrokeStyle {
         val r = w / 2
         val out = FloatArray(n)
         for (i in 0 until n) {
-            var acc = 0f
+            var acc = 0.0
             var count = 0
             for (k in -r..r) {
                 var j = i + k
@@ -161,7 +161,7 @@ object StrokeStyle {
                 acc += widths[j]
                 count++
             }
-            out[i] = acc / count
+            out[i] = (acc / count).toFloat()
         }
         return out
     }

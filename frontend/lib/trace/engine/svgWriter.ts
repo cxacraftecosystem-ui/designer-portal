@@ -1,4 +1,4 @@
-import { FillRule, LineCap, LineJoin, VecDocument, VecShape, VecStyle } from './path';
+import { FillRule, LineCap, LineJoin, VecDocument, VecShape, VecStyle, compoundRuns } from './path';
 import { toD } from './svgPathData';
 
 export interface SvgOptions {
@@ -100,8 +100,9 @@ function styleAttrs(style: VecStyle, precision: number): string {
   return parts.join(' ');
 }
 
-function shapeElement(shape: VecShape, options: SvgOptions, indent: string): string {
-  const d = toD(shape.path, options.precision);
+function shapeElement(run: readonly VecShape[], options: SvgOptions, indent: string): string {
+  const shape = run[0];
+  const d = run.map((s) => toD(s.path, options.precision)).join(' ');
   const attrs = styleAttrs(shape.style, options.precision);
   const id = shape.path.id !== '' ? ` id="${escapeXml(shape.path.id)}"` : '';
   return `${indent}<path${id} ${attrs} d="${d}"/>`;
@@ -143,11 +144,11 @@ export function write(doc: VecDocument, options: SvgOptions = DEFAULT_SVG_OPTION
       if (!layer.visible) attrs.push('display="none"');
       if (layer.opacity !== 1) attrs.push(`opacity="${num(layer.opacity, 3)}"`);
       parts.push(`${ind}<g ${attrs.join(' ')}>`);
-      for (const shape of layer.shapes) parts.push(shapeElement(shape, opts, ind + ind));
+      for (const run of compoundRuns(layer.shapes)) parts.push(shapeElement(run, opts, ind + ind));
       parts.push(`${ind}</g>`);
     } else {
       if (!layer.visible) continue;
-      for (const shape of layer.shapes) parts.push(shapeElement(shape, opts, ind));
+      for (const run of compoundRuns(layer.shapes)) parts.push(shapeElement(run, opts, ind));
     }
   }
   parts.push('</svg>');

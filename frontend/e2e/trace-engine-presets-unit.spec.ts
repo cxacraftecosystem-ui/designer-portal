@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import {
   AUTO_THRESHOLD,
   AutoMode,
+  ColourCount,
   DEFAULT_AUTO_MODE,
   DenoiseMode,
   EdgeEngine,
@@ -68,6 +69,7 @@ function snapshot(): unknown {
     format: "trace-engine-presets@1",
     enums: {
       AutoMode: Object.values(AutoMode),
+      ColourCount: Object.values(ColourCount),
       DenoiseMode: Object.values(DenoiseMode),
       EdgeEngine: Object.values(EdgeEngine),
       LightingMode: Object.values(LightingMode),

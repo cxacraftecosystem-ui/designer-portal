@@ -17,7 +17,9 @@
       "psnrIn": { "abs": 1e-4 },
       "psnrOut": { "abs": 1e-4 },
       "ssimIn": { "abs": 1e-5 },
-      "ssimOut": { "abs": 1e-5 }
+      "ssimOut": { "abs": 1e-5 },
+      "regionIoU": { "abs": 1e-4 },
+      "deltaE": { "abs": 1e-4 }
     },
     "perEngine": ["svgBytes"]
   },

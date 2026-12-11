@@ -29,7 +29,7 @@ object ResourceSpec {
         "prune" to mapOf("on" to 5L),
         "bridge" to mapOf("on" to 13L),
         "distance" to mapOf("on" to 12L),
-        "vectorise" to mapOf("on" to 5L),
+        "vectorise" to mapOf("on" to 5L, "colour" to 88L),
     )
     const val MODEL_FITTED_ON: String = "27 conformance fixtures x 6 edge engines, upper envelope"
     const val MODEL_PER_SOURCE_PIXEL: Long = 4L

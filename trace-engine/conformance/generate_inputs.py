@@ -50,6 +50,7 @@ class Canvas:
         self.g = [float(colour[1])] * n
         self.b = [float(colour[2])] * n
         self.ink = bytearray(n)
+        self.labels = bytearray(n)
 
     def blend(self, i, colour, cover):
         if cover <= 0.0:
@@ -105,7 +106,7 @@ class Canvas:
         ]
         self.polyline(points, width, colour, closed=True)
 
-    def fill(self, inside, box, colour, truth=True):
+    def fill(self, inside, box, colour, truth=True, label=0):
         xa, ya, xb, yb = box
         xa = max(0, xa)
         ya = max(0, ya)
@@ -123,6 +124,8 @@ class Canvas:
                     self.blend(y * self.width + x, colour, hits / 4.0)
                     if hits >= 2:
                         covered[(x, y)] = True
+                        if label:
+                            self.labels[y * self.width + x] = label
         if truth:
             for (x, y) in covered:
                 if (
@@ -133,11 +136,11 @@ class Canvas:
                 ):
                     self.ink[y * self.width + x] = 1
 
-    def disc(self, cx, cy, radius, colour, truth=True):
+    def disc(self, cx, cy, radius, colour, truth=True, label=0):
         box = (int(cx - radius - 1), int(cy - radius - 1), int(cx + radius + 1), int(cy + radius + 1))
-        self.fill(lambda x, y: (x - cx) ** 2 + (y - cy) ** 2 <= radius * radius, box, colour, truth)
+        self.fill(lambda x, y: (x - cx) ** 2 + (y - cy) ** 2 <= radius * radius, box, colour, truth, label)
 
-    def polygon(self, points, colour, truth=True):
+    def polygon(self, points, colour, truth=True, label=0):
         xs = [p[0] for p in points]
         ys = [p[1] for p in points]
         box = (int(min(xs)) - 1, int(min(ys)) - 1, int(max(xs)) + 1, int(max(ys)) + 1)
@@ -153,7 +156,7 @@ class Canvas:
                 j = i
             return hit
 
-        self.fill(inside, box, colour, truth)
+        self.fill(inside, box, colour, truth, label)
 
     def each(self, fn):
         for y in range(self.height):
@@ -273,10 +276,38 @@ def fixture_thin_strokes():
 
 
 def motif(c, ox, oy, s):
-    c.disc(ox + 60 * s, oy + 60 * s, 38 * s, (200, 40, 50))
-    c.polygon([(ox + 110 * s, oy + 25 * s), (ox + 190 * s, oy + 25 * s), (ox + 190 * s, oy + 100 * s), (ox + 110 * s, oy + 100 * s)], (30, 70, 170))
-    c.polygon([(ox + 40 * s, oy + 190 * s), (ox + 100 * s, oy + 115 * s), (ox + 160 * s, oy + 190 * s)], (235, 190, 30))
-    c.disc(ox + 185 * s, oy + 160 * s, 22 * s, (20, 120, 60))
+    c.disc(ox + 60 * s, oy + 60 * s, 38 * s, (200, 40, 50), label=1)
+    c.polygon([(ox + 110 * s, oy + 25 * s), (ox + 190 * s, oy + 25 * s), (ox + 190 * s, oy + 100 * s), (ox + 110 * s, oy + 100 * s)], (30, 70, 170), label=2)
+    c.polygon([(ox + 40 * s, oy + 190 * s), (ox + 100 * s, oy + 115 * s), (ox + 160 * s, oy + 190 * s)], (235, 190, 30), label=3)
+    c.disc(ox + 185 * s, oy + 160 * s, 22 * s, (20, 120, 60), label=4)
+
+
+def fixture_colour_hole():
+    c = Canvas(180, 140, (238, 228, 205))
+    c.disc(72, 70, 50, (32, 78, 160), label=1)
+    c.disc(72, 70, 22, (238, 228, 205), label=2)
+    c.polygon([(132, 24), (168, 24), (168, 116), (132, 116)], (196, 52, 44), label=3)
+    return c
+
+
+def fixture_colour_junction():
+    c = Canvas(160, 120, (214, 70, 52))
+    c.polygon([(70, -2), (162, -2), (162, 58), (92, 64)], (40, 140, 80), label=1)
+    c.polygon([(92, 64), (162, 58), (162, 122), (58, 122)], (40, 80, 170), label=2)
+    return c
+
+
+def fixture_colour_photo():
+    c = Canvas(240, 220, (236, 222, 196))
+    motif(c, 10, 5, 1.0)
+
+    def light(x, y, r, g, b):
+        k = 0.82 + 0.18 * (x / 240.0) + 0.06 * math.sin(y / 31.0)
+        return (r * k, g * k, b * k)
+
+    c.each(light)
+    add_gauss(c, Rng(61), 7.0)
+    return c
 
 
 def fixture_flat_motif():
@@ -458,6 +489,9 @@ FIXTURE_LIST = [
     ("jpeg-blocking-auto", fixture_jpeg, "The DCT-quantised drawing under automatic removal: blockiness is measured on the 8-pixel grid and the grid softened first.", ["jpeg blocking", "deblock", "noise estimate"], "clean-line", {}),
     ("jpeg-blocking-heavy", fixture_jpeg_heavy, "A drawing after coarse 8x8 quantisation at twice the noise removal strength.", ["jpeg blocking", "deblock"], "clean-line", {"preprocess": {"denoiseStrength": 2.0}}),
     ("jpeg-blocking-off", fixture_jpeg_heavy, "The coarsely quantised drawing with JPEG deblocking switched off.", ["jpeg blocking"], "clean-line", {"preprocess": {"deblock": False}}),
+    ("colour-hole", fixture_colour_hole, "Flat-colour vectorisation of a blue ring around a hole and a red bar: the ring's hole is its own region, so the ring's path carries a hole drawn even-odd.", ["colour regions", "hole"], "clean-line", {"output": {"vectorMode": "COLOUR_REGIONS"}}),
+    ("colour-junction", fixture_colour_junction, "Flat-colour vectorisation of three regions meeting at one point inside the frame, with the palette chosen automatically.", ["colour regions", "junction"], "clean-line", {"output": {"vectorMode": "COLOUR_REGIONS"}}),
+    ("colour-photo", fixture_colour_photo, "The flat-colour motif photographed under uneven light with sensor noise, vectorised with six colours.", ["colour regions", "noise"], "clean-line", {"output": {"vectorMode": "COLOUR_REGIONS", "colourCount": "K6"}}),
     ("motif-colour-noise", fixture_motif_colour_noise, "The flat-colour motif with noise added to Cb and Cr only, sigma 8, so colour noise removal runs and brightness is kept.", ["colour noise", "chroma"], "clean-line", {"edge": {"engine": "ADAPTIVE", "useSauvola": True, "adaptiveRadius": 25}, "output": {"vectorMode": "OUTLINE", "fillClosed": True}}),
     ("uneven-gradient", fixture_uneven_gradient, "Dark lines on paper lit from the left, falling to half the light on the right, which automatic even lighting flattens with a closing.", ["uneven illumination", "flatten"], "clean-line", {}),
     ("light-on-dark", fixture_light_on_dark, "Light lines on a dark ground that brightens to the right, flattened with an opening.", ["uneven illumination", "flatten", "light on dark"], "clean-line", {}),

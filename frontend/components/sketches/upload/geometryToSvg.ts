@@ -21,6 +21,7 @@ export interface FlatGeometry {
   readonly closed: Uint8Array;
   readonly styleTable: readonly GeometryStyle[];
   readonly styleIndex: Uint32Array;
+  readonly runStart?: Uint32Array;
 }
 
 export interface SvgInput {
@@ -163,13 +164,26 @@ export function buildSvg(input: SvgInput, options: SvgOptions = {}): SvgResult {
     );
   }
 
+  const runStart = input.geometry.runStart;
+  let open: { readonly run: number; readonly attrs: string; readonly parts: string[] } | null = null;
+  const flush = (): void => {
+    if (open !== null) out.push(`<path d="${open.parts.join(" ")}" ${open.attrs}/>`);
+    open = null;
+  };
   for (let i = 0; i < limit; i += 1) {
     const d = shapePathData(input.geometry, i, precision);
     if (d.length === 0) continue;
-    const style = input.geometry.styleTable[input.geometry.styleIndex[i]];
-    const attrs = style ? styleAttrs(style, precision) : 'fill="none" stroke="#000000" stroke-width="1.5"';
-    out.push(`<path d="${d}" ${attrs}/>`);
+    const run = runStart !== undefined && runStart.length > i ? runStart[i] : i;
+    if (open !== null && open.run === run && run !== i) {
+      open.parts.push(d);
+      continue;
+    }
+    flush();
+    const style: GeometryStyle | undefined = input.geometry.styleTable[input.geometry.styleIndex[i]];
+    const attrs: string = style ? styleAttrs(style, precision) : 'fill="none" stroke="#000000" stroke-width="1.5"';
+    open = { run, attrs, parts: [d] };
   }
+  flush();
 
   out.push("</svg>");
 

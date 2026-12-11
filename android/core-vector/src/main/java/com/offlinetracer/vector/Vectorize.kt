@@ -2,8 +2,8 @@ package com.offlinetracer.vector
 
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
-import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 object Vectorize {
 
@@ -188,12 +188,14 @@ object Vectorize {
     private fun polylineLength(points: List<VecPoint>, closed: Boolean): Double {
         var total = 0.0
         for (i in 1 until points.size) {
-            total += hypot((points[i].x - points[i - 1].x).toDouble(), (points[i].y - points[i - 1].y).toDouble())
+            val dx = points[i].x.toDouble() - points[i - 1].x
+            val dy = points[i].y.toDouble() - points[i - 1].y
+            total += sqrt(dx * dx + dy * dy)
         }
         if (closed && points.size > 1) {
-            val a = points[points.size - 1]
-            val b = points[0]
-            total += hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble())
+            val dx = points[0].x.toDouble() - points[points.size - 1].x
+            val dy = points[0].y.toDouble() - points[points.size - 1].y
+            total += sqrt(dx * dx + dy * dy)
         }
         return total
     }

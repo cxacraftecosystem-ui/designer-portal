@@ -3,6 +3,7 @@ export type { ImageDataLike, Range } from './buffers';
 
 export * as Classify from './classify';
 export * as Color from './color';
+export * as ColourRegions from './colourRegions';
 export * as Components from './components';
 export * as Contrast from './contrast';
 export * as Convolve from './convolve';
@@ -88,6 +89,7 @@ export type { ExportOptionsInit } from './exportFormats';
 
 export {
   AUTO_THRESHOLD,
+  ColourCount,
   DenoiseMode,
   EdgeEngine,
   LightingMode,
@@ -153,3 +155,4 @@ export type { Lighting } from './flatten';
 export type { DenoisePlan, NoiseEstimate, NoiseReport } from './noise';
 export { CLEAN_PHOTO_BYTES_PER_PIXEL, CLEAN_PHOTO_CAPABILITIES, CLEAN_PHOTO_JPEG_QUALITY, cleanPhoto } from './cleanPhoto';
 export type { CleanPhotoCapabilities, CleanPhotoOptions, CleanPhotoParams, CleanPhotoReport, CleanPhotoResult } from './cleanPhoto';
+export { Xorshift32 } from './random';

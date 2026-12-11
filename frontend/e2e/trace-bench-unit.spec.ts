@@ -5,10 +5,12 @@ import { inflateSync } from "node:zlib";
 
 import { GrayF, RgbaImage } from "@/lib/trace/engine/buffers";
 import { withOverrides, type TraceParams, type TraceParamsInput } from "@/lib/trace/engine/params";
-import { VecDocument, type VecPath } from "@/lib/trace/engine/path";
+import { FillRule, VecDocument, compoundRuns, type VecPath } from "@/lib/trace/engine/path";
+import * as ColourRegions from "@/lib/trace/engine/colourRegions";
+import { fill as fillPaths } from "@/lib/trace/engine/raster";
 import { run, type StageOutput, type TraceResult } from "@/lib/trace/engine/pipeline";
 import { workingPixelsFor } from "@/lib/trace/engine/resources";
-import { EdgeEngine } from "@/lib/trace/engine/spec.generated";
+import { EdgeEngine, VectorModeParam } from "@/lib/trace/engine/spec.generated";
 import * as Styles from "@/lib/trace/engine/styles";
 import * as Subjects from "@/lib/trace/engine/subjects";
 import { write as writeSvg } from "@/lib/trace/engine/svgWriter";
@@ -23,8 +25,8 @@ const CURVE_STEPS = 16;
 const RASTER_STEP = 0.25;
 const SSIM_WINDOW = 7;
 const PSNR_CAP = 99;
-const HIGHER_IS_BETTER = ["fidelity", "stability", "psnrOut", "ssimOut"] as const;
-const LOWER_IS_BETTER = ["nodes", "paths", "svgBytes", "peakBytes"] as const;
+const HIGHER_IS_BETTER = ["fidelity", "stability", "psnrOut", "ssimOut", "regionIoU"] as const;
+const LOWER_IS_BETTER = ["nodes", "paths", "svgBytes", "peakBytes", "deltaE"] as const;
 
 interface BenchImage {
   readonly id: string;
@@ -36,6 +38,7 @@ interface BenchImage {
   readonly clean: string;
   readonly truth: string;
   readonly truthKind: "ink" | "boundary";
+  readonly labels?: string;
 }
 
 interface Preset {
@@ -242,6 +245,68 @@ function ssim(a: GrayF, b: GrayF): number {
   return count === 0 ? 1 : round(total / count);
 }
 
+function readLabels(file: string): Uint8Array {
+  const { payload } = inflate(file, "TRM1");
+  return Uint8Array.from(payload);
+}
+
+function colourFidelity(doc: VecDocument, labels: Uint8Array, clean: RgbaImage): Run {
+  const w = clean.width;
+  const h = clean.height;
+  const painted = new Int32Array(w * h).fill(-1);
+  const fills: number[] = [];
+  for (const layer of doc.layers) {
+    for (const run of compoundRuns(layer.shapes)) {
+      const fill = run[0].style.fill;
+      if (fill === null) continue;
+      let fi = fills.indexOf(fill);
+      if (fi < 0) {
+        fi = fills.length;
+        fills.push(fill);
+      }
+      const cover = fillPaths(run.map((s) => s.path), w, h, FillRule.EVENODD, 4);
+      for (let p = 0; p < w * h; p++) if (cover.data[p] >= 0.5) painted[p] = fi;
+    }
+  }
+  let truthLabels = 0;
+  for (let p = 0; p < labels.length; p++) if (labels[p] + 1 > truthLabels) truthLabels = labels[p] + 1;
+  let iouSum = 0;
+  let present = 0;
+  for (let l = 0; l < truthLabels; l++) {
+    const overlap = new Int32Array(fills.length);
+    let truthCount = 0;
+    for (let p = 0; p < labels.length; p++) {
+      if (labels[p] !== l) continue;
+      truthCount++;
+      if (painted[p] >= 0) overlap[painted[p]]++;
+    }
+    if (truthCount === 0) continue;
+    present++;
+    let best = -1;
+    for (let f = 0; f < fills.length; f++) if (best < 0 || overlap[f] > overlap[best]) best = f;
+    if (best < 0) continue;
+    let predicted = 0;
+    for (let p = 0; p < painted.length; p++) if (painted[p] === best) predicted++;
+    iouSum += overlap[best] / (truthCount + predicted - overlap[best]);
+  }
+  const fillLab = new Float64Array(3 * fills.length);
+  for (let f = 0; f < fills.length; f++) ColourRegions.labOf(fills[f], fillLab, 3 * f);
+  const lab = new Float64Array(3);
+  let sum = 0;
+  let count = 0;
+  for (let p = 0; p < painted.length; p++) {
+    const f = painted[p];
+    if (f < 0) continue;
+    ColourRegions.labOf(clean.pixels[p], lab, 0);
+    sum += ColourRegions.deltaE00(fillLab[3 * f], fillLab[3 * f + 1], fillLab[3 * f + 2], lab[0], lab[1], lab[2]);
+    count++;
+  }
+  return {
+    regionIoU: present > 0 ? Math.floor((iouSum / present) * 1e6 + 0.5) / 1e6 : null,
+    deltaE: count > 0 ? Math.floor((sum / count) * 1e6 + 0.5) / 1e6 : null,
+  };
+}
+
 function round(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }
@@ -296,6 +361,25 @@ async function benchFamily(family: string): Promise<Record<string, Run>> {
         psnrOut: denoise ? psnr(traced.denoised!, reference!.gray!) : null,
         ssimIn: denoise ? ssim(traced.gray!, reference!.gray!) : null,
         ssimOut: denoise ? ssim(traced.denoised!, reference!.gray!) : null,
+        regionIoU: null,
+        deltaE: null,
+        ...efficiency(traced.result),
+      };
+    }
+    if (image.labels !== undefined) {
+      const params = withOverrides(Styles.defaultPreset().params, {
+        output: { vectorMode: VectorModeParam.COLOUR_REGIONS },
+      } as TraceParamsInput);
+      const traced = await traceOnce(pixels, params);
+      const cleanImage = readImage(path.join(BENCH, "set", `${image.clean}.rgba.z`));
+      runs[`${image.id}|colour`] = {
+        fidelity: null,
+        stability: null,
+        psnrIn: null,
+        psnrOut: null,
+        ssimIn: null,
+        ssimOut: null,
+        ...colourFidelity(traced.result.document, readLabels(path.join(BENCH, image.labels)), cleanImage),
         ...efficiency(traced.result),
       };
     }
@@ -306,7 +390,9 @@ async function benchFamily(family: string): Promise<Record<string, Run>> {
 async function memorySweep(): Promise<Run[]> {
   const fixtures = (JSON.parse(readFileSync(path.join(CONFORMANCE, "fixtures.json"), "utf8")) as {
     fixtures: { id: string; input: string; style: string; subject: string | null; overrides: TraceParamsInput }[];
-  }).fixtures.filter((f) => f.subject === null);
+  }).fixtures.filter(
+    (f) => f.subject === null && (f.overrides as { output?: { vectorMode?: string } }).output?.vectorMode !== VectorModeParam.COLOUR_REGIONS,
+  );
   const rows: Run[] = [];
   for (const fixture of fixtures) {
     const image = readImage(path.join(CONFORMANCE, fixture.input));

@@ -451,7 +451,8 @@ test("the inert-control sentences name the right rows, and only under the settin
     "edge.adaptiveC",
     "edge.useSauvola",
     "edge.logSigma",
-    "edge.logSlope"
+    "edge.logSlope",
+    "output.colourCount"
   ];
   for (const key of answered) expect(keys.has(key)).toBe(true);
 
@@ -503,6 +504,14 @@ test("the inert-control sentences name the right rows, and only under the settin
     "Outline mode traces the edge of a region, so nothing is thinned."
   );
   expect(inactiveReason("cleanup.pruneSpurs", thinned)).toBeNull();
+
+  const colour = withOverrides(base, { output: { vectorMode: VectorModeParam.COLOUR_REGIONS } });
+  expect(inactiveReason("output.colourCount", base)).toBe("Only colour regions use this.");
+  expect(inactiveReason("output.colourCount", colour)).toBeNull();
+  expect(inactiveReason("edge.sensitivity", colour)).toBe("Not used by colour regions.");
+  expect(inactiveReason("cleanup.minBlobArea", colour)).toBe("Not used by colour regions.");
+  expect(inactiveReason("output.strokeWidth", colour)).toBe("Not used by colour regions.");
+  expect(inactiveReason("output.simplify", colour)).toBeNull();
 
   const noisyAtDefaults = [...keys].filter((key) => inactiveReason(key, base) !== null);
   for (const key of noisyAtDefaults) expect(answered).toContain(key);

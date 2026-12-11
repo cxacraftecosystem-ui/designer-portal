@@ -66,6 +66,7 @@ def texture():
 
 
 FAMILIES = [("lines", lines, 1), ("motif", motif, 2), ("texture", texture, 3)]
+LABELLED = ("motif",)
 
 
 def poisson(rng, lam):
@@ -155,6 +156,8 @@ def build():
             if truth_name is None:
                 truth_name = f"{family}.truth.z"
                 files[truth_name] = gi.encode(gi.TRUTH_MAGIC, canvas.width, canvas.height, bytes(canvas.ink))
+                if family in LABELLED:
+                    files[f"{family}.labels.z"] = gi.encode(gi.TRUTH_MAGIC, canvas.width, canvas.height, bytes(canvas.labels))
             images.append(
                 {
                     "id": image_id,
@@ -167,6 +170,7 @@ def build():
                     "clean": f"{family}-clean",
                     "truth": f"set/{truth_name}",
                     "truthKind": truth_kind,
+                    **({"labels": f"set/{family}.labels.z"} if family in LABELLED else {}),
                     "inputSha256": gi.payload_digest(blob),
                 }
             )

@@ -66,7 +66,7 @@ function fitInternal(
     t2y = tan[3];
   }
 
-  const err = error > 0 && Number.isFinite(error) ? error : 1e-9;
+  const err = error > 0 && Number.isFinite(error) ? Math.fround(error) : 1e-9;
   const cap = maxDepth < 0 ? 0 : maxDepth > 64 ? 64 : maxDepth;
 
   const stack: Frame[] = [{ first: 0, last: n - 1, t1x, t1y, t2x, t2y, depth: 0 }];

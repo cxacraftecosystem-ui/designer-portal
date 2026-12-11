@@ -60,6 +60,7 @@ export interface SerializedGeometry {
   readonly closed: Uint8Array;
   readonly styleTable: readonly VecStyle[];
   readonly styleIndex: Uint32Array;
+  readonly runStart?: Uint32Array;
 }
 
 export interface SerializedTraceResult {

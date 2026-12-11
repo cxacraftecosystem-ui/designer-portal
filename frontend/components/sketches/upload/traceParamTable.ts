@@ -219,7 +219,26 @@ const ENGINE_ONLY: Readonly<Record<string, { readonly engines: readonly string[]
   "edge.logSlope": { engines: ["LOG"], reason: "Only the Laplacian engine reads this." }
 };
 
+const COLOUR_ONLY = "Only colour regions use this.";
+const NOT_IN_COLOUR = "Not used by colour regions.";
+const COLOUR_UNUSED = new Set([
+  "output.strokeWidth",
+  "output.modulateWidth",
+  "output.widthScale",
+  "output.minPathLength",
+  "output.fillClosed"
+]);
+
+export function colourInactiveReason(key: string, params: TraceParams): string | null {
+  const colour = params.output.vectorMode === "COLOUR_REGIONS";
+  if (key === "output.colourCount") return colour ? null : COLOUR_ONLY;
+  if (!colour) return null;
+  return key.startsWith("edge.") || key.startsWith("cleanup.") || COLOUR_UNUSED.has(key) ? NOT_IN_COLOUR : null;
+}
+
 export function inactiveReason(key: string, params: TraceParams): string | null {
+  const colourReason = colourInactiveReason(key, params);
+  if (colourReason !== null || key === "output.colourCount") return colourReason;
   const engine = params.edge.engine;
   const outline = params.output.vectorMode === "OUTLINE";
   const only = ENGINE_ONLY[key];

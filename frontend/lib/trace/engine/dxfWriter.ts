@@ -1,4 +1,4 @@
-import { DEFAULT_FLATTEN_TOLERANCE, VecDocument, VecPoint } from './path';
+import { DEFAULT_FLATTEN_TOLERANCE, VecDocument, VecLayer, VecPoint } from './path';
 
 function pair(out: string[], code: number, value: string): void {
   out.push(String(code));
@@ -16,7 +16,12 @@ export function writeDxf(doc: VecDocument, flatten = DEFAULT_FLATTEN_TOLERANCE):
   const out: string[] = [];
 
   const layerNames: string[] = [];
-  for (const layer of doc.layers) layerNames.push(dxfName(layer.name, layerNames.length));
+  const shapeLayers: string[][] = [];
+  for (let li = 0; li < doc.layers.length; li++) {
+    const names = colourLayerNames(doc.layers[li], dxfName(doc.layers[li].name, li));
+    shapeLayers.push(names);
+    for (const name of names) if (!layerNames.includes(name)) layerNames.push(name);
+  }
 
   pair(out, 0, 'SECTION');
   pair(out, 2, 'HEADER');
@@ -54,8 +59,10 @@ export function writeDxf(doc: VecDocument, flatten = DEFAULT_FLATTEN_TOLERANCE):
   for (let li = 0; li < doc.layers.length; li++) {
     const layer = doc.layers[li];
     if (!layer.visible) continue;
-    const name = layerNames[li];
-    for (const shape of layer.shapes) {
+    const names = shapeLayers[li];
+    for (let si = 0; si < layer.shapes.length; si++) {
+      const shape = layer.shapes[si];
+      const name = names[si];
       const pts = shape.path.flatten(flatten);
       if (pts.length < 2) continue;
       writePolyline(out, name, pts, shape.path.closed, height);
@@ -97,6 +104,23 @@ function writePolyline(
   }
   pair(out, 0, 'SEQEND');
   pair(out, 8, layer);
+}
+
+function hex6(argb: number): string {
+  return (argb & 0xffffff).toString(16).toUpperCase().padStart(6, '0');
+}
+
+function colourLayerNames(layer: VecLayer, base: string): string[] {
+  const fills: number[] = [];
+  for (const shape of layer.shapes) {
+    const fill = shape.style.fill;
+    if (fill !== null && !fills.includes(fill)) fills.push(fill);
+  }
+  const split = fills.length > 1;
+  const stem = base.slice(0, 24);
+  return layer.shapes.map((shape) =>
+    split && shape.style.fill !== null ? `${stem}_${hex6(shape.style.fill)}` : base,
+  );
 }
 
 function dxfName(name: string, index: number): string {

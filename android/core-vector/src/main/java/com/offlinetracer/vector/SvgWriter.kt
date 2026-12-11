@@ -56,13 +56,13 @@ object SvgWriter {
                 if (!layer.visible) sb.append(" style=\"display:none\"")
                 if (options.includeMetadata && layer.locked) sb.append(" data-locked=\"true\"")
                 sb.append('>').append(nl)
-                for (shape in layer.shapes) appendShape(sb, shape, i2, nl, p, 1f)
+                for (run in compoundRuns(layer.shapes)) appendShape(sb, run, i2, nl, p, 1f)
                 sb.append(i1).append("</g>").append(nl)
             } else {
                 if (!layer.visible) continue
                 val opacity = clamp01(layer.opacity)
                 if (opacity <= 0f) continue
-                for (shape in layer.shapes) appendShape(sb, shape, i1, nl, p, opacity)
+                for (run in compoundRuns(layer.shapes)) appendShape(sb, run, i1, nl, p, opacity)
             }
         }
 
@@ -95,12 +95,13 @@ object SvgWriter {
 
     private fun appendShape(
         sb: StringBuilder,
-        shape: VecShape,
+        run: List<VecShape>,
         indent: String,
         nl: String,
         precision: Int,
         opacityMultiplier: Float,
     ) {
+        val shape = run[0]
         val path = shape.path
         if (path.segments.isEmpty()) return
         val style = shape.style
@@ -121,7 +122,7 @@ object SvgWriter {
             return
         }
 
-        sb.append(indent).append("<path d=\"").append(SvgPathData.toD(path, precision)).append('"')
+        sb.append(indent).append("<path d=\"").append(run.joinToString(" ") { SvgPathData.toD(it.path, precision) }).append('"')
         val fill = style.fill
         if (fill == null) {
             sb.append(" fill=\"none\"")
