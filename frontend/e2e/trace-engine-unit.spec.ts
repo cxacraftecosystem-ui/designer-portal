@@ -95,7 +95,7 @@ test("a blank sheet produces no paths and says so, rather than throwing", async 
 
   expect(result.document.shapeCount()).toBe(0);
   expect(result.document.nodeCount()).toBe(0);
-  expect(result.notes.join(" ")).toContain("No paths were produced");
+  expect(result.notes.join(" ")).toContain("No ink survived the cleanup stages");
 });
 
 class FakeWorker implements TraceWorkerLike {

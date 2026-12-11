@@ -252,43 +252,10 @@ class TilingPlanTest {
     }
 
     @Test
-    fun theNoteNamesTheTileCountTheTileSizeAndWhatWasNotTiled() {
-        val note = TilingPlan.note(TilingPlan.decide(wideW, wideH))
-        assertTrue(note.contains("4200x48 px"), note)
-        assertTrue(note.contains("4096 px tiling threshold"), note)
-        assertTrue(note.contains("5 tiles of about 840x48 px"), note)
-        assertTrue(note.contains("Local contrast, thresholding"), note)
-        assertTrue(note.contains("need the whole frame"), note)
-    }
-
-    @Test
-    fun anAboveThresholdTraceSaysItTiledAndABelowThresholdOneSaysNothing() {
+    fun aTiledTraceWritesTheSameNotesAsTheWebEngine() {
         val big = Pipeline.run(barImage(wideW, wideH), tiledParams(), classify = false)
         assertEquals(4200, big.workingWidth, "the frame must not have been downscaled under the threshold")
-        val note = big.notes.firstOrNull { it.contains("tiling threshold") }
-        assertTrue(note != null, "an oversized trace must say it tiled: ${big.notes}")
-        assertTrue(note!!.contains("5 tiles of about 840x48 px"), note)
-
-        val small = Pipeline.run(barImage(512, 48), tiledParams(), classify = false)
-        assertTrue(
-            small.notes.none { it.contains("tiling") },
-            "a 512 px trace must not claim to have tiled: ${small.notes}",
-        )
-    }
-
-    @Test
-    fun theTilingNoteAppearsEvenWithEveryNoiseFilterSwitchedOff() {
-        val params = tiledParams().let {
-            it.copy(
-                preprocess = it.preprocess.copy(denoise = DenoiseMode.NONE),
-                cleanup = it.cleanup.copy(closeRadius = 2),
-            )
-        }
-        val result = Pipeline.run(barImage(wideW, wideH), params, classify = false)
-        assertTrue(
-            result.notes.any { it.contains("this trace ran tiled") },
-            "the note went missing with denoising off: ${result.notes}",
-        )
+        assertTrue(big.notes.none { it.contains("til") }, "tiling is internal and must not add a note: ${big.notes}")
     }
 
     private fun tiledParams(): TraceParams = TraceParams(

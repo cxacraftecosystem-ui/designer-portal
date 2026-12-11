@@ -119,11 +119,6 @@ object Pipeline {
         val edge = stage<EdgeOutcome>(Stages.EDGE, { it.mask ?: it.response }) {
             StageOps.edges(processedGray, p.edge, notes, cancel)
         }
-        if (edge.engine != p.edge.engine && p.edge.engine != EdgeEngine.MODEL) {
-            notes.add(
-                "The ${p.edge.engine} edge engine was requested but ${edge.engine} ran instead."
-            )
-        }
 
         val binary = stage(Stages.BINARISE) { StageOps.binarise(edge, p.edge) }
         val cleaned = stage(Stages.MORPHOLOGY) { StageOps.morphology(binary, p.cleanup, cancel) }
@@ -131,18 +126,7 @@ object Pipeline {
 
         val skeletonise = p.output.vectorMode == VectorModeParam.CENTERLINE && p.cleanup.skeletonize
         val thinned = stage(Stages.SKELETON) {
-            if (skeletonise) {
-                StageOps.thin(filtered, p.cleanup)
-            } else {
-                if (p.cleanup.skeletonize) {
-                    notes.add(
-                        "Outline mode traces region boundaries, so skeletonisation and spur pruning " +
-                            "were skipped — a skeleton would delete the boundary this mode exists to " +
-                            "trace."
-                    )
-                }
-                filtered
-            }
+            if (skeletonise) StageOps.thin(filtered, p.cleanup) else filtered
         }
         val pruned = stage(Stages.PRUNE) {
             if (skeletonise) StageOps.prune(thinned, p.cleanup) else thinned
@@ -166,18 +150,6 @@ object Pipeline {
                 frame.width, frame.height,
                 p.output,
                 crop.offsetX, crop.offsetY,
-            )
-        }
-
-        if (styled.isEmpty()) {
-            notes.add(
-                if (bridged.countTrue() == 0) {
-                    "No ink survived the cleanup stages, so the drawing is empty — raise the " +
-                        "sensitivity or lower the minimum blob area."
-                } else {
-                    "Ink survived cleanup but no path was long enough to keep, so the drawing is " +
-                        "empty — lower the minimum path length."
-                }
             )
         }
 

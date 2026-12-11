@@ -218,6 +218,11 @@ function sensitivityBias(sensitivity: number): number {
   return 2 - 2 * sensitivity;
 }
 
+function describeError(err: unknown): string {
+  if (err instanceof Error) return err.message === '' ? err.name : `${err.name}: ${err.message}`;
+  return String(err);
+}
+
 function plural(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`;
 }
@@ -565,8 +570,11 @@ export async function run(
   }
   if (stats.emitted === 0) {
     ctx.note(
-      'No paths were produced. Raise sensitivity, lower the minimum blob area, or try another edge ' +
-        'engine.',
+      finalMask.countTrue() === 0
+        ? 'No ink survived the cleanup stages, so the drawing is empty. Raise the sensitivity or ' +
+            'lower the minimum blob area.'
+        : 'Ink survived cleanup but no path was long enough to keep, so the drawing is empty. Lower ' +
+            'the minimum path length.',
     );
   }
   ctx.end(STAGE_VECTORISE, shapes);
@@ -663,19 +671,43 @@ function runEdgeStage(grey: GrayF, p: TraceParams, ctx: RunContext): EdgeOutcome
   let engine = e.engine;
   if (engine === EdgeEngine.MODEL) {
     const model = e.modelId === '' ? null : edgeModelRegistry.byId(e.modelId);
-    if (model === null || !model.isAvailable) {
+    let prob: GrayF | null = null;
+    if (model === null) {
       ctx.note(
         e.modelId === ''
-          ? 'No edge model was selected, so the flow-based detector was used.'
-          : `Edge model "${e.modelId}" is not available on this device, so the flow-based detector ` +
-              'was used.',
+          ? 'A learned edge model was selected but no model was chosen, so the flow-based FDoG ' +
+              'engine ran instead.'
+          : `The edge model "${e.modelId}" is not installed on this device, so the flow-based FDoG ` +
+              'engine ran instead.',
       );
-      engine = EdgeEngine.FDOG;
+    } else if (!model.isAvailable) {
+      ctx.note(
+        `The edge model "${model.displayName}" is installed but not ready to run, so the flow-based ` +
+          'FDoG engine ran instead.',
+      );
     } else {
-      const prob = model.infer(grey);
+      try {
+        prob = model.infer(grey);
+      } catch (err) {
+        ctx.note(
+          `The edge model "${model.displayName}" failed while running (${describeError(err)}), so ` +
+            'the flow-based FDoG engine ran instead.',
+        );
+      }
+      if (prob !== null && (prob.width !== grey.width || prob.height !== grey.height)) {
+        ctx.note(
+          `The edge model "${model.displayName}" returned a ${prob.width}x${prob.height} map for a ` +
+            `${grey.width}x${grey.height} image, so its result was discarded and the flow-based ` +
+            'FDoG engine ran instead.',
+        );
+        prob = null;
+      }
+    }
+    if (model !== null && prob !== null) {
       ctx.note(`Edges came from the "${model.displayName}" model.`);
       return { response: prob, mask: null, threshold: 1 - inkThreshold(e.sensitivity), invert: false };
     }
+    engine = EdgeEngine.FDOG;
   }
   switch (engine) {
     case EdgeEngine.CANNY: {

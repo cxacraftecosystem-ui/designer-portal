@@ -110,7 +110,7 @@ class StagesTest {
         assertEquals(1, notes.size)
         assertTrue(notes[0].contains("256x192"), notes[0])
         assertTrue(notes[0].contains("400x300"), notes[0])
-        assertTrue(notes[0].contains("scaled back up"), notes[0])
+        assertTrue(notes[0].contains("scaled back to"), notes[0])
     }
 
     @Test
@@ -231,8 +231,8 @@ class StagesTest {
         )
         assertEquals(36, out.countTrue(), "the 6x6 region should be all that is left")
         assertEquals(1, notes.size)
-        assertTrue(notes[0].contains("Removed 1 of 2 regions"), notes[0])
-        assertTrue(notes[0].contains("smaller than 20 pixels"), notes[0])
+        assertTrue(notes[0].contains("Dropped 1 blob smaller than"), notes[0])
+        assertTrue(notes[0].contains("smaller than 20 px as dust"), notes[0])
     }
 
     @Test
@@ -246,8 +246,8 @@ class StagesTest {
         )
         assertEquals(36, out.countTrue())
         assertEquals(1, kept.size)
-        assertTrue(kept[0].contains("Kept only the 1 largest region"), kept[0])
-        assertTrue(kept[0].contains("discarded 1"), kept[0])
+        assertTrue(kept[0].contains("Kept the 1 largest of"), kept[0])
+        assertTrue(kept[0].contains("of 2 shapes and discarded the rest"), kept[0])
 
         val disabled = ArrayList<String>()
         val all = StageOps.blobFilter(
@@ -274,7 +274,7 @@ class StagesTest {
         )
         assertEquals(36, out.countTrue())
         assertEquals(1, notes.size)
-        assertTrue(notes[0].contains("Discarded 1 region touching the frame edge"), notes[0])
+        assertTrue(notes[0].contains("Removed 1 shape touching the image border"), notes[0])
     }
 
     @Test
@@ -364,9 +364,7 @@ class StagesTest {
         )
         assertEquals(1, kept.size, "only the 16 unit stroke is longer than 10")
         assertEquals(1, notes.size)
-        assertTrue(notes[0].contains("Dropped 2 of 3"), notes[0])
-        assertTrue(notes[0].contains("shorter than 10 px"), notes[0])
-        assertTrue(notes[0].contains("keeping 1"), notes[0])
+        assertEquals("Dropped 2 paths shorter than 10 px, and kept 1 path.", notes[0])
     }
 
     @Test
@@ -384,7 +382,8 @@ class StagesTest {
         val notes = ArrayList<String>()
         val kept = StageOps.vectorise(Mask(16, 16), OutputParams(), null, notes, CancellationToken())
         assertTrue(kept.isEmpty())
-        assertTrue(notes.isEmpty(), notes.toString())
+        assertEquals(1, notes.size, notes.toString())
+        assertTrue(notes[0].startsWith("No ink survived the cleanup stages"), notes[0])
     }
 
     private fun openShape(): VecShape = VecShape(

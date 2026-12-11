@@ -131,10 +131,7 @@ internal object StageOps {
         if (!p.perspectiveCorrect) return src
         val quad = Geometry.detectDocumentQuad(Color.toGray(src))
         if (quad == null || quad.size != 8) {
-            notes.add(
-                "Perspective correction was requested but no page-like quadrilateral was found, so " +
-                    "the frame was left exactly as it came in."
-            )
+            notes.add("No page outline was found, so perspective correction was skipped.")
             return src
         }
         val ordered = Geometry.orderQuad(quad)
@@ -152,11 +149,7 @@ internal object StageOps {
         )
         val homography = Geometry.solveHomography(ordered, dst)
         val warped = Geometry.warpPerspective(src, homography, outW, outH)
-        notes.add(
-            "Perspective correction rectified the page from ${src.width}x${src.height} to " +
-                "${outW}x$outH, so the exported coordinates are in the rectified frame rather than " +
-                "in the original photograph."
-        )
+        notes.add("Perspective corrected to a ${outW}x$outH page.")
         return warped
     }
 
@@ -170,9 +163,8 @@ internal object StageOps {
         val fit = Resample.fitWithin(src.width, src.height, p.workingLongEdge)
         if (fit.size < 2 || (fit[0] == src.width && fit[1] == src.height)) return src
         notes.add(
-            "The trace ran at ${fit[0]}x${fit[1]} instead of ${src.width}x${src.height} and the " +
-                "vector result was scaled back up, so the export is at full size and nothing was " +
-                "lost to the downscale."
+            "Traced at ${fit[0]}x${fit[1]} and scaled back to ${src.width}x${src.height}. " +
+                "The vector output is resolution independent, so no detail was lost to the downscale."
         )
         return Resample.resize(src, fit[0], fit[1])
     }
@@ -207,8 +199,6 @@ internal object StageOps {
     ): GrayF {
         val plan = TilingPlan.decide(gray.width, gray.height)
         val useTiles = tiled && plan.tiled
-
-        if (useTiles) notes.add(TilingPlan.note(plan))
 
         val support = denoiseRadius(p)
         if (p.denoise == DenoiseMode.NONE || support <= 0) return gray
@@ -293,7 +283,7 @@ internal object StageOps {
         var removed = 0
         for (i in ad.indices) if (ad[i] < 0.5f) removed++
         val fraction = if (ad.isEmpty()) 0.0 else removed.toDouble() / ad.size
-        notes.add("$which matting removed ${percent(fraction.toFloat())}% of the frame.")
+        notes.add("$which matting removed ${Math.round(fraction * 100)}% of the frame.")
         if (fraction > MATTE_ALARM_FRACTION) {
             notes.add(
                 "That matte removed most of the frame. If part of your artwork is missing, that is " +
@@ -391,6 +381,7 @@ internal object StageOps {
                     }
                     if (inferred != null) {
                         if (inferred.width == gray.width && inferred.height == gray.height) {
+                            notes.add("Edges came from the \"${model.displayName}\" model.")
                             return EdgeOutcome(clamp01(inferred), null, EdgeEngine.MODEL)
                         }
                         notes.add(
@@ -507,10 +498,7 @@ internal object StageOps {
             for (l in 1..labels.count) if (labels.area[l] < p.minBlobArea) small++
             m = Components.removeSmallBlobs(m, p.minBlobArea)
             if (small > 0) {
-                notes.add(
-                    "Removed $small of ${labels.count} ${noun(labels.count, "region", "regions")} " +
-                        "for being smaller than ${p.minBlobArea} pixels."
-                )
+                notes.add("Dropped ${plural(small, "blob", "blobs")} smaller than ${p.minBlobArea} px as dust.")
             }
         }
         if (p.removeIsolated) m = Components.removeIsolated(m, 1, 8)
@@ -531,10 +519,7 @@ internal object StageOps {
             }
             m = Components.removeBorderTouching(m)
             if (touching > 0) {
-                notes.add(
-                    "Discarded $touching ${noun(touching, "region", "regions")} touching the frame " +
-                        "edge, which is usually the scan border rather than the artwork."
-                )
+                notes.add("Removed ${plural(touching, "shape", "shapes")} touching the image border.")
             }
         }
         cancel.throwIfCancelled()
@@ -544,10 +529,7 @@ internal object StageOps {
             val dropped = if (total > p.keepLargest) total - p.keepLargest else 0
             m = Components.keepLargest(m, p.keepLargest)
             if (dropped > 0) {
-                notes.add(
-                    "Kept only the ${p.keepLargest} largest " +
-                        "${noun(p.keepLargest, "region", "regions")} and discarded $dropped."
-                )
+                notes.add("Kept the ${p.keepLargest} largest of $total shapes and discarded the rest.")
             }
         }
         return m
@@ -568,7 +550,7 @@ internal object StageOps {
             val after = Thinning.endpoints(bridged).size
             if (after < before) {
                 val gaps = ((before - after) / 2.0).roundToInt()
-                notes.add("Bridged $gaps ${noun(gaps, "gap", "gaps")} between stroke ends.")
+                notes.add("Bridged ${plural(gaps, "gap", "gaps")} between stroke ends.")
             }
             return bridged
         }
@@ -618,9 +600,19 @@ internal object StageOps {
         val total = kept.size + dropped
         if (dropped > 0) {
             notes.add(
-                "Dropped $dropped of $total traced " +
-                    "${noun(total, "path", "paths")} for being shorter than " +
-                    "${number(o.minPathLength)} px, keeping ${kept.size}."
+                "Dropped ${plural(dropped, "path", "paths")} shorter than ${number(o.minPathLength)} px, " +
+                    "and kept ${plural(kept.size, "path", "paths")}."
+            )
+        }
+        if (kept.isEmpty()) {
+            notes.add(
+                if (mask.countTrue() == 0) {
+                    "No ink survived the cleanup stages, so the drawing is empty. Raise the sensitivity " +
+                        "or lower the minimum blob area."
+                } else {
+                    "Ink survived cleanup but no path was long enough to keep, so the drawing is empty. " +
+                        "Lower the minimum path length."
+                }
             )
         }
         return kept
@@ -723,18 +715,10 @@ internal object StageOps {
         return GrayF(src.width, src.height, out)
     }
 
-    private fun noun(n: Int, one: String, many: String): String = if (n == 1) one else many
+    private fun plural(n: Int, one: String, many: String): String = if (n == 1) "1 $one" else "$n $many"
 
-    private fun number(v: Float): String {
-        if (!v.isFinite() || v < 0f) return "0"
-        val tenths = (v * 10f).roundToInt()
-        val whole = tenths / 10
-        val frac = tenths % 10
-        return if (frac == 0) whole.toString() else "$whole.$frac"
-    }
-
-    private fun percent(fraction: Float): Int =
-        Px.clamp((if (fraction.isNaN()) 0f else fraction * 100f).roundToInt(), 0, 100)
+    private fun number(v: Float): String =
+        if (v.isFinite() && v == kotlin.math.floor(v)) v.toLong().toString() else v.toString()
 
     private fun describe(t: Throwable): String {
         val name = t::class.simpleName ?: "error"

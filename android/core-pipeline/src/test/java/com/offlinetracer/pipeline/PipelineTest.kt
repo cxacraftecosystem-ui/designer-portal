@@ -96,7 +96,7 @@ class PipelineTest {
         assertTrue(bounds[2] <= 769f, "maxX ${bounds[2]} escaped the frame")
         assertTrue(bounds[3] <= 769f, "maxY ${bounds[3]} escaped the frame")
         assertTrue(
-            result.notes.any { it.contains("scaled back up") },
+            result.notes.any { it.contains("scaled back to") },
             "the downscale must be explained: ${result.notes}",
         )
     }
@@ -337,7 +337,7 @@ class PipelineTest {
             classify = false,
         )
         assertTrue(
-            result.notes.any { it.contains("smaller than 1000000 pixels") },
+            result.notes.any { it.contains("smaller than 1000000 px") },
             "the blob cap was not reported: ${result.notes}",
         )
         assertEquals(0, result.document.shapeCount())
@@ -414,7 +414,7 @@ class PipelineTest {
     }
 
     @Test
-    fun outlineModeExplainsWhyItSkippedSkeletonisation() {
+    fun outlineModeTracesRegionBoundariesWithSkeletonisationOn() {
         val result = Pipeline.run(
             cross(128, 12),
             TraceParams(
@@ -422,10 +422,6 @@ class PipelineTest {
                 output = OutputParams(vectorMode = VectorModeParam.OUTLINE),
             ),
             classify = false,
-        )
-        assertTrue(
-            result.notes.any { it.contains("Outline mode traces region boundaries") },
-            "notes were ${result.notes}",
         )
         assertTrue(result.document.shapeCount() > 0, "notes were ${result.notes}")
     }

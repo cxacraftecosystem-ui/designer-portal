@@ -101,6 +101,11 @@ class ConformanceTest {
                     compare(where, stage, actual, problems, drift)
                 }
             }
+            val expectedNotes = expected["notes"]?.jsonArray?.map { it.jsonPrimitive.content }
+            val notes = result.notes.filterNot { it.startsWith("Auto-detection") }
+            if (from < 0 && expectedNotes != notes) {
+                problems.add("$id.notes: $notes differ from $expectedNotes")
+            }
             val overlap = iou(expected["raster"]!!.jsonObject, result.document)
             if (from >= 0) {
                 if (drifted.isEmpty() && overlap >= minIoU) {
