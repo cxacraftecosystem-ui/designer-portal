@@ -362,8 +362,9 @@ private val DW_TRACE_COLOUR_UNUSED = setOf(
 )
 
 fun dwTraceColourInactiveReason(key: String, values: DwTraceValues): String? {
-    val colour = values.choice("output.vectorMode") == "COLOUR_REGIONS"
-    if (key == "output.colourCount") return if (colour) null else "Only colour regions use this."
+    val mode = values.choice("output.vectorMode")
+    val colour = mode == "COLOUR_REGIONS"
+    if (key == "output.colourCount") return if (mode == null || colour) null else "Only colour regions use this."
     if (!colour) return null
     return if (key.startsWith("edge.") || key.startsWith("cleanup.") || key in DW_TRACE_COLOUR_UNUSED) {
         "Not used by colour regions."
