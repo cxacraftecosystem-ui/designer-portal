@@ -1,5 +1,9 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -133,12 +137,9 @@ class DwSketchTraceStagesTest {
 
     @Test
     fun `the six protected knob names are the engine's own`() {
-        val params = vendored("engine/params.ts")
-        val block = params.substringAfter("export const Knobs = {").substringBefore("} as const;")
-        assertTrue("`params.ts` no longer declares a `Knobs` table", block.isNotBlank())
-
-        val declared = Regex("([A-Z_]+): '([^']+)',").findAll(block)
-            .associate { it.groupValues[1] to it.groupValues[2] }
+        val declared = Json.parseToJsonElement(File("../../trace-engine/spec.json").readText(Charsets.UTF_8))
+            .jsonObject.getValue("knobs").jsonArray
+            .associate { it.jsonObject.getValue("id").jsonPrimitive.content to it.jsonObject.getValue("name").jsonPrimitive.content }
         assertEquals(
             "the engine should protect six knobs; it protects ${declared.size}",
             6,
@@ -230,17 +231,11 @@ class DwSketchTraceStagesTest {
         DW_TRACE_CONTROLS.forEach { control ->
             assertEquals(
                 "`${control.key}` claimed to be inactive on a tree that says nothing at all. The " +
-                    "absence of a leaf means this build and the engine are a version apart, which is " +
-                    "what dwTraceMissingKeys reports — it is not evidence that a filter is off.",
+                    "absence of a leaf is not evidence that a filter is off.",
                 null,
                 dwTraceInactiveReason(control, empty),
             )
         }
-        assertEquals(
-            "every control this build draws is missing from an empty tree",
-            DW_TRACE_PARAM_COUNT,
-            dwTraceMissingKeys(empty).size,
-        )
     }
 
     @Test

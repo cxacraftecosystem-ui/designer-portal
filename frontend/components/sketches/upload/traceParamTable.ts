@@ -1,24 +1,15 @@
+import { ENUM_OPTIONS, SPEC_FIELDS, SPEC_UI_GROUPS, type SpecField } from "@/lib/trace/engine/spec.generated";
 import type { TraceParams, TraceParamsInput } from "@/lib/trace/traceClient";
-
-type EdgeEngineValue = TraceParams["edge"]["engine"];
-type DenoiseModeValue = TraceParams["preprocess"]["denoise"];
-type MatteModeValue = TraceParams["matte"]["mode"];
-type VectorModeValue = TraceParams["output"]["vectorMode"];
-type ThinningModeValue = TraceParams["cleanup"]["thinning"];
 
 export const GROUP_SOURCE = "Source";
 export const GROUP_SHARPEN = "Sharpening";
 export const GROUP_EDGES = "Edges";
 export const GROUP_CLEANUP = "Cleanup";
 export const GROUP_OUTPUT = "Output";
+export const GROUP_EXPORT = "Export";
+export const GROUP_AUTO = "Auto-detect";
 
-export const PARAM_GROUPS: readonly string[] = [
-  GROUP_SOURCE,
-  GROUP_SHARPEN,
-  GROUP_EDGES,
-  GROUP_CLEANUP,
-  GROUP_OUTPUT
-];
+export const PARAM_GROUPS: readonly string[] = SPEC_UI_GROUPS;
 
 export interface SliderSpec {
   readonly key: string;
@@ -28,6 +19,7 @@ export interface SliderSpec {
   readonly min: number;
   readonly max: number;
   readonly step: number;
+  readonly integral: boolean;
   readonly read: (p: TraceParams) => number;
   readonly patch: (v: number) => TraceParamsInput;
 }
@@ -56,364 +48,83 @@ export interface ChoiceSpec {
   readonly patch: (v: string) => TraceParamsInput;
 }
 
-export const SLIDERS: readonly SliderSpec[] = [
-  {
-    key: "preprocess.workingLongEdge",
-    label: "Trace resolution",
-    hint: "The long edge the trace runs at. Higher resolves finer detail and costs time; the vector is scaled back to the source size either way.",
-    group: GROUP_SOURCE,
-    min: 256,
-    max: 4096,
-    step: 64,
-    read: (p) => p.preprocess.workingLongEdge,
-    patch: (v) => ({ preprocess: { workingLongEdge: Math.round(v) } })
-  },
-  {
-    key: "preprocess.denoiseStrength",
-    label: "Noise reduction",
-    hint: "How hard the chosen filter smooths before edges are looked for. Too much erases the thinnest lines.",
-    group: GROUP_SOURCE,
-    min: 0,
-    max: 1,
-    step: 0.01,
-    read: (p) => p.preprocess.denoiseStrength,
-    patch: (v) => ({ preprocess: { denoiseStrength: v } })
-  },
-  {
-    key: "preprocess.claheClip",
-    label: "Local contrast",
-    hint: "CLAHE clip limit. Higher pulls detail out of shadow and haze, and eventually amplifies grain with it.",
-    group: GROUP_SOURCE,
-    min: 1,
-    max: 8,
-    step: 0.1,
-    read: (p) => p.preprocess.claheClip,
-    patch: (v) => ({ preprocess: { claheClip: v } })
-  },
-
-  {
-    key: "preprocess.unsharpAmount",
-    label: "Sharpen amount",
-    hint: "How much of the difference between the photograph and a blurred copy of it is added back. 0 is off; past about 2 a pencil line grows a pale halo on both sides.",
-    group: GROUP_SHARPEN,
-    min: 0,
-    max: 5,
-    step: 0.05,
-    read: (p) => p.preprocess.unsharpAmount,
-    patch: (v) => ({ preprocess: { unsharpAmount: v } })
-  },
-  {
-    key: "preprocess.unsharpSigma",
-    label: "Sharpen radius",
-    hint: "The width of detail sharpening acts on, in pixels. Small values crisp the hairlines; large ones lift broad tonal edges and leave the hairlines alone.",
-    group: GROUP_SHARPEN,
-    min: 0.05,
-    max: 8,
-    step: 0.05,
-    read: (p) => p.preprocess.unsharpSigma,
-    patch: (v) => ({ preprocess: { unsharpSigma: v } })
-  },
-
-  {
-    key: "edge.sensitivity",
-    label: "Edge sensitivity",
-    hint: "More ink as it rises. The one control that means the same thing in every edge engine.",
-    group: GROUP_EDGES,
-    min: 0,
-    max: 1,
-    step: 0.01,
-    read: (p) => p.edge.sensitivity,
-    patch: (v) => ({ edge: { sensitivity: v } })
-  },
-  {
-    key: "edge.blurSigma",
-    label: "Pre-blur",
-    hint: "Gaussian applied before the detector. Raise it to ignore texture, lower it to keep hairlines.",
-    group: GROUP_EDGES,
-    min: 0.05,
-    max: 8,
-    step: 0.05,
-    read: (p) => p.edge.blurSigma,
-    patch: (v) => ({ edge: { blurSigma: v } })
-  },
-  {
-    key: "edge.flow.sigmaM",
-    label: "Stroke length",
-    hint: "How far the flow-based engine follows a stroke before letting it end. Only affects the flow engine.",
-    group: GROUP_EDGES,
-    min: 0.05,
-    max: 12,
-    step: 0.05,
-    read: (p) => p.edge.flow.sigmaM,
-    patch: (v) => ({ edge: { flow: { sigmaM: v } } })
-  },
-  {
-    key: "edge.xdogPhi",
-    label: "Edge hardness",
-    hint: "XDoG sharpness: 3 is soft graphite, 300 is a woodcut with no soft edge anywhere.",
-    group: GROUP_EDGES,
-    min: 0.1,
-    max: 300,
-    step: 0.1,
-    read: (p) => p.edge.xdogPhi,
-    patch: (v) => ({ edge: { xdogPhi: v } })
-  },
-  {
-    key: "cleanup.minBlobArea",
-    label: "Minimum speck",
-    hint: "Ink blobs smaller than this many pixels are dust and are dropped.",
-    group: GROUP_CLEANUP,
-    min: 0,
-    max: 1000,
-    step: 1,
-    read: (p) => p.cleanup.minBlobArea,
-    patch: (v) => ({ cleanup: { minBlobArea: Math.round(v) } })
-  },
-  {
-    key: "cleanup.closeRadius",
-    label: "Close gaps",
-    hint: "Morphological closing radius: joins strokes that already nearly touch. Too large fuses neighbouring lines.",
-    group: GROUP_CLEANUP,
-    min: 0,
-    max: 8,
-    step: 1,
-    read: (p) => p.cleanup.closeRadius,
-    patch: (v) => ({ cleanup: { closeRadius: Math.round(v) } })
-  },
-  {
-    key: "cleanup.maxGap",
-    label: "Bridge reach",
-    hint: "How far apart two stroke ends may be and still be joined. Ignored when gap bridging is off.",
-    group: GROUP_CLEANUP,
-    min: 0,
-    max: 64,
-    step: 1,
-    read: (p) => p.cleanup.maxGap,
-    patch: (v) => ({ cleanup: { maxGap: Math.round(v) } })
-  },
-  {
-    key: "cleanup.pruneSpurs",
-    label: "Prune spurs",
-    hint: "Skeleton branches shorter than this are removed. 0 keeps every whisker thinning produced.",
-    group: GROUP_CLEANUP,
-    min: 0,
-    max: 32,
-    step: 1,
-    read: (p) => p.cleanup.pruneSpurs,
-    patch: (v) => ({ cleanup: { pruneSpurs: Math.round(v) } })
-  },
-  {
-    key: "output.simplify",
-    label: "Simplify",
-    hint: "Douglas–Peucker tolerance in working pixels. Fewer nodes, straighter runs; 0 keeps every traced vertex.",
-    group: GROUP_OUTPUT,
-    min: 0,
-    max: 8,
-    step: 0.1,
-    read: (p) => p.output.simplify,
-    patch: (v) => ({ output: { simplify: v } })
-  },
-  {
-    key: "output.corner",
-    label: "Keep corners",
-    hint: "Higher keeps MORE corners: a vertex survives as a corner when its neighbours subtend a sharper angle than this.",
-    group: GROUP_OUTPUT,
-    min: 0,
-    max: 180,
-    step: 1,
-    read: (p) => p.output.corner,
-    patch: (v) => ({ output: { corner: v } })
-  },
-  {
-    key: "output.smoothIterations",
-    label: "Smoothing passes",
-    hint: "Chaikin passes over the polyline before curve fitting. Each one rounds the geometry a little more.",
-    group: GROUP_OUTPUT,
-    min: 0,
-    max: 8,
-    step: 1,
-    read: (p) => p.output.smoothIterations,
-    patch: (v) => ({ output: { smoothIterations: Math.round(v) } })
-  },
-  {
-    key: "output.strokeWidth",
-    label: "Stroke width",
-    hint: "Painted width of the exported line, in document units.",
-    group: GROUP_OUTPUT,
-    min: 0.05,
-    max: 8,
-    step: 0.05,
-    read: (p) => p.output.strokeWidth,
-    patch: (v) => ({ output: { strokeWidth: v } })
-  },
-  {
-    key: "output.minPathLength",
-    label: "Minimum path",
-    hint: "Paths shorter than this are dropped.",
-    group: GROUP_OUTPUT,
-    min: 0,
-    max: 200,
-    step: 0.5,
-    read: (p) => p.output.minPathLength,
-    patch: (v) => ({ output: { minPathLength: v } })
+function readLeaf(p: TraceParams, key: string): unknown {
+  let node: unknown = p;
+  for (const part of key.split(".")) {
+    if (typeof node !== "object" || node === null) return undefined;
+    node = (node as Record<string, unknown>)[part];
   }
-];
+  return node;
+}
 
-const OPAQUE_WHITE = 0xffffffff;
+function patchLeaf(key: string, value: unknown): TraceParamsInput {
+  const parts = key.split(".");
+  let out: unknown = value;
+  for (let n = parts.length - 1; n >= 0; n--) out = { [parts[n]]: out };
+  return out as TraceParamsInput;
+}
 
-export const TOGGLES: readonly ToggleSpec[] = [
-  {
-    key: "preprocess.invertInput",
-    label: "Source is light-on-dark",
-    hint: "Set for chalkboards, negatives and white ink on black, so “ink” stays the dark class everywhere downstream.",
-    group: GROUP_SOURCE,
-    read: (p) => p.preprocess.invertInput,
-    patch: (v) => ({ preprocess: { invertInput: v } })
-  },
-  {
-    key: "preprocess.claheEnabled",
-    label: "Equalise local contrast",
-    hint: "Turn off for a source that is already evenly lit; CLAHE will otherwise amplify its grain.",
-    group: GROUP_SOURCE,
-    read: (p) => p.preprocess.claheEnabled,
-    patch: (v) => ({ preprocess: { claheEnabled: v } })
-  },
-  {
-    key: "preprocess.perspectiveCorrect",
-    label: "Rectify the page",
-    hint: "Look for a document quadrilateral and flatten to it. For photographs of paper taken at an angle.",
-    group: GROUP_SOURCE,
-    read: (p) => p.preprocess.perspectiveCorrect,
-    patch: (v) => ({ preprocess: { perspectiveCorrect: v } })
-  },
-  {
-    key: "cleanup.skeletonize",
-    label: "Reduce ink to centrelines",
-    hint: "Thins strokes to one pixel before tracing. Ignored in outline mode, where a skeleton would delete the boundary being traced.",
-    group: GROUP_CLEANUP,
-    read: (p) => p.cleanup.skeletonize,
-    patch: (v) => ({ cleanup: { skeletonize: v } })
-  },
-  {
-    key: "cleanup.bridgeGaps",
-    label: "Bridge stroke ends",
-    hint: "Join nearby stroke ends that point at each other. Off keeps a line that stopped, stopped.",
-    group: GROUP_CLEANUP,
-    read: (p) => p.cleanup.bridgeGaps,
-    patch: (v) => ({ cleanup: { bridgeGaps: v } })
-  },
-  {
-    key: "cleanup.removeBorderTouching",
-    label: "Drop shapes touching the frame",
-    hint: "Removes the drawing board, the scanner lid and the table edge, which a photograph almost always includes.",
-    group: GROUP_CLEANUP,
-    read: (p) => p.cleanup.removeBorderTouching,
-    patch: (v) => ({ cleanup: { removeBorderTouching: v } })
-  },
-  {
-    key: "output.modulateWidth",
-    label: "Vary width with the stroke",
-    hint: "Samples the distance transform per node so thick-and-thin brushwork survives. Emitted as a filled outline, because SVG has no variable-width stroke.",
-    group: GROUP_OUTPUT,
-    read: (p) => p.output.modulateWidth,
-    patch: (v) => ({ output: { modulateWidth: v } })
-  },
-  {
-    key: "output.fillClosed",
-    label: "Fill closed shapes",
-    hint: "Paints every closed region solid instead of outlining it. Outline mode with fill is the woodcut look.",
-    group: GROUP_OUTPUT,
-    read: (p) => p.output.fillClosed,
-    patch: (v) => ({ output: { fillClosed: v } })
-  },
-  {
-    key: "output.background",
-    label: "White background",
-    hint: "Off exports a transparent background.",
-    group: GROUP_OUTPUT,
-    read: (p) => p.output.background !== null,
-    patch: (v) => ({ output: { background: v ? OPAQUE_WHITE : null } })
+function surfaced(field: SpecField): boolean {
+  return field.control !== "none";
+}
+
+function common(field: SpecField) {
+  return {
+    key: field.key,
+    label: field.label as string,
+    hint: field.help as string,
+    group: field.uiGroup as string
+  };
+}
+
+function sliderOf(field: SpecField): SliderSpec {
+  const integral = field.type === "int";
+  return {
+    ...common(field),
+    min: field.uiMin as number,
+    max: field.uiMax as number,
+    step: field.step as number,
+    integral,
+    read: (p) => readLeaf(p, field.key) as number,
+    patch: (v) => patchLeaf(field.key, integral ? Math.round(v) : v)
+  };
+}
+
+function toggleOf(field: SpecField): ToggleSpec {
+  if (field.type === "argbOrNull") {
+    return {
+      ...common(field),
+      read: (p) => readLeaf(p, field.key) !== null,
+      patch: (v) => patchLeaf(field.key, v ? field.whenOn : null)
+    };
   }
-];
+  return {
+    ...common(field),
+    read: (p) => readLeaf(p, field.key) as boolean,
+    patch: (v) => patchLeaf(field.key, v)
+  };
+}
 
-export const CHOICES: readonly ChoiceSpec[] = [
-  {
-    key: "edge.engine",
-    label: "Edge engine",
-    hint: "Which detector runs. They fail differently, which is why all of them exist.",
-    group: GROUP_EDGES,
-    options: [
-      { value: "FDOG", label: "Flow (long coherent strokes)" },
-      { value: "XDOG", label: "XDoG (drawn look, tunable hardness)" },
-      { value: "CANNY", label: "Canny (straight geometric edges)" },
-      { value: "ADAPTIVE", label: "Adaptive threshold (already line art)" },
-      { value: "LOG", label: "Laplacian (thinnest, most delicate)" }
-    ],
-    read: (p) => p.edge.engine,
-    patch: (v) => ({ edge: { engine: v as EdgeEngineValue } })
-  },
-  {
-    key: "preprocess.denoise",
-    label: "Noise filter",
-    hint: "Bilateral keeps edges, median kills speckle, anisotropic flattens woven texture.",
-    group: GROUP_SOURCE,
-    options: [
-      { value: "NONE", label: "None" },
-      { value: "BILATERAL", label: "Bilateral" },
-      { value: "MEDIAN", label: "Median" },
-      { value: "ANISOTROPIC", label: "Anisotropic" }
-    ],
-    read: (p) => p.preprocess.denoise,
-    patch: (v) => ({ preprocess: { denoise: v as DenoiseModeValue } })
-  },
-  {
-    key: "matte.mode",
-    label: "Background matte",
-    hint: "Separates the subject from its background. Never applied unless you choose it, and the pipeline reports how much of the frame it removed.",
-    group: GROUP_SOURCE,
-    options: [
-      { value: "NONE", label: "None" },
-      { value: "BORDER_FLOOD", label: "Flood from the border" },
-      { value: "SALIENCY", label: "Keep the salient subject" }
-    ],
-    read: (p) => p.matte.mode,
-    patch: (v) => ({ matte: { mode: v as MatteModeValue } })
-  },
-  {
-    key: "output.vectorMode",
-    label: "Vector mode",
-    hint: "Centreline turns one stroke into one open path; outline turns one region into one closed path. The most consequential choice here.",
-    group: GROUP_OUTPUT,
-    options: [
-      { value: "CENTERLINE", label: "Centreline (one stroke, one path)" },
-      { value: "OUTLINE", label: "Outline (one region, one closed path)" }
-    ],
-    read: (p) => p.output.vectorMode,
-    patch: (v) => ({ output: { vectorMode: v as VectorModeValue } })
-  },
-  {
-    key: "cleanup.thinning",
-    label: "Thinning kernel",
-    hint: "Guo–Hall keeps diagonals better and grows fewer spurs; Zhang–Suen is the classic.",
-    group: GROUP_CLEANUP,
-    options: [
-      { value: "ZHANG_SUEN", label: "Zhang–Suen" },
-      { value: "GUO_HALL", label: "Guo–Hall" }
-    ],
-    read: (p) => p.cleanup.thinning,
-    patch: (v) => ({ cleanup: { thinning: v as ThinningModeValue } })
-  }
-];
+function choiceOf(field: SpecField): ChoiceSpec {
+  return {
+    ...common(field),
+    options: ENUM_OPTIONS[field.enum as string]
+      .filter((option) => option.selectable)
+      .map((option) => ({ value: option.value, label: option.label })),
+    read: (p) => readLeaf(p, field.key) as string,
+    patch: (v) => patchLeaf(field.key, v)
+  };
+}
 
-export const ESSENTIAL_KEYS: readonly string[] = [
-  "output.vectorMode",
-  "edge.sensitivity",
-  "preprocess.unsharpAmount",
-  "cleanup.minBlobArea",
-  "output.simplify",
-  "output.strokeWidth",
-  "preprocess.workingLongEdge"
-];
+const SURFACED: readonly SpecField[] = SPEC_FIELDS.filter(surfaced);
+
+export const SLIDERS: readonly SliderSpec[] = SURFACED.filter((f) => f.control === "slider").map(sliderOf);
+
+export const TOGGLES: readonly ToggleSpec[] = SURFACED.filter((f) => f.control === "toggle").map(toggleOf);
+
+export const CHOICES: readonly ChoiceSpec[] = SURFACED.filter((f) => f.control === "choice").map(choiceOf);
+
+export const ESSENTIAL_KEYS: readonly string[] = SURFACED.filter((f) => f.tier !== "advanced").map((f) => f.key);
 
 const ESSENTIAL_SET = new Set(ESSENTIAL_KEYS);
 
@@ -469,7 +180,7 @@ export function changedAdvancedLabels(a: TraceParams, b: TraceParams): string[] 
 export function formatValue(v: number, step: number): string {
   if (!Number.isFinite(v)) return "0";
   if (step >= 1) return String(Math.round(v));
-  const decimals = step >= 0.1 ? 1 : 2;
+  const decimals = step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
   return v.toFixed(decimals);
 }
 
@@ -482,18 +193,48 @@ export function overwriteNotice(source: string, before: TraceParams, after: Trac
     : `${source} changed ${overwritten.length} settings: ${list}.`;
 }
 
+const FLOW_ONLY = "Only the Flow engine reads this.";
+const XDOG_FAMILY = "Only the XDoG and Flow engines read this.";
+
+const ENGINE_ONLY: Readonly<Record<string, { readonly engines: readonly string[]; readonly reason: string }>> = {
+  "edge.blurSigma": { engines: ["CANNY"], reason: "Only the Canny engine reads this." },
+  "edge.cannyLow": { engines: ["CANNY"], reason: "Only the Canny engine reads this." },
+  "edge.cannyHigh": { engines: ["CANNY"], reason: "Only the Canny engine reads this." },
+  "edge.flow.sigmaM": { engines: ["FDOG"], reason: FLOW_ONLY },
+  "edge.flow.tensorSigma": { engines: ["FDOG"], reason: FLOW_ONLY },
+  "edge.flow.etfIterations": { engines: ["FDOG"], reason: FLOW_ONLY },
+  "edge.flow.etfRadius": { engines: ["FDOG"], reason: FLOW_ONLY },
+  "edge.flow.sigmaC": { engines: ["FDOG"], reason: FLOW_ONLY },
+  "edge.flow.tau": { engines: ["FDOG"], reason: FLOW_ONLY },
+  "edge.flow.fdogIterations": { engines: ["FDOG"], reason: FLOW_ONLY },
+  "edge.xdogPhi": { engines: ["XDOG", "FDOG"], reason: XDOG_FAMILY },
+  "edge.xdogEpsilon": { engines: ["XDOG", "FDOG"], reason: XDOG_FAMILY },
+  "edge.dogSigma": { engines: ["XDOG", "FDOG"], reason: XDOG_FAMILY },
+  "edge.dogK": { engines: ["XDOG", "FDOG"], reason: XDOG_FAMILY },
+  "edge.dogTau": { engines: ["XDOG", "FDOG"], reason: XDOG_FAMILY },
+  "edge.adaptiveRadius": { engines: ["ADAPTIVE"], reason: "Only the Adaptive threshold engine reads this." },
+  "edge.adaptiveC": { engines: ["ADAPTIVE"], reason: "Only the Adaptive threshold engine reads this." },
+  "edge.useSauvola": { engines: ["ADAPTIVE"], reason: "Only the Adaptive threshold engine reads this." },
+  "edge.logSigma": { engines: ["LOG"], reason: "Only the Laplacian engine reads this." },
+  "edge.logSlope": { engines: ["LOG"], reason: "Only the Laplacian engine reads this." }
+};
+
 export function inactiveReason(key: string, params: TraceParams): string | null {
   const engine = params.edge.engine;
   const outline = params.output.vectorMode === "OUTLINE";
+  const only = ENGINE_ONLY[key];
+  if (only !== undefined) return only.engines.includes(engine) ? null : only.reason;
   switch (key) {
-    case "edge.blurSigma":
-      return engine === "CANNY" ? null : "Only the Canny engine reads this.";
-    case "edge.flow.sigmaM":
-      return engine === "FDOG" ? null : "Only the Flow engine reads this.";
-    case "edge.xdogPhi":
-      return engine === "XDOG" || engine === "FDOG"
-        ? null
-        : "Only the XDoG and Flow engines read this.";
+    case "preprocess.medianRadius":
+      return params.preprocess.denoise === "MEDIAN" ? null : "Only the Median noise filter reads this.";
+    case "matte.tolerance":
+      return params.matte.mode === "BORDER_FLOOD" ? null : "Only the border-flood matte reads this.";
+    case "matte.threshold":
+      return params.matte.mode === "SALIENCY" ? null : "Only the salient-subject matte reads this.";
+    case "matte.feather":
+      return params.matte.mode === "NONE" ? "The background matte is None." : null;
+    case "output.widthScale":
+      return params.output.modulateWidth ? null : "“Vary width with the stroke” is off.";
     case "cleanup.skeletonize":
       return outline ? "Outline mode traces the edge of a region, so nothing is thinned." : null;
     case "cleanup.pruneSpurs":
@@ -508,7 +249,7 @@ export function inactiveReason(key: string, params: TraceParams): string | null 
     case "preprocess.denoiseStrength":
       if (params.preprocess.denoise === "NONE") return "The noise filter is set to None.";
       if (params.preprocess.denoise === "MEDIAN") {
-        return "The median filter works from a fixed radius the panel does not expose, not from this.";
+        return "The median filter works from a fixed radius set under “Median radius”, not from this.";
       }
       return null;
     default:

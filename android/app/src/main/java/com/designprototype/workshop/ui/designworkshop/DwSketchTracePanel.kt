@@ -706,14 +706,6 @@ private fun DwSketchTraceOpen(
         failure?.let { DwPanelNote(warning = true, text = it, polite = true) }
         notice?.let { DwPanelNote(warning = false, text = it, polite = true) }
 
-        val missing = remember(current) { dwTraceMissingKeys(current) }
-        if (missing.isNotEmpty()) {
-            DwPanelNote(
-                warning = true,
-                text = "${missing.size} of ${DW_TRACE_PARAM_COUNT} settings hidden on this version. Update to see them.",
-            )
-        }
-
         DwTraceStylePicker(
             styles = tables.styles,
             selectedId = styleId,
@@ -1017,16 +1009,7 @@ private fun DwTraceAdvancedSection(
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (revealed == 0) {
-            DwPanelLabel("The other settings")
-            Text(
-                "$DW_TRACE_ADVANCED_COUNT more settings hidden on this version. Update to see them.",
-                color = MaterialTheme.field.muted,
-                style = MaterialTheme.typography.bodySmall,
-                lineHeight = 16.sp,
-            )
-            return@Column
-        }
+        if (revealed == 0) return@Column
 
         Row(
             modifier = Modifier
