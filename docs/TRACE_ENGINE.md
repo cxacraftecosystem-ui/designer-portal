@@ -810,19 +810,27 @@ A trace can be written at its real size when the photo it came from was measured
 - The way from the measured photo to the working pixels is a list of `FrameStep`s in order: `crop` (crops and quarter turns move pixels without resizing them), `resize(factor)` (output pixels per input pixel, for example the app's decode cap), and `rectify` (a perspective warp, in the app or the engine's own PERSPECTIVE stage).
 - `workingScale(scale, steps)` walks the list. A `resize` divides the scale by its factor. A `rectify` refuses a `PHOTO` scale, because a homography stretches each part of the photo by a different amount, so one number measured on the photo is wrong almost everywhere on the rectified frame. A `RECTIFIED` scale is valid only in the plane made by the last `rectify` step: the steps before it are skipped, and without such a step it is refused. A refused scale is `null` and the export is not to scale.
 - `engineSteps(result.rectified)` appends the engine's own part. `TraceResult.rectified` is true when PERSPECTIVE changed the frame. The engine's DOWNSCALE needs no step: ASSEMBLE scales the paths back to the frame, so the document is already in the pixels the scale refers to.
-- With no valid scale, `mmPerPx` is `null` and every writer writes exactly the bytes it wrote before.
+- With no valid scale, `mmPerPx` is `null` and the writers keep the working pixels: the SVG has no `mm` size, PDF and EPS draw 1 px as 1 pt, and the DXF has no `$INSUNITS`.
 
 ### What each writer does with it
 
 - SVG: `width` and `height` are `svgNumber(px · mmPerPx, 2)` followed by `mm`; the viewBox stays in working pixels; coordinates go through the 2.5 hook, so their step is at most 0.01 mm.
 - DXF: `$INSUNITS` is 4 (millimetres), `$EXTMAX` and every vertex are multiplied by `mmPerPx`, and filled shapes (colour regions) are flattened at 0.1 mm, that is `0.1 / mmPerPx` working pixels. Strokes keep the pixel tolerance.
-- PDF and EPS: colour channels are masked to one byte each, and the page is `pointsFromMm(px · mmPerPx)` with 1 mm = 72/25.4 pt, and the drawing is scaled into it by `k = pointsFromMm(mmPerPx)`, written to 6 decimals so the drawing fills the page to well under 0.01 mm. The EPS `%%BoundingBox` is the page rounded to 3 decimals and then up.
-- `ExportOptions.mmPerPx` carries it. Under a scale, `ExportOptions.scale`, `width` and `height` do not apply to vector exports, because the scale already fixes the physical size.
+- PDF and EPS: the page is `pointsFromMm(px · mmPerPx)` with 1 mm = 72/25.4 pt, and the drawing is scaled into it by `k = pointsFromMm(mmPerPx)`, written to 6 decimals so the drawing fills the page to well under 0.01 mm. The EPS `%%BoundingBox` is the page rounded to 3 decimals and then up.
+- `ExportOptions.mmPerPx` carries it. Under a scale, `ExportOptions.scale` does not apply to vector exports, because the scale already fixes the physical size; `width` and `height` size raster exports only, in both engines.
+
+### Export fixes (2026-12-12)
+
+- **PDF colours.** The web PDF writer did not mask each channel to a byte, so opaque black was written as `256 65536 16777216 RG` and readers clamped it to white: black line art was invisible on a white page. This dated from 2026-08-23. Every channel is now masked, scaled or not.
+- **EPS matrix.** The unscaled EPS wrote `1 0 0 -1 0 h concat`; `concat` takes an array, so a strict interpreter stopped there. It now writes `[1 0 0 -1 0 h] concat`, as the scaled path does.
+- **DXF linetype.** Every layer names the `CONTINUOUS` linetype, and the TABLES section had no LTYPE table to define it. The LTYPE table now comes before the LAYER table, as R12 lists them.
+- **Kotlin writers.** The unscaled Kotlin PDF, EPS and DXF writers were separate implementations: the page was sized at `ExportOptions.dpi` (300 by default, so 1 px was 0.24 pt), and the DXF converted pixels to millimetres at that dpi and declared `$INSUNITS` 4, a size nobody had measured. `PdfWriter`, `EpsWriter` and `DxfWriter` are now the ports of the web writers for both paths (`VectorExport.prepare` applies `scale` and `background` as `prepareVectorDoc` does), so an unscaled export is the same file on the web and on Android.
 
 ### Conformance
 
 - `trace-engine/conformance/exports.json` holds two documents in the project format (line art with lines, cubics and a quad; colour regions with a compound path), six export cases, and three traced cases that compose a scale through the steps above. The physical sizes are written by hand: for example 160 × 120 px at 1.3125 mm/px must give `width="210mm"`, MediaBox `0 0 595.276 446.457`, BoundingBox `0 0 596 447` and `$EXTMAX` 210.000000, 157.500000.
-- `expected/exports.json` records the sha256 of every format for every case. The web runner (`e2e/trace-exports-unit.spec.ts`) checks all of them, so the unscaled bytes cannot drift. The Kotlin runner (`ExportConformanceTest`) checks the scaled bytes, which both engines write identically, and the physical sizes. The Kotlin writers keep their own unscaled bytes, which differed from the web before this change.
+- `expected/exports.json` records the sha256 of every format for every case. Both runners (`e2e/trace-exports-unit.spec.ts` and `ExportConformanceTest`) check all of them, scaled and unscaled, and the physical sizes, so the two engines write the same bytes for every vector format.
+- `e2e/trace-exports-unit.spec.ts` and `PdfWriterTest`, `EpsWriterTest` and `DxfWriterTest` also check the structure of every file: each PDF xref entry is 20 bytes and points at its object, `startxref` points at the table and the stream `/Length` counts the content; the EPS DSC header comes first and closes, the `%%BoundingBox` is the `%%HiResBoundingBox` rounded up, the matrix is an array and `gsave` and `grestore` balance; the DXF is code and value pairs, its sections, tables and polylines close, and every linetype a layer names is defined. Every colour channel in PDF and EPS lies between 0 and 1.
 - Fixture coordinates are dyadic, so Float and double hold the same values, and the true-scale arithmetic is done in double in the same order in both languages.
 - `regenerate.py` runs both runners.
 
@@ -1125,8 +1133,6 @@ populated separately.
 
 ## Still open
 
-- **Unscaled web PDF colours.** The unscaled web PDF writer does not mask each channel to a byte, so opaque black is written as `256 65536 16777216 RG` and readers clamp it to white: black line art is invisible on a white page. This dates from 2026-08-23. The scaled path in both engines masks the channels. The unscaled line is kept because unscaled exports must keep their bytes; fix it in a release that may change them, together with the next entry.
-- **Unscaled EPS matrix.** The web EPS writer writes `1 0 0 -1 0 h concat` without the brackets PostScript needs for a matrix. The scaled path writes `[k 0 0 -k 0 H] concat`. The unscaled line is kept because unscaled exports must keep their bytes; fix it in a release that may change them.
 - **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
 - **SSIM against Phase 0 on two variants.** `lines-jpeg-30` is 0.9678 (Phase 0 0.9859) and `texture-gauss-20` 0.8858 (0.9018). Phase 0's fixed filter inside noise removal reached them and lost PSNR in 182 runs; the JPEG ringing on `lines-jpeg-30` sits beside the strokes, where the estimator skips pixels, and neither blockiness (1.17) nor a band beside the edges separates it from clean line art (see "Trace smoothing and the Phase 0 gate").
 - **Pen outlines at tight turns.** Each side is offset by w/2 along the normal, so where a centre line turns tighter than w/2, typically a hooked end left by a blotchy binarisation, the inner side crosses itself and the outline shows a spike or a notch, and the round cap follows the hooked end's direction. `texture-light-gradient` under Sketch loses 0.057 stability to it. Removing the self-intersections of the offset is not done yet.

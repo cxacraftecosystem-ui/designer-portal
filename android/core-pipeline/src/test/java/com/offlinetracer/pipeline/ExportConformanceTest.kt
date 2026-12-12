@@ -55,11 +55,12 @@ class ExportConformanceTest {
         ?.let { File(it).absoluteFile } ?: File(root, "expected")
 
     @Test
-    fun everyScaledCaseWritesTheWebBytesAndPhysicalSize() {
+    fun everyCaseWritesTheWebBytesAndPhysicalSize() {
         val expected = json.parseToJsonElement(File(expectedDir, EXPORTS_FILE).readText())
             .jsonObject["sha256"]!!.jsonObject
         val problems = ArrayList<String>()
         var scaled = 0
+        var unscaled = 0
         for (c in cases) {
             val id = c["id"]!!.jsonPrimitive.content
             val mm = c["mmPerPx"]?.jsonPrimitive?.doubleOrNull
@@ -68,12 +69,13 @@ class ExportConformanceTest {
             val physical = c["physical"]?.takeIf { it !is JsonNull }?.jsonObject
             if (physical == null) {
                 assertNull(mm, "$id has no physical size, so it must be unscaled")
+                unscaled++
                 assertUnscaled(id, doc, bytes)
-                continue
+            } else {
+                assertNotNull(mm, "$id has a physical size but no scale")
+                scaled++
+                assertPhysical(id, bytes, physical)
             }
-            assertNotNull(mm, "$id has a physical size but no scale")
-            scaled++
-            assertPhysical(id, bytes, physical)
             val wanted = expected[id]?.jsonObject ?: fail("$EXPORTS_FILE in $expectedDir has no hashes for $id")
             for (format in FORMATS) {
                 val actual = sha256(bytes.getValue(format))
@@ -82,7 +84,8 @@ class ExportConformanceTest {
             }
         }
         assertTrue(scaled > 0, "$EXPORTS_FILE lists no scaled cases")
-        if (problems.isNotEmpty()) fail("${problems.size} true-scale exports differ from the web:\n" + problems.joinToString("\n"))
+        assertTrue(unscaled > 0, "$EXPORTS_FILE lists no unscaled cases")
+        if (problems.isNotEmpty()) fail("${problems.size} exports differ from the web:\n" + problems.joinToString("\n"))
     }
 
     @Test
@@ -122,6 +125,7 @@ class ExportConformanceTest {
 
     private fun assertUnscaled(id: String, doc: VecDocument, bytes: Map<ExportFormat, ByteArray>) {
         assertFalse(svgSize(bytes.getValue(ExportFormat.SVG)).first.endsWith("mm"), "$id SVG not to scale")
+        assertNull(dxfUnits(bytes.getValue(ExportFormat.DXF)), "$id DXF has no units")
         for (format in FORMATS) {
             val plain = Exporter.export(doc, null, ExportOptions(format))
             assertContentEquals(plain, bytes.getValue(format), "$id ${format.name} keeps the unscaled bytes")

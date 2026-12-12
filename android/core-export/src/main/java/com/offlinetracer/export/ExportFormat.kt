@@ -72,7 +72,7 @@ enum class ExportFormat(
         isVector = true,
         belongsInPhotoGallery = false,
         choiceLabel = "DXF — CAD",
-        consequence = "Millimetres, for CAD, laser cutters and CNC. Nothing on a phone will display it.",
+        consequence = "For CAD, laser cutters and CNC, in millimetres once the photo has a scale. Nothing on a phone will display it.",
     ),
     TIFF(
         extension = "tiff",

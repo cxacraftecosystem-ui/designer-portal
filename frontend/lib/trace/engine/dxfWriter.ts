@@ -57,6 +57,17 @@ export function writeDxf(
   pair(out, 0, 'SECTION');
   pair(out, 2, 'TABLES');
   pair(out, 0, 'TABLE');
+  pair(out, 2, 'LTYPE');
+  pair(out, 70, '1');
+  pair(out, 0, 'LTYPE');
+  pair(out, 2, 'CONTINUOUS');
+  pair(out, 70, '0');
+  pair(out, 3, 'Solid line');
+  pair(out, 72, '65');
+  pair(out, 73, '0');
+  pair(out, 40, '0.0');
+  pair(out, 0, 'ENDTAB');
+  pair(out, 0, 'TABLE');
   pair(out, 2, 'LAYER');
   pair(out, 70, String(Math.max(1, layerNames.length)));
   if (layerNames.length === 0) {

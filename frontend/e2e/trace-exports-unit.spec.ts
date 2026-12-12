@@ -163,3 +163,122 @@ test("true-scale exports match the recorded bytes and physical sizes", async () 
   const expected = JSON.parse(readFileSync(EXPECTED_FILE, "utf8")) as { sha256: Record<string, Record<string, string>> };
   expect(record).toEqual(expected.sha256);
 });
+
+function checkPdf(where: string, bytes: Uint8Array): void {
+  const pdf = Buffer.from(bytes).toString("latin1");
+  expect(pdf.startsWith("%PDF-1.4\n"), where).toBe(true);
+  const tail = /startxref\n(\d+)\n%%EOF\n$/.exec(pdf);
+  expect(tail, `${where} startxref`).not.toBeNull();
+  const xref = Number(tail![1]);
+  const head = /^xref\n0 (\d+)\n/.exec(pdf.slice(xref));
+  expect(head, `${where} xref at startxref`).not.toBeNull();
+  const count = Number(head![1]);
+  const table = xref + head![0].length;
+  expect(pdf.slice(table, table + 20), where).toBe("0000000000 65535 f \n");
+  for (let n = 1; n < count; n++) {
+    const entry = pdf.slice(table + 20 * n, table + 20 * n + 20);
+    expect(entry, `${where} entry ${n}`).toMatch(/^\d{10} 00000 n \n$/);
+    expect(pdf.startsWith(`${n} 0 obj\n`, Number(entry.slice(0, 10))), `${where} object ${n}`).toBe(true);
+  }
+  expect(pdf.startsWith(`trailer\n<< /Size ${count} /Root 1 0 R`, table + 20 * count), where).toBe(true);
+  const stream = /<< \/Length (\d+) >>\nstream\n/.exec(pdf);
+  expect(stream, where).not.toBeNull();
+  expect(pdf.startsWith("\nendstream", stream!.index + stream![0].length + Number(stream![1])), `${where} Length`).toBe(true);
+  for (const m of pdf.matchAll(/(\S+) (\S+) (\S+) (rg|RG)\n/g)) {
+    for (const v of [m[1], m[2], m[3]]) expect(Number(v) >= 0 && Number(v) <= 1, `${where} ${m[0]}`).toBe(true);
+  }
+}
+
+function checkEps(where: string, bytes: Uint8Array): void {
+  expect(bytes.every((b) => b < 128), `${where} seven-bit`).toBe(true);
+  const lines = text(bytes).replace(/\n$/, "").split("\n");
+  expect(lines[0], where).toBe("%!PS-Adobe-3.0 EPSF-3.0");
+  const end = lines.indexOf("%%EndComments");
+  expect(end, where).toBeGreaterThan(0);
+  const header = lines.slice(1, end);
+  for (const line of header) expect(line.startsWith("%%"), `${where} ${line}`).toBe(true);
+  for (const key of ["%%BoundingBox: ", "%%HiResBoundingBox: ", "%%LanguageLevel: ", "%%Pages: 1"]) {
+    expect(header.filter((l) => l.startsWith(key)).length, `${where} ${key}`).toBe(1);
+  }
+  expect(lines.indexOf("%%EndProlog"), where).toBeGreaterThan(lines.indexOf("%%BeginProlog"));
+  expect(lines.indexOf("%%Page: 1 1"), where).toBeGreaterThan(lines.indexOf("%%EndProlog"));
+  expect(lines[lines.length - 1], where).toBe("%%EOF");
+  expect(lines.filter((l) => l === "gsave").length, where).toBe(lines.filter((l) => l === "grestore").length);
+  const box = header.find((l) => l.startsWith("%%BoundingBox: "))!.split(" ").slice(1);
+  const hi = header.find((l) => l.startsWith("%%HiResBoundingBox: "))!.split(" ").slice(1);
+  for (const v of box) expect(v, `${where} integer box`).toMatch(/^-?\d+$/);
+  expect(box.slice(0, 2), where).toEqual(["0", "0"]);
+  expect(box.slice(2).map(Number), where).toEqual(hi.slice(2).map((v) => Math.ceil(Number(v))));
+  const concat = lines.filter((l) => l.endsWith(" concat"));
+  expect(concat.length, where).toBe(1);
+  expect(concat[0], where).toMatch(/^\[\S+ 0 0 \S+ 0 \S+\] concat$/);
+  for (const m of text(bytes).matchAll(/(\S+) (\S+) (\S+) setrgbcolor/g)) {
+    for (const v of [m[1], m[2], m[3]]) expect(Number(v) >= 0 && Number(v) <= 1, `${where} ${m[0]}`).toBe(true);
+  }
+}
+
+function checkDxf(where: string, bytes: Uint8Array): void {
+  const raw = text(bytes);
+  expect(raw.endsWith("\r\n"), where).toBe(true);
+  const lines = raw.slice(0, -2).split("\r\n");
+  expect(lines.length % 2, `${where} pairs`).toBe(0);
+  const pairs: [number, string][] = [];
+  for (let i = 0; i < lines.length; i += 2) {
+    expect(lines[i], `${where} group code`).toMatch(/^\d{1,4}$/);
+    pairs.push([Number(lines[i]), lines[i + 1]]);
+  }
+  expect(pairs[pairs.length - 1], where).toEqual([0, "EOF"]);
+  const sections: string[] = [];
+  const defined = new Set<string>();
+  const used = new Set<string>();
+  let open: string | null = null;
+  let table: string | null = null;
+  let polyline = false;
+  let record = "";
+  for (let i = 0; i < pairs.length; i++) {
+    const [code, value] = pairs[i];
+    if (code !== 0) {
+      if (record === "LAYER" && code === 6) used.add(value);
+      continue;
+    }
+    record = value;
+    if (value === "SECTION") {
+      expect(open, `${where} nested section`).toBeNull();
+      expect(pairs[i + 1][0], where).toBe(2);
+      open = pairs[i + 1][1];
+      sections.push(open);
+    } else if (value === "ENDSEC") {
+      expect(open !== null && table === null && !polyline, `${where} ENDSEC`).toBe(true);
+      open = null;
+    } else if (value === "TABLE") {
+      expect(open, where).toBe("TABLES");
+      table = pairs[i + 1][1];
+    } else if (value === "ENDTAB") {
+      table = null;
+    } else if (value === "LTYPE" && table === "LTYPE") {
+      defined.add(pairs[i + 1][1]);
+    } else if (value === "POLYLINE") {
+      polyline = true;
+    } else if (value === "VERTEX") {
+      expect(polyline, `${where} stray VERTEX`).toBe(true);
+    } else if (value === "SEQEND") {
+      polyline = false;
+    }
+  }
+  expect(open, where).toBeNull();
+  expect(sections, where).toEqual(["HEADER", "TABLES", "ENTITIES"]);
+  expect(used.size, where).toBeGreaterThan(0);
+  for (const name of used) expect(defined.has(name), `${where} linetype ${name}`).toBe(true);
+}
+
+test("every PDF, EPS and DXF export is well formed", () => {
+  for (const c of spec.cases) {
+    const bytes = exportAll(decodeDocument(JSON.stringify(spec.documents[c.document])), c.mmPerPx);
+    checkPdf(`${c.id} PDF`, bytes.PDF);
+    checkEps(`${c.id} EPS`, bytes.EPS);
+    checkDxf(`${c.id} DXF`, bytes.DXF);
+  }
+  const lineArt = exportAll(decodeDocument(JSON.stringify(spec.documents["line-art"])), null);
+  expect(text(lineArt.PDF)).toContain("\n0 0 0 RG\n");
+  expect(text(lineArt.EPS)).toContain("\n[1 0 0 -1 0 150] concat\n");
+});

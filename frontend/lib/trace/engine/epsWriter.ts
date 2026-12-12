@@ -158,7 +158,7 @@ export function writeEps(
   }
   lines.push(
     ptPerPx === null
-      ? `1 0 0 -1 0 ${num(height)} concat`
+      ? `[1 0 0 -1 0 ${num(height)}] concat`
       : `[${matrixNum(ptPerPx)} 0 0 ${matrixNum(-ptPerPx)} 0 ${num(pageHeight)}] concat`,
   );
   for (const layer of doc.layers) {

@@ -31,10 +31,8 @@ function comp(v: number): string {
   return num(v / 255);
 }
 
-function rgb(argb: number, masked: boolean): string {
-  return masked
-    ? `${comp((argb >>> 16) & 0xff)} ${comp((argb >>> 8) & 0xff)} ${comp(argb & 0xff)}`
-    : `${comp(argb >>> 16)} ${comp(argb >>> 8)} ${comp(argb)}`;
+function rgb(argb: number): string {
+  return `${comp((argb >>> 16) & 0xff)} ${comp((argb >>> 8) & 0xff)} ${comp(argb & 0xff)}`;
 }
 
 function pdfString(s: string): string {
@@ -117,13 +115,13 @@ function buildContent(
       : `${matrixNum(ptPerPx)} 0 0 ${matrixNum(-ptPerPx)} 0 ${num(pageHeight)} cm`,
   );
   if (doc.background !== null) {
-    parts.push(`${rgb(doc.background, ptPerPx !== null)} rg`);
+    parts.push(`${rgb(doc.background)} rg`);
     parts.push(`0 0 ${num(doc.width)} ${num(doc.height)} re f`);
   }
   for (const layer of doc.layers) {
     if (!layer.visible) continue;
     for (const shape of layer.shapes) {
-      parts.push(shapeOps(shape, layer.opacity, gsNames, ptPerPx !== null));
+      parts.push(shapeOps(shape, layer.opacity, gsNames));
     }
   }
   parts.push('Q');
@@ -134,17 +132,16 @@ function shapeOps(
   shape: VecShape,
   layerOpacity: number,
   gsNames: Map<string, string>,
-  masked: boolean,
 ): string {
   const style: VecStyle = { ...shape.style, opacity: shape.style.opacity * layerOpacity };
   const parts: string[] = ['q'];
   const gs = gsNames.get(alphaKey(style));
   if (gs !== undefined) parts.push(`/${gs} gs`);
   if (style.fill !== null) {
-    parts.push(`${rgb(style.fill, masked)} rg`);
+    parts.push(`${rgb(style.fill)} rg`);
   }
   if (style.stroke !== null) {
-    parts.push(`${rgb(style.stroke, masked)} RG`);
+    parts.push(`${rgb(style.stroke)} RG`);
     parts.push(`${num(style.strokeWidth)} w`);
     parts.push(`${capCode(style.cap)} J`);
     parts.push(`${joinCode(style.join)} j`);

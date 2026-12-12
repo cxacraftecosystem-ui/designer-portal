@@ -1,246 +1,136 @@
 package com.offlinetracer.export
 
 import com.offlinetracer.vector.FillRule
-import com.offlinetracer.vector.LineCap
 import com.offlinetracer.vector.LineJoin
 import com.offlinetracer.vector.VecDocument
 import com.offlinetracer.vector.VecPath
-import com.offlinetracer.vector.VecSeg
+import com.offlinetracer.vector.VecShape
 import kotlin.math.ceil
-import kotlin.math.floor
 
 object EpsWriter {
 
-    fun export(doc: VecDocument, o: ExportOptions): ByteArray {
-        val mm = o.trueScaleMmPerPx
-        if (mm != null) return TrueScaleEps.write(TrueScaleExport.prepare(doc, o), mm, o.includeMetadata)
-        val docW = if (doc.width.isFinite() && doc.width > 0f) doc.width else 1f
-        val docH = if (doc.height.isFinite() && doc.height > 0f) doc.height else 1f
-        val s = ExportGeom.scaleXY(o, docW, docH)
-        val unit = ExportGeom.POINTS_PER_INCH / o.effectiveDpi.toFloat()
-        val kx = s[0] * unit
-        val ky = s[1] * unit
-        val pageW = docW * kx
-        val pageH = docH * ky
-        val p = if (o.precision < 1) 1 else if (o.precision > 6) 6 else o.precision
+    fun export(doc: VecDocument, o: ExportOptions): ByteArray =
+        write(VectorExport.prepare(doc, o), o.trueScaleMmPerPx, o.includeMetadata)
 
-        val background = o.background ?: doc.background
-        val pageColour = if (background != null && ((background ushr 24) and 0xFF) == 0xFF) {
-            background
-        } else {
-            0xFFFFFFFF.toInt()
+    fun write(
+        doc: VecDocument,
+        mmPerPx: Double?,
+        includeMetadata: Boolean,
+        title: String = VectorExport.TITLE,
+    ): ByteArray {
+        val width = maxOf(1.0, doc.width.toDouble())
+        val height = maxOf(1.0, doc.height.toDouble())
+        val mm = if (TrueScale.isScale(mmPerPx)) mmPerPx else null
+        val ptPerPx = if (mm == null) null else TrueScale.pointsFromMm(mm)
+        val pageWidth = if (mm == null) width else TrueScale.pointsFromMm(width * mm)
+        val pageHeight = if (mm == null) height else TrueScale.pointsFromMm(height * mm)
+        val w = VectorExport.num(pageWidth)
+        val h = VectorExport.num(pageHeight)
+        val lines = ArrayList<String>()
+        lines.add("%!PS-Adobe-3.0 EPSF-3.0")
+        lines.add(
+            if (mm == null) {
+                "%%BoundingBox: 0 0 ${JsFormat.string(ceil(width))} ${JsFormat.string(ceil(height))}"
+            } else {
+                "%%BoundingBox: 0 0 ${boxEdge(pageWidth)} ${boxEdge(pageHeight)}"
+            }
+        )
+        lines.add("%%HiResBoundingBox: 0 0 $w $h")
+        if (includeMetadata) {
+            lines.add("%%Creator: Offline Tracer")
+            lines.add("%%Title: ${psComment(title)}")
+            lines.add("%%Note: PostScript has no alpha channel; translucent paint was composited on export.")
         }
-
-        val body = StringBuilder(4096)
-        if (background != null && ((background ushr 24) and 0xFF) != 0) {
-            appendColour(body, flatten(background, pageColour, 1f))
-            body.append("n 0 0 m ").append(ExportGeom.num(docW, p)).append(" 0 l ")
-                .append(ExportGeom.num(docW, p)).append(' ').append(ExportGeom.num(docH, p))
-                .append(" l 0 ").append(ExportGeom.num(docH, p)).append(" l h F\n")
+        lines.add("%%LanguageLevel: 3")
+        lines.add("%%Pages: 1")
+        lines.add("%%EndComments")
+        lines.add("%%BeginProlog")
+        lines.add("/OTsave save def")
+        lines.add("%%EndProlog")
+        lines.add("%%Page: 1 1")
+        lines.add("gsave")
+        val background = doc.background
+        if (background != null) {
+            lines.add(flatten(background, 1.0, null))
+            lines.add("newpath 0 0 moveto $w 0 lineto $w $h lineto 0 $h lineto closepath fill")
         }
-
+        lines.add(
+            if (ptPerPx == null) {
+                "[1 0 0 -1 0 ${VectorExport.num(height)}] concat"
+            } else {
+                "[${VectorExport.matrixNum(ptPerPx)} 0 0 ${VectorExport.matrixNum(-ptPerPx)} 0 $h] concat"
+            }
+        )
         for (layer in doc.layers) {
             if (!layer.visible) continue
-            val layerOpacity = clamp01(layer.opacity)
-            if (layerOpacity <= 0f) continue
-            for (shape in layer.shapes) {
-                val path = shape.path
-                if (path.isEmpty()) continue
-                val style = shape.style
-                val opacity = layerOpacity * clamp01(style.opacity)
-                if (opacity <= 0f) continue
-
-                val fillColour = style.fill
-                val strokeColour = style.stroke
-                val fillAlpha = if (fillColour == null) 0f else opacity * ExportGeom.alpha(fillColour)
-                val strokeAlpha =
-                    if (strokeColour == null || style.strokeWidth <= 0f) 0f
-                    else opacity * ExportGeom.alpha(strokeColour)
-                val doFill = fillColour != null && fillAlpha > 0.002f
-                val doStroke = strokeColour != null && strokeAlpha > 0.002f
-                if (!doFill && !doStroke) continue
-
-                body.append("gs\n")
-                appendPath(body, path, p)
-                val fillOp = if (style.fillRule == FillRule.EVENODD) "E" else "F"
-                if (doFill && doStroke) {
-                    body.append("gs ")
-                    appendColour(body, flatten(fillColour!!, pageColour, fillAlpha))
-                    body.append(fillOp).append(" gr\n")
-                    appendStrokeState(body, style.strokeWidth, style.cap, style.join, style.miterLimit, p)
-                    appendColour(body, flatten(strokeColour!!, pageColour, strokeAlpha))
-                    body.append("S\n")
-                } else if (doFill) {
-                    appendColour(body, flatten(fillColour!!, pageColour, fillAlpha))
-                    body.append(fillOp).append('\n')
-                } else {
-                    appendStrokeState(body, style.strokeWidth, style.cap, style.join, style.miterLimit, p)
-                    appendColour(body, flatten(strokeColour!!, pageColour, strokeAlpha))
-                    body.append("S\n")
-                }
-                body.append("gr\n")
-            }
+            for (shape in layer.shapes) shapeOps(lines, shape, layer.opacity.toDouble(), background)
         }
+        lines.add("grestore")
+        lines.add("showpage")
+        lines.add("OTsave restore")
+        lines.add("%%EOF")
+        return (lines.joinToString("\n") + "\n").toByteArray(Charsets.UTF_8)
+    }
 
-        var x0 = 0f
-        var y0 = 0f
-        var x1 = pageW
-        var y1 = pageH
-        val gb = ExportGeom.geometryBounds(doc)
-        if (gb != null) {
-            val gx0 = gb[0] * kx
-            val gx1 = gb[2] * kx
-            val gy0 = pageH - gb[3] * ky
-            val gy1 = pageH - gb[1] * ky
-            if (gx0 < x0) x0 = gx0
-            if (gy0 < y0) y0 = gy0
-            if (gx1 > x1) x1 = gx1
-            if (gy1 > y1) y1 = gy1
+    private fun boxEdge(v: Double): String = JsFormat.string(ceil(JsFormat.round(v * 1000.0) / 1000.0))
+
+    private fun comp(v: Double): String =
+        VectorExport.num((v.toLong().toInt() and 0xFF) / 255.0)
+
+    private fun psComment(s: String): String {
+        val out = StringBuilder(s.length)
+        for (c in s) if (c in ' '..'~') out.append(c)
+        return out.toString()
+    }
+
+    private fun flatten(argb: Int, opacity: Double, background: Int?): String {
+        val a = ((argb ushr 24) and 0xFF) / 255.0 * opacity
+        val bg = background ?: -1
+        val br = (bg ushr 16) and 0xFF
+        val bgg = (bg ushr 8) and 0xFF
+        val bb = bg and 0xFF
+        val r = ((argb ushr 16) and 0xFF) * a + br * (1.0 - a)
+        val g = ((argb ushr 8) and 0xFF) * a + bgg * (1.0 - a)
+        val b = (argb and 0xFF) * a + bb * (1.0 - a)
+        return "${comp(JsFormat.round(r))} ${comp(JsFormat.round(g))} ${comp(JsFormat.round(b))} setrgbcolor"
+    }
+
+    private fun shapeOps(lines: MutableList<String>, shape: VecShape, layerOpacity: Double, background: Int?) {
+        val style = shape.style
+        val opacity = style.opacity.toDouble() * layerOpacity
+        val fill = style.fill
+        val stroke = style.stroke
+        val hasFill = fill != null
+        val hasStroke = stroke != null && style.strokeWidth > 0f
+        if (!hasFill && !hasStroke) return
+        val fillOp = if (style.fillRule == FillRule.EVENODD) "eofill" else "fill"
+        if (fill != null && hasStroke) {
+            lines.add("gsave")
+            lines.addAll(pathOps(shape.path))
+            lines.add(flatten(fill, opacity, background))
+            lines.add(fillOp)
+            lines.add("grestore")
+        } else if (fill != null) {
+            lines.addAll(pathOps(shape.path))
+            lines.add(flatten(fill, opacity, background))
+            lines.add(fillOp)
+            return
         }
-        val bx0 = floor(x0.toDouble()).toInt()
-        val by0 = floor(y0.toDouble()).toInt()
-        val bx1 = ceil(x1.toDouble()).toInt()
-        val by1 = ceil(y1.toDouble()).toInt()
-
-        val out = StringBuilder(body.length + 1024)
-        out.append("%!PS-Adobe-3.0 EPSF-3.0\n")
-        out.append("%%Creator: Offline Tracer\n")
-        if (o.includeMetadata) out.append("%%Title: Offline Tracer export\n")
-        out.append("%%BoundingBox: ").append(bx0).append(' ').append(by0).append(' ')
-            .append(bx1).append(' ').append(by1).append('\n')
-        out.append("%%HiResBoundingBox: ").append(ExportGeom.num(x0, 4)).append(' ')
-            .append(ExportGeom.num(y0, 4)).append(' ').append(ExportGeom.num(x1, 4)).append(' ')
-            .append(ExportGeom.num(y1, 4)).append('\n')
-        out.append("%%LanguageLevel: 2\n")
-        out.append("%%DocumentData: Clean7Bit\n")
-        out.append("%%Pages: 1\n")
-        out.append("%%EndComments\n")
-
-        out.append("%%BeginProlog\n")
-        out.append("/OTdict 32 dict def\n")
-        out.append("OTdict begin\n")
-        out.append("/n {newpath} bind def\n")
-        out.append("/m {moveto} bind def\n")
-        out.append("/l {lineto} bind def\n")
-        out.append("/c {curveto} bind def\n")
-        out.append("/h {closepath} bind def\n")
-        out.append("/S {stroke} bind def\n")
-        out.append("/F {fill} bind def\n")
-        out.append("/E {eofill} bind def\n")
-        out.append("/w {setlinewidth} bind def\n")
-        out.append("/J {setlinecap} bind def\n")
-        out.append("/j {setlinejoin} bind def\n")
-        out.append("/M {setmiterlimit} bind def\n")
-        out.append("/rgb {setrgbcolor} bind def\n")
-        out.append("/gs {gsave} bind def\n")
-        out.append("/gr {grestore} bind def\n")
-        out.append("end\n")
-        out.append("%%EndProlog\n")
-
-        out.append("%%Page: 1 1\n")
-        out.append("OTdict begin\n")
-        out.append("gs\n")
-        out.append('[').append(ExportGeom.num(kx, 6)).append(" 0 0 ")
-            .append(ExportGeom.num(-ky, 6)).append(" 0 ").append(ExportGeom.num(pageH, 4))
-            .append("] concat\n")
-        out.append(body)
-        out.append("gr\n")
-        out.append("end\n")
-        out.append("showpage\n")
-        out.append("%%EOF\n")
-
-        return out.toString().toByteArray(Charsets.US_ASCII)
-    }
-
-    private fun appendStrokeState(
-        sb: StringBuilder,
-        width: Float,
-        cap: LineCap,
-        join: LineJoin,
-        miterLimit: Float,
-        p: Int,
-    ) {
-        sb.append(ExportGeom.num(width, p)).append(" w ")
-            .append(capCode(cap)).append(" J ")
-            .append(joinCode(join)).append(" j ")
-            .append(ExportGeom.num(if (miterLimit >= 1f) miterLimit else 1f, p)).append(" M\n")
-    }
-
-    private fun appendPath(sb: StringBuilder, path: VecPath, p: Int) {
-        var cx = path.start.x
-        var cy = path.start.y
-        sb.append("n ").append(ExportGeom.num(cx, p)).append(' ')
-            .append(ExportGeom.num(cy, p)).append(" m\n")
-        for (seg in path.segments) {
-            when (seg) {
-                is VecSeg.Line -> {
-                    sb.append(ExportGeom.num(seg.to.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.y, p)).append(" l\n")
-                    cx = seg.to.x
-                    cy = seg.to.y
-                }
-
-                is VecSeg.Cubic -> {
-                    sb.append(ExportGeom.num(seg.c1.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.c1.y, p)).append(' ')
-                        .append(ExportGeom.num(seg.c2.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.c2.y, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.y, p)).append(" c\n")
-                    cx = seg.to.x
-                    cy = seg.to.y
-                }
-
-                is VecSeg.Quad -> {
-                    val c1x = cx + 2f / 3f * (seg.c.x - cx)
-                    val c1y = cy + 2f / 3f * (seg.c.y - cy)
-                    val c2x = seg.to.x + 2f / 3f * (seg.c.x - seg.to.x)
-                    val c2y = seg.to.y + 2f / 3f * (seg.c.y - seg.to.y)
-                    sb.append(ExportGeom.num(c1x, p)).append(' ').append(ExportGeom.num(c1y, p))
-                        .append(' ').append(ExportGeom.num(c2x, p)).append(' ')
-                        .append(ExportGeom.num(c2y, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.y, p)).append(" c\n")
-                    cx = seg.to.x
-                    cy = seg.to.y
-                }
-            }
+        if (stroke != null && hasStroke) {
+            lines.addAll(pathOps(shape.path))
+            lines.add(flatten(stroke, opacity, background))
+            lines.add("${VectorExport.num(style.strokeWidth)} setlinewidth")
+            lines.add("${VectorExport.capCode(style.cap)} setlinecap")
+            lines.add("${VectorExport.joinCode(style.join)} setlinejoin")
+            if (style.join == LineJoin.MITER) lines.add("${VectorExport.num(style.miterLimit)} setmiterlimit")
+            lines.add("stroke")
         }
-        if (path.closed) sb.append("h\n")
     }
 
-    private fun appendColour(sb: StringBuilder, rgb: Int) {
-        sb.append(ExportGeom.num(ExportGeom.red(rgb), 4)).append(' ')
-            .append(ExportGeom.num(ExportGeom.green(rgb), 4)).append(' ')
-            .append(ExportGeom.num(ExportGeom.blue(rgb), 4)).append(" rgb ")
+    private fun pathOps(path: VecPath): List<String> {
+        val parts = ArrayList<String>()
+        parts.add("newpath")
+        parts.addAll(VectorExport.pathParts(path, "moveto", "lineto", "curveto", "closepath"))
+        return parts
     }
-
-    private fun flatten(argb: Int, page: Int, alpha: Float): Int {
-        val a = clamp01(alpha)
-        if (a >= 0.999f) return argb
-        val r = (ExportGeom.red(argb) * a + ExportGeom.red(page) * (1f - a)) * 255f
-        val g = (ExportGeom.green(argb) * a + ExportGeom.green(page) * (1f - a)) * 255f
-        val b = (ExportGeom.blue(argb) * a + ExportGeom.blue(page) * (1f - a)) * 255f
-        return (0xFF shl 24) or (round255(r) shl 16) or (round255(g) shl 8) or round255(b)
-    }
-
-    private fun round255(v: Float): Int {
-        val i = (v + 0.5f).toInt()
-        return if (i < 0) 0 else if (i > 255) 255 else i
-    }
-
-    private fun capCode(cap: LineCap): Int = when (cap) {
-        LineCap.BUTT -> 0
-        LineCap.ROUND -> 1
-        LineCap.SQUARE -> 2
-    }
-
-    private fun joinCode(join: LineJoin): Int = when (join) {
-        LineJoin.MITER -> 0
-        LineJoin.ROUND -> 1
-        LineJoin.BEVEL -> 2
-    }
-
-    private fun clamp01(v: Float): Float =
-        if (!v.isFinite()) 0f else if (v < 0f) 0f else if (v > 1f) 1f else v
 }

@@ -32,6 +32,7 @@ SHARED_EXTRA = (
     "frontend/e2e/trace-bench-unit.spec.ts",
     "frontend/e2e/trace-resources-unit.spec.ts",
     "frontend/e2e/trace-colour-unit.spec.ts",
+    "frontend/e2e/trace-exports-unit.spec.ts",
     "backend/tests/test_trace_engine_parity.py",
 )
 
