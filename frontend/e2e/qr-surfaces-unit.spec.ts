@@ -140,7 +140,7 @@ test("every surface that reads a code mounts the shared control, and there are n
   expect(mounts.sort()).toEqual(
     [
       "app/(protected)/design-workshops/[id]/codes/page.tsx",
-      "components/scan/ScanSheet.tsx",
+      "components/scan/ScanPanel.tsx",
       "components/designworkshop/StageReferenceField.tsx"
     ].sort()
   );

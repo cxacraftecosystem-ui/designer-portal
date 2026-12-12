@@ -1,6 +1,6 @@
 import { ApiError, apiFetch, buildQuery } from "@/lib/api";
 import type { DwSummary } from "@/lib/designWorkshops";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import type { UserRole, WorkshopType } from "@/lib/types";
 
 export type DwViewer = {

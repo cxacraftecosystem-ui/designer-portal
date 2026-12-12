@@ -17,7 +17,7 @@ import {
   type CustomDefinitionSource,
   type DwDraft
 } from "@/lib/designWorkshopStore";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import {
   itemFieldName,
   readinessSummary,

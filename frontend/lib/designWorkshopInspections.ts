@@ -17,7 +17,7 @@ import {
 import type { DwCustomDefinition } from "@/lib/customSections";
 import { shareInFlight, startNewReadGeneration } from "@/lib/inFlight";
 import { forgetMyWorkshopPosts } from "@/lib/myWorkshopPosts";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { canInspectDesignWorkshops, isInspectorTier } from "@/lib/permissions";
 import { richSummary } from "@/lib/richText";
 import type { DwReadiness } from "@/lib/reviewAids";

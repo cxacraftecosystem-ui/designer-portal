@@ -22,7 +22,7 @@ import { ApiError } from "@/lib/api";
 import { fetchStageRegistry, overallPercent, type DwRegistry, type DwStage } from "@/lib/designWorkshops";
 import { decisionKindLabel, signOffLines } from "@/lib/designWorkshopApprovals";
 import { formatDate } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { canReadWorkshopOversight, roleLabel } from "@/lib/permissions";
 import { fileLabel, fileNotes, type DwReviewNote } from "@/lib/reviewAids";
 import type { User } from "@/lib/types";

@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import type { QuestionnaireSection } from "@/lib/types";
 
 const DB_NAME = "questionnaire-instrument";

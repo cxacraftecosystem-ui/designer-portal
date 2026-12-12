@@ -29,7 +29,7 @@ import {
   stageDataOf,
   type DwDraft
 } from "@/lib/designWorkshopStore";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { lookUpWorkshopCode, workshopCodeOpenHref, type WorkshopCodeHit } from "@/lib/workshopCodeLookup";
 import {
   unresolvedWorkshopCodeMessage,

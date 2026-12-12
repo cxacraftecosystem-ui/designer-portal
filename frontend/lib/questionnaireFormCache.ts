@@ -1,4 +1,4 @@
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { getQuestionnaire, type QForm } from "@/lib/questionnaireForms";
 
 const DB_NAME = "questionnaire-forms";

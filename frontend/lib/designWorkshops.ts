@@ -7,7 +7,6 @@ import type { DwReportHistory } from "@/lib/reportDiff";
 import { isStoredRichTextEmpty, richSummary, type StoredRichDoc } from "@/lib/richText";
 import { listAllPages } from "@/lib/listAllPages";
 import type { PageResult } from "@/lib/types";
-import { exportFilename } from "@/lib/naming";
 import { designWorkshopCreateBody, stageSaveBody } from "@/lib/designWorkshopBodies";
 import { writeBody } from "@/lib/writeBody";
 
@@ -1252,10 +1251,14 @@ export type DwReportFile = {
   warningCount: number;
 };
 
-const REPORT_FALLBACK_NAME: Record<string, string> = {
-  DOCX: exportFilename("Workshop", "Report", "docx", { dated: false }),
-  PDF: exportFilename("Workshop", "Report", "pdf", { dated: false })
-};
+const REPORT_FALLBACK_EXTENSION: Record<string, string> = { DOCX: "docx", PDF: "pdf" };
+
+async function reportFallbackName(format: string | undefined): Promise<string> {
+  const extension = format ? REPORT_FALLBACK_EXTENSION[format] : undefined;
+  if (!extension) return "report";
+  const { exportFilename } = await import("@/lib/naming");
+  return exportFilename("Workshop", "Report", extension, { dated: false });
+}
 
 export async function downloadDesignWorkshopReport(
   id: string,
@@ -1288,7 +1291,7 @@ export async function downloadDesignWorkshopReport(
   const raw = response.headers.get("x-report-warnings") ?? "";
   return {
     blob: await response.blob(),
-    fileName: fileNameFromDisposition(response.headers.get("content-disposition")) ?? REPORT_FALLBACK_NAME[body.formats[0]] ?? "report",
+    fileName: fileNameFromDisposition(response.headers.get("content-disposition")) ?? (await reportFallbackName(body.formats[0])),
     warnings: raw
       .split(";")
       .map((line) => line.trim())

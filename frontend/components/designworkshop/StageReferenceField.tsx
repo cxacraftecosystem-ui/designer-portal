@@ -33,7 +33,7 @@ import {
   type DwValue
 } from "@/lib/designWorkshops";
 import { formatDate } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { CraftSelect } from "@/components/forms/CraftSelect";
 import { canManageCrafts } from "@/lib/permissions";
 import { loadStageReferences } from "@/lib/referenceCache";

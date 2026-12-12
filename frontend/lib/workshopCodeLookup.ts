@@ -1,7 +1,7 @@
 import { ApiError, apiFetch } from "@/lib/api";
 import { getDesignWorkshop } from "@/lib/designWorkshops";
 import { formatDate } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { RECORD_VIEW_HREF } from "@/lib/recordView";
 import type {
   Artisan,

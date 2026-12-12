@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { ScanPanel } from "@/components/scan/ScanSheet";
+import { ScanPanel } from "@/components/scan/ScanPanel";
 import { SCAN_COPY } from "@/lib/scanDispatch";
 import type { WorkshopCodeHit } from "@/lib/workshopCodeLookup";
 import { workshopRecordTypeLabel, type WorkshopRecordType } from "@/lib/workshopCodes";
