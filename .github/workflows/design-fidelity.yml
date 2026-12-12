@@ -199,6 +199,7 @@ jobs:
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.TakesInPlaceShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/takes.txt" 2>&1; cat "$RUNNER_TEMP/takes.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.UploadFeedbackShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/upload.txt" 2>&1; cat "$RUNNER_TEMP/upload.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.FilterSheetSwipeUiTest,$APP_ID.questionnaire.HomeFabClearanceUiTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/bottom.txt" 2>&1; cat "$RUNNER_TEMP/bottom.txt"
+            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.ui.designworkshop.TraceScaleShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/tracescale.txt" 2>&1; cat "$RUNNER_TEMP/tracescale.txt"
             mkdir -p "$SHOTS" && "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" pull "/sdcard/Android/data/$APP_ID/files/design-fidelity/." "$SHOTS/"
             ls -R "$SHOTS"
             test -s "$SHOTS/AndroidAudio/impl-android-expand.png"
@@ -266,6 +267,7 @@ jobs:
             test -s "$SHOTS/whole-AndroidChangeSections/impl-android-tablet-dark.png"
             grep -q "^OK (" "$RUNNER_TEMP/upload.txt"
             grep -q "^OK (" "$RUNNER_TEMP/bottom.txt"
+            grep -q "^OK (" "$RUNNER_TEMP/tracescale.txt"
 
       - name: Keep the Android screens
         if: always()

@@ -1,4 +1,4 @@
-package com.designprototype.workshop.explorer.shots
+package com.designprototype.workshop.ui.designworkshop
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
@@ -31,7 +31,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.designprototype.workshop.data.ExportScale
 import com.designprototype.workshop.ui.DesignWorkshopTheme
 import com.designprototype.workshop.ui.Text
-import com.designprototype.workshop.ui.designworkshop.DwTraceExportSize
 import com.designprototype.workshop.ui.field
 import org.junit.Rule
 import org.junit.Test
