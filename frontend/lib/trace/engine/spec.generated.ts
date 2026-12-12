@@ -2393,4 +2393,4 @@ export const COLOUR = {
   "flattenTolerance": 0.25,
 } as const;
 
-export const ENGINE_VERSION = "1.7.0";
+export const ENGINE_VERSION = "1.7.1";

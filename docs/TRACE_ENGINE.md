@@ -883,7 +883,7 @@ Outline-mode contours with filled regions read 0.00 px on the clean motif. Colou
 
 `detectCorners` still finds candidates on the Douglas-Peucker vertices with the 3-sample window. There, vertices about 20 degrees of arc apart made a circle turn 60 degrees across the window, so the disc preview had four kinks. `fitPath` now takes the dense polyline it was simplified from (after Chaikin, before collinear removal and simplification) and keeps a candidate only when the dense line also turns by more than the threshold across arms of max(3, floor(0.6 w + 0.5)) px of arc length on each side. That is the specification's window measured in pixels, as it was meant. Each arm ends at the point that far along the polyline, interpolated within a segment, clamped at an open end and wrapped on a ring. A candidate is found in the dense line by exact coordinates, scanning forward, since simplification keeps a subsequence. A candidate that cannot be found, or whose arm has zero length, is kept. The rule applies to centre lines, contours and colour-region edges; pen outlines are sampled every pixel already and keep their width windows.
 
-Corners (joins whose tangents differ by more than 2 degrees), 1.5.0 -> now: the 4x disc preview 4 -> 0, `corners-curves` 4 -> 0 (all four were 12 to 37 degree kinks on the ellipse and the wave; the star and the zigzag break into separate strokes at their sharp corners, 50 paths before and after), `tight-turns` 16 -> 10 (the eight meander hairpins stay; the kinks of 3 to 25 degrees on the smooth spiral go), and the new `gentle-curves` 0.
+Corners (joins whose tangents differ by more than 2 degrees), 1.5.0 -> now: the 4x disc preview 4 -> 0, `corners-curves` 4 -> 0 (all four were 12 to 37 degree kinks on the ellipse and the wave; the star and the zigzag break into separate strokes at their sharp corners, 50 paths before and after; 1 since 1.7.0, the star's right tip), `tight-turns` 16 -> 10 (the eight meander hairpins stay; the kinks of 3 to 25 degrees on the smooth spiral go), and the new `gentle-curves` 0.
 
 ### Simple pen outlines
 
@@ -896,7 +896,7 @@ Self-crossing pen outlines (flattened at 16 points per segment), 1.5.0 -> now: `
 
 ### Fixtures
 
-`generate_inputs.py` adds three fixtures and an `expect` block that both conformance runners check: `motif-edges` (the flat motif as centre lines with the subject matte, traced edges within 0.5 px of the drawn edge, measured as above against the filled truth), `gentle-curves` (two discs and an ellipse as filled outlines, no corners) and `pen-hooks` (four strokes ending in hooks of radius 2.5 to 7 px and a wavering stroke with pen pressure, no self-crossing outline). `corners-curves` must fit its ellipse and wave with no corner (its star and zigzag break into separate strokes at their sharp corners, which the expectation's path count holds), `tight-turns` must keep at least eight corners (its hairpins) and `brush-stroke` must have no self-crossing outline. A corner here is a join whose tangents differ by more than 2 degrees. `regenerate.py` wrote 51 expectations, which both engines meet. Both unit suites also trace one hooked stroke and assert a simple outline whose cap stays within the stroke's width of the hook (`trace-engine-unit.spec.ts`, `VectorizeTest.kt`).
+`generate_inputs.py` adds three fixtures and an `expect` block that both conformance runners check: `motif-edges` (the flat motif as centre lines with the subject matte, traced edges within 0.5 px of the drawn edge, measured as above against the filled truth), `gentle-curves` (two discs and an ellipse as filled outlines, no corners) and `pen-hooks` (four strokes ending in hooks of radius 2.5 to 7 px and a wavering stroke with pen pressure, no self-crossing outline). `corners-curves` must fit its ellipse and wave with no corner and keep at most one corner in all (its star and zigzag break into separate strokes at their sharp corners, which the expectation's path count holds; since 1.7.0 the star's right tip, where the stroke does not break, is that one real corner, see "Engine 1.7.0"), `tight-turns` must keep at least eight corners (its hairpins) and `brush-stroke` must have no self-crossing outline. A corner here is a join whose tangents differ by more than 2 degrees. `regenerate.py` wrote 51 expectations, which both engines meet. Both unit suites also trace one hooked stroke and assert a simple outline whose cap stays within the stroke's width of the hook (`trace-engine-unit.spec.ts`, `VectorizeTest.kt`).
 
 ### Results
 
@@ -944,6 +944,57 @@ Benchmark, both engines (SVG bytes are the web writer's; the Kotlin writer write
 Over all line-mode runs, 1.7.0 reads lines 0.9597 / 0.8915, motifs 0.9042 / 0.8812 and textures 0.9046 / 0.5171 (stability / fidelity; 1.5.0 0.9566 / 0.8812, 0.8622 / 0.5078, 0.9044 / 0.5144). Colour regions read IoU 0.9712 and dE00 1.052, 195.5 nodes and 5,577 bytes (1.5.0 0.9709, 1.058, 198.5, 5,656). No run loses PSNR. Against 1.5.0, 4 single runs lose more than 0.05, all motif stability: `motif-jpeg-50` and `motif-jpeg-70` under architecture (-0.107, -0.090), `motif-chroma-10` under architecture (-0.080) and `motif-gauss-20` under textile (-0.077); see "Still open".
 
 Mean signed distance from the traced edges to the drawn edges on the `motif-edges` fixture, in px (negative inside): default 0.00, painting -0.04, pottery -0.02, textile -0.07, jewellery 0.08, sculpture -0.07, architecture -0.15, logo -0.11, sketch -0.06, photo 0.00, wood carving -0.15, stone carving -0.06, metalwork 0.07. Corners on the fixtures: `corners-curves` 1, `gentle-curves` 0, `tight-turns` 12; self-crossing pen outlines: `brush-stroke` 0, `pen-hooks` 0.
+
+## Engine 1.7.1: corners kept on sparse simplified lines (2026-12-12)
+
+Engine 1.7.0 recorded one regression: under architecture, `motif-jpeg-50` and `motif-jpeg-70` read stability 0.872 and 0.888, against 0.997 and 0.995 with Q2 alone, and four motif runs fell more than 0.05 below 1.5.0. The recorded cause was JPEG ringing that the flat-graphic smoothing leaves and edge placement reads. Rasterising the clean and the noisy traces showed otherwise.
+
+**The cause.** The loss was in the clean reference trace, not in the JPEG traces. With edge placement switched off, 1.7.0 still read 0.892 and 0.899, and after the flat-graphic smoothing the grey beside the edges ripples by at most 2 of 255. On the clean motif, the smoothed skeleton of the rectangle is so straight that Douglas-Peucker (simplify 2 under architecture) leaves six vertices on the closed ring. `detectCorners` caps a closed ring's window at n / 3 vertices, here 2, so each vertex's arms reach two vertices away, 70 px and more, and the per-window thinning compares neighbours one vertex apart. The bottom-right corner (score 0.757) suppressed the top-right corner (0.729) 73 px away, although the dense line confirmed both. The fit then split at the top-right corner without a corner, the G1 join averaged the two handles to the diagonal, and both the right side and the top edge bulged 8 to 12 px off the rectangle. The JPEG traces kept more vertices and kept the corner. `motif-chroma-10` under architecture lost the same corner.
+
+**The rule** (`detectCorners`, both languages). Where the corners are confirmed on the dense line, a sharper marked vertex suppresses another only when the arc length between them along the simplified points is less than the base window (3) times the vertex's dense arm, 3 x max(3, floor(0.6 w + 0.5)) px. Corners further apart are different corners and both stay. The arc length sums the chords between consecutive vertices in double with `sqrt`, never `hypot`. Callers without a dense line (pen outlines) are unchanged. One arm (3 px at the narrowest) was measured first: it gave the same motif gains but `tight-turns` 18 corners instead of 12 and `brush-stroke` 60 instead of 62, and two arms gave `tight-turns` 13; three arms leave every fixture's corner count as it was.
+
+**Edge placement options, measured and not taken** (web, motif runs; stability and fidelity over the Phase 0 runs; stability of `motif-gauss-20` under textile, `motif-jpeg-50` and `motif-jpeg-70` under architecture, `motif-poisson` under textile), all on top of the corner rule:
+
+| Option | Motif stability / fidelity | Four runs |
+|---|---|---|
+| None (1.7.1) | 0.9021 / 0.8861 | 0.923, 0.955, 0.971, 0.970 |
+| Dark and light levels as medians over 3 px | 0.9016 / 0.8859 | 0.923, 0.941, 0.960, 0.970 |
+| Monotone profile check (drop over 0.1 of the contrast), band border instead | 0.9022 / 0.8859 | unchanged |
+| Monotone profile check, no move | 0.8998 / 0.8848 | unchanged |
+| 5-tap mean over measured samples only | 0.9033 / 0.8869 | 0.922, 0.990, 0.993, 0.977 |
+| No placement | | 0.915, 0.980, 0.985, 0.983 |
+
+The last placement option restores the JPEG runs, but it moves every sample next to a measured one fully: line stability and fidelity fall 0.003, nodes rise 7% and `corners-curves` gains a corner, so it was not taken. The residual on `motif-jpeg-50` under architecture (0.955 against 0.979 in 1.5.0) is at the triangle's lower right corner: the junction samples are not placed (their band reaches the search limit or has no contrast) while their neighbours move 1.5 px, and architecture's fit tolerance of 3 px then picks a different vertex there on the clean and the noisy trace.
+
+Benchmark, web, 1.7.0 -> 1.7.1 (312 Phase 0 runs; colour over its 10 runs):
+
+| Family | Stability | Fidelity | PSNR out | Runs losing PSNR | Nodes | SVG bytes |
+|---|---|---|---|---|---|---|
+| lines | 0.9540 -> 0.9538 | 0.8890 -> 0.8890 | 35.343 -> 35.343 | 0 -> 0 of 91 | 149.4 -> 149.6 | 2,941 -> 2,944 |
+| motif | 0.8987 -> 0.9021 | 0.8793 -> 0.8861 | 39.324 -> 39.324 | 0 -> 0 of 91 | 149.6 -> 149.7 | 3,149 -> 3,151 |
+| texture | 0.8967 -> 0.8966 | 0.5183 -> 0.5182 | 36.498 -> 36.498 | 0 -> 0 of 91 | 396.9 -> 397.2 | 6,814 -> 6,819 |
+| colour | IoU 0.9712 -> 0.9712 | dE00 1.0521 -> 1.0512 | | | 195.5 -> 195.5 | 5,577 -> 5,575 |
+
+Over all line-mode runs: lines 0.9597 / 0.8915 -> 0.9596 / 0.8914, motifs 0.9042 / 0.8812 -> 0.9089 / 0.8894, textures 0.9046 / 0.5171 -> 0.9046 / 0.5170. 135 runs change; the largest single loss against 1.7.0 is `texture-gauss-20` under architecture, stability -0.007. `motif-jpeg-50`, `motif-jpeg-70` and `motif-chroma-10` under architecture read 0.955, 0.971 and 1.000 (0.872, 0.888 and 0.904 in 1.7.0). Both engines agree on all 400 runs: nodes, paths, SVG bytes and peak bytes are identical, and the largest score difference is 1e-6 dB of PSNR out.
+
+The 10 largest single-run losses against 1.5.0, before (1.7.0) and after (1.7.1):
+
+| 1.7.0 | 1.7.1 |
+|---|---|
+| `motif-jpeg-50` architecture, stability -0.107 | `motif-gauss-20` textile, stability -0.077 |
+| `motif-jpeg-70` architecture, stability -0.090 | `motif-poisson` textile, stability -0.030 |
+| `motif-chroma-10` architecture, stability -0.080 | `motif-jpeg-50` architecture, stability -0.025 |
+| `motif-gauss-20` textile, stability -0.077 | `lines-light-gradient` logo, stability -0.022 |
+| `motif-gauss-20` architecture, stability -0.042 | `motif-gauss-10` textile, stability -0.019 |
+| `motif-poisson` textile, stability -0.030 | `lines-gauss-20` sculpture, stability -0.018 |
+| `lines-light-gradient` logo, stability -0.022 | `motif-jpeg-30` jewellery, stability -0.016 |
+| `motif-gauss-10` textile, stability -0.019 | `lines-gauss-20` logo, stability -0.016 |
+| `lines-gauss-20` sculpture, stability -0.018 | `motif-poisson` jewellery, stability -0.014 |
+| `motif-jpeg-30` jewellery, stability -0.016 | `lines-jpeg-50` default, stability -0.013 |
+
+Runs more than 0.05 below 1.5.0: 4 -> 1.
+
+Mean signed distance from the traced edges to the drawn edges on the `motif-edges` fixture (its clean-line style with each subject), in px, 1.7.0 -> 1.7.1: default 0.033 -> 0.033, painting 0.039 -> 0.039, pottery -0.019 -> -0.019, textile -0.111 -> -0.111, jewellery 0.077 -> 0.077, sculpture -0.067 -> -0.067, architecture 0.049 -> -0.002, sketch 0.019 -> 0.019, photo 0.033 -> 0.033, wood carving -0.074 -> -0.074, stone carving 0.027 -> 0.027, metalwork 0.066 -> 0.066; logo traces no paths in either. Corners on the fixtures are unchanged: `corners-curves` 1, `gentle-curves` 0, `tight-turns` 12, `pen-hooks` 30, `brush-stroke` 62; self-crossing pen outlines 0. Only `motif-edges` under architecture keeps more of its shapes' corners, 8 instead of 5.
 
 ## Changing engine behaviour safely
 
@@ -1247,7 +1298,7 @@ populated separately.
 - **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
 - **SSIM against Phase 0 on two variants.** `lines-jpeg-30` is 0.9678 (Phase 0 0.9859) and `texture-gauss-20` 0.8858 (0.9018). Phase 0's fixed filter inside noise removal reached them and lost PSNR in 182 runs; the JPEG ringing on `lines-jpeg-30` sits beside the strokes, where the estimator skips pixels, and neither blockiness (1.17) nor a band beside the edges separates it from clean line art (see "Trace smoothing and the Phase 0 gate").
 - **Edges under heavy smoothing.** Under wood carving and stone carving the traced motif edges still sit 0.46 and 0.57 px inside the drawn shapes on the clean motif (0.88 px under wood carving at sigma 10), and noisy motifs under jewellery, which has no denoise, 0.80 px; every other subject is within 0.32 px clean (see "Edges on the true edge").
-- **Motif stability under architecture with JPEG.** The flat-graphic smoothing holds its range at 0.05, so JPEG ringing inside flat shapes survives it, and edge placement then reads that ringing: `motif-jpeg-50` and `motif-jpeg-70` under architecture (m = 0.7) read stability 0.872 and 0.888 against 0.997 and 0.995 with Q2 alone and 0.979 and 0.977 in 1.5.0. The 1.5.0 range removes the ringing but costs every motif 0.06 fidelity (see "Engine 1.7.0"); a range that follows the measured blockiness has not been measured.
+- **Motif stability after 1.7.1.** One run is still more than 0.05 below 1.5.0, `motif-gauss-20` under textile (stability 0.923, 1.000 in 1.5.0, unchanged since 1.7.0), and `motif-jpeg-50` under architecture reads 0.955 against 0.979: junction samples that edge placement cannot measure stay on the skeleton while their neighbours move, and architecture's 3 px fit tolerance places a vertex there differently on the clean and the noisy trace (see "Engine 1.7.1").
 - **Browser decode.** `createImageBitmap` with a resize can still allocate the full image inside some
   browsers. The header cap bounds how large that allocation can be, but not every browser avoids it.
 ## How this document is kept true

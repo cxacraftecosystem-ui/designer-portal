@@ -94,6 +94,21 @@ export function removeCollinear(points: readonly VecPoint[], tolerance = 0.05): 
   return out;
 }
 
+function arcLength(points: readonly VecPoint[], i: number, j: number, closed: boolean): number {
+  const n = points.length;
+  const d = j < 0 ? -1 : 1;
+  let sum = 0;
+  let a = i;
+  for (let e = 0; e < (j < 0 ? -j : j); e++) {
+    const b = closed ? (((a + d) % n) + n) % n : a + d;
+    const dx = points[b].x - points[a].x;
+    const dy = points[b].y - points[a].y;
+    sum += Math.sqrt(dx * dx + dy * dy);
+    a = b;
+  }
+  return sum;
+}
+
 export function detectCorners(
   points: readonly VecPoint[],
   thresholdDegrees = 100,
@@ -158,12 +173,13 @@ export function detectCorners(
   for (let i = 0; i < n; i++) {
     if (isCorner[i] === 0) continue;
     const k = ks[i];
+    const reach = base * (windows === null ? base : Math.max(1, windows[i] | 0));
     let best = true;
     for (let j = -(k - 1); j <= k - 1; j++) {
       if (j === 0) continue;
       const m = closed ? (((i + j) % n) + n) % n : i + j;
       if (m < 0 || m >= n || isCorner[m] === 0) continue;
-      if (score[m] > score[i]) {
+      if (score[m] > score[i] && (confirm === null || arcLength(points, i, j, closed) < reach)) {
         best = false;
         break;
       }

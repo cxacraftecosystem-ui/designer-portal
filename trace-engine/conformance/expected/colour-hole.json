@@ -275,7 +275,7 @@
       "kind": "shapes",
       "paths": 11,
       "nodes": 67,
-      "length": 2075.779897115412,
+      "length": 2075.4298045124037,
       "bbox": [
         0,
         0,
@@ -289,7 +289,7 @@
       "kind": "shapes",
       "paths": 11,
       "nodes": 67,
-      "length": 2075.779897115412,
+      "length": 2075.4298045124037,
       "bbox": [
         0,
         0,
@@ -305,7 +305,7 @@
       "height": 140,
       "paths": 11,
       "nodes": 67,
-      "length": 2075.779897115412,
+      "length": 2075.4298045124037,
       "bbox": [
         0,
         0,
@@ -318,7 +318,7 @@
   "raster": {
     "width": 180,
     "height": 140,
-    "bits": "eNrtlk1q5DAQhUuWsb0wmV5qERgfwcvejY7iI8wBwsRH01H6CFlmMYwGqUr143bIwEAgkIa4O+JzVan09KSczz6vcPrZT0enL/hD4R/5DP4F39I9/AQwpjv4EQD8foSH8hjrz+ec8w1hl9obMJfXCP5Zn9cWMyA8Y7xbi7nXp8NUvsETwhvCs4UpRE0gMIWo3wpeQWIIPLR5bQaONNoZuOWDi4alO0nDWxsdNMwhSj0MOw7hdgWvDM8K7mQxooIjj3YKlnywCiz5yk+GL3qZGfZKE0ngRUZ7gbGf+YYtZbgWd6366ASeUC4DtpThHbUVSnUCB+pwYgkV2EH9F2PsDF9oaVdeDoYTTV/gFUPUXs0Md02GpfbI8EJL29V5a7hvKrNwqtPQ8NBUXJJuDEfkANe4wT3QuhRu0bBvmrPwAlSLgTvSyz/Bwzkc244wcJ12CfQf8NI85b2aO12z6TPDdlHWU9i11lmY+xyNNpqpzEZIExnBQXWRZGNVN9C0D/BCxU1G/CxTu1MC/R12SsJ8Cu7Jm7eawezBgCG6w4ZNKKbN7m6P4lW7uzb5AQ09Hnzj++vBN5w5SxgOMhqUfSlHete+3vC6N4zx3EWdLk7goIpTZs7notdmzodHabXAq8oXlC+J4zpguFfnwUXgTQ4PBXt10ig4SMkKbkWPYOBBQmg4cBUaphgPYGE8+f1O7zmCH+USkGqsHXguVTNjzvkP3Qoqd727b5QryNP95WS8we+Tm4zPL1+XwM8J/wW/uLPy"
+    "bits": "eNrtlk1q5DAQhUuSsb0wSS+1CIyP4GXvoqP4CHOAEHw0HaWPMMsshnGQqlQ/bocMBAYG0tBOWnyuKpWenrTvZ583OP1sp6PjN/xP4ef9DH6Fx3wPvwAM+Q5+AoCwHeG+PIYj7HJ7Ax6LNAj+WZ/XhkWEJ3zx1mJu9ekwVWjwiPCK8GRhClETCEwh6l8FLyAxBO7bBFYDJxr1Bm754KJh6U7W8NpGew1ziFIPw45DuE3BC8OTgr10PSk48ahXsOSDRWDJV/5l+KKXmeGgljkLPMtoJzD2c79hSxmuxV2rPrzAI8qlx5YyvKG2YqlO4EgdziyhAjuoPzHGxvCFlnbh5WA40/QFXjBE7dXEsG8yLLUnhmdaWl/nreGuqczCuU5Dw31TcUm6MpyQA1zjBndA61K4WcOhac7CM1AtBvakl7+C+3M4tR1h4DrtEugL8Nw85bOava7Z9JlhuyjLKexa6yzMfU5GG81UJiOkkYzgoLpEsrGq62naB3im4kYjfpap3SmRvoedkjGfgjvy5rVmMHswYgh/2LAZxbTa3R1QvGp31yY/oKGng2/8eDv4hjPHA8NRRqOyL+VIn9rXB173gTGeu6jTxQkcVXHKzPlcDNrM+fAorRZ4Ufmi8iVxXAcMd+o8uAi8yuGh4KBOGgVHKVnBregBDNxLCA1HrkLDFOMBLIwnf9joPUfwk1wCco21Ac+lambY9/0P3Qoqd727b5QryMv95WS4we+Tm0zYf31fAv9P+B2SZLOS"
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",

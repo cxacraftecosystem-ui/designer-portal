@@ -116,6 +116,21 @@ object Simplify {
         return out
     }
 
+    private fun arcLength(xs: DoubleArray, ys: DoubleArray, n: Int, i: Int, j: Int, closed: Boolean): Double {
+        val d = if (j < 0) -1 else 1
+        val steps = if (j < 0) -j else j
+        var sum = 0.0
+        var a = i
+        for (e in 0 until steps) {
+            val b = if (closed) (((a + d) % n) + n) % n else a + d
+            val dx = xs[b] - xs[a]
+            val dy = ys[b] - ys[a]
+            sum += sqrt(dx * dx + dy * dy)
+            a = b
+        }
+        return sum
+    }
+
     fun detectCorners(
         points: List<VecPoint>,
         thresholdDegrees: Float = 100f,
@@ -174,6 +189,7 @@ object Simplify {
             val s = score[i]
             if (s == NOT_A_CORNER) continue
             val w = ks[i]
+            val reach = base * (if (windows == null) base else if (windows[i] < 1) 1 else windows[i])
             var best = true
             for (d in -(w - 1)..(w - 1)) {
                 if (d == 0) continue
@@ -184,7 +200,7 @@ object Simplify {
                     continue
                 }
                 val sj = score[j]
-                if (sj > s) {
+                if (sj > s && (confirm == null || arcLength(xs, ys, n, i, d, closed) < reach.toDouble())) {
                     best = false
                     break
                 }
