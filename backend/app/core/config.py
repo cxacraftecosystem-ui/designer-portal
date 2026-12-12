@@ -93,7 +93,7 @@ class Settings(BaseSettings):
 
     asr_model_dir: str | None = Field(default=None, alias="ASR_MODEL_DIR")
     model_artifact_dir: str | None = Field(default=None, alias="MODEL_ARTIFACT_DIR")
-    trace_image_models_enabled: bool = Field(default=False, alias="TRACE_IMAGE_MODELS_ENABLED")
+    trace_image_models_enabled: bool = Field(default=True, alias="TRACE_IMAGE_MODELS_ENABLED")
 
     mail_from_address: str | None = Field(default=None, alias="MAIL_FROM_ADDRESS")
     mail_from_name: str = Field(default="Design Prototype Workshop", alias="MAIL_FROM_NAME")

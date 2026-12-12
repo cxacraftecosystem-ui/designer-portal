@@ -315,7 +315,7 @@ IMAGE_MODEL_ARTIFACTS: tuple[ImageModelArtifact, ...] = (
 
 
 def image_models_enabled() -> bool:
-    return bool(getattr(get_settings(), "trace_image_models_enabled", False))
+    return bool(getattr(get_settings(), "trace_image_models_enabled", True))
 
 
 def offered_artifacts() -> tuple[ModelArtifact, ...]:

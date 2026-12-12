@@ -1402,7 +1402,7 @@ The clients offer the first two. The INT8 file lost 0.04 dB PSNR on the fixed sy
 - Clients offer a model only if the listing has it, its size and digest match their pin, and the device passes the gate:
   - Android: `dwDeviceClass`. TEED needs `SMALL_4GB`; NAFNet needs `MID_6_TO_8GB`. Both need arm64-v8a, the only ABI the apps package the runtime for.
   - Web: a probe. TEED needs WebAssembly and at least 2 GB where `deviceMemory` is reported. NAFNet needs a WebGPU adapter and at least 8 GB where reported.
-- `TRACE_IMAGE_MODELS_ENABLED` (backend, default off) keeps both models out of every listing and answers 404 for them. Turn it on only after the owner confirms the weight licences (PHASE3_MODELS.md R2 and R3). While it is off, no screen shows anything about these models.
+- `TRACE_IMAGE_MODELS_ENABLED` (backend) is on by default since 2026-12-12, when the owner turned the learned models on without the authors' licence confirmations (PHASE3_MODELS.md R2 and R3; `DEFERRED_FOR_LAUNCH.md` D44). Learned edges are offered; the learned denoiser stays withdrawn by the spec (see the offer decision below). The switch stays the kill switch: `false` keeps every image model out of the listing and answers 404 for them, and then no screen shows anything about them. The release deploy pins it from the `TRACE_IMAGE_MODELS_ENABLED` Actions variable, `true` when the variable is unset; set the variable to `false` and redeploy to turn the models off.
 
 ## Learned models in the engine and the apps (2026-12-12)
 
@@ -1488,9 +1488,35 @@ under `params.learnedDenoise`, since the server keeps only the classical report'
 ### Operator note
 
 `model-artifacts/onnxruntime-web-1.31.1/` (published by designer-portal's `trace-ort-web.yml`, run
-48893432944 on 2026-12-12) must be synced into each API's `MODEL_ARTIFACT_DIR` beside the two model
-directories before the switch is turned on, or the web offers neither model (every file of a download
-must be listed).
+48893432944 on 2026-12-12) must be in each API's `MODEL_ARTIFACT_DIR` beside the TEED directory, or the web offers no learned edges:
+the web drops a listing row that is not wholly available, so both WebAssembly files must be present
+although only the CPU build runs TEED. The release deploy puts them there (see
+[Model files at deploy](#model-files-at-deploy)).
+
+### Model files at deploy
+
+When the switch resolves to true, `deploy-backend.yml` provisions the store on the box before the new
+release is switched in, with `backend/app/scripts/provision_model_artifacts.py`:
+
+1. `plan` reads the release `.env` for the store root the API will use (`MODEL_ARTIFACT_DIR`, then
+   `ASR_MODEL_DIR` in designer-portal). If none is set it pins
+   `MODEL_ARTIFACT_DIR=/home/ubuntu/app/model-artifacts`, outside the release directories. It prints
+   the keys of the files that are missing or whose size or SHA-256 differs from the backend catalogue's
+   pins (`IMAGE_MODEL_ARTIFACTS`), leaving out every artifact whose role is in `WITHHELD_ROLES`
+   (`denoise`, while the learned denoiser is off).
+2. The runner signs a 30-minute download address for each of those keys with the read-only
+   `designrepo-model-artifacts-reader` key (`MODEL_ARTIFACTS_READ_AWS_*`), and pipes them to `install`.
+   The boxes have no AWS CLI and never hold a key.
+3. `install` refuses unless the disk has the bytes needed plus 1 GiB spare. For each wanted file it
+   downloads into a hidden staged file beside the live one, checks the size and the SHA-256 against
+   the pin, and only then renames it over the live name. A mismatch deletes the staged file, leaves the
+   live file as it was and fails the deploy before the switch, so the old release keeps serving. Files
+   that already match are skipped.
+
+The three files are 43,851,175 bytes: TEED 254,585 and the two WebAssembly binaries 14,848,852 and
+28,747,738. NAFNet (58,852,486 bytes) is not fetched, so the listing reports it unavailable and no
+client offers it. Both boxes have a 30 GiB root volume (`infra/terraform/main.tf`). Tests:
+`backend/tests/test_provision_model_artifacts.py`, with a fake download and no AWS.
 
 ## Learned models: conformance and benchmark (2026-12-12)
 
@@ -1612,7 +1638,7 @@ Each cell gives PSNR in dB / SSIM, measured on grey against the clean image. The
 | coffee 600x400 | gauss-20 | 25.98 | 29.22 | 29.15 | 29.21 |
 | chelsea 451x300 | gauss-10 | 31.64 | 34.77 | 34.77 | 35.01 |
 
-**Offer decision (2026-12-12): built, not offered.** `learned.denoise.offered` in `spec.json` is `false`. While it is false, `learnedOffer("denoise", …)` returns nothing on the web, and `dwLearnedDenoiseStep` and `learnedDenoiseStep` return nothing on Android. No download card, probe or option appears, even when the server lists the model and the device passes the gate. Set it to `true` only after a benchmark run marks the denoiser as beneficial.
+**Offer decision (2026-12-12, confirmed on real photos): built, not offered.** The owner turned the models on and then switched the denoiser back off on the evidence in `trace-work/BENCH_REAL.md`: on 40 real field photos NAFNet scored BRISQUE 48.8 against 24.5 for the classical Clean photo, kept fewer edges, tripled the chroma noise, and took about 10 minutes a photo on the web against the 20 s budget. Learned edges stay on. `learned.denoise.offered` in `spec.json` is `false`, and the release deploy does not fetch NAFNet. While it is false, `learnedOffer("denoise", …)` returns nothing on the web, and `dwLearnedDenoiseStep` and `learnedDenoiseStep` return nothing on Android. No download card, probe or option appears, even when the server lists the model and the device passes the gate. Set it to `true` only after a benchmark run marks the denoiser as beneficial.
 
 **At release, real photos decide.** The private corpus (`s3://designrepo-media-626159998512/trace-bench/v1/`) can be read only by a workflow on `main`. Add a job to the private bench workflow that runs the denoise check's ORT path (tiled 256/32) and classical Clean photo on every corpus photo. Real photos have no clean reference, so score each one three ways:
 - edge F-score stability between the photo and a re-shot of it;

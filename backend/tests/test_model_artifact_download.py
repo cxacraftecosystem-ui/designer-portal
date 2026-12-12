@@ -177,14 +177,14 @@ def test_an_image_row_that_is_incomplete_cannot_be_published(override: dict, mes
         _image_artifact(**override)
 
 
-def test_the_switch_is_a_setting_that_defaults_to_off_and_the_store_falls_back(
+def test_the_switch_is_a_setting_that_defaults_to_on_and_the_store_falls_back(
     monkeypatch: pytest.MonkeyPatch,
 ):
     from app.core.config import Settings
 
     field = Settings.model_fields["trace_image_models_enabled"]
     assert field.alias == "TRACE_IMAGE_MODELS_ENABLED"
-    assert field.default is False
+    assert field.default is True
     assert Settings.model_fields["model_artifact_dir"].alias == "MODEL_ARTIFACT_DIR"
 
     def settings(**values: Any) -> None:
@@ -197,9 +197,22 @@ def test_the_switch_is_a_setting_that_defaults_to_off_and_the_store_falls_back(
     settings(model_artifact_dir=None, asr_model_dir=None)
     assert asr_artifacts.store_root() is None
     settings()
-    assert asr_artifacts.image_models_enabled() is False
-    settings(trace_image_models_enabled=True)
     assert asr_artifacts.image_models_enabled() is True
+    settings(trace_image_models_enabled=False)
+    assert asr_artifacts.image_models_enabled() is False
+
+
+@pytest.mark.parametrize(
+    ("raw", "enabled"),
+    [("true", True), ("1", True), ("false", False), ("0", False), ("off", False)],
+)
+def test_the_environment_can_turn_the_switch_off(raw: str, enabled: bool):
+    from pydantic import TypeAdapter
+
+    from app.core.config import Settings
+
+    field = Settings.model_fields["trace_image_models_enabled"]
+    assert TypeAdapter(field.annotation).validate_python(raw) is enabled
 
 
 async def test_while_dark_the_listing_has_no_image_model(client: httpx.AsyncClient, store: Path):
