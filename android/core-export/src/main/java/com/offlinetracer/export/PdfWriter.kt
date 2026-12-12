@@ -191,9 +191,9 @@ object PdfWriter {
                 sb.append("q\n")
                 val name = gsName(if (doFill) fillAlpha else 1f, if (doStroke) strokeAlpha else 1f)
                 if (name != null) sb.append('/').append(name).append(" gs\n")
-                if (doFill) appendColour(sb, fillColour!!, false)
+                if (doFill) appendColour(sb, fillColour, false)
                 if (doStroke) {
-                    appendColour(sb, strokeColour!!, true)
+                    appendColour(sb, strokeColour, true)
                     sb.append(ExportGeom.num(style.strokeWidth, p)).append(" w\n")
                     sb.append(capCode(style.cap)).append(" J\n")
                     sb.append(joinCode(style.join)).append(" j\n")

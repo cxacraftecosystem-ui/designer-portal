@@ -63,13 +63,13 @@ object EpsWriter {
                 val fillOp = if (style.fillRule == FillRule.EVENODD) "E" else "F"
                 if (doFill && doStroke) {
                     body.append("gs ")
-                    appendColour(body, flatten(fillColour!!, pageColour, fillAlpha))
+                    appendColour(body, flatten(fillColour, pageColour, fillAlpha))
                     body.append(fillOp).append(" gr\n")
                     appendStrokeState(body, style.strokeWidth, style.cap, style.join, style.miterLimit, p)
-                    appendColour(body, flatten(strokeColour!!, pageColour, strokeAlpha))
+                    appendColour(body, flatten(strokeColour, pageColour, strokeAlpha))
                     body.append("S\n")
                 } else if (doFill) {
-                    appendColour(body, flatten(fillColour!!, pageColour, fillAlpha))
+                    appendColour(body, flatten(fillColour, pageColour, fillAlpha))
                     body.append(fillOp).append('\n')
                 } else {
                     appendStrokeState(body, style.strokeWidth, style.cap, style.join, style.miterLimit, p)

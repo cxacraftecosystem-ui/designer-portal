@@ -35,6 +35,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimeInputColors
+import androidx.compose.material3.TimeInputDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerColors
 import androidx.compose.material3.TimePickerDefaults
@@ -183,20 +185,38 @@ fun fieldTimePickerColors(): TimePickerColors {
     return TimePickerDefaults.colors(
         clockDialColor = tokens.surface100,
         clockDialSelectedContentColor = scheme.onPrimary,
-        clockDialUnselectedContentColor = scheme.onSurface,
+        clockDialContentColor = scheme.onSurface,
         selectorColor = scheme.primary,
         containerColor = scheme.surface,
         periodSelectorBorderColor = tokens.hairline,
         periodSelectorSelectedContainerColor = scheme.primaryContainer,
-        periodSelectorUnselectedContainerColor = scheme.surface,
+        periodSelectorContainerColor = scheme.surface,
         periodSelectorSelectedContentColor = scheme.onPrimaryContainer,
-        periodSelectorUnselectedContentColor = tokens.muted,
+        periodSelectorContentColor = tokens.muted,
         timeSelectorSelectedContainerColor = scheme.primaryContainer,
-        timeSelectorUnselectedContainerColor = tokens.surface100,
+        timeSelectorContainerColor = tokens.surface100,
         timeSelectorSelectedContentColor = scheme.onPrimaryContainer,
-        timeSelectorUnselectedContentColor = scheme.onSurface
+        timeSelectorContentColor = scheme.onSurface
     )
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun fieldTimeInputColors(picker: TimePickerColors): TimeInputColors =
+    TimeInputDefaults.colors(
+        containerColor = picker.containerColor,
+        periodSelectorBorderColor = picker.periodSelectorBorderColor,
+        periodSelectorSelectedContainerColor = picker.periodSelectorSelectedContainerColor,
+        periodSelectorContainerColor = picker.periodSelectorContainerColor,
+        periodSelectorSelectedContentColor = picker.periodSelectorSelectedContentColor,
+        periodSelectorContentColor = picker.periodSelectorContentColor,
+        timeTextFieldColors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = picker.timeSelectorSelectedContainerColor,
+            unfocusedContainerColor = picker.timeSelectorContainerColor,
+            focusedTextColor = picker.timeSelectorSelectedContentColor,
+            unfocusedTextColor = picker.timeSelectorContentColor
+        )
+    )
 
 private object DateSlashTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
@@ -616,6 +636,7 @@ private fun FieldTimePickerDialog(
 ) {
     val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
     val colors = fieldTimePickerColors()
+    val inputColors = fieldTimeInputColors(colors)
     var keyboardEntry by rememberSaveable { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -631,7 +652,7 @@ private fun FieldTimePickerDialog(
                     color = MaterialTheme.field.muted,
                     style = MaterialTheme.typography.labelLarge
                 )
-                if (keyboardEntry) TimeInput(state = state, colors = colors)
+                if (keyboardEntry) TimeInput(state = state, colors = inputColors)
                 else TimePicker(state = state, colors = colors)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     IconButton(onClick = { keyboardEntry = !keyboardEntry }) {

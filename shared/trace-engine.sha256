@@ -137,7 +137,7 @@ ded0f9e95ffacdbb2f9e6d780ce78eeb20548f2ef147204fab58d2f4141847de  android/core-v
 feba9b8fc8ee8a3ff36c75dc3b9768ff10e2c1208fbd61b2faa1a604123f8a6a  android/core-vector/src/test/java/com/offlinetracer/vector/SvgPathDataTest.kt
 4f5d78a1ef4123f7f897fdd7cb75fbb2abf009dc514802e3e9852b2366d1efbc  android/core-vector/src/test/java/com/offlinetracer/vector/SvgWriterTest.kt
 9e329a13d2139c0607c9149583989f1c792e9f1a21f0d2fee74d39acef72ce36  android/core-vector/src/test/java/com/offlinetracer/vector/VectorizeTest.kt
-653faeaf417f1d9c510be74ea512eb63acab47605355f70c3af765bc86383f67  android/core-pipeline/build.gradle.kts
+9eb944abbc101a52b75aa10c394fd5614ab40fe5460806bebfea7ccb052f7ced  android/core-pipeline/build.gradle.kts
 60fb981cc0a95417d0340321a16d9c415feaa0445d002f7ea2ab262111776652  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/Batch.kt
 3e0cb36540d97582bea1d74fc823987d9e0c025c5addc711633a848ae4a287a4  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/CleanPhoto.kt
 db5617eb8358919468be95042038e2b1b2f7ea7480bbf9b6e64a2edbdfe3c683  android/core-pipeline/src/main/java/com/offlinetracer/pipeline/Params.kt
@@ -174,10 +174,10 @@ d95c8008c4cdfb6ee04b1a7f1d3e2351c0714a7b3dddadb57087cbb6d749eb9f  android/core-p
 bae405679cede13f613e8736b792ac6a0fcef5f5a3e738ef706d56ef2e6ac86e  android/core-export/build.gradle.kts
 5ecf19475944034c565a0aab76f56f48bfbcd02fe4a267f4a906be867987bf0b  android/core-export/src/main/java/com/offlinetracer/export/BmpEncoder.kt
 fa3cc7c748ea9dffa6a97603ddb139c7a6f0ebafd04d1f9d47d65fa7960d3f44  android/core-export/src/main/java/com/offlinetracer/export/DxfWriter.kt
-161abb4270df920ada96f2199f0df6843a6626116e5798aaa135232d6385557f  android/core-export/src/main/java/com/offlinetracer/export/EpsWriter.kt
+3d532faa7f36fd5a08487ab5627561c4279d3e8cb797bdc395bbab5a641df58c  android/core-export/src/main/java/com/offlinetracer/export/EpsWriter.kt
 c17a82398c1acaf8a617cb3f6430c628e07c71548c4a93c715d8903abd17e5ad  android/core-export/src/main/java/com/offlinetracer/export/ExportFormat.kt
 24b78b22d6d2bcfc90e287bfd5a67bfabf1c58ed662d8f6994cfb513befeca72  android/core-export/src/main/java/com/offlinetracer/export/Exporter.kt
-18c95711164ce5ac945e00098f86e177fbdff846eb2de8c2a8cad62dac02eb91  android/core-export/src/main/java/com/offlinetracer/export/PdfWriter.kt
+c9c364f841d53890bb66d56e47a6504e1f3338018fcab90c0e4ba202725b0d48  android/core-export/src/main/java/com/offlinetracer/export/PdfWriter.kt
 e8955bccbf06bf96d7c32a39386c806e3199cf6bf52bf757bfb13d3b405cfeb7  android/core-export/src/main/java/com/offlinetracer/export/PngEncoder.kt
 6cb59c1c285c4260dc926d3d996960f75e76687dd5712bd602d42562f54192ec  android/core-export/src/main/java/com/offlinetracer/export/SvgExport.kt
 a08b9955cc19838967134b624570f3eb48a5ed764322e38bd77c4c135002003b  android/core-export/src/main/java/com/offlinetracer/export/TiffEncoder.kt
