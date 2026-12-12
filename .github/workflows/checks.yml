@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      repeat:
+        description: "Repeat the flaky-test proofs this many times"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -342,6 +347,7 @@ jobs:
           done
           curl -fsS -o /dev/null http://localhost:3000/login || { cat next.log; exit 1; }
           npx playwright test e2e/questionnaire-dr-web.spec.ts e2e/questionnaire-r006-web.spec.ts e2e/questionnaire-session-place.spec.ts e2e/questionnaire-bottom-actions.spec.ts
+          if [ -n "${{ inputs.repeat }}" ]; then npx playwright test e2e/questionnaire-dr-web.spec.ts -g "a researcher is added|scrolls its header under the session header" --repeat-each="${{ inputs.repeat }}"; fi
 
       - name: Keep the screenshots and traces
         if: always()
