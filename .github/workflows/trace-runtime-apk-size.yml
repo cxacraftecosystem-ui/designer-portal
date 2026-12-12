@@ -24,13 +24,20 @@ concurrency:
 jobs:
   measure:
     name: Release APK before and after
-    runs-on: ubuntu-26.04
+    runs-on: ${{ (vars.HEAVY_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.HEAVY_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Prepare the self-hosted runner
+        if: ${{ runner.environment == 'self-hosted' }}
+        uses: ./.github/actions/bare-runner
+        with:
+          android: "true"
+          aws: "true"
 
       - name: Set up JDK 25
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -133,3 +140,9 @@ jobs:
             ${{ runner.temp }}/apk-size/*.bytes
             ${{ runner.temp }}/apk-size/*.sha
           retention-days: 14
+
+      - name: Remove the containers and volumes this job created
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        uses: ./.github/actions/bare-runner-cleanup
+        with:
+          services: ${{ toJSON(job.services) }}

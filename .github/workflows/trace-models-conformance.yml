@@ -21,7 +21,7 @@ concurrency:
 jobs:
   conformance:
     name: TEED and NAFNet on the JVM and on onnxruntime-web against PyTorch, and the learned models bench
-    runs-on: ubuntu-26.04
+    runs-on: ${{ (vars.HEAVY_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.HEAVY_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 75
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
@@ -32,6 +32,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare the self-hosted runner
+        if: ${{ runner.environment == 'self-hosted' }}
+        uses: ./.github/actions/bare-runner
+        with:
+          android: "true"
+          aws: "true"
 
       - name: Paths for the models and the reports
         run: |
@@ -149,3 +156,9 @@ jobs:
             ${{ env.TRACE_MODELS_BENCH_OUT }}
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Remove the containers and volumes this job created
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        uses: ./.github/actions/bare-runner-cleanup
+        with:
+          services: ${{ toJSON(job.services) }}

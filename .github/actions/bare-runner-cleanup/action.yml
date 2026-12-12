@@ -1,0 +1,42 @@
+name: Bare runner cleanup
+description: Removes, on a self-hosted runner, the containers this job created and their anonymous volumes, and nothing else
+
+inputs:
+  services:
+    description: toJSON(job.services) of the calling job
+    required: false
+    default: "null"
+  containers:
+    description: Names of the containers the job's own steps started with docker run, separated by spaces
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Remove this job's containers and their anonymous volumes
+      shell: bash
+      env:
+        SERVICES: ${{ inputs.services }}
+        CONTAINERS: ${{ inputs.containers }}
+      run: |
+        set -uo pipefail
+        started="${IIT_JOB_STARTED:-}"
+        targets=()
+        while IFS= read -r id; do
+          [ -n "$id" ] && targets+=("$id")
+        done < <(jq -r '(. // {}) | to_entries[] | .value.id // empty' <<< "${SERVICES:-null}")
+        for name in $CONTAINERS; do
+          created="$(docker inspect -f '{{.Created}}' "$name" 2> /dev/null)" || continue
+          if [ -n "$started" ] && [ "$(date -u -d "$created" +%s)" -ge "$started" ]; then
+            targets+=("$name")
+          else
+            echo "$name was not started by this job, so it stays."
+          fi
+        done
+        for target in "${targets[@]}"; do
+          if docker rm -f -v "$target" > /dev/null; then
+            echo "Removed $target and its anonymous volumes."
+          fi
+        done
+        exit 0

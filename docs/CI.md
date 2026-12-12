@@ -40,7 +40,7 @@ every secret it needs. Sister documents:
 > | S3 media bucket | `designrepo-media-626159998512` | `fieldrepo-media-626159998512` |
 > | Vercel project | `designer-repository` · `prj_uRYcc64FRwcrkvMDZg9Gp7ZEtCoc` | `field-repository` · `prj_EzXN8hhGKpMciFBrZRdxpcgUUzN0` |
 > | Vercel production alias | `designer-repository.vercel.app` | `field-repository.vercel.app` |
-> | GitHub repository | `cxacraftecosystem-ui/designer-portal` | not established from this checkout |
+> | GitHub repository | `craftecosystem-ui/designer-portal` | not established from this checkout |
 > | CloudFront | `d3ekigkotd1xa2.cloudfront.net` (origin id `designrepo-ec2-origin`) | `d2b34i3e92al6i.cloudfront.net` |
 >
 > **The CloudFront row was blank until 2026-08-23, and the answer was the uncomfortable one.** Two
@@ -802,7 +802,7 @@ it finishes before the Android build anyway. Pushes to `main`, `workflow_dispatc
 from a `release/*` branch always run everything. If the diff cannot be computed, everything runs.
 
 There is no branch protection on `main` (read 2026-11-08:
-`gh api repos/cxacraftecosystem-ui/designer-portal/branches/main/protection` answers 404, and the
+`gh api repos/craftecosystem-ui/designer-portal/branches/main/protection` answers 404, and the
 repository has no rulesets), so a skipped job cannot leave a required check pending. If protection is
 added, require only the three gating jobs, which never skip.
 
@@ -1017,7 +1017,7 @@ same value in two places. Change one there and re-run this workflow (or push) to
   `<uses-feature android:name="android.hardware.camera" android:required="false"/>`). The toolchain
   move of 2026-10-09 brought AGP 9.4's lint and the Compose and lifecycle libraries' own checks, which
   found six more; all seven were fixed in the code, that manifest line among them, and run
-  [37929056714](https://github.com/cxacraftecosystem-ui/designer-portal/actions/runs/37929056714)
+  [37929056714](https://github.com/craftecosystem-ui/designer-portal/actions/runs/37929056714)
   measured *0 errors, 99 warnings, 47 hints*. The HTML/XML report is uploaded on every run. Deleting
   `continue-on-error` from the lint step now makes it a real gate — an owner's decision, since a lint
   rule a library adds in a minor release can then block a pull request that touched no Android code.
@@ -1195,8 +1195,8 @@ token and rewriting another team's secrets are decisions with an owner.
 ### 7.1 `scripts/vercel-ci-setup.mjs` sealed this portal's Vercel token into a different repository
 
 `scripts/vercel-ci-setup.mjs` — exposed as `npm run vercel-ci-setup` — carried a hard-coded
-`const REPO = "cxacraftecosystem-ui/documentation-portal"`, while `git remote get-url origin` in
-this checkout is `cxacraftecosystem-ui/designer-portal`. Its step 3 writes `VERCEL_TOKEN`,
+`const REPO = "craftecosystem-ui/documentation-portal"`, while `git remote get-url origin` in
+this checkout is `craftecosystem-ui/designer-portal`. Its step 3 writes `VERCEL_TOKEN`,
 `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` into `POST /repos/{REPO}/actions/secrets/…`. So every run
 put a **live, team-scoped Vercel token** into the Actions secrets of a repository that is not this
 one — where any workflow in that repository can read it, and anyone who can push a branch there can
@@ -1223,7 +1223,7 @@ workflow does.
 2. **Issue a replacement**, scoped to the team that owns `designer-repository`, and set it as
    `VERCEL_TOKEN` in **this** repository's Actions secrets. Confirm `VERCEL_PROJECT_ID` is
    `prj_uRYcc64FRwcrkvMDZg9Gp7ZEtCoc` while you are there (§2).
-3. **Audit the other repository.** `cxacraftecosystem-ui/documentation-portal` → Settings → Secrets
+3. **Audit the other repository.** `craftecosystem-ui/documentation-portal` → Settings → Secrets
    and variables → Actions. Delete any `VERCEL_TOKEN`, `VERCEL_ORG_ID` or `VERCEL_PROJECT_ID` that
    this script wrote — but check with that repository's owner first: a secret of the same name may
    legitimately be theirs, and deleting it breaks their pipeline.

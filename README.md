@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/API-FastAPI_·_Python_3.15-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="API: FastAPI on Python 3.15">
   <img src="https://img.shields.io/badge/Android-Kotlin_+_Compose-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="Android: Kotlin and Compose">
   <img src="https://img.shields.io/badge/AI-Scribe_v3_·_Gemini_3.8_Flash-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="AI: Scribe v3 and Gemini 3.8 Flash">
-  <img src="https://github.com/cxacraftecosystem-ui/designer-portal/actions/workflows/checks.yml/badge.svg" alt="Checks">
+  <img src="https://github.com/craftecosystem-ui/designer-portal/actions/workflows/checks.yml/badge.svg" alt="Checks">
 </p>
 
 **Design Prototype Workshop** is the Ministry of Textiles' record of a craft design and prototype
