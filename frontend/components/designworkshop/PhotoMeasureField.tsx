@@ -19,6 +19,7 @@ import {
   type Point
 } from "@/lib/photoMeasure";
 import { ActionGroup } from "@/components/ui/ActionGroup";
+import { scaleFromReference, type PhotoScale } from "@/lib/photoScale";
 
 export type MeasurablePhoto = { key: string; name: string; url: string };
 
@@ -35,6 +36,7 @@ type Mark = {
 type Mode = "SCALE" | "RECTIFY";
 
 const SCALE_MARKS: MarkId[] = ["refA", "refB", "tgtA", "tgtB"];
+const REFERENCE_MARKS: MarkId[] = ["refA", "refB"];
 const RECTIFY_MARKS: MarkId[] = ["c0", "c1", "c2", "c3", "tgtA", "tgtB"];
 
 const MARK_LABELS: Record<MarkId, { badge: string; name: string }> = {
@@ -93,7 +95,9 @@ export function PhotoMeasureField({
   onPropose,
   disabled,
   open: controlledOpen,
-  onOpenChange
+  onOpenChange,
+  onScale,
+  referenceOnly = false
 }: {
   photos: MeasurablePhoto[];
   targets: MeasureTarget[];
@@ -102,6 +106,8 @@ export function PhotoMeasureField({
   disabled?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  onScale?: (photoKey: string, scale: PhotoScale | null) => void;
+  referenceOnly?: boolean;
 }) {
   const panelId = useId();
   const [selfOpen, setSelfOpen] = useState(false);
@@ -134,7 +140,11 @@ export function PhotoMeasureField({
   const gestureMoved = useRef(false);
 
   const photo = photos.find((candidate) => candidate.key === photoKey) ?? photos[0] ?? null;
-  const needed = mode === "SCALE" ? SCALE_MARKS : RECTIFY_MARKS;
+  const needed = referenceOnly ? REFERENCE_MARKS : mode === "SCALE" ? SCALE_MARKS : RECTIFY_MARKS;
+  const onScaleRef = useRef(onScale);
+  useEffect(() => {
+    onScaleRef.current = onScale;
+  });
 
   useEffect(() => {
     if (photoKey && !photos.some((candidate) => candidate.key === photoKey)) {
@@ -364,8 +374,41 @@ export function PhotoMeasureField({
     return sigmas.length ? Math.max(...sigmas) : undefined;
   }, [needed, marks]);
 
+  const reference: MeasureResult | null = useMemo(() => {
+    if (mode !== "SCALE" || !marks.refA?.placed || !marks.refB?.placed) return null;
+    const length = Number(referenceLength);
+    if (!referenceLength.trim() || !Number.isFinite(length)) return null;
+    return measureBySameScale({
+      reference: { from: marks.refA.point, to: marks.refB.point, length, unit: referenceUnit },
+      target: { from: marks.refA.point, to: marks.refB.point },
+      markSigmaPx: marks.refA.sigma
+    });
+  }, [marks.refA, marks.refB, mode, referenceLength, referenceUnit]);
+
+  const scale = useMemo<PhotoScale | null>(() => {
+    if (reference === null || !reference.ok) return null;
+    const lengthMm = convertLength(reference.value, reference.unit, "mm");
+    return lengthMm === null ? null : scaleFromReference(reference.referencePixels, lengthMm);
+  }, [reference]);
+
+  const scaledKey = photo?.key ?? null;
+  const emittedRef = useRef<{ key: string | null; mmPerPx: number | null }>({ key: null, mmPerPx: null });
+  useEffect(() => {
+    if (scaledKey === null) return;
+    const mmPerPx = scale?.mmPerPx ?? null;
+    const last = emittedRef.current;
+    if (last.key !== scaledKey) {
+      emittedRef.current = { key: scaledKey, mmPerPx: null };
+      if (mmPerPx === null) return;
+    } else if (last.mmPerPx === mmPerPx) {
+      return;
+    }
+    emittedRef.current = { key: scaledKey, mmPerPx };
+    onScaleRef.current?.(scaledKey, scale);
+  }, [scaledKey, scale]);
+
   const result: MeasureResult | null = useMemo(() => {
-    if (!allPlaced || !markSigmaPx) return null;
+    if (referenceOnly || !allPlaced || !markSigmaPx) return null;
     const target = { from: marks.tgtA!.point, to: marks.tgtB!.point };
     if (mode === "SCALE") {
       const length = Number(referenceLength);
@@ -385,9 +428,9 @@ export function PhotoMeasureField({
       target,
       markSigmaPx
     });
-  }, [allPlaced, markSigmaPx, marks, mode, referenceLength, referenceUnit, rectWidth, rectHeight, rectUnit]);
+  }, [allPlaced, markSigmaPx, marks, mode, referenceLength, referenceUnit, rectWidth, rectHeight, rectUnit, referenceOnly]);
 
-  if (!photos.length || !targets.length) return null;
+  if (!photos.length || (!targets.length && !referenceOnly)) return null;
 
   if (!open) {
     return (
@@ -421,7 +464,7 @@ export function PhotoMeasureField({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-sm font-medium text-ink-900">
           <Ruler className="h-4 w-4 shrink-0 text-ink-500" aria-hidden />
-          Measure a dimension from a photograph
+          {referenceOnly ? "Set the scale" : "Measure a dimension from a photograph"}
         </span>
         <button
           type="button"
@@ -466,6 +509,7 @@ export function PhotoMeasureField({
         </div>
       ) : null}
 
+      {referenceOnly ? null : (
       <div className="grid gap-1">
         <span className="field-label">Method</span>
         <div className="flex flex-wrap gap-2">
@@ -495,6 +539,7 @@ export function PhotoMeasureField({
           ))}
         </div>
       </div>
+      )}
 
       {mode === "SCALE" ? (
         <p className="flex items-start gap-2 rounded-md border border-amber-500 bg-amber-100 px-2.5 py-2 text-xs leading-5 text-amber-800">
@@ -754,29 +799,84 @@ export function PhotoMeasureField({
         </div>
       )}
 
-      <MeasurementReadout
-        result={result}
-        allPlaced={allPlaced}
-        needed={needed}
-        marks={marks}
-        mode={mode}
-        targets={targets}
-        row={row}
-        disabled={disabled}
-        onPropose={onPropose}
-      />
+      {referenceOnly ? (
+        <ScaleReadout reference={reference} scale={scale} allPlaced={allPlaced} needed={needed} marks={marks} />
+      ) : (
+        <MeasurementReadout
+          result={result}
+          allPlaced={allPlaced}
+          needed={needed}
+          marks={marks}
+          mode={mode}
+          targets={targets}
+          row={row}
+          disabled={disabled}
+          onPropose={onPropose}
+        />
+      )}
 
       <ActionGroup align="end" className="border-t border-line-200 pt-2">
-        <button
-          type="button"
-          className="inline-flex min-h-10 items-center gap-1 px-2 text-xs font-medium text-ink-500 underline"
-          onClick={() => setOpen(false)}
-        >
-          <X className="h-3 w-3" aria-hidden />
-          Close the measuring panel
-        </button>
+        {referenceOnly ? (
+          <button type="button" className="field-button" disabled={scale === null} onClick={() => setOpen(false)}>
+            <Check className="h-4 w-4" aria-hidden />
+            Use this scale
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="inline-flex min-h-10 items-center gap-1 px-2 text-xs font-medium text-ink-500 underline"
+            onClick={() => setOpen(false)}
+          >
+            <X className="h-3 w-3" aria-hidden />
+            Close the measuring panel
+          </button>
+        )}
       </ActionGroup>
     </div>
+  );
+}
+
+function ScaleReadout({
+  reference,
+  scale,
+  allPlaced,
+  needed,
+  marks
+}: {
+  reference: MeasureResult | null;
+  scale: PhotoScale | null;
+  allPlaced: boolean;
+  needed: MarkId[];
+  marks: Partial<Record<MarkId, Mark>>;
+}) {
+  if (!allPlaced) {
+    const remaining = needed.filter((id) => !marks[id]?.placed);
+    return (
+      <p className="text-xs leading-5 text-ink-500">
+        Place {remaining.map((id) => MARK_LABELS[id].badge).join(" and ")} at the ends of the reference.
+      </p>
+    );
+  }
+  if (reference === null) {
+    return <p className="text-xs leading-5 text-ink-500">Enter the reference&apos;s real length.</p>;
+  }
+  if (!reference.ok || scale === null) {
+    return (
+      <p
+        role="status"
+        className="flex items-start gap-2 rounded-md border border-amber-500 bg-amber-100 px-2.5 py-2 text-xs leading-5 text-amber-800"
+      >
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span>{reference.ok ? "Enter a valid reference length." : reference.reason}</span>
+      </p>
+    );
+  }
+  const perHundred = scale.mmPerPx * 100;
+  return (
+    <p role="status" className="flex items-center gap-2 text-sm font-medium text-ink-900">
+      <Check className="h-4 w-4 shrink-0 text-success-600" aria-hidden />
+      100 px = {perHundred < 10 ? perHundred.toFixed(2) : perHundred.toFixed(1)} mm
+    </p>
   );
 }
 
