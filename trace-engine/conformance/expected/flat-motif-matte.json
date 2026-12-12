@@ -310,36 +310,49 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 449202
+      "kind": "gray",
+      "width": 161,
+      "height": 147,
+      "mean": 0.18600460875244373,
+      "std": 0.5274473406746351,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        2.2360680103302
+      ],
+      "peakBytes": 827874
     },
     {
       "id": "vectorise",
       "kind": "shapes",
       "paths": 31,
-      "nodes": 71,
-      "length": 868.567348504818,
+      "nodes": 79,
+      "length": 861.2397341092153,
       "bbox": [
         7.361223794869147,
-        4.534283424727619,
+        7.110047311056405,
         151.31680800020695,
         140
       ],
-      "peakBytes": 546142
+      "peakBytes": 641066
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 31,
-      "nodes": 71,
-      "length": 868.567348504818,
+      "nodes": 79,
+      "length": 861.2397341092153,
       "bbox": [
         7.361223794869147,
-        4.534283424727619,
+        7.110047311056405,
         151.31680800020695,
         140
       ],
-      "peakBytes": 430079
+      "peakBytes": 525259
     },
     {
       "id": "assemble",
@@ -347,21 +360,21 @@
       "width": 320,
       "height": 240,
       "paths": 31,
-      "nodes": 71,
-      "length": 868.567348504818,
+      "nodes": 79,
+      "length": 861.2397341092153,
       "bbox": [
         93.36122379486915,
-        50.53428342472762,
+        53.110047311056405,
         237.31680800020695,
         186
       ],
-      "peakBytes": 430079
+      "peakBytes": 525259
     }
   ],
   "raster": {
     "width": 320,
     "height": 240,
-    "bits": "eNrtmLGO2zAMhqk4sDMYsUejCJoA9wKeigwFLo/iseONNxQ9de9D6RE63migL+DxhqAubEpybvBPAs3U6h+SOPhiiqRE0iFKSkpKSkpK+jf1+FuFZX32puH2RJWDxDi/nonoG8KO32d73WR7ANwwmSSabVbrS8wsGUtk+KpC659sbvjKrHKH2TRtJe6JiL4Q7SSuJ6JPRI3AmcnPD0StwGWWvew8Z1e4wsMXf21BWKa7OIEriZNhBY7j0Ykc+9kaiWM/6xgPzDUi55Qcf7+TOL/+UuT4bavlpPhl/JZL3EZ5Py2XK7mtcn3bYP7yn3Gn+3C5ktsE/KTaV1uJM1rO6jj/fSlyzleZ+k4c56sWuc5XrVpV1zqRa/wqa03dNTKX++xJXGF5N0hc5ngXSpzpuWdK3NRTp9lA5M7cM0Wu5DWKXMEtvRH6JdFgBlL0czqOsW/G80IE+3U8f2h6Gq/LeYYqrrE+COAQ3BF0DOERZIZWN3se+zR/J91RT0ruVYeZHzouz3Vcmem4A6g/t6rJqbhTnDewuthXsRypDrixuoJhwnODVCSVBS3XFFLfG/jTZ8jtQkMwvxxOhx8oirk9raoNg0KF/e7CoPCR+zGBIabhh1LjBK70zbOHafOBbuGJyuJA0RFKdB7hC6FOs4/GHeR20RkLuSZMbobgxgmzmMSF2W72BXB9sL7BnA3eYC7OxgIXn/WE9eURx/6W0byKI/6DpRTSMScO5q1dwg33S7fwcP+5xX5LoHC5xZ/zcve1dMwRQectu4l3CQbKzc0Pcv4/Zi1tx3Ec3XSrzB1AOoppQH2ZHXocwCm6zu68rbvKYat46ZXFvaF9DgMy7g0PIRL7GnJfY8B/Qm7x8Bn2Dve+zsAi9G4mR0Xo9uEwKSkpKSkpKemv9Qd4i4La"
+    "bits": "eNrtmD1y20AMhbFczkrFjqWSBSejI7BUkYl0FB7BZUoeIIfaY6TkEVy6ChPuH5WJiYdk1AWvIO2Zz1wC2MUDTaRSqVQqlUr1DNllEnFf6FXEzfSy3pao913sQGTXW1r8tMt5IgpEbfrN7HKf49J0RNwaxFcBN6dndoAzdyL6RHQGXDOlKAs37aflV2KmwtEe95KfgjgfrwFyKR8j5IZ8RdwYr2ch10EuCLkpRwO4nH8PuXRrn8XZdHOIa4TPk3JOyLXC92vL8sr9E+eEXCOsh33yPs3noxWeNy88v8encfe/6i+DsK/h/tcJ+2nsuwZzLlcPcXZKuwFxJqRdiLjob72AW/3yKuCu6ZmQ64lsEHAu2mr1313OBHojgZ/Tbam+Wc8LMxVNdFqW5Qccd7gZR6X6v/Uq5L7LMPNNxjkn47yVcb2RfSOds38hXbJ/IY10EXEh+xdK31T6KeDKdwNqknXgAeWogwwoR23MNzbfx2oI88yXIw8Ulo97KIPCgRxfjjwo+OTHxAwxXZoWTACcz+Y5s2XLiR7YE2XrQDESF7Cr8L0aJ/eNGV36yJYjBWN4riuTmyF245RZLL5jy5cj0g3PzWV1wJVvR8DV2Rhw9rfN3/LliDgfr6/LGwm3hjNxB7nbdmHg6jZs6R45btz4C7f/wrb+QEzjCls81+3pe+WIGemZ82Yf8u2ZgbJ5+AOX/h/DlS2+gA09LEcM6PYGTtFjIvmyEfCG4YOfPvaix3ZJsLyIW6rYwfiwFeoEPOGPSvPpI6G5qlQqlUqlUkH9BH+neDs="
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was photograph at 38% and it needs 99% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
@@ -370,7 +383,8 @@
     "The matte left noise 1.1 on what remains (effective 1.1), so no smoothing was needed.",
     "Cropped the working image to the detected subject: 161x147 px at (86, 46) inside the 320x240 frame, so the background no longer pulls the automatic thresholds. The exported coordinates are still in the original frame.",
     "Colour speckle (about 3 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
-    "Dropped 127 paths shorter than 3 px, and kept 31 paths."
+    "Dropped 127 paths shorter than 3 px, and kept 31 paths.",
+    "Fitted 31 paths with 79 nodes, 2.5 nodes per path."
   ],
   "classifier": {
     "kind": "PHOTOGRAPH",
@@ -380,13 +394,13 @@
   "outline": {
     "kind": "outline",
     "paths": 31,
-    "nodes": 694,
-    "length": 1961.155701880185,
+    "nodes": 610,
+    "length": 1945.409411760224,
     "bbox": [
       92.60737839687414,
-      49.73528930301287,
+      52.35752244632821,
       238.1141079183896,
-      186.74314027000338
+      186.686694591555
     ]
   }
 }

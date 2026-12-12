@@ -310,36 +310,49 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 655360
+      "kind": "gray",
+      "width": 256,
+      "height": 256,
+      "mean": 1.0676245849390398,
+      "std": 1.7052586920852666,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        5,
+        6.082762718200684
+      ],
+      "peakBytes": 1703936
     },
     {
       "id": "vectorise",
       "kind": "shapes",
       "paths": 155,
-      "nodes": 371,
-      "length": 3646.7563487205884,
+      "nodes": 368,
+      "length": 3607.2974493916186,
       "bbox": [
-        2.9305255013750866,
+        3,
         1,
         255.04094468802214,
         253
       ],
-      "peakBytes": 929376
+      "peakBytes": 1191424
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 155,
-      "nodes": 371,
-      "length": 3646.7563487205884,
+      "nodes": 368,
+      "length": 3607.2974493916186,
       "bbox": [
-        2.9305255013750866,
+        3,
         1,
         255.04094468802214,
         253
       ],
-      "peakBytes": 613568
+      "peakBytes": 875520
     },
     {
       "id": "assemble",
@@ -347,21 +360,21 @@
       "width": 256,
       "height": 256,
       "paths": 155,
-      "nodes": 371,
-      "length": 3646.7563487205884,
+      "nodes": 368,
+      "length": 3607.2974493916186,
       "bbox": [
-        2.9305255013750866,
+        3,
         1,
         255.04094468802214,
         253
       ],
-      "peakBytes": 613568
+      "peakBytes": 875520
     }
   ],
   "raster": {
     "width": 256,
     "height": 256,
-    "bits": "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"
+    "bits": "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"
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was textured surface at 52% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
@@ -369,7 +382,8 @@
     "Colour speckle (about 4 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
     "Dropped 3 blobs smaller than 48 px as dust.",
     "Bridged 2 gaps between stroke ends.",
-    "Dropped 384 paths shorter than 3 px, and kept 155 paths."
+    "Dropped 384 paths shorter than 3 px, and kept 155 paths.",
+    "Fitted 155 paths with 368 nodes, 2.4 nodes per path."
   ],
   "classifier": {
     "kind": "TEXTURED",
@@ -379,10 +393,10 @@
   "outline": {
     "kind": "outline",
     "paths": 155,
-    "nodes": 2704,
-    "length": 8152.730341605715,
+    "nodes": 2558,
+    "length": 8054.7628605763,
     "bbox": [
-      2.2005646387500217,
+      2.386651317619898,
       0.2509366579447643,
       255.83857081939317,
       253.71554175279994

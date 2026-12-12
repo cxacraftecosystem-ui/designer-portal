@@ -367,8 +367,9 @@ class StagesTest {
             CancellationToken(),
         )
         assertEquals(1, kept.size, "only the 16 unit stroke is longer than 10")
-        assertEquals(1, notes.size)
+        assertEquals(2, notes.size)
         assertEquals("Dropped 2 paths shorter than 10 px, and kept 1 path.", notes[0])
+        assertEquals("Fitted 1 path with 2 nodes, 2.0 nodes per path.", notes[1])
     }
 
     @Test
@@ -378,7 +379,7 @@ class StagesTest {
         val notes = ArrayList<String>()
         val kept = StageOps.vectorise(m, OutputParams(minPathLength = 0f), null, notes, CancellationToken())
         assertEquals(1, kept.size)
-        assertTrue(notes.isEmpty(), "a note was invented for a cap that did not apply: $notes")
+        assertEquals(listOf("Fitted 1 path with 2 nodes, 2.0 nodes per path."), notes, "a note was invented for a cap that did not apply: $notes")
     }
 
     @Test

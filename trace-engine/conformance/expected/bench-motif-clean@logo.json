@@ -310,8 +310,21 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 475200
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.10236346623662747,
+      "std": 0.39845218671479765,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2
+      ],
+      "peakBytes": 1320000
     },
     {
       "id": "vectorise",
@@ -325,7 +338,7 @@
         111,
         123
       ],
-      "peakBytes": 739264
+      "peakBytes": 950464
     },
     {
       "id": "style",
@@ -339,7 +352,7 @@
         111,
         123
       ],
-      "peakBytes": 475328
+      "peakBytes": 686528
     },
     {
       "id": "assemble",
@@ -355,7 +368,7 @@
         111,
         123
       ],
-      "peakBytes": 475328
+      "peakBytes": 686528
     }
   ],
   "raster": {
@@ -367,7 +380,8 @@
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
     "Auto-detection read this as flat graphic (76% sure) and applied \"Logo & flat graphic\", which changed background separation.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
-    "Dropped 11562 paths shorter than 3 px, and kept 1 path."
+    "Dropped 11562 paths shorter than 3 px, and kept 1 path.",
+    "Fitted 1 path with 2 nodes, 2.0 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",

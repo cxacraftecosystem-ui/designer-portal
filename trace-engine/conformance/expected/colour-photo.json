@@ -274,29 +274,29 @@
       "id": "vectorise",
       "kind": "shapes",
       "paths": 13,
-      "nodes": 85,
-      "length": 3872.242565796557,
+      "nodes": 89,
+      "length": 3827.5694879019647,
       "bbox": [
         0,
         0,
         240,
         220
       ],
-      "peakBytes": 5071520
+      "peakBytes": 5071648
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 13,
-      "nodes": 85,
-      "length": 3872.242565796557,
+      "nodes": 89,
+      "length": 3827.5694879019647,
       "bbox": [
         0,
         0,
         240,
         220
       ],
-      "peakBytes": 427840
+      "peakBytes": 428096
     },
     {
       "id": "assemble",
@@ -304,28 +304,29 @@
       "width": 240,
       "height": 220,
       "paths": 13,
-      "nodes": 85,
-      "length": 3872.242565796557,
+      "nodes": 89,
+      "length": 3827.5694879019647,
       "bbox": [
         0,
         0,
         240,
         220
       ],
-      "peakBytes": 427840
+      "peakBytes": 428096
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrt2c1u00AQAODZOLVTEZoIpCr9gUSo4mwVVCqBqB+AB+DoU8Uhhz4Agn2EHnvkEfoIPnLogWOPfoQceygJ2N6x92dmxE8lVJQcLGe+xj+7O7Nrd7WSPhqkz1rX+j/q51LQqDgR9C2oktWkBNhntZKk2unSz9IUAFRh34KytALInRvU7UbV2wmjUf19yGgMuKV0CHgESseAZ6c0bwIZrUUTyGk1sZRUZWITUiMTGJAam8CQ1L4JxKQOTaBH6sAEIlInXZ8SOkbVlM66yG9rjpGM0uzXNKe0wMiMUn0XmhKq2tCYUrjPOvgL/YPzii0J/0oLUTNpbHQ6E3NhJuYRqamYKWNRMfd/3ppQN+j8lbUvVpVYrEiRWM1w6PTFCjwUa/tEnBfo2o4NPaN1Is4pTYGuJlF+puPmskhL82BzS/uc1rd0xul+MLPbmuCqgNTqd29YhY9mNUJr8n0JvDZnZbUdsziKKD3Bhcxyvdq8jzrVkqalpKtU0Ki4EvShPhX0NbwQ9BR2BL2CTV7VBWxoVqMxxLzGKUQFq/0cVMbqoAgeGizd0QCXrFZN8Y3VZwDwgdWqkQ9YfQcAR6xeAMAep+q87kROq6m0z2lUFctexmivwD+htO4fdclo07fXjI7q7ZzRrXr7nNHmme5Q1B1Gj82Ip7XJobigtWmHXi6pSmk1hzyn1ex9JRWn9zmpuHA4ItVMKu7YaRWXJJua0i3MJlLxwTrOKD3Gq5tJ6oydVs9w55rSBe7MCVVfMHJAaXuph4T22l7fIzTRXbUMddTlRBHqrpttnr50M9VTq5xchmq10HWgduvOw/cq1qUcBWrfxm6gdhNsBvrAar6NYIxvW2qdRfuN4VyhDhrD6mpUpy6fe+qWqfeeuiVu7qkzxK1L1GF6wFNP3Uqz5ak7O/q662ji6SNXtavbjnZjm9JIS0dWnj52NPb0ibMmufU0sVrjRPtHhm5WHpXW43K7usbPTVe6Wn2FB5ta74ZanZgfq4X99Ig6TJr2qd40WksDzAX4VLdS6XRCm0da3dYvIp0rbDO0hOQG6sNPibpxDDBaVj+fLpiaUy/pF2T1XsKq4NeTEfXPhPXa+670B6+zaTA="
+    "bits": "eNrt2LFu2zAQANCjaFsuItdGCwRKGqSaMnUQ0iLwELT6FA0dOnjwWKBD+QkdO/YT8gkcO3b06E/I2KFIGpmkRFJ3h7qFgaCQgQjOPVsWj+SR0v0991LAvQYd9H/Uzz8ZlXquab0GWNKqAZ6SKpX5g276eZo1h63fBOFp6Q4qPKn5t24OOaFCudNjKsEdMTWNac6Aad42GtPSBCpcaxMocK3AtRpTG8tRFTaQoSptYITqxAYSVEc2IFHNul5DdNpFEF24iMa0dJEK0+LPtMa0cpFif23nyAJTdSgVbSjHtI1MBz2ksr1wuN7vxmS5/4itWS3+YZbx83fBzv3c1Q21f1XhK1LCVjO+EroOztgKPMVVc/XZdUPJrhr136w4GbtaJexKZxo8oVZYza2hpknk6rzsrey+pnZngKu4BTgHSuGlaj5AKQQbjJ72tkyYtmVeYvrObWTuht3m49SU1RPN6dua008LTm83jIrtilFZXTE6UaeMztQRoy9gzOgxTBSt1yA1rR9AVLT+ALElVdwA3JAq6+brlCa6+WlKm+a8InUGAFeknu7SRenxLtWUNr850pR+bK67orRpqywo/WbzharJ8YZQ03srQtPd2wtKd8fXhJqbpBNCz+24xPXMdJTG1dxpJjWua9PqElc74L7ian/wO6rC6ntUpX13iWraTjVM3Q3WE4Wpu3UOxo4KU/WQrApTd1MejB3V7Ra7udbXtXuzwbSduStERXupF5i2J7lEVHp1qa+pV9P62j1l8MeOilLV1NK+ds8vRMGpX5VUnKogWSpOVVCVVJyq3VOU3lMXiKaMr6mXgqOezrz0jXvqLxepivWNv/DoWP0uFz0NSs02UvHF13WkScnpKJjxy1iD4nkWaaY5DSaeN4qsBjVsHmm4so5VqM8C7aYwpt0UxjSJ9HlwzZPozHnwPPtXdFXz4MwyUhF8927YMQ76aPU3nxBmNA=="
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was flat graphic at 33% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 4.7 on 0 to 255 (effective 4.7), so it was smoothed with an edge-keeping bilateral filter.",
     "Colour speckle (about 5 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
     "The lighting across the light background varied by 20%, so it was evened out before tracing.",
-    "Colour regions: 6 colours (as set), 9 regions and 19 borders, each border traced once and shared by the regions on either side."
+    "Colour regions: 6 colours (as set), 9 regions and 19 borders, each border traced once and shared by the regions on either side.",
+    "Fitted 13 paths with 89 nodes, 6.8 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",

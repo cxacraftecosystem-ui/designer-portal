@@ -310,8 +310,21 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 1080
+      "kind": "gray",
+      "width": 12,
+      "height": 9,
+      "mean": 0,
+      "std": 0,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "peakBytes": 2808
     },
     {
       "id": "vectorise",
@@ -325,7 +338,7 @@
         0,
         0
       ],
-      "peakBytes": 1512
+      "peakBytes": 1944
     },
     {
       "id": "style",
@@ -339,7 +352,7 @@
         0,
         0
       ],
-      "peakBytes": 972
+      "peakBytes": 1404
     },
     {
       "id": "assemble",
@@ -355,7 +368,7 @@
         0,
         0
       ],
-      "peakBytes": 972
+      "peakBytes": 1404
     }
   ],
   "raster": {

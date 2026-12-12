@@ -15,6 +15,107 @@ object SvgPathData {
 
     private val POW10 = longArrayOf(1L, 10L, 100L, 1_000L, 10_000L, 100_000L, 1_000_000L)
 
+    private val SVG_POW10 = longArrayOf(
+        1L, 10L, 100L, 1_000L, 10_000L, 100_000L, 1_000_000L, 10_000_000L, 100_000_000L,
+    )
+
+    class RelativeCursor {
+        var started: Boolean = false
+        var x: Long = 0L
+        var y: Long = 0L
+        var last: Char = ' '
+    }
+
+    fun svgQuantize(v: Double, precision: Int): Long {
+        var d = if (v.isNaN()) 0.0 else v
+        if (d > MAX_COORD) d = MAX_COORD
+        if (d < -MAX_COORD) d = -MAX_COORD
+        return Math.round(d * SVG_POW10[precision].toDouble())
+    }
+
+    fun svgFixed(q: Long, precision: Int): String {
+        if (q == 0L) return "0"
+        val neg = q < 0L
+        val a = if (neg) -q else q
+        val scale = SVG_POW10[precision]
+        val frac = a % scale
+        val sb = StringBuilder(16)
+        if (neg) sb.append('-')
+        sb.append((a - frac) / scale)
+        if (frac != 0L) {
+            var f = frac.toString()
+            while (f.length < precision) f = "0$f"
+            var end = f.length
+            while (end > 0 && f[end - 1] == '0') end--
+            sb.append('.').append(f, 0, end)
+        }
+        return sb.toString()
+    }
+
+    fun svgNumber(v: Double, precision: Int): String = svgFixed(svgQuantize(v, precision), precision)
+
+    fun appendRelativeD(path: VecPath, cur: RelativeCursor, precision: Int): String {
+        val out = StringBuilder(24 + path.segments.size * 24)
+        fun put(cmd: Char, values: LongArray) {
+            val fresh = cur.last != cmd
+            if (fresh) out.append(cmd)
+            for (i in values.indices) {
+                val s = svgFixed(values[i], precision)
+                if (i == 0 && fresh) out.append(s) else if (s[0] == '-') out.append(s) else out.append(' ').append(s)
+            }
+            cur.last = cmd
+        }
+        val sx = svgQuantize(path.start.x.toDouble(), precision)
+        val sy = svgQuantize(path.start.y.toDouble(), precision)
+        cur.last = ' '
+        if (!cur.started) {
+            put('M', longArrayOf(sx, sy))
+            cur.started = true
+        } else {
+            put('m', longArrayOf(sx - cur.x, sy - cur.y))
+        }
+        cur.x = sx
+        cur.y = sy
+        for (seg in path.segments) {
+            when (seg) {
+                is VecSeg.Line -> {
+                    val x = svgQuantize(seg.to.x.toDouble(), precision)
+                    val y = svgQuantize(seg.to.y.toDouble(), precision)
+                    put('l', longArrayOf(x - cur.x, y - cur.y))
+                    cur.x = x
+                    cur.y = y
+                }
+                is VecSeg.Cubic -> {
+                    val x1 = svgQuantize(seg.c1.x.toDouble(), precision)
+                    val y1 = svgQuantize(seg.c1.y.toDouble(), precision)
+                    val x2 = svgQuantize(seg.c2.x.toDouble(), precision)
+                    val y2 = svgQuantize(seg.c2.y.toDouble(), precision)
+                    val x = svgQuantize(seg.to.x.toDouble(), precision)
+                    val y = svgQuantize(seg.to.y.toDouble(), precision)
+                    put('c', longArrayOf(x1 - cur.x, y1 - cur.y, x2 - cur.x, y2 - cur.y, x - cur.x, y - cur.y))
+                    cur.x = x
+                    cur.y = y
+                }
+                is VecSeg.Quad -> {
+                    val x1 = svgQuantize(seg.c.x.toDouble(), precision)
+                    val y1 = svgQuantize(seg.c.y.toDouble(), precision)
+                    val x = svgQuantize(seg.to.x.toDouble(), precision)
+                    val y = svgQuantize(seg.to.y.toDouble(), precision)
+                    put('q', longArrayOf(x1 - cur.x, y1 - cur.y, x - cur.x, y - cur.y))
+                    cur.x = x
+                    cur.y = y
+                }
+            }
+        }
+        if (path.closed) {
+            out.append('z')
+            cur.x = sx
+            cur.y = sy
+            cur.last = 'z'
+        }
+        return out.toString()
+    }
+
     fun toD(path: VecPath, precision: Int = 2): String {
         val p = if (precision < 0) 0 else if (precision > 6) 6 else precision
         val sb = StringBuilder(24 + path.segments.size * 20)

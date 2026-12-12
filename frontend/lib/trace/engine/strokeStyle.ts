@@ -6,7 +6,7 @@ import {
   VecPoint,
   VecSeg,
 } from './path';
-import { movingAverage } from './smooth';
+import { fitPath } from './bezierFit';
 
 const ARC_STEP = 0.3;
 
@@ -315,7 +315,9 @@ export function variableWidthOutline(
     let by = 0;
     if (hasPrev) {
       const p = pts[(i - 1 + n) % n];
-      const l = Math.hypot(pts[i].x - p.x, pts[i].y - p.y);
+      const ex = pts[i].x - p.x;
+      const ey = pts[i].y - p.y;
+      const l = Math.sqrt(ex * ex + ey * ey);
       if (l > 0) {
         ax = -(pts[i].y - p.y) / l;
         ay = (pts[i].x - p.x) / l;
@@ -323,7 +325,9 @@ export function variableWidthOutline(
     }
     if (hasNext) {
       const q = pts[(i + 1) % n];
-      const l = Math.hypot(q.x - pts[i].x, q.y - pts[i].y);
+      const ex = q.x - pts[i].x;
+      const ey = q.y - pts[i].y;
+      const l = Math.sqrt(ex * ex + ey * ey);
       if (l > 0) {
         bx = -(q.y - pts[i].y) / l;
         by = (q.x - pts[i].x) / l;
@@ -331,7 +335,7 @@ export function variableWidthOutline(
     }
     const sx = ax + bx;
     const sy = ay + by;
-    const l = Math.hypot(sx, sy);
+    const l = Math.sqrt(sx * sx + sy * sy);
     let scale = 1;
     if (l > 1e-9) {
       px = sx / l;
@@ -421,7 +425,7 @@ function appendVariableCap(
   const k = atStart ? 0 : n - 2;
   let dx = pts[k + 1].x - pts[k].x;
   let dy = pts[k + 1].y - pts[k].y;
-  const len = Math.hypot(dx, dy);
+  const len = Math.sqrt(dx * dx + dy * dy);
   if (len === 0) return;
   dx /= len;
   dy /= len;
@@ -438,6 +442,203 @@ function appendVariableCap(
   pushArc(out, pts[i], r, a0, -Math.PI);
 }
 
-export function smoothWidths(widths: Float32Array, window = 5): Float32Array {
-  return movingAverage(widths, window);
+const GAUSS5 = [1, 4, 6, 4, 1];
+
+const PEN_STEP = 1;
+
+const PEN_ARC_MIN = 1e-6;
+
+const PEN_DUP_SQ = 1e-12;
+
+export function smoothWidths(widths: Float32Array, closed = false): Float32Array {
+  const n = widths.length;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let acc = 0;
+    for (let k = -2; k <= 2; k++) {
+      let j = i + k;
+      if (closed) j = ((j % n) + n) % n;
+      else j = j < 0 ? 0 : j > n - 1 ? n - 1 : j;
+      acc += GAUSS5[k + 2] * widths[j];
+    }
+    out[i] = acc / 16;
+  }
+  return out;
+}
+
+export function penOutline(
+  path: VecPath,
+  widthAt: (x: number, y: number) => number,
+  widthScale: number,
+  minWidth: number,
+  maxWidth: number,
+  cornerThresholdDegrees: number,
+): VecPath[] {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  let cx = path.start.x;
+  let cy = path.start.y;
+  xs.push(cx);
+  ys.push(cy);
+  for (const seg of path.segments) {
+    if (seg.kind === 'line') {
+      const m = penSteps(span(cx, cy, seg.to.x, seg.to.y));
+      for (let j = 1; j <= m; j++) {
+        const t = j / m;
+        penSample(xs, ys, cx + (seg.to.x - cx) * t, cy + (seg.to.y - cy) * t);
+      }
+    } else if (seg.kind === 'quad') {
+      const m = penSteps(span(cx, cy, seg.c.x, seg.c.y) + span(seg.c.x, seg.c.y, seg.to.x, seg.to.y));
+      for (let j = 1; j <= m; j++) {
+        const t = j / m;
+        const mt = 1 - t;
+        penSample(
+          xs, ys,
+          mt * mt * cx + 2 * mt * t * seg.c.x + t * t * seg.to.x,
+          mt * mt * cy + 2 * mt * t * seg.c.y + t * t * seg.to.y,
+        );
+      }
+    } else {
+      const m = penSteps(
+        span(cx, cy, seg.c1.x, seg.c1.y) +
+          span(seg.c1.x, seg.c1.y, seg.c2.x, seg.c2.y) +
+          span(seg.c2.x, seg.c2.y, seg.to.x, seg.to.y),
+      );
+      for (let j = 1; j <= m; j++) {
+        const t = j / m;
+        const mt = 1 - t;
+        penSample(
+          xs, ys,
+          mt * mt * mt * cx + 3 * mt * mt * t * seg.c1.x + 3 * mt * t * t * seg.c2.x + t * t * t * seg.to.x,
+          mt * mt * mt * cy + 3 * mt * mt * t * seg.c1.y + 3 * mt * t * t * seg.c2.y + t * t * t * seg.to.y,
+        );
+      }
+    }
+    cx = seg.to.x;
+    cy = seg.to.y;
+  }
+  const ring = path.closed;
+  if (ring && xs.length > 1) {
+    const dx = xs[xs.length - 1] - xs[0];
+    const dy = ys[ys.length - 1] - ys[0];
+    if (dx * dx + dy * dy < PEN_DUP_SQ) {
+      xs.pop();
+      ys.pop();
+    }
+  }
+  const n = xs.length;
+  if (n < 2 || (ring && n < 3)) return [];
+
+  const scale = Math.fround(widthScale);
+  const lo = Math.fround(minWidth);
+  const hi = Math.fround(maxWidth);
+  const raw = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let w = widthAt(xs[i], ys[i]) * scale;
+    if (!(w >= lo)) w = lo;
+    if (w > hi) w = hi;
+    raw[i] = w;
+  }
+  const widths = smoothWidths(raw, ring);
+
+  const nx = new Float64Array(n);
+  const ny = new Float64Array(n);
+  let ux = 0;
+  let uy = 1;
+  for (let i = 0; i < n; i++) {
+    const prev = ring ? (i - 1 + n) % n : i > 0 ? i - 1 : 0;
+    const next = ring ? (i + 1) % n : i < n - 1 ? i + 1 : n - 1;
+    const tx = xs[next] - xs[prev];
+    const ty = ys[next] - ys[prev];
+    const tl = Math.sqrt(tx * tx + ty * ty);
+    if (tl >= PEN_ARC_MIN) {
+      ux = -ty / tl;
+      uy = tx / tl;
+    }
+    nx[i] = ux;
+    ny[i] = uy;
+  }
+
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += widths[i];
+  const mean = sum / n;
+  const meanAt = (): number => mean;
+
+  const left: VecPoint[] = [];
+  const right: VecPoint[] = [];
+  for (let i = 0; i < n; i++) {
+    const h = widths[i] / 2;
+    left.push({ x: Math.fround(xs[i] + nx[i] * h), y: Math.fround(ys[i] + ny[i] * h) });
+    right.push({ x: Math.fround(xs[i] - nx[i] * h), y: Math.fround(ys[i] - ny[i] * h) });
+  }
+
+  if (ring) {
+    const inner: VecPoint[] = [];
+    for (let i = n - 1; i >= 0; i--) inner.push(right[i]);
+    return [penRing(left, cornerThresholdDegrees, meanAt, path.id), penRing(inner, cornerThresholdDegrees, meanAt, path.id)];
+  }
+
+  const outline: VecPoint[] = left.slice();
+  const e = n - 1;
+  penCap(outline, xs[e], ys[e], nx[e], ny[e], ny[e], -nx[e], widths[e] / 2);
+  for (let i = n - 1; i >= 0; i--) outline.push(right[i]);
+  penCap(outline, xs[0], ys[0], -nx[0], -ny[0], -ny[0], nx[0], widths[0] / 2);
+  return [penRing(outline, cornerThresholdDegrees, meanAt, path.id)];
+}
+
+function penRing(
+  points: readonly VecPoint[],
+  cornerThresholdDegrees: number,
+  widthAt: (x: number, y: number) => number,
+  id: string,
+): VecPath {
+  const fitted = fitPath(points, 0, true, cornerThresholdDegrees, widthAt, false);
+  return new VecPath(fitted.start, fitted.segments, true, id);
+}
+
+function penCap(
+  out: VecPoint[],
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  r: number,
+): void {
+  if (!(r > PEN_ARC_MIN)) return;
+  const m = penSteps((Math.PI / 2) * r);
+  for (let j = 1; j < m; j++) {
+    const u = j / m;
+    const d = 1 + u * u;
+    const c = (1 - u * u) / d;
+    const s = (2 * u) / d;
+    out.push({ x: Math.fround(px + r * (ax * c + bx * s)), y: Math.fround(py + r * (ay * c + by * s)) });
+  }
+  for (let j = 0; j < m; j++) {
+    const u = j / m;
+    const d = 1 + u * u;
+    const c = (1 - u * u) / d;
+    const s = (2 * u) / d;
+    out.push({ x: Math.fround(px + r * (bx * c - ax * s)), y: Math.fround(py + r * (by * c - ay * s)) });
+  }
+}
+
+function span(ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function penSteps(length: number): number {
+  const m = Math.ceil(length / PEN_STEP);
+  return m > 1 ? m : 1;
+}
+
+function penSample(xs: number[], ys: number[], x: number, y: number): void {
+  const dx = x - xs[xs.length - 1];
+  const dy = y - ys[ys.length - 1];
+  if (dx * dx + dy * dy < PEN_DUP_SQ) return;
+  xs.push(x);
+  ys.push(y);
 }

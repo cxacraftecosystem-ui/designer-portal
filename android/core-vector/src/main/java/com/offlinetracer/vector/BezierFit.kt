@@ -1,6 +1,7 @@
 package com.offlinetracer.vector
 
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.sqrt
 
 object BezierFit {
@@ -15,11 +16,38 @@ object BezierFit {
     fun fit(points: List<VecPoint>, error: Float, maxDepth: Int = 24): List<VecSeg.Cubic> =
         fitInternal(points, error, maxDepth, null)
 
+    private const val CONTOUR_WIDTH = 2.0
+
+    private const val EPS_FLOOR = 0.5
+
+    private const val EPS_PER_WIDTH = 0.15
+
+    private const val WINDOW_PER_WIDTH = 0.6
+
+    private const val MIN_WINDOW = 3
+
+    private const val MAX_DEPTH = 24
+
+    private const val JOIN_EPS = 1e-9
+
+    private class Piece(
+        @JvmField val first: Int,
+        @JvmField val last: Int,
+        @JvmField val t1x: Double,
+        @JvmField val t1y: Double,
+        @JvmField val t2x: Double,
+        @JvmField val t2y: Double,
+        @JvmField val b: DoubleArray,
+    )
+
     fun fitPath(
         points: List<VecPoint>,
         error: Float,
         closed: Boolean,
-        cornerThresholdDegrees: Float = 100f,
+        cornerThresholdDegrees: Float = 135f,
+        widthAt: ((Double, Double) -> Double)? = null,
+        floorFromError: Boolean = true,
+        widthWindows: Boolean = true,
     ): VecPath {
         val clean = dedupe(points, closed)
         if (clean.isEmpty()) return VecPath(VecPoint(0f, 0f), emptyList(), closed)
@@ -29,17 +57,30 @@ object BezierFit {
         }
 
         val n = clean.size
-        val corners = normaliseCorners(Simplify.detectCorners(clean, cornerThresholdDegrees, 3, closed), n, closed)
+        val widths = DoubleArray(n + 1)
+        val windows = IntArray(n)
+        for (i in 0 until n) {
+            val w = if (widthAt == null) CONTOUR_WIDTH else widthAt(clean[i].x.toDouble(), clean[i].y.toDouble())
+            widths[i] = if (w > 0.0 && w.isFinite()) w else 0.0
+            val k = floor(WINDOW_PER_WIDTH * widths[i] + 0.5).toInt()
+            windows[i] = if (widthWindows && k > MIN_WINDOW) k else MIN_WINDOW
+        }
+        val floorEps = if (floorFromError && error > 0f && error.isFinite()) error.toDouble() else 0.0
+        val corners = normaliseCorners(
+            Simplify.detectCorners(clean, cornerThresholdDegrees, MIN_WINDOW, closed, windows),
+            n,
+            closed,
+        )
 
         if (!closed) {
             val segs = ArrayList<VecSeg>(n)
             var from = 0
             for (c in corners) {
                 if (c <= from || c >= n - 1) continue
-                segs.addAll(fit(clean.subList(from, c + 1), error))
+                emitPieces(segs, fitRun(clean, widths, from, c, floorEps, null), false)
                 from = c
             }
-            segs.addAll(fit(clean.subList(from, n), error))
+            emitPieces(segs, fitRun(clean, widths, from, n - 1, floorEps, null), false)
             return VecPath(clean[0], segs, false)
         }
 
@@ -47,26 +88,256 @@ object BezierFit {
             val run = ArrayList<VecPoint>(n + 1)
             run.addAll(clean)
             run.add(clean[0])
+            widths[n] = widths[0]
             val t = seamTangent(clean)
-            val segs = fitInternal(run, error, 24, doubleArrayOf(t[0], t[1], -t[0], -t[1]))
+            val segs = ArrayList<VecSeg>(n)
+            emitPieces(segs, fitRun(run, widths, 0, n, floorEps, doubleArrayOf(t[0], t[1], -t[0], -t[1])), true)
             return VecPath(clean[0], segs, true)
         }
 
         val pivot = corners[0]
         val rotated = ArrayList<VecPoint>(n + 1)
-        for (i in 0 until n) rotated.add(clean[(pivot + i) % n])
+        val rotatedWidths = DoubleArray(n + 1)
+        for (i in 0 until n) {
+            rotated.add(clean[(pivot + i) % n])
+            rotatedWidths[i] = widths[(pivot + i) % n]
+        }
         rotated.add(clean[pivot])
+        rotatedWidths[n] = widths[pivot]
 
         val segs = ArrayList<VecSeg>(n)
         var from = 0
         for (k in 1 until corners.size) {
             val c = corners[k] - pivot
             if (c <= from || c >= n) continue
-            segs.addAll(fit(rotated.subList(from, c + 1), error))
+            emitPieces(segs, fitRun(rotated, rotatedWidths, from, c, floorEps, null), false)
             from = c
         }
-        segs.addAll(fit(rotated.subList(from, n + 1), error))
+        emitPieces(segs, fitRun(rotated, rotatedWidths, from, n, floorEps, null), false)
         return VecPath(rotated[0], segs, true)
+    }
+
+    fun curveReport(shapes: List<VecShape>): String? {
+        val paths = shapes.size
+        if (paths == 0) return null
+        var nodes = 0L
+        for (s in shapes) nodes += 1L + s.path.segments.size
+        val tenths = (20L * nodes + paths) / (2L * paths)
+        val whole = tenths / 10L
+        return "Fitted $paths ${if (paths == 1) "path" else "paths"} with $nodes nodes, " +
+            "$whole.${tenths - whole * 10L} nodes per path."
+    }
+
+    private fun fitRun(
+        points: List<VecPoint>,
+        widths: DoubleArray,
+        from: Int,
+        to: Int,
+        floorEps: Double,
+        override: DoubleArray?,
+    ): MutableList<Piece> {
+        var sum = 0.0
+        for (i in from..to) sum += widths[i]
+        val w = sum / (to - from + 1)
+        val eps = maxOf(EPS_FLOOR, maxOf(EPS_PER_WIDTH * w, floorEps))
+        val err2 = eps * eps
+        val poly = toPoly(points.subList(from, to + 1))
+        val pieces = fitPieces(poly, err2, override)
+        mergePieces(poly, pieces, err2)
+        for (j in 1 until pieces.size) alignJoin(pieces[j - 1].b, pieces[j].b)
+        return pieces
+    }
+
+    private fun emitPieces(into: MutableList<VecSeg>, pieces: List<Piece>, seam: Boolean) {
+        if (seam && pieces.isNotEmpty()) alignJoin(pieces[pieces.size - 1].b, pieces[0].b)
+        val cubics = ArrayList<VecSeg.Cubic>(pieces.size)
+        for (p in pieces) {
+            val b = p.b
+            emit(cubics, b[2], b[3], b[4], b[5], b[6], b[7])
+        }
+        into.addAll(cubics)
+    }
+
+    private fun alignJoin(a: DoubleArray, b: DoubleArray) {
+        val px = a[6]
+        val py = a[7]
+        val ax = px - a[4]
+        val ay = py - a[5]
+        val bx = b[2] - px
+        val by = b[3] - py
+        val la = sqrt(ax * ax + ay * ay)
+        val lb = sqrt(bx * bx + by * by)
+        if (la < JOIN_EPS || lb < JOIN_EPS) return
+        var tx = ax / la + bx / lb
+        var ty = ay / la + by / lb
+        val lt = sqrt(tx * tx + ty * ty)
+        if (lt < JOIN_EPS) return
+        tx /= lt
+        ty /= lt
+        a[4] = px - tx * la
+        a[5] = py - ty * la
+        b[2] = px + tx * lb
+        b[3] = py + ty * lb
+    }
+
+    private fun fitPieces(poly: Poly, err2: Double, override: DoubleArray?): MutableList<Piece> {
+        val n = poly.n
+        val out = ArrayList<Piece>(16)
+        if (n < 2) return out
+        val xs = poly.xs
+        val ys = poly.ys
+
+        val t1x: Double
+        val t1y: Double
+        val t2x: Double
+        val t2y: Double
+        if (override != null && override.size >= 4) {
+            t1x = override[0]; t1y = override[1]
+            t2x = override[2]; t2y = override[3]
+        } else {
+            val tan = DoubleArray(4)
+            val third = n > 2
+            endpointTangent(
+                xs[0], ys[0], xs[1], ys[1],
+                if (third) xs[2] else 0.0, if (third) ys[2] else 0.0, third, tan, 0,
+            )
+            endpointTangent(
+                xs[n - 1], ys[n - 1], xs[n - 2], ys[n - 2],
+                if (third) xs[n - 3] else 0.0, if (third) ys[n - 3] else 0.0, third, tan, 2,
+            )
+            t1x = tan[0]; t1y = tan[1]
+            t2x = tan[2]; t2y = tan[3]
+        }
+
+        val stack = ArrayList<Task>(16)
+        stack.add(Task(0, n - 1, t1x, t1y, t2x, t2y, 0))
+        val splitOut = IntArray(1)
+
+        while (stack.isNotEmpty()) {
+            val task = stack.removeAt(stack.size - 1)
+            val first = task.first
+            val last = task.last
+            val count = last - first + 1
+
+            if (count < 2) continue
+
+            if (count == 2) {
+                val dist = distance(xs[first], ys[first], xs[last], ys[last]) / 3.0
+                out.add(
+                    Piece(
+                        first, last, task.t1x, task.t1y, task.t2x, task.t2y,
+                        doubleArrayOf(
+                            xs[first], ys[first],
+                            xs[first] + task.t1x * dist, ys[first] + task.t1y * dist,
+                            xs[last] + task.t2x * dist, ys[last] + task.t2y * dist,
+                            xs[last], ys[last],
+                        ),
+                    )
+                )
+                continue
+            }
+
+            val u = chordLengthParameterize(xs, ys, first, last)
+            var bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y)
+            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true)
+
+            if (maxErr > err2) {
+                var previousErr = maxErr
+                for (i in 0 until NEWTON_ITERATIONS) {
+                    reparameterize(xs, ys, first, last, u, bez)
+                    bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y)
+                    maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true)
+                    if (maxErr <= err2) break
+                    if (maxErr >= previousErr) break
+                    previousErr = maxErr
+                }
+            }
+            if (maxErr <= err2) {
+                out.add(Piece(first, last, task.t1x, task.t1y, task.t2x, task.t2y, bez))
+                continue
+            }
+
+            if (task.depth >= MAX_DEPTH) {
+                for (i in first until last) {
+                    val ax = xs[i]; val ay = ys[i]
+                    val bx = xs[i + 1]; val by = ys[i + 1]
+                    var tx = bx - ax
+                    var ty = by - ay
+                    val tl = sqrt(tx * tx + ty * ty)
+                    if (tl < DUP_EPS) {
+                        tx = 1.0
+                        ty = 0.0
+                    } else {
+                        tx /= tl
+                        ty /= tl
+                    }
+                    out.add(
+                        Piece(
+                            i, i + 1, tx, ty, -tx, -ty,
+                            doubleArrayOf(
+                                ax, ay,
+                                ax + (bx - ax) / 3.0, ay + (by - ay) / 3.0,
+                                ax + (bx - ax) * 2.0 / 3.0, ay + (by - ay) * 2.0 / 3.0,
+                                bx, by,
+                            ),
+                        )
+                    )
+                }
+                continue
+            }
+
+            var split = splitOut[0]
+            if (split <= first) split = first + 1
+            if (split >= last) split = last - 1
+
+            var cx = xs[split - 1] - xs[split + 1]
+            var cy = ys[split - 1] - ys[split + 1]
+            var clen = sqrt(cx * cx + cy * cy)
+            if (clen < DUP_EPS) {
+                cx = xs[split] - xs[split - 1]
+                cy = ys[split] - ys[split - 1]
+                clen = sqrt(cx * cx + cy * cy)
+                if (clen < DUP_EPS) { cx = 1.0; cy = 0.0; clen = 1.0 }
+            }
+            cx /= clen; cy /= clen
+
+            stack.add(Task(split, last, -cx, -cy, task.t2x, task.t2y, task.depth + 1))
+            stack.add(Task(first, split, task.t1x, task.t1y, cx, cy, task.depth + 1))
+        }
+        return out
+    }
+
+    private fun mergePieces(poly: Poly, pieces: MutableList<Piece>, err2: Double) {
+        val xs = poly.xs
+        val ys = poly.ys
+        val splitOut = IntArray(1)
+        var i = 0
+        while (i < pieces.size - 1) {
+            val a = pieces[i]
+            val c = pieces[i + 1]
+            val first = a.first
+            val last = c.last
+            val u = chordLengthParameterize(xs, ys, first, last)
+            var bez = generateBezier(xs, ys, first, last, u, a.t1x, a.t1y, c.t2x, c.t2y)
+            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true)
+            if (maxErr > err2) {
+                var previousErr = maxErr
+                for (k in 0 until NEWTON_ITERATIONS) {
+                    reparameterize(xs, ys, first, last, u, bez)
+                    bez = generateBezier(xs, ys, first, last, u, a.t1x, a.t1y, c.t2x, c.t2y)
+                    maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, true)
+                    if (maxErr <= err2) break
+                    if (maxErr >= previousErr) break
+                    previousErr = maxErr
+                }
+            }
+            if (maxErr <= err2) {
+                pieces[i] = Piece(first, last, a.t1x, a.t1y, c.t2x, c.t2y, bez)
+                pieces.removeAt(i + 1)
+            } else {
+                i++
+            }
+        }
     }
 
     private class Poly(@JvmField val xs: DoubleArray, @JvmField val ys: DoubleArray, @JvmField val n: Int)
@@ -144,7 +415,7 @@ object BezierFit {
 
             val u = chordLengthParameterize(xs, ys, first, last)
             var bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y)
-            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut)
+            var maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, false)
 
             if (maxErr < err) {
                 emit(out, bez[2], bez[3], bez[4], bez[5], bez[6], bez[7])
@@ -155,7 +426,7 @@ object BezierFit {
             for (i in 0 until NEWTON_ITERATIONS) {
                 reparameterize(xs, ys, first, last, u, bez)
                 bez = generateBezier(xs, ys, first, last, u, task.t1x, task.t1y, task.t2x, task.t2y)
-                maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut)
+                maxErr = computeMaxError(xs, ys, first, last, bez, u, splitOut, false)
                 if (maxErr < err) break
                 if (maxErr >= previousErr) break
                 previousErr = maxErr
@@ -362,6 +633,7 @@ object BezierFit {
     private fun computeMaxError(
         xs: DoubleArray, ys: DoubleArray, first: Int, last: Int, b: DoubleArray, u: DoubleArray,
         splitOut: IntArray,
+        between: Boolean,
     ): Double {
         var maxDist = 0.0
         splitOut[0] = (first + last) / 2
@@ -380,6 +652,31 @@ object BezierFit {
             if (d > maxDist) {
                 maxDist = d
                 splitOut[0] = i
+            }
+        }
+        if (between) {
+            for (i in first until last) {
+                val um = (u[i - first] + u[i + 1 - first]) * 0.5
+                val omu = 1.0 - um
+                val b0 = omu * omu * omu
+                val b1 = 3.0 * um * omu * omu
+                val b2 = 3.0 * um * um * omu
+                val b3 = um * um * um
+                val qx = b[0] * b0 + b[2] * b1 + b[4] * b2 + b[6] * b3
+                val qy = b[1] * b0 + b[3] * b1 + b[5] * b2 + b[7] * b3
+                val ex = xs[i + 1] - xs[i]
+                val ey = ys[i + 1] - ys[i]
+                val l2 = ex * ex + ey * ey
+                var t = if (l2 > 0.0) ((qx - xs[i]) * ex + (qy - ys[i]) * ey) / l2 else 0.0
+                if (t < 0.0) t = 0.0
+                if (t > 1.0) t = 1.0
+                val dx = qx - (xs[i] + ex * t)
+                val dy = qy - (ys[i] + ey * t)
+                val d = dx * dx + dy * dy
+                if (d > maxDist) {
+                    maxDist = d
+                    splitOut[0] = if (i + 1 < last) i + 1 else i
+                }
             }
         }
         return maxDist

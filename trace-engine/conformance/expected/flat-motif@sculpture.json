@@ -310,36 +310,49 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 528000
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.20341314331825935,
+      "std": 0.6830232926187036,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        3.1622776985168457
+      ],
+      "peakBytes": 1372800
     },
     {
       "id": "vectorise",
       "kind": "shapes",
       "paths": 34,
-      "nodes": 75,
-      "length": 1039.4316521880185,
+      "nodes": 82,
+      "length": 1034.8153247010164,
       "bbox": [
         34.94281816482544,
-        28.730267147999257,
-        211.82143020629883,
-        199.4158427119255
+        28.969883725978434,
+        212.14872685819864,
+        192.2948680445552
       ],
-      "peakBytes": 741600
+      "peakBytes": 953024
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 34,
-      "nodes": 75,
-      "length": 1039.4316521880185,
+      "nodes": 82,
+      "length": 1034.8153247010164,
       "bbox": [
         34.94281816482544,
-        28.730267147999257,
-        211.82143020629883,
-        199.4158427119255
+        28.969883725978434,
+        212.14872685819864,
+        192.2948680445552
       ],
-      "peakBytes": 480000
+      "peakBytes": 691648
     },
     {
       "id": "assemble",
@@ -347,21 +360,21 @@
       "width": 240,
       "height": 220,
       "paths": 34,
-      "nodes": 75,
-      "length": 1039.4316521880185,
+      "nodes": 82,
+      "length": 1034.8153247010164,
       "bbox": [
         34.94281816482544,
-        28.730267147999257,
-        211.82143020629883,
-        199.4158427119255
+        28.969883725978434,
+        212.14872685819864,
+        192.2948680445552
       ],
-      "peakBytes": 480000
+      "peakBytes": 691648
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrtmDtu4zAQhkeWILkQvCq2UBHYLrdk6SJIfBQdweV2y72ZjqIj+ABGFOhBckj+HATBulloCoXhR/Hxk5wZmWizzTZ7guXjIw1PH5Q/Uu1P9+nf3qNvpqK6z39+e3Qgus2FtYuD17EmeplfNRWcTk1/TIXa1PCBL9NrmohaU9MxOo2ZDUTUmBrF6HV63Hllw6g2qzibmtbBbH6+crp3dDc/jwla2mV1gC7FykwvoI0VDNGlv6zHtP8CnTYK0EzbARB12gKai3TnFqZjWjrlAS1cjUBrSPeulUBLke4gbb5Ec5Fm/5wqkZ7dPguUtNQzps3T6XfUaB3t0/ubwRMr09rt/jV9JmVaijel+AbNXI1wu1vsGbRVVPAb+Habuk7yV5TwSMpODtFlC3cae9HCetG0f64TNLP9I7rI8StFBxN2IL2sDhjTw+raMZ3IgRLxyEXYM4pl9LpGZ0yr/s2v9Ci9D/5wCiUMPz0FonRiHr0aR5xtvI/jKGUjm232v2TdWqLHQaJKSbRrJNpfBJhpkS7ZeWpBLjEHVtocDlltU35krf8hEIph4xam1AtSsZgCpPI/IkKpEg7QJrutSPeCVCRIWbN0GEnlEu38A4hhxTpmoS43FsZv62daEMGvRpg2lsp+duhwfsuQyiwuj8UwYh0o3MyKZVMtsSSOhffC0j6SygR5ReFWt2z0M4VbrdjMOx4wg4Rl6RVSq5iKpVob6TDGmtUrSHM+9YiWPFlI0gLSmreKaMvHj6jic49ox/OlNL2uyjRAqqXZNaDuoKi1RQOkcgkcpvX6/jk6VabUBLSOLuoApFrGOARnUnmzr4LTzmg/owpKtXTZe7eMX+Zu/r2ihlItt/xI3M3vdJCYjj04NwQ9WsHKL9BXoXKc1BYiLaGfI/QrUZS2ZiKNo3CYiPs25ad9Uo3J/ozMm4KwMWoiISaNcEHWHlJooHwgKX6f/opZxbglZZs92z4BwUiNcw=="
+    "bits": "eNrtmL+O1DAQxiebKEkRLdsRCYRSUobuCsTlUfIAFFtSIORH8yPwCHkESorTBTle22Pn8+gWnYSEMsUm55/jP5/tmfERHXbYYa9ljUh/P0mfKunj90SLrbYae47pL6Jxe/m+/ZYrh6XaPicqtC1wz83ORPTGvNSuZGL0YRsYEXWuZGD0alo3jfWuZGTUtFMsvPDCqGmUfvIG+wCL7fcrp22gJ6dIGCqjtZ8Woq1fJkQvXjBEZ6+eBlT7h8rTGdJCefUQDYMDtAwlgJ5E6pa8g7QKz7tpG3oQ6Okv6OVFtBRp8ep0FOnwUjqJLU/iqP4JLSHtwxpN4vreTTuRVmHXTeKOnfInpRNpC2kRSub86e6xN1Ne0SHvNwZMJ+9Vhqy/Mk0gOvrBIWqX8JShlfeief/cZWjh20fUyvExRxcXdiB9cMEN0vPNtWNqyJky8Wjr+BpRHsvosw2DGdroL3FwjCg9LnF3I4r/XaRAarb3Zl1x8vBoUoanIzs77L+3s0jfifSTkuisJapnARZqlGjsadKjHY4+sNpHNew0aoH2PndENvq4hSkJdI4vEalULEoCqTIO0Ce7vUhbQSoSpOz4DQhIFRLt8hmI4cX6UKTb5MrC+NX+lVySnFh6NzfNrh0qHZ/tcnSTK/diOLHOlC5mw4JKT+xCw8J75ekEQtHJT33eSeV6H5L7Ik867HeXdN/4WU85OmGqWSWVUnbBsrTdS3Ub+o7WPFnI0grSjtfa0Z73r9KtPfKx72Y083wpT6ebMhcgla2WKhk2ilvbAUgVEjhMO7A3qugt3Vfd7qBqIJXto0728xiNvryleYDqrUYDpbIdLtEp44fZVPwWeRA+BnOu324JqM+CVZKYrgvYNwQ9WhX/5yeXC0KP1mba2dMa+rn9YqK0tRBpqaR+f+y+XZnpI4k57LD77A99C4YK"
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
@@ -370,7 +383,8 @@
     "Subject matting removed 69% of the frame.",
     "That matte removed most of the frame. If part of your artwork is missing, that is where it went, so lower the matte tolerance or turn matting off.",
     "The matte left noise 0.0 on what remains (effective 0.0), so no smoothing was needed.",
-    "Dropped 159 paths shorter than 3 px, and kept 34 paths."
+    "Dropped 159 paths shorter than 3 px, and kept 34 paths.",
+    "Fitted 34 paths with 82 nodes, 2.4 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",
@@ -380,13 +394,13 @@
   "outline": {
     "kind": "outline",
     "paths": 34,
-    "nodes": 728,
-    "length": 2321.194694230574,
+    "nodes": 608,
+    "length": 2309.9081458765436,
     "bbox": [
       34.14458800615713,
-      27.98126244821443,
-      212.61888677829452,
-      200.21458458127788
+      28.18219954961691,
+      212.93953719092426,
+      193.08485357484255
     ]
   }
 }

@@ -1,7 +1,6 @@
 package com.offlinetracer.vector
 
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sqrt
 
 object Simplify {
@@ -122,14 +121,18 @@ object Simplify {
         thresholdDegrees: Float = 100f,
         window: Int = 3,
         closed: Boolean = false,
+        windows: IntArray? = null,
     ): IntArray {
         val n = points.size
         if (n < 3) return IntArray(0)
 
-        var w = if (window < 1) 1 else window
-        if (closed) {
-            val maxW = n / 3
-            if (w > maxW) w = if (maxW < 1) 1 else maxW
+        val base = if (window < 1) 1 else window
+        val maxW = n / 3
+        val ks = IntArray(n)
+        for (i in 0 until n) {
+            var k = if (windows == null) base else if (windows[i] < 1) 1 else windows[i]
+            if (closed && k > maxW) k = if (maxW < 1) 1 else maxW
+            ks[i] = k
         }
 
         val xs = DoubleArray(n)
@@ -140,12 +143,13 @@ object Simplify {
             ys[i] = p.y.toDouble()
         }
 
-        val cosThreshold = cos(thresholdDegrees.toDouble() * PI / 180.0)
+        val cosThreshold = StrictMath.cos(thresholdDegrees.toDouble() * PI / 180.0)
         val score = DoubleArray(n) { NOT_A_CORNER }
 
         val lo = if (closed) 0 else 1
         val hi = if (closed) n - 1 else n - 2
         for (i in lo..hi) {
+            val w = ks[i]
             val ib = arm(xs, ys, n, i, 1, w, closed, indexAt(i, -w, n, closed))
             val ia = arm(xs, ys, n, i, -1, w, closed, ib)
             if (ia == ib) continue
@@ -165,6 +169,7 @@ object Simplify {
         for (i in 0 until n) {
             val s = score[i]
             if (s == NOT_A_CORNER) continue
+            val w = ks[i]
             var best = true
             for (d in -(w - 1)..(w - 1)) {
                 if (d == 0) continue

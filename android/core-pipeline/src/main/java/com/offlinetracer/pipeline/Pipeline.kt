@@ -5,6 +5,7 @@ import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
 import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.vector.BezierFit
 import com.offlinetracer.vector.ColourRegions
 import com.offlinetracer.vector.ColourSpec
 import com.offlinetracer.vector.VecDocument
@@ -198,7 +199,10 @@ object Pipeline {
                     ),
                     max(scaled.width, scaled.height),
                     flattenOutcome.lighting,
-                ).also { notes.addAll(ColourRegions.describe(it)) }
+                ).also {
+                    notes.addAll(ColourRegions.describe(it))
+                    BezierFit.curveReport(it.shapes)?.let { n -> notes.add(n) }
+                }
             }
             val styled = stage(Stages.STYLE) { ArrayList(regions.shapes) }
             TracedShapes(ColourRegions.boundaryMask(regions), null, styled)
@@ -227,7 +231,7 @@ object Pipeline {
             }
 
             val dt = stage(Stages.DISTANCE, variant = { if (it != null) "on" else "off" }) {
-                if (p.output.modulateWidth) StageOps.distance(filtered) else null
+                if (p.output.vectorMode != VectorModeParam.OUTLINE) StageOps.distance(filtered) else null
             }
 
             val traced = stage(Stages.VECTORISE, variant = { "on" }) {

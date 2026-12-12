@@ -1,4 +1,4 @@
-import { GrayF, Mask, Px } from './buffers';
+import { GrayF, Mask } from './buffers';
 import { fitPath } from './bezierFit';
 import { Contour, trace as traceContours, traceOuterOnly } from './contourTrace';
 import {
@@ -17,8 +17,8 @@ import {
   chain as chainSkeleton,
   trace as traceSkeleton,
 } from './skeletonTrace';
-import { chaikin, movingAverage } from './smooth';
-import { variableWidthOutline } from './strokeStyle';
+import { chaikin } from './smooth';
+import { penOutline } from './strokeStyle';
 
 export enum VectorMode {
   CENTERLINE = 'CENTERLINE',
@@ -49,7 +49,7 @@ export const DEFAULT_VECTORIZE_PARAMS: VectorizeParams = {
   mode: VectorMode.CENTERLINE,
   simplifyEpsilon: 1.0,
   fitError: 1.6,
-  cornerThresholdDegrees: 100,
+  cornerThresholdDegrees: 135,
   smoothIterations: 1,
   minPathLength: 3,
   strokeWidth: 1.6,
@@ -68,8 +68,6 @@ export const DEFAULT_VECTORIZE_PARAMS: VectorizeParams = {
 export function vectorizeParams(over: Partial<VectorizeParams> = {}): VectorizeParams {
   return { ...DEFAULT_VECTORIZE_PARAMS, ...over };
 }
-
-const WIDTH_SMOOTH_WINDOW = 5;
 
 function polylineLength(points: readonly VecPoint[], closed: boolean): number {
   let total = 0;
@@ -138,7 +136,19 @@ function runCenterline(
     : traced;
   const out: VecShape[] = [];
   let dropped = 0;
-  const modulate = params.modulateWidth && dt !== null;
+  const scale = Math.fround(params.widthScale);
+  const lo = Math.fround(params.minWidth);
+  const hi = Math.fround(params.maxWidth);
+  const widthAt =
+    dt === null
+      ? null
+      : (x: number, y: number): number => {
+          let w = 2 * dt.clamped(Math.round(x), Math.round(y)) * scale;
+          if (!(w >= lo)) w = lo;
+          if (w > hi) w = hi;
+          return w;
+        };
+  const modulate = params.modulateWidth && widthAt !== null;
   const baseStyle = vecStyle({
     stroke: 0xff000000,
     strokeWidth: params.strokeWidth,
@@ -167,32 +177,29 @@ function runCenterline(
       dropped++;
       continue;
     }
-    const path = fitPath(pts, params.fitError, pl.closed, params.cornerThresholdDegrees);
-    if (path.isEmpty()) {
+    const fitted = fitPath(pts, params.fitError, pl.closed, params.cornerThresholdDegrees, widthAt, true, false);
+    if (fitted.isEmpty()) {
       dropped++;
       continue;
     }
-    if (!modulate || dt === null) {
+    const path = new VecPath(fitted.start, fitted.segments, fitted.closed, `p${i}`);
+    if (!modulate || widthAt === null) {
       out.push(vecShape(path, baseStyle));
       continue;
     }
-    const anchors = path.points();
-    const raw = new Float32Array(anchors.length);
-    for (let j = 0; j < anchors.length; j++) {
-      const w = 2 * dt.clamped(Math.round(anchors[j].x), Math.round(anchors[j].y));
-      raw[j] = Px.clamp(w * params.widthScale, params.minWidth, params.maxWidth);
-    }
-    const widths = movingAverage(raw, WIDTH_SMOOTH_WINDOW);
-    const ribbon = variableWidthOutline(
-      new VecPath(path.start, path.segments, path.closed, path.id, widths),
-      widths,
-      LineCap.ROUND,
+    const rings = penOutline(
+      path,
+      widthAt,
+      1,
+      params.minWidth,
+      params.maxWidth,
+      params.cornerThresholdDegrees,
     );
-    if (ribbon.isEmpty()) {
+    if (rings.length === 0 || rings[0].isEmpty()) {
       out.push(vecShape(path, baseStyle));
       continue;
     }
-    out.push(vecShape(ribbon, outlineStyle));
+    for (const ring of rings) out.push(vecShape(ring, outlineStyle));
   }
   lastStats = { emitted: out.length, dropped };
   return out;

@@ -302,36 +302,49 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 300000
+      "kind": "gray",
+      "width": 200,
+      "height": 150,
+      "mean": 0.22982693027655285,
+      "std": 0.5522797435608799,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        2
+      ],
+      "peakBytes": 780000
     },
     {
       "id": "vectorise",
       "kind": "shapes",
       "paths": 142,
-      "nodes": 303,
-      "length": 2284.970713893071,
+      "nodes": 326,
+      "length": 2244.426142685611,
       "bbox": [
         13,
         13,
         186,
         140.1145195364952
       ],
-      "peakBytes": 429696
+      "peakBytes": 550432
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 142,
-      "nodes": 303,
-      "length": 2284.970713893071,
+      "nodes": 326,
+      "length": 2244.426142685611,
       "bbox": [
         13,
         13,
         186,
         140.1145195364952
       ],
-      "peakBytes": 289392
+      "peakBytes": 410864
     },
     {
       "id": "assemble",
@@ -339,26 +352,27 @@
       "width": 200,
       "height": 150,
       "paths": 142,
-      "nodes": 303,
-      "length": 2284.970713893071,
+      "nodes": 326,
+      "length": 2244.426142685611,
       "bbox": [
         13,
         13,
         186,
         140.1145195364952
       ],
-      "peakBytes": 289392
+      "peakBytes": 410864
     }
   ],
   "raster": {
     "width": 200,
     "height": 150,
-    "bits": "eNrtVr9v00AUftdL7A7GLmIgbaOYHytCQSAlglC3VAIGhBiZUEAIGDpEqtRGAjVGRS1DB8YOHfkDKrEyOCqqGKp0ZUDIqFJZzYQRUQ5s3493oV6KOtFbfPZ3vvfuve997wCOx78PkzEW5IEdxgZ5GGWMRXmgyxjz80DGWP9Q7pw5TtfhhpuTKScCNxzOavIhBoApAKjKtAwAPL9iJkklIVD9r/7zLKENWBpKZ1hOn4Yz7ECzlhKE/hymyXQIHRaA2x3+o5us9FgUJOTCLNnlz+rY0KnbfFIeAhbExC7rwGMVBh3YkbOi5i9dV4BGW6q8L1Y1QC0rrmOg5kqbxhoG7rZILH7exsBGAI7YbQt9J9d9kIl4iPylC8izOvK3mJ7Pzb5Y04ggnzIdSDcxEFDe5LWcJpGzwQwAIsGMJEFkUwgJOIG05/WBloSvLHoZoOrv28rGMj6sQdVBVrSAdkOXcaOvtaTNezIJWqShoqabGoCM6wQ31FRXpxE19Y8KoHkAOQqA5AE0DxgJDgJMxgrNg85RABJXdZWQOzttPR9bIrNkB/ePQWMJPG51W3UVH+ivULaJPe5Gtvlp5f1MMjVFC3KR9CSUla1pAolV9Y/6ybcLqCOVUtLz8UwBYzagHndbTUsUN8Z7amppJ0eAowUX8dIJNKVV81FMXhN1TQslJLbRi6ESQgcW2lcWKgCdGEeeE1VSxtT8wVppL+5j4FYs1WOvgfv9rKg7a2pbKHIhUY19k/Hxrm/irV44zczJsa+rXXzai+WzmZOlRbvl+UTwB87HNW7jc6lcYErfayUuB45fNQpoqzmbV70JEcXAF8qZbNGAvEIhiUk3Mz5qA3xAQYyhlbGh1AZ4hMIeQSUNkfk9ALiqgBMh0FTSG56e6MkAYDehaXQlsdiSgOcDzHWAsmZTz04nifcMG/CC2ZDAQGj9pUBLG3kvtH7e17olTYqTJia/pe+XJZCoKElaRQ9QIwGgKffuyPKV7LVS4KZ0lNznQD1dcUMBvCzIXsKC/mx6Z0k/UE6flWYaP8ZiThWSWafZnw98mFnj8tNJEfome10TTZNu1LNshCIwb7k3Pz5m3nLgiQwrzTrNOD/oOVUm2YprIl2rsrAyt5+K0ug19VttT1CirXceIhJGT+oyS+tixbIuzIYgBenplxhL7qyrrDzGX2My7w5/Ku+mWckDRv/Tq/dv/KQizQ=="
+    "bits": "eNrtVr9PFEEUfuMcu2gudxKbRS53qL05YgFRZEESaYy1lTl/BBsLEoxeIsktwaAFBaUFpX8AJeWihlgQbK3MJiTYWKwx0Ssu93RnZ3beW28b7JRt7s198+PN+7733gCcfH//uYgYFoEdxH4RJhExLgIbiBgUgYjYO5Y74yd0He9rFDBVjaER5VlN/ugCwAyjpQ/gB+AmpIoov0+vkxI6/QedUU39OjKvhmhSCUT28myHEXQwhEa4lANWk/k+xmEiLqIS8VEbzbO5W7e1UcsBT41RqXHgoQ0DB/Yza4hdRO5YgF1E2hgNNRlgpw29psCkNZ0NCtwmi/cosEXsd8QWlIZ7xF9JVTBF/GW+l2eJQIgNDhnUZgdc1g0BYgqIbVNIoBoq1rQQpWdmYLwaZiUDsVexq9foZamC1pnERNRA7QCLm/juZ/dlkYa6NbcZQA7nGneIPhlwyprBvwGIIkBCETAwJC5iiQN6gxKILs9tNzuy6iOSyHs2yaMk97OPqIyfMY7ZBi0GTNhrzTJgzJp8xZmixlO2ZrMI8BjgFQHNgYsBYKkIID5Wg8EFB4ZpTFzifJms7lbIwLGOyH6ZLJfWX3l+lBwobEo5M8uDa2Xl2REFFrpZ9XgwTfv9fJZ3M3umIpeSqnHkGsKv9Fy61Uq1lTo5cuju0lS9XLuQOun1K0t+IDI1XerqAlve9GoltPV90qubcDadEtnqcUVnvQuxpMBnqZVclqF4QUKyI3bTw4crAO9JELuwlDZIrw1wn3ATQ31RGd9CgKuE2gjkW9VR/WRkCamHAAshgIifJCdamVwPAFY6ILHV4uw8T+I9h33wQ940fphaPxEy2sRXU+uXA9YtZcKfTI78osZ+BiRVVHz63asO1Pi08Vcq7d0CEPtZFqfKUMDNzFFxx3QlNeOGBbT6xaHqDvPqzaL+kFo+6y0VP8SulopIT5fpyrsBzG3o8tNRiNxMhxumacqt9KHgaO/68EZ78/NDyrMGFrOwilfqZ1Rf9KJNk1Tj10xxednkqf7IBOCAFxsdOQCnzTuPMITJkVw1nTIz1njFdowoxAE/opzt3ObAaNGLe6zoDX+u6KVZLwKG/9On9y+kmxc4"
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was line art at 49% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 1.1 on 0 to 255 (effective 2.2), so it was smoothed with an edge-keeping bilateral filter.",
-    "Dropped 423 paths shorter than 3 px, and kept 142 paths."
+    "Dropped 423 paths shorter than 3 px, and kept 142 paths.",
+    "Fitted 142 paths with 326 nodes, 2.3 nodes per path."
   ],
   "classifier": {
     "kind": "LINE_ART",
@@ -368,12 +382,12 @@
   "outline": {
     "kind": "outline",
     "paths": 142,
-    "nodes": 2465,
-    "length": 5374.254538512815,
+    "nodes": 2036,
+    "length": 5270.33607755738,
     "bbox": [
       12.2,
       12.200480705077453,
-      186.79951929492253,
+      186.8,
       140.78453893104344
     ]
   }

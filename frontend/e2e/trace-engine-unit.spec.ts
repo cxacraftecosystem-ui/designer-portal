@@ -75,7 +75,7 @@ test("a filled disc traces to exactly one closed outline on the disc's own bound
   const svg = SvgWriter.write(result.document);
   expect(svg.match(/<path\b/g)).toHaveLength(1);
   expect(svg).toContain('fill="#000000"');
-  expect(svg).toContain('stroke="none"');
+  expect(svg).not.toContain('stroke=');
 });
 
 test("a preview traces at a smaller working resolution and still answers in source coordinates", async () => {
