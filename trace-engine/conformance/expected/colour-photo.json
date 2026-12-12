@@ -275,7 +275,7 @@
       "kind": "shapes",
       "paths": 13,
       "nodes": 89,
-      "length": 3827.5694879019647,
+      "length": 3825.155249917353,
       "bbox": [
         0,
         0,
@@ -289,7 +289,7 @@
       "kind": "shapes",
       "paths": 13,
       "nodes": 89,
-      "length": 3827.5694879019647,
+      "length": 3825.155249917353,
       "bbox": [
         0,
         0,
@@ -305,7 +305,7 @@
       "height": 220,
       "paths": 13,
       "nodes": 89,
-      "length": 3827.5694879019647,
+      "length": 3825.155249917353,
       "bbox": [
         0,
         0,
@@ -318,7 +318,7 @@
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrt2LFu2zAQANCjaFsuItdGCwRKGqSaMnUQ0iLwELT6FA0dOnjwWKBD+QkdO/YT8gkcO3b06E/I2KFIGpmkRFJ3h7qFgaCQgQjOPVsWj+SR0v0991LAvQYd9H/Uzz8ZlXquab0GWNKqAZ6SKpX5g276eZo1h63fBOFp6Q4qPKn5t24OOaFCudNjKsEdMTWNac6Aad42GtPSBCpcaxMocK3AtRpTG8tRFTaQoSptYITqxAYSVEc2IFHNul5DdNpFEF24iMa0dJEK0+LPtMa0cpFif23nyAJTdSgVbSjHtI1MBz2ksr1wuN7vxmS5/4itWS3+YZbx83fBzv3c1Q21f1XhK1LCVjO+EroOztgKPMVVc/XZdUPJrhr136w4GbtaJexKZxo8oVZYza2hpknk6rzsrey+pnZngKu4BTgHSuGlaj5AKQQbjJ72tkyYtmVeYvrObWTuht3m49SU1RPN6dua008LTm83jIrtilFZXTE6UaeMztQRoy9gzOgxTBSt1yA1rR9AVLT+ALElVdwA3JAq6+brlCa6+WlKm+a8InUGAFeknu7SRenxLtWUNr850pR+bK67orRpqywo/WbzharJ8YZQ03srQtPd2wtKd8fXhJqbpBNCz+24xPXMdJTG1dxpJjWua9PqElc74L7ian/wO6rC6ntUpX13iWraTjVM3Q3WE4Wpu3UOxo4KU/WQrApTd1MejB3V7Ra7udbXtXuzwbSduStERXupF5i2J7lEVHp1qa+pV9P62j1l8MeOilLV1NK+ds8vRMGpX5VUnKogWSpOVVCVVJyq3VOU3lMXiKaMr6mXgqOezrz0jXvqLxepivWNv/DoWP0uFz0NSs02UvHF13WkScnpKJjxy1iD4nkWaaY5DSaeN4qsBjVsHmm4so5VqM8C7aYwpt0UxjSJ9HlwzZPozHnwPPtXdFXz4MwyUhF8927YMQ76aPU3nxBmNA=="
+    "bits": "eNrt2LFu2zAQANCj6EgOKrtGCgRqYgQagk4dhCAwPASJPqOjxg4ePBboUH5CPiGfkE/Q2DGjR39CPqCwC4mkRFJ3h3RIEQT2YMj3YFk86o6U93vupYB7HfSg71F/bRmV9Z2i9RbgmdRkCzAntZGkOejLz9ECAETtDkE42gCsvQGq7k207xmhsv2cEjpqP8eEjrsLwbQAe22YVjpQ4lrqQI6riRWoChPLUJUmkKIam8AI1ZEJxKimJhChOjYBiWrWzymisz6CaMFqbiM1ppWNlJiWL9OK1RzTmlX1Mp29Ox2/mmb/d0Q1q+WraXe3F6zm/64z9m6fsZWSsTpmKzRlq9t2JIFqxHYVyXYk20UjtgPjfdJOf8p2/jG7auC93aaywjVlV5y4C9DroCTWMj0kah3UQ5pTuuRWZ5gOVnZXpTK7AlSbzcYNrRcgtrSK/Q5oHW6ZMO0KXWJ6Zzcyu8Nu821qwurnmtPbitOfM06fN4yK7YpRWS4YjdUZoxP1gdFzOGL0FGJF6w3ImtbvIEpan0yZoioeAR5JlVXzdUqjuvlpSpvhXJI6AYAFqWdtuig9bVNN6ddm4SD1R3PdJaVPZsy4Pph8oapzvCFUz96K0KQ9/EJp+35F6FSXEqEX5r7EVT8txjWuSz3JFa5rPeoCV3PD3eNqfvA3qsLoClVpjhaoJl2pYWofv44VplP7cIaqfbCOS0yX9upyTAun1oa6tgcbTLvKXSEqupm7xLQ7yRWi0ulLQ02cnjbUaV/k9VDnXvsIddlXTM6p25VUmCovWSpMlZcsFabKu3eUW5597/E1cVJwPNCJk74jFaq7XDjJMnoNgCVLDadcPITqtZr7QIVXed8CjbyqXQU68ir+OlSveZ4Emnq95DxQr/CcVKowtd59pw/8lXUU6ImvNad9CWMaBfrJu+Y4OHPm/Z/9J7iqj96ZZThH3nd3hx3jQd+s/gWguGsj"
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was flat graphic at 33% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",

@@ -5,6 +5,7 @@ import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
 import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.vector.Vectorize
 import com.offlinetracer.vector.BezierFit
 import com.offlinetracer.vector.ColourRegions
 import com.offlinetracer.vector.ColourSpec
@@ -240,7 +241,8 @@ object Pipeline {
             }
 
             val traced = stage(Stages.VECTORISE, variant = { "on" }) {
-                StageOps.vectorise(bridged, p.output, dt, notes, cancel)
+                val edges = if (measured?.kind?.name == "TEXTURED") null else Vectorize.EdgeField(processedGray, filtered)
+                StageOps.vectorise(bridged, p.output, dt, notes, cancel, edges)
             }
             val styled = stage(Stages.STYLE) { StageOps.style(traced, p.output) }
             TracedShapes(bridged, dt, styled)

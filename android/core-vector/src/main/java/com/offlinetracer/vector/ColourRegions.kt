@@ -719,9 +719,10 @@ object ColourRegions {
         val count = if (closed) corners.size / 2 - 1 else corners.size / 2
         var pts: List<VecPoint> = List(count) { i -> VecPoint(corners[2 * i].toFloat(), corners[2 * i + 1].toFloat()) }
         if (params.smoothIterations > 0 && pts.size >= 3) pts = Smooth.chaikin(pts, params.smoothIterations, closed)
+        val dense = pts
         pts = Simplify.removeCollinear(pts, COLLINEAR_TOLERANCE)
         if (params.simplify > 0f) pts = Simplify.douglasPeucker(pts, params.simplify)
-        return BezierFit.fitPath(pts, params.fitError, closed && pts.size >= 3, params.corner)
+        return BezierFit.fitPath(pts, params.fitError, closed && pts.size >= 3, params.corner, null, true, true, dense)
     }
 
     private fun startOf(e: Edge, reversed: Boolean): Int = if (reversed) e.end else e.start

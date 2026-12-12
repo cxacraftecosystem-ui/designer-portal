@@ -503,6 +503,62 @@ def fixture_corners_curves():
     return c
 
 
+def fill_inside(c):
+    w = c.width
+    h = c.height
+    outside = bytearray(w * h)
+    stack = []
+    for x in range(w):
+        stack.append((x, 0))
+        stack.append((x, h - 1))
+    for y in range(h):
+        stack.append((0, y))
+        stack.append((w - 1, y))
+    while stack:
+        x, y = stack.pop()
+        if x < 0 or y < 0 or x >= w or y >= h:
+            continue
+        i = y * w + x
+        if outside[i] or c.ink[i]:
+            continue
+        outside[i] = 1
+        stack.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+    for i in range(w * h):
+        c.ink[i] = 0 if outside[i] else 1
+
+
+def fixture_motif_edges():
+    c = Canvas(240, 220, (236, 222, 196))
+    motif(c, 10, 5, 1.0)
+    fill_inside(c)
+    return c
+
+
+def fixture_gentle_curves():
+    c = Canvas(240, 180, PAPER)
+    c.disc(72, 90, 56, INK)
+    c.disc(186, 52, 30, INK)
+    ring = [(184.0 + 42.0 * math.cos(2.0 * math.pi * k / 96), 136.0 + 24.0 * math.sin(2.0 * math.pi * k / 96)) for k in range(96)]
+    c.polygon(ring, INK)
+    return c
+
+
+def fixture_pen_hooks():
+    c = Canvas(240, 180, PAPER)
+    for k in range(4):
+        x = 34.0 + 54.0 * k
+        r = 2.5 + 1.5 * k
+        stem = [(x, 24.0), (x, 120.0)]
+        for j in range(1, 13):
+            a = math.pi * j / 12.0
+            stem.append((x + r - r * math.cos(a), 120.0 + r * math.sin(a)))
+        stem.append((x + 2.0 * r + 1.5, 112.0 - 2.0 * k))
+        c.polyline(stem, 6.0 + k, INK)
+    blot = [(20.0 + 4.0 * k, 156.0 + 5.0 * math.sin(k * 0.9)) for k in range(50)]
+    c.polyline(blot, 5.0, INK)
+    return c
+
+
 def fixture_tight_turns():
     c = Canvas(240, 180, PAPER)
     meander = []
@@ -527,6 +583,15 @@ def fixture_tight_turns():
     c.polyline(saw, 1.8, INK)
     return c
 
+
+EXPECT = {
+    "motif-edges": {"insetPx": 0.5},
+    "gentle-curves": {"maxKinks": 0},
+    "corners-curves": {"maxKinks": 1},
+    "tight-turns": {"minKinks": 8},
+    "brush-stroke": {"selfCrossings": 0},
+    "pen-hooks": {"selfCrossings": 0},
+}
 
 FIXTURE_LIST = [
     ("line-clean", fixture_line_clean, "A clean line drawing: open strokes, an ellipse, a spiral and a thick underline.", ["line drawing"], "clean-line", {}),
@@ -561,6 +626,9 @@ FIXTURE_LIST = [
     ("perspective-page", fixture_perspective_page, "A page photographed at an angle on a dark table, rectified before tracing.", ["perspective"], "clean-line", {"preprocess": {"perspectiveCorrect": True}}),
     ("brush-stroke", fixture_brush_stroke, "Two brush strokes whose width swells and thins, an open wave and a closed loop, traced with pen pressure as filled outlines.", ["variable width", "pen pressure", "curves"], "calligraphy", {}),
     ("corners-curves", fixture_corners_curves, "A five-pointed star and a zigzag with sharp corners beside an ellipse and a gentle wave, so corners and smooth joins are told apart.", ["corners", "curves"], "clean-line", {}),
+    ("motif-edges", fixture_motif_edges, "Flat-colour shapes on a beige ground traced as centre lines with the subject matte, so the traced edges must sit on the drawn edges.", ["edge placement", "matte"], "clean-line", {"matte": {"mode": "SUBJECT"}}),
+    ("gentle-curves", fixture_gentle_curves, "Two discs and an ellipse traced as filled outlines, whose smooth rims must fit with no corners.", ["curves", "corners"], "clean-line", {"output": {"vectorMode": "OUTLINE", "fillClosed": True}}),
+    ("pen-hooks", fixture_pen_hooks, "Four strokes that end in hooks of growing radius and a wavering stroke, traced with pen pressure, whose outlines must not cross themselves.", ["pen pressure", "tight turns"], "calligraphy", {}),
     ("tight-turns", fixture_tight_turns, "A meander with five-pixel hairpins, a tightening spiral and a fine sawtooth, traced as centre lines.", ["tight turns", "curves", "distance"], "clean-line", {}),
 ]
 
@@ -618,6 +686,7 @@ def build():
                 "style": style,
                 "subject": None,
                 "overrides": overrides,
+                **({"expect": EXPECT[fid]} if fid in EXPECT else {}),
             }
         )
     by_id = {entry["id"]: entry for entry in entries}

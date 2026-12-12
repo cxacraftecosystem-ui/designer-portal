@@ -309,29 +309,29 @@
       "id": "vectorise",
       "kind": "shapes",
       "paths": 3,
-      "nodes": 15,
-      "length": 679.8969712400142,
+      "nodes": 13,
+      "length": 686.6317053186586,
       "bbox": [
-        31.265407697763294,
-        25.86448261514306,
-        216.43410873413086,
-        186.33554404601455
+        32.42764687980525,
+        26.678932142909616,
+        217.0306311249733,
+        186.73935265094042
       ],
-      "peakBytes": 739680
+      "peakBytes": 739616
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 3,
-      "nodes": 15,
-      "length": 679.8969712400142,
+      "nodes": 13,
+      "length": 686.6317053186586,
       "bbox": [
-        31.265407697763294,
-        25.86448261514306,
-        216.43410873413086,
-        186.33554404601455
+        32.42764687980525,
+        26.678932142909616,
+        217.0306311249733,
+        186.73935265094042
       ],
-      "peakBytes": 476160
+      "peakBytes": 476032
     },
     {
       "id": "assemble",
@@ -339,27 +339,27 @@
       "width": 240,
       "height": 220,
       "paths": 3,
-      "nodes": 15,
-      "length": 679.8969712400142,
+      "nodes": 13,
+      "length": 686.6317053186586,
       "bbox": [
-        31.265407697763294,
-        25.86448261514306,
-        216.43410873413086,
-        186.33554404601455
+        32.42764687980525,
+        26.678932142909616,
+        217.0306311249733,
+        186.73935265094042
       ],
-      "peakBytes": 476160
+      "peakBytes": 476032
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrtmE1ugzAQhQeMXBaozZJFFXEEll1FHIUjVOq2C47GUXKEHqAqbUiwHfHmkUS0qlq/RUB8wX945g2IREX9Nz1S+rIn8KHfEfompleh6USeVFqIiD2cDJM+AlqLSNJ9nXXTlTSgY5+tQsfbxgYQNW5BEC3GX6vQ0rWAaO16R7R1I0e0d39C9HStgjQ5HTeQGj90QK2fNqCZPwJa+DYAzf0VQDd+dIQmkNaUVn4TANr6FQW0uYw219NuDVqtTBNOJdK1aUufwvftnB7RfoVYwFFWXRShPPZx3igvyjkZzWYFzYQlzaI4xyY0Py/kdu4L3FO4H1nqZaZjPngctOahR1ffa/R+ah7SQ8GwFY3K66GoUOndMIhOZxv/BuqqkYHeGxUVFfWDMgPLPttj2lT0TF8Be2d/qFtvf0A2rGDgO16j0jKoBuaqA7+fqw38Hk3I+z1O4uqEx9mkKg2rgZnS83LvKmopzc5LRUTlNlpQmv9KWizPl6/Vwjrf9oxSujeMLO4rviczuttzGil6HFU0Bjc0fnMa+5bmDdONZaKmPflwJLIjH51EzHv0iqioP61PyHp0Zw=="
+    "bits": "eNrtl01uwjAQhccxcrOIKMssqipHyJJV4Sg+AsuuKh/NR+lNaB2I7cozD1KKkCo/CRz5w84kZv6Iqqqqcu0+AdR+B+gbKXlxQFuRPp0/dIzKaBfW++8rF3fL6Bi+rETDMuoFqty8PUcng8gItIsTHO3j3Tk6ngbLUxt/xFF/GjY8Pc+1LFUums5QfR4NS5s0MnSV9mBol2YY2ibbGdpDupkv9svpkN43osNyaiHdJ/P+mHpI3f1pezfaP+iJfkH9dSc4QjrcQPH/eX8D9Rwdr/JQBb0bRwYNKY5IfDQzhCJhQyiK6mQ7F2MJRm8HI7+HWcPGLeScgvMRzmVSHjSEcqieJg8w/4q5287vk6UvRLQWaUjP7yJVnrQXKe3og2Sqjh7QWWytUlVVVXVnKRhzXhXq4g6gEQt5ek2oT9My7VKLwajPa6NCY15nFLJ5nVHI531CIZf3GMXj5v1J2e/mtUKhJq8VFlIjZpVYvFygDlFy8hEB2j6IYqtWP8vbRc97CzWQNpepeEYanq+CdLplA33BQD9aiXRAvjBV8j30btlDg0VySNIwbpCnZxDNtqciUApYR1+TRVXVf9YXRNt2tQ=="
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
     "Auto-detection read this as flat graphic (76% sure) and applied \"Logo & flat graphic\", which changed the noise filter (off), local contrast, now off, background separation, the curve fitting tolerance and centreline thinning.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
-    "Fitted 3 paths with 15 nodes, 5.0 nodes per path."
+    "Fitted 3 paths with 13 nodes, 4.3 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",

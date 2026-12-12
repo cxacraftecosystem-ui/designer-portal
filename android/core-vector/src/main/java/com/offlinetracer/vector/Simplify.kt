@@ -122,6 +122,7 @@ object Simplify {
         window: Int = 3,
         closed: Boolean = false,
         windows: IntArray? = null,
+        confirm: ((Int) -> Boolean)? = null,
     ): IntArray {
         val n = points.size
         if (n < 3) return IntArray(0)
@@ -162,6 +163,9 @@ object Simplify {
             if (la < 1e-9 || lb < 1e-9) continue
             val c = (ax * bx + ay * by) / (la * lb)
             if (c > cosThreshold) score[i] = c
+        }
+        if (confirm != null) {
+            for (i in 0 until n) if (score[i] != NOT_A_CORNER && !confirm(i)) score[i] = NOT_A_CORNER
         }
 
         val picked = IntArray(n)

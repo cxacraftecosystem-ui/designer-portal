@@ -2297,7 +2297,7 @@ export const RESOURCES = {
     },
   },
   "memoryModel": {
-    "fittedOn": "30 conformance fixtures x 6 edge engines, upper envelope",
+    "fittedOn": "33 conformance fixtures x 6 edge engines, upper envelope",
     "perSourcePixel": 4,
     "perProxyPixel": 44,
     "perWorkingPixel": {
@@ -2393,4 +2393,4 @@ export const COLOUR = {
   "flattenTolerance": 0.25,
 } as const;
 
-export const ENGINE_VERSION = "1.6.0";
+export const ENGINE_VERSION = "1.7.0";

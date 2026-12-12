@@ -9,7 +9,7 @@ import { withOverrides, type TraceParamsInput } from "@/lib/trace/engine/params"
 import { SourceKind, confidenceOfProfile, type SourceProfile } from "@/lib/trace/engine/classify";
 import { VecDocument, type VecPath, type VecShape } from "@/lib/trace/engine/path";
 import { run, stageIds, type StageOutput } from "@/lib/trace/engine/pipeline";
-import { outlineStroke } from "@/lib/trace/engine/strokeStyle";
+import { firstCrossing, flattenRing, outlineStroke } from "@/lib/trace/engine/strokeStyle";
 import * as Styles from "@/lib/trace/engine/styles";
 import * as Subjects from "@/lib/trace/engine/subjects";
 
@@ -33,7 +33,20 @@ interface Fixture {
   readonly style: string;
   readonly subject: string | null;
   readonly overrides: TraceParamsInput;
+  readonly truth: string;
+  readonly expect?: FixtureExpect;
 }
+
+interface FixtureExpect {
+  readonly maxKinks?: number;
+  readonly minKinks?: number;
+  readonly selfCrossings?: number;
+  readonly insetPx?: number;
+}
+
+const KINK_COS = 0.9993908270190958;
+const INSET_REACH = 4;
+const INSET_BAND = 3;
 
 interface Tolerance {
   readonly abs?: number;
@@ -79,6 +92,104 @@ function decodeInput(fixture: Fixture): RgbaImage {
     pixels[i] = ((raw[o + 3] << 24) | (raw[o] << 16) | (raw[o + 1] << 8) | raw[o + 2]) >>> 0;
   }
   return new RgbaImage(width, height, pixels);
+}
+
+function decodeTruth(fixture: Fixture): Uint8Array {
+  const raw = inflateSync(readFileSync(path.join(CONFORMANCE, fixture.truth)));
+  expect(raw.subarray(0, 4).toString("latin1")).toBe("TRM1");
+  return new Uint8Array(raw.subarray(12, 12 + fixture.width * fixture.height));
+}
+
+function kinks(p: VecPath): number {
+  const segs = p.segments;
+  const n = segs.length;
+  if (n === 0) return 0;
+  const ins: number[] = [];
+  const outs: number[] = [];
+  let px = p.start.x;
+  let py = p.start.y;
+  for (const s of segs) {
+    if (s.kind === "cubic") {
+      ins.push(s.c1.x - px, s.c1.y - py);
+      outs.push(s.to.x - s.c2.x, s.to.y - s.c2.y);
+    } else if (s.kind === "quad") {
+      ins.push(s.c.x - px, s.c.y - py);
+      outs.push(s.to.x - s.c.x, s.to.y - s.c.y);
+    } else {
+      ins.push(s.to.x - px, s.to.y - py);
+      outs.push(s.to.x - px, s.to.y - py);
+    }
+    px = s.to.x;
+    py = s.to.y;
+  }
+  let count = 0;
+  const joins = p.closed ? n : n - 1;
+  for (let k = 0; k < joins; k++) {
+    const m = (k + 1) % n;
+    const ax = outs[2 * k];
+    const ay = outs[2 * k + 1];
+    const bx = ins[2 * m];
+    const by = ins[2 * m + 1];
+    const la = Math.sqrt(ax * ax + ay * ay);
+    const lb = Math.sqrt(bx * bx + by * by);
+    if (la < 1e-9 || lb < 1e-9) continue;
+    if ((ax * bx + ay * by) / (la * lb) < KINK_COS) count++;
+  }
+  return count;
+}
+
+function insetPx(doc: VecDocument, fixture: Fixture): number {
+  const ink = decodeTruth(fixture);
+  const w = fixture.width;
+  const h = fixture.height;
+  const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : ink[y * w + x]);
+  let sum = 0;
+  let count = 0;
+  for (const layer of doc.layers) {
+    for (const shape of layer.shapes) {
+      for (const q of flattenRing(shape.path)) {
+        const cx = Math.floor(q.x);
+        const cy = Math.floor(q.y);
+        const inside = at(cx, cy);
+        let best = Number.POSITIVE_INFINITY;
+        for (let y = cy - INSET_REACH; y <= cy + INSET_REACH; y++) {
+          for (let x = cx - INSET_REACH; x <= cx + INSET_REACH; x++) {
+            if (at(x, y) === inside) continue;
+            const dx = Math.max(x - q.x, 0, q.x - (x + 1));
+            const dy = Math.max(y - q.y, 0, q.y - (y + 1));
+            const d = Math.sqrt(dx * dx + dy * dy);
+            if (d < best) best = d;
+          }
+        }
+        if (best > INSET_BAND) continue;
+        sum += inside !== 0 ? -best : best;
+        count++;
+      }
+    }
+  }
+  return count === 0 ? Number.NaN : sum / count;
+}
+
+function fixtureChecks(fixture: Fixture, doc: VecDocument): string[] {
+  const want = fixture.expect;
+  if (want === undefined) return [];
+  const problems: string[] = [];
+  let k = 0;
+  let crossing = 0;
+  for (const layer of doc.layers) {
+    for (const shape of layer.shapes) {
+      k += kinks(shape.path);
+      if (shape.style.fill !== null && shape.path.closed && firstCrossing(flattenRing(shape.path), 0) !== null) crossing++;
+    }
+  }
+  if (want.maxKinks !== undefined && k > want.maxKinks) problems.push(`${fixture.id}: ${k} corners, expected at most ${want.maxKinks}`);
+  if (want.minKinks !== undefined && k < want.minKinks) problems.push(`${fixture.id}: ${k} corners, expected at least ${want.minKinks}`);
+  if (want.selfCrossings !== undefined && crossing !== want.selfCrossings) problems.push(`${fixture.id}: ${crossing} self-crossing outlines, expected ${want.selfCrossings}`);
+  if (want.insetPx !== undefined) {
+    const inset = insetPx(doc, fixture);
+    if (!(Math.abs(inset) <= want.insetPx)) problems.push(`${fixture.id}: traced edges sit ${inset.toFixed(3)} px from the true edge, expected within ${want.insetPx}`);
+  }
+  return problems;
 }
 
 function moments(values: Float64Array): Summary {
@@ -327,7 +438,7 @@ function compareSummary(where: string, expected: Summary, actual: Summary, probl
   }
 }
 
-async function trace(fixture: Fixture): Promise<Expectation> {
+async function trace(fixture: Fixture): Promise<Expectation & { readonly checks: readonly string[] }> {
   const style = Styles.byId(fixture.style);
   expect(style, `style ${fixture.style}`).not.toBeNull();
   const subject = fixture.subject === null ? null : Subjects.byId(fixture.subject);
@@ -349,6 +460,7 @@ async function trace(fixture: Fixture): Promise<Expectation> {
     notes: result.notes,
     classifier: classifierRecord(result.profile),
     outline: outlineSummary(result.document),
+    checks: fixtureChecks(fixture, result.document),
   };
 }
 
@@ -373,7 +485,8 @@ test("the fixture list, the inputs and the expectations agree", () => {
 for (const fixture of fixtures) {
   test(`conformance: ${fixture.id}`, async () => {
     test.setTimeout(300_000);
-    const actual = await trace(fixture);
+    const { checks, ...actual } = await trace(fixture);
+    expect(checks, checks.join("; ")).toEqual([]);
     const file = path.join(EXPECTED_DIR, `${fixture.id}.json`);
     if (WRITE_TO !== "") {
       mkdirSync(EXPECTED_DIR, { recursive: true });

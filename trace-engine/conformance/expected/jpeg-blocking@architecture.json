@@ -331,12 +331,12 @@
       "kind": "shapes",
       "paths": 42,
       "nodes": 97,
-      "length": 1311.6833087959305,
+      "length": 1310.771773524029,
       "bbox": [
-        19,
-        32,
-        232.09833869710565,
-        180
+        19.5,
+        32.5,
+        232.59833869710565,
+        180.5
       ],
       "peakBytes": 887840
     },
@@ -345,12 +345,12 @@
       "kind": "shapes",
       "paths": 42,
       "nodes": 97,
-      "length": 1311.6833087959305,
+      "length": 1310.771773524029,
       "bbox": [
-        19,
-        32,
-        232.09833869710565,
-        180
+        19.5,
+        32.5,
+        232.59833869710565,
+        180.5
       ],
       "peakBytes": 645184
     },
@@ -361,12 +361,12 @@
       "height": 192,
       "paths": 42,
       "nodes": 97,
-      "length": 1311.6833087959305,
+      "length": 1310.771773524029,
       "bbox": [
-        19,
-        32,
-        232.09833869710565,
-        180
+        19.5,
+        32.5,
+        232.59833869710565,
+        180.5
       ],
       "peakBytes": 645184
     }
@@ -374,7 +374,7 @@
   "raster": {
     "width": 256,
     "height": 192,
-    "bits": "eNrtmD+O4zYYxR9JQVah2JpOQAyMgBRbRqUTBIkOkkLAXmDKLYJd7s7FVOUcPsKUDmCMs/xPfqTZBOlMYAY2f5ZEvvc+0jTwaI/2aI/mm5B13m513sx13o91PrZ1Pog6n1l9gBPWKl9Rn8CGIev7K3otC/zv8JKV+LdIfhT4a52zr8GzFugyjsD7Ig+SdQUusAR7CpxjCvYUeZB0LvIhkj/nLUJmFqDJIhddshV5E8mf8z7iRsK0dYELPdz71/MS78ItW3uPNPLYyWCPHkMa+VB03R2+Bnv0HEnk+RxxFLg14HCxGpKS4Ebg3aWzHlDea3xFkS/gSqDDFThI/TxaUlzp8iuA46cCl+Ac0HU9702GKBfATg9FLV+kQJgEZ8DJPOoMjDT+3y2TCqhbnbIACs21qgzYG5OS+IJja+1HhaQB03zpXTzONGCt6l9/M0lVs+MFPr24eJxogBpdYWcXj5EGpFf8abPViZ4GpFP8R2mrU92uwLVx2pmWBmRU/AfpnBc0AIPix8Uli0myAs96BVh8MjcSgEnzySd7IQGIuI3jQOKp9Bl8Zc4kAJpPg6/8kQRg0dd3cCtHRwze9PUdXDAaYrDUvIELVkMMDnywXJD4Ks598JvUYAbPJ8dlGl/FmZlpbjAPfHF8ybm6Rjq+pvG0nHk+Ffjiht2kFdx4LnzHkMZX88nJ1qcV3NkdZnayj2mFdnaHGZ1tc7oFjJor03ufhzaNL7g2vYvyQHmP1o16S5f4SXNl6uz9ZBlvwaxqgizRq+bfe+Xq9YwrcNGcSWzevsRAw7Fg3byesYGb4RNmGbaIOYmn4gOeJDwaMj7iF/P+5G/ip6v4Hs/mvV+oQnwVF2plhV3GI4McZ9KIfgwi+Hjqf3ZKL6E35WZI9tuhSOKpefz4qIIax8UWHh8Z5Ll58kukapBb84P60/3idjvH8TScXSH+0X2/RwYEjt3t3c/hFMePLCi7aJwlfvSzdXZyuiA7HWwpc7rgBQFzzrZYwDXjIhFoybjx9u0uN2X6Zyw0J/sRgI8yMirhRrrpfI+bMpxPIX4pN0Eb+nt8gbhd3DlG5HzDHgd0PCI83Q9OYFsn7nCzf770LBKLp/uBykdT4RI4Wt4UuPKubVkkNuFqXpyFeCZcaM64ScBY4rIFezXKD8XxNcDX/8CXwFHi677O5w6MVfg4KI4yh8Thrc6zQwCn5UUqjuQrO6Tk+W3u8zlexwqcbgDF+qscokXpDEG+0FQP8edoeSq1Y7T8ldpuE/XfAL5c77P3+s8LX16rv488S1xqP668AR8qT/is/v10d3Rm98AufsThLQh7yfuA55t79Ufoi+/wdE3urtuH+AO7m6RPTT/QvevDX9J+ji0Qt1smyydyhslP7Y/2f7d/ARi9o/c="
+    "bits": "eNrtmL2O4zYUhQ8pQnahjJVOxWRHj6DSAQKMgLxGCnVpjVSpYu6b8VFUpI/LKZIoy//LH2mqdCawWFmfh74851zSMvAcz/EczxEGk8e8Uce8vR1zMRzzrjvm5+aY958soMdyyEdMh3xBX9z7Qq5nnAv+G7lWFf5zIn/JvxL5UeNxybzGZeRthTM5R3tqnEjWVfkYrocqn4j8KAxuiKSTKSEdnEw5VnlH7Cl5S24pI0EWScKlkXCXs0944/6lkY6cGznySOMkoz013q7RnrJDB7Re4Fe3hizyvI/2lHwC9035k41w3hLcG/DnDncGvAvnQdYy3NZ9X1vnYTJmcH3/bZNW26nk+r7eWNjfNkPJUODNN9n1sl5Oyi2Sxh+cAS8wc9zKgGoucbVTvRYBZbosidVenoqAMW2rNB9/Mm8RebzBMbfevjUPIDe8s04bNyp8vLruwTUPWGv4zSs35AESmvfKO9PlATL8e+m6Q7+UWXzB8SZ9crh9G40nOL5TPplNHgDDu9knm8ksAIOpb4HvLJUFoDd8hO/cOQvAZPgEb8yYBWA0vIc3dsoCYPkAH4whC8Ci+XT23UPb2dWjeReCKTKDLRch+CIzWJnPbwlvsnhqzkNjicxgy5vQmJmBdsuaGLxvIjWQGeFH/Tbp+ZzGV3NInxuRGswdV74skXa457Nflkg7uHV88bKItIOF46OXNTuiLJ8weVu6tIM7w/to65B28NlwTc8hT23BzxCej+kRMBiuTe+D3yyNLzjaeMqpdAu3nIPJMX4Bk0k8wbV2jjdAYqDlTEItQW9qkGusGUuIR2LQbPmISQW9aAc63qOX8Qjpk/hqPuBHy69AYpDbMzr8YF/fwockvMHFLl+FIkM8DZdW9FMITcq9pK9RpHjFo2RL/Ksolz9e3ClCDQrcTvxCqo6V8FDYlagW5TaTPPT0K2gZCX9TOP1j5mXb9qDxdXm7bx/umI2fY5VONxS2+mrr/ETWYZ3k+YbsVlPnNyrwVHJFBRwLziRNcMnt1A8qFM/LB36hQvPsvALw6y63m8u4EiN5dt7odV33uO2NviOL4dl5cv/A0JKgZbxRF5z5Hp/xAqY6RsTI+AAsgv5lxkdgErQyntozQ5cnYyPx9DxRQMctFzUugfYT/u0bmYxm5Jzrb2QybhQlZ44P1foi72t8jhw1vrTHfOyO+TBojh2u0E1HfNG7AMMuH1E8BJT5POADioeQsj/4Pm/SDbbev+LgEXlF5SEva6CjXwG6yjNAUqDE8UP845NfMd7cWbP7G4jfaMtx2Q5nbj6wHvE/gPfHPr7oXfGv3RmYLeudfn27kHre3f93WuP2e9g4w8T/rnSx7oV5tsruWbksuNNSkjfcH3lVQKLTZdu2tboW+txZpuA5/t/xH5svrBQ="
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
@@ -391,13 +391,13 @@
   "outline": {
     "kind": "outline",
     "paths": 42,
-    "nodes": 768,
-    "length": 2854.246460129497,
+    "nodes": 808,
+    "length": 2855.276679381535,
     "bbox": [
-      18.264683975985555,
-      31.334341262284017,
-      232.89811769714063,
-      180.79021037226326
+      18.764683975985555,
+      31.834341262284017,
+      233.39811769714063,
+      181.29021037226326
     ]
   }
 }

@@ -322,29 +322,29 @@
       "id": "vectorise",
       "kind": "shapes",
       "paths": 142,
-      "nodes": 326,
-      "length": 2244.426142685611,
+      "nodes": 324,
+      "length": 2286.931762253338,
       "bbox": [
-        13,
-        13,
-        186,
-        140.1145195364952
+        13.5,
+        13.5,
+        186.5,
+        140.7090806774795
       ],
-      "peakBytes": 550432
+      "peakBytes": 550368
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 142,
-      "nodes": 326,
-      "length": 2244.426142685611,
+      "nodes": 324,
+      "length": 2286.931762253338,
       "bbox": [
-        13,
-        13,
-        186,
-        140.1145195364952
+        13.5,
+        13.5,
+        186.5,
+        140.7090806774795
       ],
-      "peakBytes": 410864
+      "peakBytes": 410736
     },
     {
       "id": "assemble",
@@ -352,27 +352,27 @@
       "width": 200,
       "height": 150,
       "paths": 142,
-      "nodes": 326,
-      "length": 2244.426142685611,
+      "nodes": 324,
+      "length": 2286.931762253338,
       "bbox": [
-        13,
-        13,
-        186,
-        140.1145195364952
+        13.5,
+        13.5,
+        186.5,
+        140.7090806774795
       ],
-      "peakBytes": 410864
+      "peakBytes": 410736
     }
   ],
   "raster": {
     "width": 200,
     "height": 150,
-    "bits": "eNrtVr9PFEEUfuMcu2gudxKbRS53qL05YgFRZEESaYy1lTl/BBsLEoxeIsktwaAFBaUFpX8AJeWihlgQbK3MJiTYWKwx0Ssu93RnZ3beW28b7JRt7s198+PN+7733gCcfH//uYgYFoEdxH4RJhExLgIbiBgUgYjYO5Y74yd0He9rFDBVjaER5VlN/ugCwAyjpQ/gB+AmpIoov0+vkxI6/QedUU39OjKvhmhSCUT28myHEXQwhEa4lANWk/k+xmEiLqIS8VEbzbO5W7e1UcsBT41RqXHgoQ0DB/Yza4hdRO5YgF1E2hgNNRlgpw29psCkNZ0NCtwmi/cosEXsd8QWlIZ7xF9JVTBF/GW+l2eJQIgNDhnUZgdc1g0BYgqIbVNIoBoq1rQQpWdmYLwaZiUDsVexq9foZamC1pnERNRA7QCLm/juZ/dlkYa6NbcZQA7nGneIPhlwyprBvwGIIkBCETAwJC5iiQN6gxKILs9tNzuy6iOSyHs2yaMk97OPqIyfMY7ZBi0GTNhrzTJgzJp8xZmixlO2ZrMI8BjgFQHNgYsBYKkIID5Wg8EFB4ZpTFzifJms7lbIwLGOyH6ZLJfWX3l+lBwobEo5M8uDa2Xl2REFFrpZ9XgwTfv9fJZ3M3umIpeSqnHkGsKv9Fy61Uq1lTo5cuju0lS9XLuQOun1K0t+IDI1XerqAlve9GoltPV90qubcDadEtnqcUVnvQuxpMBnqZVclqF4QUKyI3bTw4crAO9JELuwlDZIrw1wn3ATQ31RGd9CgKuE2gjkW9VR/WRkCamHAAshgIifJCdamVwPAFY6ILHV4uw8T+I9h33wQ940fphaPxEy2sRXU+uXA9YtZcKfTI78osZ+BiRVVHz63asO1Pi08Vcq7d0CEPtZFqfKUMDNzFFxx3QlNeOGBbT6xaHqDvPqzaL+kFo+6y0VP8SulopIT5fpyrsBzG3o8tNRiNxMhxumacqt9KHgaO/68EZ78/NDyrMGFrOwilfqZ1Rf9KJNk1Tj10xxednkqf7IBOCAFxsdOQCnzTuPMITJkVw1nTIz1njFdowoxAE/opzt3ObAaNGLe6zoDX+u6KVZLwKG/9On9y+kmxc4"
+    "bits": "eNrtV71rFEEUf3Nz7Fosm8AVXnC9PbTQ8iAQAomeEkglIv4B8RQxnZwIElByq54fhaVFIMEPUmiZMlVcSTCNqKXlgpg0IWxEJMJxY3ZmdubN5aZQG8FMc7P8dt+8j9/7vTmAg/X3y2WpDQoZY5ENZIx17DYZS2xgfc+qDSOMsV0bOGC3ebD+cNlqUQcgnZ6Ksi4MkqwEbtzzNk3DDb6Z2UehpXH+6+87IQk57+ib3qJWa2HGOpJUe4BGAtBijMUZLxnTTqxKkiaDPV905W8wuC86sfzABK6peFdM4KrafTU6grxX26KRFaJpXHxhADre4hwGStpw4QkGTqBEv8PAebRfxW49Q/sbyC0yjoBRBBRwESoNVHcclIsq4mOAys/dzKyRn1RlgybPedlEE5M5RaxunGphiChiyll0Buu6+mESH+FAArkynDNZ2VLyZRKzrA2bgK+db5qKpoEzJvXhdwHyjwCxDYgsALUBJOkPpP0Bl4VfGmaulOVKvWukXTnplilnj+SK32LyRZLqYZXNpFS5Y54xHFtSEuqwTMUZ0NuaAQQ2ALVX2QBO2gBEP88ALqAkmCrYl5Q6D1xYcN7pEgLQ1zO4nZ0amsE+eotqf8n8AtaSBe3H2E7UVxL9m8exh5MqcZWLI9jD6R9Kmb8F6F5SmHLz6o5tOPhe0nFFudnP9Ds1vPJkcx+6PJ/eAXDzVBzuHBVOei2v7KLLSymQDPDXyk4RuTXiFSLJwhp1EHDdJVEuPeQhAjrkrTyDRoCkmnSgIbwKAoArKPJdCASPa02AYVTaFNxV/sZmDHAEkTIBWI8ByGyYPemiV2KAlSZAmI5ifQU4FQF0LzGWLnNJ06PldpalrBdecd8+KCCrhpMBLzlwC4Wxp6qZlUX+PKbCeJ2hnzNTZkvRWq7K2yJheTWcaq7jki35uPSqMMBgYq9RZATS3zCt1ncJmwCgn4Qz9+W9BDYTALLDokqLV5UQkWrq8nacusfSLXGBgelYcIRPc/qoKKtF4bSYgjKbH9uLMuCumPuObIjZ9tM8sDXhraTesfbjPEdt/jMkMzD0QBVCfDEsAW+9ZqrGdJ6ZLVO3VF3oco+a5g1I7ppSTkfVpcC05KiZtm0CXtJ/HMJQbLk3lmz/C0q2m2bwn96wfwETriMN"
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was line art at 49% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 1.1 on 0 to 255 (effective 2.2), so it was smoothed with an edge-keeping bilateral filter.",
     "Dropped 423 paths shorter than 3 px, and kept 142 paths.",
-    "Fitted 142 paths with 326 nodes, 2.3 nodes per path."
+    "Fitted 142 paths with 324 nodes, 2.3 nodes per path."
   ],
   "classifier": {
     "kind": "LINE_ART",
@@ -382,13 +382,13 @@
   "outline": {
     "kind": "outline",
     "paths": 142,
-    "nodes": 2036,
-    "length": 5270.33607755738,
+    "nodes": 2189,
+    "length": 5369.718669544071,
     "bbox": [
-      12.2,
-      12.200480705077453,
-      186.8,
-      140.78453893104344
+      12.700010425453799,
+      12.700480705077453,
+      187.29951929492253,
+      141.38816425309147
     ]
   }
 }

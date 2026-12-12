@@ -7,6 +7,7 @@ import {
   VecSeg,
 } from './path';
 import { fitPath } from './bezierFit';
+import { douglasPeucker } from './simplify';
 
 const ARC_STEP = 0.3;
 
@@ -450,6 +451,18 @@ const PEN_ARC_MIN = 1e-6;
 
 const PEN_DUP_SQ = 1e-12;
 
+const PEN_LOOP_AREA = 4;
+
+const PEN_MIN_SPLIT = 8;
+
+const PEN_CAP_REACH = 1;
+
+const PEN_LINE_TOLERANCE = 0.25;
+
+const PEN_FLAT_STEPS = 16;
+
+const PEN_FLAT_DUP = 1e-9;
+
 export function smoothWidths(widths: Float32Array, closed = false): Float32Array {
   const n = widths.length;
   const out = new Float32Array(n);
@@ -560,30 +573,197 @@ export function penOutline(
   }
 
   let sum = 0;
-  for (let i = 0; i < n; i++) sum += widths[i];
+  let widest = 0;
+  for (let i = 0; i < n; i++) {
+    sum += widths[i];
+    if (widths[i] > widest) widest = widths[i];
+  }
   const mean = sum / n;
   const meanAt = (): number => mean;
-
-  const left: VecPoint[] = [];
-  const right: VecPoint[] = [];
-  for (let i = 0; i < n; i++) {
-    const h = widths[i] / 2;
-    left.push({ x: Math.fround(xs[i] + nx[i] * h), y: Math.fround(ys[i] + ny[i] * h) });
-    right.push({ x: Math.fround(xs[i] - nx[i] * h), y: Math.fround(ys[i] - ny[i] * h) });
-  }
+  const limit = PEN_LOOP_AREA * widest * widest;
 
   if (ring) {
+    const left: VecPoint[] = [];
     const inner: VecPoint[] = [];
-    for (let i = n - 1; i >= 0; i--) inner.push(right[i]);
-    return [penRing(left, cornerThresholdDegrees, meanAt, path.id), penRing(inner, cornerThresholdDegrees, meanAt, path.id)];
+    for (let i = 0; i < n; i++) left.push(penSide(xs, ys, nx, ny, widths, i, 1));
+    for (let i = n - 1; i >= 0; i--) inner.push(penSide(xs, ys, nx, ny, widths, i, -1));
+    const a = untangle(left, limit);
+    const b = untangle(inner, limit);
+    if (a !== null && b !== null) {
+      return [penRing(a, cornerThresholdDegrees, meanAt, path.id), penRing(b, cornerThresholdDegrees, meanAt, path.id)];
+    }
+    xs.push(xs[0]);
+    ys.push(ys[0]);
+    const wide = new Float32Array(n + 1);
+    wide.set(widths);
+    wide[n] = widths[0];
+    const ex = Float64Array.from([...nx, nx[0]]);
+    const ey = Float64Array.from([...ny, ny[0]]);
+    const half = n >> 1;
+    const rings: VecPoint[][] = [];
+    openOutlines(xs, ys, ex, ey, wide, 0, half, limit, rings);
+    openOutlines(xs, ys, ex, ey, wide, half, n, limit, rings);
+    return rings.map((r) => penRing(r, cornerThresholdDegrees, meanAt, path.id));
   }
 
-  const outline: VecPoint[] = left.slice();
-  const e = n - 1;
-  penCap(outline, xs[e], ys[e], nx[e], ny[e], ny[e], -nx[e], widths[e] / 2);
-  for (let i = n - 1; i >= 0; i--) outline.push(right[i]);
-  penCap(outline, xs[0], ys[0], -nx[0], -ny[0], -ny[0], nx[0], widths[0] / 2);
-  return [penRing(outline, cornerThresholdDegrees, meanAt, path.id)];
+  const rings: VecPoint[][] = [];
+  openOutlines(xs, ys, nx, ny, widths, 0, n - 1, limit, rings);
+  return rings.map((r) => penRing(r, cornerThresholdDegrees, meanAt, path.id));
+}
+
+function penSide(
+  xs: readonly number[],
+  ys: readonly number[],
+  nx: Float64Array,
+  ny: Float64Array,
+  widths: Float32Array,
+  i: number,
+  side: number,
+): VecPoint {
+  const h = (side * widths[i]) / 2;
+  return { x: Math.fround(xs[i] + nx[i] * h), y: Math.fround(ys[i] + ny[i] * h) };
+}
+
+function capNormal(xs: readonly number[], ys: readonly number[], end: number, toward: number, stop: number, reach: number): number[] | null {
+  const r2 = reach * reach;
+  let j = end;
+  while (j !== stop) {
+    j += toward;
+    const dx = xs[j] - xs[end];
+    const dy = ys[j] - ys[end];
+    if (dx * dx + dy * dy >= r2) break;
+  }
+  const tx = (xs[end] - xs[j]) * -toward;
+  const ty = (ys[end] - ys[j]) * -toward;
+  const tl = Math.sqrt(tx * tx + ty * ty);
+  if (tl < PEN_ARC_MIN) return null;
+  return [-ty / tl, tx / tl];
+}
+
+function openRing(
+  xs: readonly number[],
+  ys: readonly number[],
+  nx: Float64Array,
+  ny: Float64Array,
+  widths: Float32Array,
+  lo: number,
+  hi: number,
+): VecPoint[] {
+  const head = capNormal(xs, ys, lo, 1, hi, Math.max(PEN_CAP_REACH, widths[lo]));
+  const tail = capNormal(xs, ys, hi, -1, lo, Math.max(PEN_CAP_REACH, widths[hi]));
+  const hx = head === null ? nx[lo] : head[0];
+  const hy = head === null ? ny[lo] : head[1];
+  const tx = tail === null ? nx[hi] : tail[0];
+  const ty = tail === null ? ny[hi] : tail[1];
+  const out: VecPoint[] = [];
+  for (let i = lo; i <= hi; i++) {
+    const h = widths[i] / 2;
+    const ux = i === lo ? hx : i === hi ? tx : nx[i];
+    const uy = i === lo ? hy : i === hi ? ty : ny[i];
+    out.push({ x: Math.fround(xs[i] + ux * h), y: Math.fround(ys[i] + uy * h) });
+  }
+  penCap(out, xs[hi], ys[hi], tx, ty, ty, -tx, widths[hi] / 2);
+  for (let i = hi; i >= lo; i--) {
+    const h = widths[i] / 2;
+    const ux = i === lo ? hx : i === hi ? tx : nx[i];
+    const uy = i === lo ? hy : i === hi ? ty : ny[i];
+    out.push({ x: Math.fround(xs[i] - ux * h), y: Math.fround(ys[i] - uy * h) });
+  }
+  penCap(out, xs[lo], ys[lo], -hx, -hy, -hy, hx, widths[lo] / 2);
+  return out;
+}
+
+function openOutlines(
+  xs: readonly number[],
+  ys: readonly number[],
+  nx: Float64Array,
+  ny: Float64Array,
+  widths: Float32Array,
+  lo: number,
+  hi: number,
+  limit: number,
+  out: VecPoint[][],
+): void {
+  const small = hi - lo < PEN_MIN_SPLIT;
+  const simple = untangle(openRing(xs, ys, nx, ny, widths, lo, hi), small ? Number.POSITIVE_INFINITY : limit);
+  if (simple !== null) {
+    if (simple.length >= 3) out.push(simple);
+    return;
+  }
+  const mid = (lo + hi) >> 1;
+  openOutlines(xs, ys, nx, ny, widths, lo, mid, limit, out);
+  openOutlines(xs, ys, nx, ny, widths, mid, hi, limit, out);
+}
+
+function cross3(ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number {
+  return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+}
+
+export function firstCrossing(ring: readonly VecPoint[], from: number): number[] | null {
+  const m = ring.length;
+  for (let i = from; i < m; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % m];
+    const minX = Math.min(a.x, b.x);
+    const maxX = Math.max(a.x, b.x);
+    const minY = Math.min(a.y, b.y);
+    const maxY = Math.max(a.y, b.y);
+    const last = i === 0 ? m - 2 : m - 1;
+    for (let j = i + 2; j <= last; j++) {
+      const c = ring[j];
+      const d = ring[(j + 1) % m];
+      if (Math.max(c.x, d.x) < minX || Math.min(c.x, d.x) > maxX) continue;
+      if (Math.max(c.y, d.y) < minY || Math.min(c.y, d.y) > maxY) continue;
+      const d1 = cross3(a.x, a.y, b.x, b.y, c.x, c.y);
+      const d2 = cross3(a.x, a.y, b.x, b.y, d.x, d.y);
+      if (!((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))) continue;
+      const d3 = cross3(c.x, c.y, d.x, d.y, a.x, a.y);
+      const d4 = cross3(c.x, c.y, d.x, d.y, b.x, b.y);
+      if (!((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) continue;
+      const t = d3 / (d3 - d4);
+      return [i, j, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
+    }
+  }
+  return null;
+}
+
+function loopArea(x: number, y: number, pts: readonly VecPoint[]): number {
+  let s = 0;
+  let px = x;
+  let py = y;
+  for (let k = 0; k < pts.length; k++) {
+    s += px * pts[k].y - pts[k].x * py;
+    px = pts[k].x;
+    py = pts[k].y;
+  }
+  s += px * y - x * py;
+  return Math.abs(s) / 2;
+}
+
+export function untangle(points: VecPoint[], limit: number): VecPoint[] | null {
+  let ring = points;
+  let from = 0;
+  for (;;) {
+    if (ring.length < 4) return ring;
+    const hit = firstCrossing(ring, from);
+    if (hit === null) return ring;
+    const i = hit[0];
+    const j = hit[1];
+    const cut: VecPoint = { x: Math.fround(hit[2]), y: Math.fround(hit[3]) };
+    const inner = ring.slice(i + 1, j + 1);
+    const outer = ring.slice(j + 1).concat(ring.slice(0, i + 1));
+    const areaIn = loopArea(cut.x, cut.y, inner);
+    const areaOut = loopArea(cut.x, cut.y, outer);
+    if (areaIn <= areaOut) {
+      if (areaIn > limit) return null;
+      ring = ring.slice(0, i + 1).concat([cut], ring.slice(j + 1));
+      from = i;
+    } else {
+      if (areaOut > limit) return null;
+      ring = [cut].concat(inner);
+      from = 0;
+    }
+  }
 }
 
 function penRing(
@@ -593,7 +773,47 @@ function penRing(
   id: string,
 ): VecPath {
   const fitted = fitPath(points, 0, true, cornerThresholdDegrees, widthAt, false);
-  return new VecPath(fitted.start, fitted.segments, true, id);
+  if (firstCrossing(flattenRing(fitted), 0) === null) return new VecPath(fitted.start, fitted.segments, true, id);
+  let lines: readonly VecPoint[] = douglasPeucker(points, PEN_LINE_TOLERANCE);
+  if (lines.length < 3 || firstCrossing(lines, 0) !== null) lines = points;
+  const segs: VecSeg[] = [];
+  for (let i = 1; i < lines.length; i++) segs.push(VecSeg.line(lines[i]));
+  segs.push(VecSeg.line(lines[0]));
+  return new VecPath(lines[0], segs, true, id);
+}
+
+export function flattenRing(path: VecPath): VecPoint[] {
+  const out: VecPoint[] = [path.start];
+  let cx = path.start.x;
+  let cy = path.start.y;
+  const push = (x: number, y: number): void => {
+    const last = out[out.length - 1];
+    const fx = Math.fround(x);
+    const fy = Math.fround(y);
+    if (Math.abs(last.x - fx) <= PEN_FLAT_DUP && Math.abs(last.y - fy) <= PEN_FLAT_DUP) return;
+    out.push({ x: fx, y: fy });
+  };
+  for (const s of path.segments) {
+    for (let k = 1; k <= PEN_FLAT_STEPS; k++) {
+      const t = k / PEN_FLAT_STEPS;
+      const u = 1 - t;
+      if (s.kind === 'line') push(cx + (s.to.x - cx) * t, cy + (s.to.y - cy) * t);
+      else if (s.kind === 'cubic')
+        push(
+          u * u * u * cx + 3 * u * u * t * s.c1.x + 3 * u * t * t * s.c2.x + t * t * t * s.to.x,
+          u * u * u * cy + 3 * u * u * t * s.c1.y + 3 * u * t * t * s.c2.y + t * t * t * s.to.y,
+        );
+      else push(u * u * cx + 2 * u * t * s.c.x + t * t * s.to.x, u * u * cy + 2 * u * t * s.c.y + t * t * s.to.y);
+    }
+    cx = s.to.x;
+    cy = s.to.y;
+  }
+  if (out.length > 1) {
+    const a = out[0];
+    const b = out[out.length - 1];
+    if (Math.abs(a.x - b.x) <= PEN_FLAT_DUP && Math.abs(a.y - b.y) <= PEN_FLAT_DUP) out.pop();
+  }
+  return out;
 }
 
 function penCap(

@@ -100,6 +100,7 @@ export function detectCorners(
   window = 3,
   closed = false,
   windows: Int32Array | null = null,
+  confirm: ((i: number) => boolean) | null = null,
 ): Int32Array {
   const n = points.length;
   if (n < 3) return new Int32Array(0);
@@ -149,6 +150,9 @@ export function detectCorners(
     const dot = (ax * bx + ay * by) / (la * lb);
     score[i] = dot;
     if (dot > cosT) isCorner[i] = 1;
+  }
+  if (confirm !== null) {
+    for (let i = 0; i < n; i++) if (isCorner[i] === 1 && !confirm(i)) isCorner[i] = 0;
   }
   const outIdx: number[] = [];
   for (let i = 0; i < n; i++) {

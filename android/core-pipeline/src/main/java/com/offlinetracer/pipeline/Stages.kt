@@ -267,7 +267,8 @@ internal object StageOps {
             MatteMode.NONE -> null
         }
         if (found == null) return working
-        val (alpha, which) = found
+        val (rawAlpha, which) = found
+        val alpha = Matte.holdEdge(rawAlpha)
         if (alpha.width != working.width || alpha.height != working.height) {
             notes.add(
                 "The background matte produced a ${alpha.width}x${alpha.height} mask for a " +
@@ -575,6 +576,7 @@ internal object StageOps {
         dt: GrayF?,
         notes: MutableList<String>,
         cancel: CancellationToken,
+        edges: Vectorize.EdgeField? = null,
     ): List<VecShape> {
         cancel.throwIfCancelled()
         val params = VectorizeParams(
@@ -591,7 +593,7 @@ internal object StageOps {
             fillRegions = o.fillClosed,
         )
         val counter = IntArray(1)
-        val kept = Vectorize.run(mask, params, dt, counter)
+        val kept = Vectorize.run(mask, params, dt, counter, if (params.mode == VectorMode.OUTLINE) null else edges)
         cancel.throwIfCancelled()
         val dropped = counter[0]
         val total = kept.size + dropped

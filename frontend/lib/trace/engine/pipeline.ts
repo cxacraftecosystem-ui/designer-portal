@@ -397,6 +397,7 @@ export async function run(
       );
     }
     if (alpha !== null) {
+      alpha = Matte.holdEdge(alpha);
       let removed = 0;
       for (let i = 0; i < alpha.data.length; i++) if (alpha.data[i] < 0.5) removed++;
       const fraction = removed / alpha.data.length;
@@ -540,7 +541,7 @@ export async function run(
   const widthScale = m.meanScale();
   const { finalMask, dt, styled } = colourMode
     ? await traceColour(ctx, working, p, scaledLongEdge, flattened)
-    : await traceLines(ctx, processedGray, p, q, widthScale);
+    : await traceLines(ctx, processedGray, p, q, widthScale, measuredProfile?.kind !== 'TEXTURED');
 
   await ctx.begin(STAGE_ASSEMBLE);
   const finalShapes: VecShape[] = new Array<VecShape>(styled.length);
@@ -637,6 +638,7 @@ async function traceLines(
   p: TraceParams,
   q: TraceParams,
   widthScale: number,
+  placeEdges: boolean,
 ): Promise<TracedShapes> {
   await ctx.begin(STAGE_EDGE);
   const edge = runEdgeStage(processedGray, p, ctx);
@@ -769,6 +771,7 @@ async function traceLines(
       fillRegions: p.output.fillClosed,
     }),
     dt,
+    outlineMode || !placeEdges ? null : { gray: processedGray, band: preSkeletonMask },
   );
   const stats = Vectorize.lastRunStats();
   if (stats.dropped > 0) {

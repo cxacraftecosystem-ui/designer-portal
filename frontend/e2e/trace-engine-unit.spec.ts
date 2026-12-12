@@ -5,6 +5,8 @@ import type { TraceParams } from "@/lib/trace/engine";
 import { Tracer, TraceCancelledError, transferableFrom } from "@/lib/trace/traceClient";
 import type { TraceWorkerLike } from "@/lib/trace/traceClient";
 import type { FromWorker, SerializedTraceResult, ToWorker } from "@/lib/trace/worker/protocol";
+import { VecPath, VecSeg } from "@/lib/trace/engine/path";
+import { firstCrossing, flattenRing, penOutline } from "@/lib/trace/engine/strokeStyle";
 
 function discBounds(w: number, h: number): [number, number, number, number] {
   const r = Math.min(w, h) * 0.3;
@@ -251,3 +253,21 @@ test("a second trace on one tracer supersedes the first, and busy clears when th
   expect(tracer.busy).toBe(false);
   tracer.dispose();
 });
+
+test("a pen outline around a hooked stroke end is one simple ring whose cap faces along the stroke", () => {
+  const path = new VecPath({ x: 10, y: 50 }, [
+    VecSeg.line({ x: 60, y: 50 }),
+    VecSeg.cubic({ x: 66, y: 50 }, { x: 66, y: 56 }, { x: 60, y: 56 }),
+  ], false, "hook");
+  const rings = penOutline(path, () => 10, 1, 0.4, 12, 135);
+  expect(rings.length).toBeGreaterThan(0);
+  for (const ring of rings) {
+    expect(ring.closed).toBe(true);
+    expect(firstCrossing(flattenRing(ring), 0)).toBeNull();
+  }
+  const flat = rings.flatMap((r) => flattenRing(r));
+  const right = Math.max(...flat.map((q) => q.x));
+  expect(right).toBeGreaterThan(65);
+  expect(right).toBeLessThan(73);
+});
+
