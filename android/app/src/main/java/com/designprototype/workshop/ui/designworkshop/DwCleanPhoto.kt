@@ -38,6 +38,7 @@ import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import com.designprototype.workshop.data.CleanPhotoCopy
 import com.designprototype.workshop.data.CleanPhotoEngine
+import com.designprototype.workshop.data.CleanPhotoOutcome
 import com.designprototype.workshop.data.CleanPhotoEngines
 import com.designprototype.workshop.data.MediaFileDto
 import com.designprototype.workshop.data.Naming
@@ -110,17 +111,39 @@ fun DwCleanPhotoDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var evenOut by remember(original.id) { mutableStateOf(false) }
+    var learned by remember(original.id) { mutableStateOf(false) }
+    var photoSize by remember(original.id) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var tiles by remember(original.id) { mutableStateOf<Pair<Int, Int>?>(null) }
+    val learnedMounted = CleanPhotoCopy.offersLearnedDenoise()
     var state by remember(original.id) { mutableStateOf<DwCleanState>(DwCleanState.Working) }
     var saving by remember(original.id) { mutableStateOf(false) }
     var saveError by remember(original.id) { mutableStateOf<String?>(null) }
     val cleanedFile = remember(original.id) { dwCleanTarget(context, original) }
 
-    LaunchedEffect(original.id, evenOut) {
+    LaunchedEffect(original.id, evenOut, learned) {
         state = DwCleanState.Working
         saveError = null
+        tiles = null
+        val runLearned = learnedMounted && learned
         state = try {
             val source = dwCleanFetch(context, repository, original, readableUrl)
-            DwCleanState.Ready(dwCleanRun(source, engine, evenOut, cleanedFile))
+            val plates = dwCleanRun(
+                source,
+                engine,
+                evenOut,
+                cleanedFile,
+                learnedRun = if (runLearned) {
+                    { image, cancel ->
+                        dwLearnedCleanOutcome(context, image, evenOut && engine.supportsFlatten, cancel) { done, total ->
+                            tiles = done to total
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+            photoSize = plates.width to plates.height
+            DwCleanState.Ready(plates)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (stopped: CancelledException) {
@@ -145,6 +168,25 @@ fun DwCleanPhotoDialog(
             showEvenOut = engine.supportsFlatten,
             evenOut = evenOut,
             onEvenOut = { evenOut = it },
+            learnedDenoise = if (learnedMounted) {
+                {
+                    photoSize?.let { (width, height) ->
+                        DwLearnedDenoiseOption(
+                            width = width,
+                            height = height,
+                            checked = learned,
+                            enabled = !saving && state !is DwCleanState.Working,
+                            onChecked = { learned = it },
+                        )
+                    }
+                    val progress = tiles
+                    if (learned && state is DwCleanState.Working && progress != null) {
+                        DwLearnedTileProgress(progress.first, progress.second)
+                    }
+                }
+            } else {
+                null
+            },
             onCancel = onDismiss,
             onSave = {
                 val ready = state as? DwCleanState.Ready ?: return@DwCleanPhotoPanel
@@ -185,6 +227,7 @@ fun DwCleanPhotoPanel(
     onCancel: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    learnedDenoise: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -229,6 +272,7 @@ fun DwCleanPhotoPanel(
                 enabled = !saving && state !is DwCleanState.Working,
             )
         }
+        learnedDenoise?.invoke()
         Text(CleanPhotoCopy.NOTE, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
         saveError?.let { DwPanelNote(warning = true, text = it) }
         Row(
@@ -296,6 +340,7 @@ private suspend fun dwCleanRun(
     engine: CleanPhotoEngine,
     evenOut: Boolean,
     output: File,
+    learnedRun: (suspend (RgbaImage, CancellationToken) -> CleanPhotoOutcome)? = null,
 ): DwCleanPlates = withContext(Dispatchers.Default) {
     val upright = dwCleanDecode(source)
     val width = upright.width
@@ -308,7 +353,8 @@ private suspend fun dwCleanRun(
     val cancel = CancellationToken()
     val watch = currentCoroutineContext()[Job]?.invokeOnCompletion { cancel.cancel() }
     val outcome = try {
-        engine.clean(RgbaImage(width, height, pixels), evenOut, cancel)
+        val image = RgbaImage(width, height, pixels)
+        learnedRun?.invoke(image, cancel) ?: engine.clean(image, evenOut, cancel)
     } finally {
         watch?.dispose()
     }

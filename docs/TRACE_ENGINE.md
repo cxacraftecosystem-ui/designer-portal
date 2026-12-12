@@ -1466,11 +1466,13 @@ applies. The report keeps the noise figures of the original photo and adds `lear
 `NAFNET_SIDD_WIDTH32`, model id, file, SHA-256, backend, tiles, the first tile's time, the estimate,
 the budget and the elapsed time. That record goes into the provenance report.
 
-The Clean photo screens live on `feature/clean-photo` (designer-portal #130, documentation-portal #103,
-open on 2026-12-12), not on this branch. The "Learned denoise" option, its download card, the probe and
-the tile progress are built and unit-tested in all four apps (`components/media/LearnedDenoiseOption.tsx`
-on the web, `DwLearnedDenoiseOption` and its documentation-portal twin on Android) and are mounted beside
-"Even out lighting" when that branch merges.
+The "Learned denoise" option, its download card, the probe and the tile progress sit beside "Even out
+lighting" on the Clean photo screens of all four apps (`CleanPhotoPanel` with
+`components/media/LearnedDenoiseOption.tsx` on the web, `DwCleanPhotoDialog` with `DwLearnedDenoiseOption`
+and its documentation-portal twins on Android). While `learned.denoise.offered` is false the screens mount
+nothing for it: no listing request, no probe, no row (`learnedDenoiseMounted`,
+`CleanPhotoCopy.offersLearnedDenoise`). A learned copy keeps its `learnedDenoise` record in its provenance
+under `params.learnedDenoise`, since the server keeps only the classical report's fields at the top level.
 
 ### Web worker flow
 

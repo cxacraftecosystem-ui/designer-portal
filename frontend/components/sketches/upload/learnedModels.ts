@@ -34,6 +34,10 @@ export function learnedLabel(role: ImageModelRole): string {
   return role === "edge" ? LEARNED_EDGE_CHOICE : LEARNED.denoise.label;
 }
 
+export function learnedDenoiseMounted(offered: boolean = LEARNED.denoise.offered): boolean {
+  return offered;
+}
+
 export function learnedOffer(
   role: ImageModelRole,
   listing: readonly ListedArtifact[] | null,

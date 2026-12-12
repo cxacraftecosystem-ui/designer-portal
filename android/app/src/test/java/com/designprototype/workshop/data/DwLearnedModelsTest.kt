@@ -16,6 +16,8 @@ import com.offlinetracer.models.TensorRunner
 import com.offlinetracer.pipeline.EdgeEngine
 import com.offlinetracer.pipeline.EdgeParams
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -173,5 +175,35 @@ class DwLearnedModelsTest {
         val skipped = LearnedCleanPhoto.run(image, slow, budgetMs = 1L)
         assertEquals(LearnedDenoiseSkipped.BUDGET, skipped.learnedDenoiseSkipped)
         assertNull(skipped.learnedDenoise)
+    }
+
+    @Test
+    fun learnedDenoiseIsMountedBesideEvenOutLightingAndDrawsNothingUntilOffered() {
+        assertFalse(LearnedSpec.DENOISE_OFFERED)
+        assertFalse(CleanPhotoCopy.offersLearnedDenoise())
+        assertTrue(CleanPhotoCopy.offersLearnedDenoise(beneficial = true))
+        assertNull(dwLearnedDenoiseStep(offered = true, installed = true, downloading = false, probe = null))
+        val source = java.io.File("src/main/java/com/designprototype/workshop/ui/designworkshop/DwCleanPhoto.kt").readText()
+        val toggle = source.indexOf("label = CleanPhotoCopy.EVEN_OUT_LIGHTING")
+        val slot = source.indexOf("learnedDenoise?.invoke()")
+        assertTrue(toggle >= 0 && slot > toggle)
+        assertTrue(source.contains("val learnedMounted = CleanPhotoCopy.offersLearnedDenoise()"))
+        assertTrue(source.contains("learnedDenoise = if (learnedMounted) {"))
+        assertTrue(source.contains("DwLearnedDenoiseOption("))
+    }
+
+    @Test
+    fun aLearnedCleanKeepsItsModelRecordInTheProvenanceSettings() {
+        val base = JsonObject(
+            mapOf(
+                "method" to JsonPrimitive("CLEAN_PHOTO"),
+                "params" to JsonObject(mapOf("mode" to JsonPrimitive("AUTO"))),
+            ),
+        )
+        val record = JsonObject(mapOf("modelId" to JsonPrimitive("nafnet-sidd-width32-opset17")))
+        val learned = CleanPhotoCopy.learnedDerivation(base, record)
+        assertEquals(record, learned["params"]!!.jsonObject["learnedDenoise"])
+        assertEquals(JsonPrimitive("AUTO"), learned["params"]!!.jsonObject["mode"])
+        assertEquals(base, CleanPhotoCopy.learnedDerivation(base, null))
     }
 }

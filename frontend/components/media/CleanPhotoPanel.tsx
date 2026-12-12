@@ -10,6 +10,7 @@ import {
   useHeldPostRefusals,
   writesHeld
 } from "@/components/designworkshop/HeldPostNotice";
+import { learnedDenoiseMounted } from "@/components/sketches/upload/learnedModels";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Reveal1 } from "@/components/ui/reveal1";
 import { REVEAL_PEEK_HOLD_MS } from "@/components/ui/reveal1Transform";
@@ -31,12 +32,17 @@ import { uploadMediaFile } from "@/lib/media";
 import { RECORD_VIEW_HREF } from "@/lib/recordView";
 import type { MediaFile } from "@/lib/types";
 
+import { cleanPhotoLearned, type LearnedCleanProgress } from "./learnedClean";
+import { LearnedCleanProgressBar, LearnedDenoiseOption } from "./LearnedDenoiseOption";
+
 const READ_FAILED = "Couldn't open this photo. Check your connection and try again.";
 const CLEAN_FAILED = "Couldn't clean this photo. Try again.";
 const SAVE_FAILED = "Couldn't save the cleaned copy. Try again.";
 const WIPE_MAX_ZOOM = 6;
 
 type Cleaned = { photo: CleanedPhotoFile; url: string };
+
+type PhotoSize = { readonly width: number; readonly height: number };
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.trim() ? error.message.trim() : fallback;
@@ -46,6 +52,10 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
   const eligible = mayCleanPhoto(media);
   const [engine, setEngine] = useState<CleanPhotoEngine | null>(null);
   const [flatten, setFlatten] = useState(false);
+  const [learned, setLearned] = useState(false);
+  const [learnedOffered, setLearnedOffered] = useState(false);
+  const [photoSize, setPhotoSize] = useState<PhotoSize | null>(null);
+  const [progress, setProgress] = useState<LearnedCleanProgress | null>(null);
   const [busy, setBusy] = useState<"cleaning" | "saving" | null>(null);
   const [cleaned, setCleaned] = useState<Cleaned | null>(null);
   const [saved, setSaved] = useState<MediaFile | null>(null);
@@ -58,6 +68,8 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
   const heldFor = useHeldPostRefusals(workshopIds);
   const hold = heldFor(workshopIds);
   const offer = cleanPhotoOffer(engine, media);
+  const learnedMounted = learnedDenoiseMounted();
+  const runLearned = learnedMounted && learned && learnedOffered;
 
   useEffect(() => {
     if (!eligible) return;
@@ -74,6 +86,22 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
       abortRef.current?.abort();
     };
   }, [eligible]);
+
+  useEffect(() => {
+    if (!eligible || !learnedMounted || !media.url) return;
+    let cancelled = false;
+    const image = new Image();
+    image.onload = () => {
+      if (!cancelled && image.naturalWidth > 0 && image.naturalHeight > 0) {
+        setPhotoSize({ width: image.naturalWidth, height: image.naturalHeight });
+      }
+    };
+    image.src = media.url;
+    return () => {
+      cancelled = true;
+      image.onload = null;
+    };
+  }, [eligible, learnedMounted, media.url]);
 
   useEffect(
     () => () => {
@@ -111,7 +139,10 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
         throw new Error(READ_FAILED);
       }
       if (control.signal.aborted) return;
-      const photo = await ready.cleanPhotoFile(source, cleanPhotoOptions(offer, flatten), control.signal);
+      setProgress(null);
+      const photo = runLearned
+        ? await cleanPhotoLearned(source, cleanPhotoOptions(offer, flatten), control.signal, setProgress)
+        : await ready.cleanPhotoFile(source, cleanPhotoOptions(offer, flatten), control.signal);
       if (control.signal.aborted) return;
       const url = URL.createObjectURL(photo.blob);
       urlRef.current = url;
@@ -123,6 +154,7 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
       if (abortRef.current === control) {
         abortRef.current = null;
         setBusy(null);
+        setProgress(null);
       }
     }
   }
@@ -159,6 +191,11 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
     if (cleaned) dropCleaned();
   }
 
+  function chooseLearned(next: boolean) {
+    setLearned(next);
+    if (cleaned) dropCleaned();
+  }
+
   if (!offer.visible) return null;
 
   const held = writesHeld(hold);
@@ -180,6 +217,17 @@ export function CleanPhotoPanel({ media, onSaved }: { media: MediaFile; onSaved?
           testId="clean-photo-flatten"
         />
       ) : null}
+      {learnedMounted ? (
+        <LearnedDenoiseOption
+          width={photoSize?.width ?? null}
+          height={photoSize?.height ?? null}
+          checked={learned}
+          onChange={chooseLearned}
+          onOffered={setLearnedOffered}
+          disabled={busy !== null}
+        />
+      ) : null}
+      {busy === "cleaning" && runLearned ? <LearnedCleanProgressBar progress={progress} /> : null}
       {cleaned ? (
         <div className="grid gap-2">
           <div

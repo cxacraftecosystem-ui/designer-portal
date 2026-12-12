@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.data.ApiClient
+import com.designprototype.workshop.data.CleanPhotoCopy
+import com.designprototype.workshop.data.CleanPhotoEngines
+import com.designprototype.workshop.data.CleanPhotoOutcome
 import com.designprototype.workshop.data.DW_IMAGE_MODELS
 import com.designprototype.workshop.data.DW_IMAGE_MODEL_NAFNET
 import com.designprototype.workshop.data.DW_IMAGE_MODEL_TEED
@@ -391,6 +394,20 @@ internal fun DwLearnedDenoiseOption(
         checked = checked,
         enabled = enabled,
         onChecked = onChecked,
+    )
+}
+
+internal suspend fun dwLearnedCleanOutcome(
+    context: Context,
+    image: RgbaImage,
+    evenOutLighting: Boolean,
+    cancel: CancellationToken,
+    onTile: (Int, Int) -> Unit,
+): CleanPhotoOutcome {
+    val result = dwLearnedCleanRun(context, image, evenOutLighting, cancel, onTile)
+    return CleanPhotoOutcome(
+        result.image,
+        CleanPhotoCopy.learnedDerivation(CleanPhotoEngines.derivationOf(result.report), result.learnedDenoise?.toJson()),
     )
 }
 

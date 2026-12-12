@@ -19,6 +19,7 @@ import {
   mayCleanPhoto,
   noiseLine
 } from "@/lib/cleanPhoto";
+import { learnedDenoiseMounted } from "@/components/sketches/upload/learnedModels";
 import type { CleanPhotoEngine, CleanPhotoReport } from "@/lib/cleanPhotoEngine";
 import type { MediaFile } from "@/lib/types";
 
@@ -171,4 +172,28 @@ test("the page bundle never imports the engine: the seam is the one door, and it
   ]) {
     expect(read(...page), page.join("/")).not.toMatch(/lib\/trace/);
   }
+});
+
+test("Learned denoise is mounted beside Even out lighting and draws nothing while the spec does not offer it", () => {
+  expect(learnedDenoiseMounted()).toBe(false);
+  expect(learnedDenoiseMounted(true)).toBe(true);
+  const panel = read("components", "media", "CleanPhotoPanel.tsx");
+  const lighting = panel.indexOf('testId="clean-photo-flatten"');
+  const option = panel.indexOf("<LearnedDenoiseOption");
+  expect(lighting).toBeGreaterThan(-1);
+  expect(option).toBeGreaterThan(lighting);
+  expect(panel).toContain("const learnedMounted = learnedDenoiseMounted();");
+  expect(panel).toMatch(/\{learnedMounted \? \(\s*<LearnedDenoiseOption/);
+  expect(panel).toContain("if (!eligible || !learnedMounted || !media.url) return;");
+  expect(panel).toContain("const runLearned = learnedMounted && learned && learnedOffered;");
+  const optionSource = read("components", "media", "LearnedDenoiseOption.tsx");
+  expect(optionSource).toContain("if (model.offer === null) return null;");
+});
+
+test("a learned clean keeps its model record in the copy's provenance settings", () => {
+  const record = { method: "NAFNET_SIDD_WIDTH32", modelId: "nafnet-sidd-width32-opset17", sha256: "ab".repeat(32) };
+  const learned = cleanPhotoDerivation({ ...REPORT, learnedDenoise: record });
+  expect((learned.params as Record<string, unknown>).learnedDenoise).toEqual(record);
+  expect(learned).not.toHaveProperty("learnedDenoise");
+  expect(cleanPhotoDerivation(REPORT).params).not.toHaveProperty("learnedDenoise");
 });

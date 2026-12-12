@@ -53,8 +53,10 @@ export function cleanPhotoOptions(offer: CleanPhotoOffer, evenLighting: boolean)
   return { evenLighting: offer.evenLighting && evenLighting };
 }
 
-export function cleanPhotoDerivation(report: CleanPhotoReport): MediaDerivationUpload {
-  return { ...report, method: CLEAN_PHOTO_METHOD, params: { ...report.params } };
+export function cleanPhotoDerivation(report: CleanPhotoReport & { readonly learnedDenoise?: unknown }): MediaDerivationUpload {
+  const { learnedDenoise, ...rest } = report;
+  const params = learnedDenoise === undefined ? { ...report.params } : { ...report.params, learnedDenoise };
+  return { ...rest, method: CLEAN_PHOTO_METHOD, params };
 }
 
 const ENTITY_BY_LINK: Readonly<Record<string, string>> = {

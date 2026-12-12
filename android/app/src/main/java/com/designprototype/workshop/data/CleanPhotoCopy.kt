@@ -1,5 +1,6 @@
 package com.designprototype.workshop.data
 
+import com.offlinetracer.models.LearnedCleanPhoto
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
@@ -27,6 +28,14 @@ object CleanPhotoCopy {
     const val SAVE_FAILED: String = "The cleaned copy was not saved. Try again."
     const val TOO_LARGE: String = "This photo is too large to clean on this phone."
     const val NO_MEMORY: String = "This phone does not have enough free memory to clean this photo. Close other apps and try again."
+
+    fun offersLearnedDenoise(beneficial: Boolean = LearnedCleanPhoto.BENEFICIAL): Boolean = beneficial
+
+    fun learnedDerivation(derivation: JsonObject, learnedDenoise: JsonObject?): JsonObject {
+        if (learnedDenoise == null) return derivation
+        val params = derivation["params"] as? JsonObject ?: JsonObject(emptyMap())
+        return JsonObject(derivation + ("params" to JsonObject(params + ("learnedDenoise" to learnedDenoise))))
+    }
 
     fun derivation(report: JsonObject): JsonObject =
         if (report["method"] == JsonPrimitive(METHOD)) report else JsonObject(report + ("method" to JsonPrimitive(METHOD)))
