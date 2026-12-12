@@ -31,9 +31,9 @@ jobs:
     timeout-minutes: 40
     env:
       MERMAID_CLI_VERSION: "12.2.0"
-      MERMAID_VERSION: "12.2.0"
-      PLAYWRIGHT_VERSION: "1.64.1"
-      PUPPETEER_VERSION: "25.16.0"
+      MERMAID_VERSION: "12.4.1"
+      PLAYWRIGHT_VERSION: "1.66.0"
+      PUPPETEER_VERSION: "26.1.0"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

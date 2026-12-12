@@ -1,18 +1,31 @@
 ---
 name: motion
-description: Declarative animation in this repo — the shared motion vocabulary, the two reduced-motion switches that must both be honoured, springs and easing tied to the design tokens, variants/stagger, layout animation, and the hydration rules. framer-motion v14 IS Motion. Load before adding or changing ANY declarative animation in the web client.
+description: Declarative animation in this repo — the shared motion vocabulary, the two reduced-motion switches that must both be honoured, springs and easing tied to the design tokens, variants/stagger, layout animation, and the hydration rules. framer-motion v15 IS Motion. Load before adding or changing ANY declarative animation in the web client.
 ---
 
-# Motion (framer-motion v14) — the web client's declarative animation
+# Motion (framer-motion v15) — the web client's declarative animation
 
-`framer-motion@14` is installed (`^14.0.0` since 2026-10-09) and **is** Motion — the library was
-renamed to `motion` at v12, and `motion@14.0.0` is still a thin wrapper that depends on
-`framer-motion@14.0.0`, the same code. Do **not** add the `motion` package alongside it: two copies of
+`framer-motion@15` is installed (`^15.0.2` since 2026-12-12) and **is** Motion — the library was
+renamed to `motion` at v12, and `motion@15.0.2` is still a thin wrapper that depends on
+`framer-motion@15.0.2`, the same code. Do **not** add the `motion` package alongside it: two copies of
 one library means two `MotionConfig` contexts, two reduced-motion subscriptions and layout animations
 that fight. Import from `framer-motion` — that is what the 28 files already using it import from, and
 consistency is the point. 13.0 and 14.0 removed only an optional `@emotion/is-prop-valid` fallback
 and internal APIs; the 13.x minors reworked how `useScroll` is driven internally, which is why the
 scroll-linked hero and the guide walkthrough are the screens to look at after any bump.
+
+15.0 changed four visible behaviours:
+
+- SVG values such as `cx`, `r`, `strokeWidth` and `strokeDashoffset` are written as inline styles,
+  not attributes. Read them with `getComputedStyle`, never `getAttribute`, and remember an inline
+  style beats a `stroke-*` class on the same element.
+- `opacity: 0` on mount renders as `0.001`. The element is still invisible and still in the
+  accessibility tree, exactly as before.
+- An exiting `AnimatePresence` child is `inert` for its whole exit: it takes no focus and no clicks.
+  Move focus out before the close, as `closeSheet()` does with the menu button.
+- `layout` and `drag` can load on demand, but only through the `framer-motion/async` entry. Never
+  import it: the service worker caches a chunk only once it has been fetched, so a feature chunk a
+  browser never loaded fails offline. The plain `framer-motion` entry still ships every feature.
 
 GSAP is installed too and owns exactly one animation. See the `gsap` skill before reaching for it.
 
@@ -128,7 +141,7 @@ constant rather than skipping the hook, so hook order stays stable across render
 ## 7. Traps
 
 - **`useReducedMotion()` from framer-motion** — sees only the OS switch. Always `useAppReducedMotion()`.
-- **Adding the `motion` package** — it is the same library as the installed `framer-motion@14`.
+- **Adding the `motion` package** — it is the same library as the installed `framer-motion@15`.
 - **Inline `transition={{...}}`** — invisible to the preference; use a `guideMotion` factory.
 - **Animating layout and size at once** — pick one.
 - **`whileHover` on touch surfaces** — it sticks after a tap on mobile. Prefer `whileTap` +

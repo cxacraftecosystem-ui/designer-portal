@@ -16,7 +16,7 @@ import { LATIN_FONT_FILES, SCRIPT_FONTS, scriptFontFiles } from "@/lib/offlineRe
 type Node = any;
 
 export type PdfMakeLike = {
-  virtualfs: { writeFileSync(name: string, content: string, encoding: string): void; existsSync(name: string): boolean };
+  sharedVirtualfs: { writeFileSync(name: string, content: string, encoding: string): void; existsSync(name: string): boolean };
   addFonts(fonts: Record<string, Record<string, string>>): void;
   createPdf(definition: object): { getBuffer(): Promise<Uint8Array> };
 };
@@ -67,7 +67,7 @@ class PdfWriter {
     for (const [style, file] of Object.entries(LATIN_FONT_FILES)) {
       const bytes = await this.fontSource(file);
       if (!bytes) return false;
-      this.pdfmake.virtualfs.writeFileSync(file, base64(bytes), "base64");
+      this.pdfmake.sharedVirtualfs.writeFileSync(file, base64(bytes), "base64");
       latin[style] = file;
     }
     fonts.NotoSans = latin;
@@ -84,8 +84,8 @@ class PdfWriter {
         this.missingScripts.add(script);
         continue;
       }
-      this.pdfmake.virtualfs.writeFileSync(files.normal, base64(regular), "base64");
-      if (bold) this.pdfmake.virtualfs.writeFileSync(files.bold, base64(bold), "base64");
+      this.pdfmake.sharedVirtualfs.writeFileSync(files.normal, base64(regular), "base64");
+      if (bold) this.pdfmake.sharedVirtualfs.writeFileSync(files.bold, base64(bold), "base64");
       const boldFile = bold ? files.bold : files.normal;
       fonts[family] = { normal: files.normal, bold: boldFile, italics: files.normal, bolditalics: boldFile };
       this.fonts.add(family);
