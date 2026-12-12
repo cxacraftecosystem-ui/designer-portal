@@ -36,6 +36,8 @@ object DxfWriter {
     }
 
     fun export(source: VecDocument, o: ExportOptions): ByteArray {
+        val mm = o.trueScaleMmPerPx
+        if (mm != null) return TrueScaleDxf.write(TrueScaleExport.prepare(source, o), mm)
         val doc = splitByFill(source)
         val docW = if (doc.width.isFinite() && doc.width > 0f) doc.width else 1f
         val docH = if (doc.height.isFinite() && doc.height > 0f) doc.height else 1f

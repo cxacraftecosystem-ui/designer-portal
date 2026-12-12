@@ -34,6 +34,7 @@ data class TraceResult(
     val autoSubjectId: String = "",
     val peakBytes: Long = 0L,
     val noise: Noise.Report = Noise.Report(0.0, 0.0, 0.0, 0.0, false, Noise.PLAN_NONE, 0.0),
+    val rectified: Boolean = false,
 ) {
     val totalMillis: Long
         get() {
@@ -268,6 +269,7 @@ object Pipeline {
             autoSubjectId = if (decision.applied) decision.subject?.id ?: "" else "",
             peakBytes = workingSet.peakBytes,
             noise = noiseReport,
+            rectified = frame !== oriented,
         )
     }
 

@@ -21,6 +21,8 @@ object PdfWriter {
     private class Content(val text: String, val gs: List<FloatArray>)
 
     fun export(doc: VecDocument, o: ExportOptions): ByteArray {
+        val mm = o.trueScaleMmPerPx
+        if (mm != null) return TrueScalePdf.write(TrueScaleExport.prepare(doc, o), mm, o.includeMetadata)
         val docW = if (doc.width.isFinite() && doc.width > 0f) doc.width else 1f
         val docH = if (doc.height.isFinite() && doc.height > 0f) doc.height else 1f
         val s = ExportGeom.scaleXY(o, docW, docH)

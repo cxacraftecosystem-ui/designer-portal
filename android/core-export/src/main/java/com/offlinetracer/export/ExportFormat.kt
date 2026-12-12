@@ -117,8 +117,11 @@ data class ExportOptions(
     val precision: Int = 1,
     val includeMetadata: Boolean = true,
     val flattenLayers: Boolean = false,
+    val mmPerPx: Double? = null,
 ) {
     val isVector: Boolean get() = format.isVector
+
+    val trueScaleMmPerPx: Double? get() = if (TrueScale.isScale(mmPerPx)) mmPerPx else null
 
     val extension: String get() = format.extension
 
