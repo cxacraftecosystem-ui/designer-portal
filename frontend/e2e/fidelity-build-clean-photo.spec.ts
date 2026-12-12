@@ -180,6 +180,15 @@ for (const [label, size, theme] of [
       await expect(panel.getByText(/^Noise /)).toBeVisible();
       await shoot(page, `wipe-${label}`);
 
+      const lighting = panel.getByTestId("clean-photo-flatten");
+      await expect(lighting).toBeVisible();
+      await lighting.click();
+      await expect(lighting).toHaveAttribute("aria-checked", "true");
+      await panel.getByTestId("clean-photo-run").click();
+      await expect(panel.getByTestId("clean-photo-save")).toBeVisible({ timeout: 180_000 });
+      await expect(panel.getByText(/Lighting evened out/)).toBeVisible();
+      await shoot(page, `lighting-${label}`);
+
       await page.goto("/media");
       await expect(page.getByText("Cleaned copy").locator("visible=true").first()).toBeVisible({ timeout: 60_000 });
       await shoot(page, `list-${label}`);

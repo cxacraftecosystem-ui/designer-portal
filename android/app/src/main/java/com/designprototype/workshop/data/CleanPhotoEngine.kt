@@ -18,7 +18,7 @@ interface CleanPhotoEngine {
 }
 
 object CleanPhotoEngines {
-    const val EVEN_LIGHTING_APPLIED: Boolean = false
+    val EVEN_LIGHTING_APPLIED: Boolean = CleanPhoto.CAPABILITIES.evenLighting
 
     val current: CleanPhotoEngine = EngineCleanPhoto(EVEN_LIGHTING_APPLIED)
 

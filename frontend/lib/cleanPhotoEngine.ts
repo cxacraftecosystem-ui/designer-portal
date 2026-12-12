@@ -50,7 +50,7 @@ let enginePromise: Promise<CleanPhotoEngine | null> | null = null;
 
 async function importCleanPhotoEngine(): Promise<CleanPhotoEngine> {
   const client = await import("@/lib/trace/cleanPhotoClient");
-  return { cleanPhotoFile: client.cleanPhotoFile, evenLighting: false };
+  return { cleanPhotoFile: client.cleanPhotoFile, evenLighting: client.CLEAN_PHOTO_CAPABILITIES.evenLighting };
 }
 
 export function loadCleanPhoto(): Promise<CleanPhotoEngine | null> {

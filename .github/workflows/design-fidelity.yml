@@ -265,6 +265,8 @@ jobs:
             test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-viewer-tablet.png"
             test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-wipe.png"
             test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-wipe-tablet.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-lighting.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-lighting-tablet.png"
             test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-list.png"
             test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-list-tablet.png"
             grep -q "^OK (" "$RUNNER_TEMP/upload.txt"

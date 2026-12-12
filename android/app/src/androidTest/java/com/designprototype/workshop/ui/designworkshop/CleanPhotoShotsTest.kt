@@ -107,14 +107,15 @@ class CleanPhotoShotsTest {
     }
 
     @Composable
-    private fun wipe() {
+    private fun wipe(lit: Boolean = false) {
+        val outcome = if (lit) evened else cleaned
         val ready = DwCleanState.Ready(
             DwCleanPlates(
                 before = bitmapOf(photo).asImageBitmap(),
-                after = bitmapOf(cleaned.image).asImageBitmap(),
-                width = cleaned.image.width,
-                height = cleaned.image.height,
-                derivation = cleaned.derivation,
+                after = bitmapOf(outcome.image).asImageBitmap(),
+                width = outcome.image.width,
+                height = outcome.image.height,
+                derivation = outcome.derivation,
             )
         )
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)), contentAlignment = Alignment.Center) {
@@ -123,7 +124,7 @@ class CleanPhotoShotsTest {
                 saving = false,
                 saveError = null,
                 showEvenOut = CleanPhotoEngines.current.supportsFlatten,
-                evenOut = false,
+                evenOut = lit,
                 onEvenOut = {},
                 onCancel = {},
                 onSave = {},
@@ -161,12 +162,15 @@ class CleanPhotoShotsTest {
     @Test fun viewerTablet() = shoot("viewer", tablet = true) { viewer() }
     @Test fun wipePhone() = shoot("wipe") { wipe() }
     @Test fun wipeTablet() = shoot("wipe", tablet = true) { wipe() }
+    @Test fun lightingPhone() = shoot("lighting") { wipe(lit = true) }
+    @Test fun lightingTablet() = shoot("lighting", tablet = true) { wipe(lit = true) }
     @Test fun listPhone() = shoot("list") { list() }
     @Test fun listTablet() = shoot("list", tablet = true) { list() }
 
     private companion object {
         val photo: RgbaImage by lazy { sample(720, 540) }
         val cleaned: CleanPhotoOutcome by lazy { CleanPhotoEngines.current.clean(photo, false, CancellationToken()) }
+        val evened: CleanPhotoOutcome by lazy { CleanPhotoEngines.current.clean(photo, true, CancellationToken()) }
 
         fun sample(width: Int, height: Int): RgbaImage {
             val random = Random(11)
