@@ -122,7 +122,8 @@ window.__define("./traceRuntime", function (module, exports, require) {
       notes: ["A stub engine traced this."],
       profile: null,
       appliedParams: params,
-      autoSubjectId: ""
+      autoSubjectId: "",
+      rectified: false
     };
   }
 

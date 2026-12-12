@@ -142,7 +142,8 @@ function doneResult(requestId: number): Extract<FromWorker, { type: "done" }> {
     notes: [],
     profile: null,
     appliedParams: defaultTraceParams(),
-    autoSubjectId: ""
+    autoSubjectId: "",
+    rectified: false
   } satisfies SerializedTraceResult;
   return { type: "done", requestId, result, preview: false };
 }

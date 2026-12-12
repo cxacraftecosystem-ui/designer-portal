@@ -78,6 +78,7 @@ export interface SerializedTraceResult {
   readonly profile: SerializedProfile | null;
   readonly appliedParams: TraceParams;
   readonly autoSubjectId: string;
+  readonly rectified: boolean;
 }
 
 export function transfersOfResult(result: SerializedTraceResult): ArrayBuffer[] {
