@@ -29,6 +29,20 @@ export function unmappedHeading(total: number): string {
   return `${total} craft${total === 1 ? "" : "s"} without a shared code`;
 }
 
+let unmappedInFlight: Promise<{ unmapped: Unmapped[]; codes: CodeEntry[] }> | null = null;
+
+export function loadUnmappedCrafts(): Promise<{ unmapped: Unmapped[]; codes: CodeEntry[] }> {
+  unmappedInFlight ??= Promise.all([
+    apiFetch<{ items: Unmapped[] }>("/craft-codes/unmapped"),
+    apiFetch<{ items: CodeEntry[] }>("/craft-codes")
+  ])
+    .then(([unmapped, catalogue]) => ({ unmapped: unmapped.items, codes: catalogue.items }))
+    .finally(() => {
+      unmappedInFlight = null;
+    });
+  return unmappedInFlight;
+}
+
 export function UnmappedCraftsPanel({ onMapped }: { onMapped?: () => void }) {
   const [items, setItems] = useState<Unmapped[] | null>(null);
   const [codes, setCodes] = useState<SelectOption[]>([]);
@@ -39,14 +53,11 @@ export function UnmappedCraftsPanel({ onMapped }: { onMapped?: () => void }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      apiFetch<{ items: Unmapped[] }>("/craft-codes/unmapped"),
-      apiFetch<{ items: CodeEntry[] }>("/craft-codes")
-    ])
-      .then(([unmapped, catalogue]) => {
+    loadUnmappedCrafts()
+      .then(({ unmapped, codes: entries }) => {
         if (cancelled) return;
-        setItems(unmapped.items);
-        setCodes(codeOptions(catalogue.items));
+        setItems(unmapped);
+        setCodes(codeOptions(entries));
       })
       .catch(() => {
       });
