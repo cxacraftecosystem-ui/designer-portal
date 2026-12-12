@@ -229,7 +229,7 @@ internal fun ColumnScope.AudioPane(entry: ExplorerEntry, view: Transcript?, star
                 Pill(AudioText.clear, ticked = clear, filled = clear, enabled = true, tag = "explorer.audio.clear", role = Role.Switch) {
                     val on = !clear
                     clear = on
-                    val source = if (on) isolatedSource(entry.mediaId!!) else audioSource(entry)
+                    val source = if (on) isolatedSource(entry.mediaId) else audioSource(entry)
                     val item = source?.let { audioItem(entry, it, lines) }
                     if (item != null) ExplorerAudio.play(context, item, if (mine) audio.positionMs else 0L)
                 }

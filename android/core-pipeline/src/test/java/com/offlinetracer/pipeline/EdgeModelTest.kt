@@ -144,7 +144,7 @@ class EdgeModelTest {
         assertEquals(0, model.calls, "an unavailable model must not be called")
         val note = result.notes.firstOrNull { it.contains("PiDiNet (tiny)") }
         assertTrue(note != null, "the model was not named: ${result.notes}")
-        assertTrue(note!!.contains("not ready to run"), note)
+        assertTrue(note.contains("not ready to run"), note)
         assertTrue(note.contains("FDoG"), "the note must say what ran instead: $note")
         assertTrue(result.document.shapeCount() > 0, "an unready model must degrade, not fail")
     }
@@ -161,7 +161,7 @@ class EdgeModelTest {
 
         val note = result.notes.firstOrNull { it.contains("Crashy") }
         assertTrue(note != null, "the failing model was not named: ${result.notes}")
-        assertTrue(note!!.contains("failed while running"), note)
+        assertTrue(note.contains("failed while running"), note)
         assertTrue(
             note.contains("tensor rank 3 expected"),
             "the model's own message is the only clue the user has: $note",
@@ -179,7 +179,7 @@ class EdgeModelTest {
 
         val note = result.notes.firstOrNull { it.contains("Mismatched") }
         assertTrue(note != null, "notes were ${result.notes}")
-        assertTrue(note!!.contains("returned a"), note)
+        assertTrue(note.contains("returned a"), note)
         assertTrue(note.contains("discarded"), note)
         assertTrue(note.contains("FDoG"), note)
     }
@@ -189,7 +189,7 @@ class EdgeModelTest {
         val result = trace("pidinet-from-my-other-phone")
         val note = result.notes.firstOrNull { it.contains("pidinet-from-my-other-phone") }
         assertTrue(note != null, "the missing id was not named: ${result.notes}")
-        assertTrue(note!!.contains("not installed"), note)
+        assertTrue(note.contains("not installed"), note)
     }
 
     @Test

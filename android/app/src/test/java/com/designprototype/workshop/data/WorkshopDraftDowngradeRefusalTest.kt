@@ -87,7 +87,7 @@ class WorkshopDraftDowngradeRefusalTest {
     @Test
     fun `the alert agrees with what actually happened`() {
         val current = readFutureDraft()
-        runCatching { WorkshopDraftStore.writeDraftIn(dir, current, current) { _, _ -> blocked } }
+        val _ = runCatching { WorkshopDraftStore.writeDraftIn(dir, current, current) { _, _ -> blocked } }
 
         val alert = WorkshopDraftStore.takeAlert()
         assertNotNull("a refused save must not be silent either", alert)

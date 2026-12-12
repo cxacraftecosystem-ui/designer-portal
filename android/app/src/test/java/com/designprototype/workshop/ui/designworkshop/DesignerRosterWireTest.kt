@@ -74,7 +74,7 @@ class DesignerRosterWireTest {
     fun `reading the same payload as a bare list fails — the defect this replaces`() {
         var thrown: Throwable? = null
         try {
-            json.decodeFromString<List<DesignerRosterDto>>(servedPage)
+            val _ = json.decodeFromString<List<DesignerRosterDto>>(servedPage)
         } catch (error: Throwable) {
             thrown = error
         }

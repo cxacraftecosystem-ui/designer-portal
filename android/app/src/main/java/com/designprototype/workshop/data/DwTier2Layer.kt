@@ -114,4 +114,4 @@ const val DW_TIER2_LAYER_ROUTE_SEGMENT: String = "on-device"
 
 const val DW_TIER2_PROVIDER: String = "litert-lm"
 
-const val DW_TIER2_RUNTIME_VERSION: String = "litertlm-android 0.19.0"
+const val DW_TIER2_RUNTIME_VERSION: String = "litertlm-android 0.20.1"

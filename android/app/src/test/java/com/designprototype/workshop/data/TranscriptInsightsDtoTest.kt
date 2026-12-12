@@ -50,10 +50,10 @@ class TranscriptInsightsDtoTest {
         assertTrue(TranscriptInsightStates.isShown(view))
         val sparse = decode("""{"state":"READY","insight":{"summaryLines":["x"],"edited":{"at":"2026-10-30T11:00:00Z"}}}""")
         assertEquals("NOT_NEEDED", sparse.insight!!.translation.status)
-        assertFalse(TranscriptInsightStates.hasTranslation(sparse.insight!!))
+        assertFalse(TranscriptInsightStates.hasTranslation(sparse.insight))
         assertEquals(
             "Edited by a researcher · 30 Oct",
-            TranscriptInsightStates.provenanceLine(sparse.insight!!) { "30 Oct" }
+            TranscriptInsightStates.provenanceLine(sparse.insight) { "30 Oct" }
         )
     }
 

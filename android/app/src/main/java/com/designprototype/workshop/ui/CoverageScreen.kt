@@ -334,7 +334,7 @@ private fun CoverageFilterSheet(
         if (!catalogue?.schemes.isNullOrEmpty()) {
             Text("Workshop type", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                catalogue!!.schemes.forEach { scheme ->
+                catalogue.schemes.forEach { scheme ->
                     val on = scheme.value in query.scheme
                     FilterChip(
                         selected = on,

@@ -117,7 +117,7 @@ class TranscriptContractTest {
     }
 
     @Test fun `each speaker carries a sample to be heard by, and the audio says when it is cleaned`() {
-        assertEquals(listOf(4000L to 7600L, 9000L to 15200L), example.speakers.map { it.sample!!.startMs to it.sample!!.endMs })
+        assertEquals(listOf(4000L to 7600L, 9000L to 15200L), example.speakers.map { it.sample!!.startMs to it.sample.endMs })
         assertFalse(example.audio.cleaned)
         val cleaned = json.decodeFromString(
             Transcript.serializer(),

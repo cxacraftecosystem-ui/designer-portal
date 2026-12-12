@@ -47,7 +47,7 @@ class OutboxReplayEndToEndTest {
         ConnectivityObserver.answerForTests = true
         storage = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/put") { exchange ->
-                exchange.requestBody.readBytes()
+                val _ = exchange.requestBody.readBytes()
                 exchange.sendResponseHeaders(200, -1)
                 exchange.close()
             }
@@ -194,7 +194,7 @@ class OutboxReplayEndToEndTest {
         val repository = repository()
         val key = "4f1d2c7e-0000-4000-8000-000000000002"
         loseNextCreateAnswer = true
-        runCatching { runBlocking { repository.createCraft(CraftCreateRequest(name = "Ajrakh", place = "Bhuj"), key) } }
+        val _ = runCatching { runBlocking { repository.createCraft(CraftCreateRequest(name = "Ajrakh", place = "Bhuj"), key) } }
 
         queueWithPhoto(repository, CraftCreateRequest(name = "Ajrakh", place = "Kutch"), key)
         runBlocking { repository.syncOutbox(context) }

@@ -164,7 +164,7 @@ fun TranscriptScreen(
             val view = s.loaded.view
             var playingOriginal by remember(view.mediaId) { mutableStateOf(false) }
             val cleaned = view.audio.cleaned && view.audio.url != null && view.audio.originalUrl != null
-            val uri = if (cleaned) (if (playingOriginal) view.audio.originalUrl else view.audio.url)?.let(Uri::parse)
+            val uri = if (cleaned) (if (playingOriginal) view.audio.originalUrl else view.audio.url).let(Uri::parse)
             else audio ?: view.audio.url?.let(Uri::parse)
             val playback = rememberTranscriptPlayback(uri)
             val host = remember(view, s.loaded.offline) {

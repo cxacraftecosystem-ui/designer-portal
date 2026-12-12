@@ -135,7 +135,7 @@ class StylesTest {
         val blueprint = assertNotNull(Styles.byId("blueprint")).params
         assertNotNull(blueprint.output.background)
         assertTrue(
-            luminance(blueprint.output.strokeColor) > luminance(blueprint.output.background!!),
+            luminance(blueprint.output.strokeColor) > luminance(blueprint.output.background),
             "a blueprint's line must be lighter than its ground",
         )
     }

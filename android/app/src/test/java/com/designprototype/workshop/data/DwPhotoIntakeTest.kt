@@ -184,8 +184,8 @@ class DwPhotoIntakeTest {
 
         assertEquals(emptyList<DwStageProposal>(), row.proposals)
         assertTrue(row.refusal!!.contains("42 days before the first date recorded"))
-        assertTrue(row.refusal!!.contains("12 Feb 2026"))
-        assertTrue(row.refusal!!.contains("choose the stage yourself"))
+        assertTrue(row.refusal.contains("12 Feb 2026"))
+        assertTrue(row.refusal.contains("choose the stage yourself"))
         assertEquals("2026-01-01", row.stamp?.date)
     }
 
@@ -206,7 +206,7 @@ class DwPhotoIntakeTest {
 
         assertEquals(emptyList<DwStageProposal>(), row.proposals)
         assertTrue(row.refusal!!.contains("after the last date recorded"))
-        assertTrue(row.refusal!!.contains("26 Feb 2026"))
+        assertTrue(row.refusal.contains("26 Feb 2026"))
     }
 
     @Test

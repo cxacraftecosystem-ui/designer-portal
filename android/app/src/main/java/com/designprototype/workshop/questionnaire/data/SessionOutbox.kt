@@ -602,7 +602,7 @@ class SessionOutbox(
             when (step.kind) {
                 StepKind.ARTISAN -> {
                     if (AadhaarAtRest.numberWithheld(step.bodyJson!!)) throw PermanentStepFailure(AadhaarAtRest.RETYPE_REASON)
-                    val serverId = transport.createArtisan(step.idempotencyKey, step.bodyJson!!)
+                    val serverId = transport.createArtisan(step.idempotencyKey, step.bodyJson)
                     mutate(clientKey) { u ->
                         u.copy(
                             artisanIds = u.artisanIds + (step.localArtisanId!! to serverId),

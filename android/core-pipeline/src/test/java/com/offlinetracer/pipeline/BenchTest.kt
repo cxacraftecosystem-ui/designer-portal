@@ -133,7 +133,7 @@ class BenchTest {
                 val denoise = !isClean && sameSize(traced.gray, refGray) && sameSize(traced.denoised, refGray)
                 runs["$id|$presetId"] = buildJsonObject {
                     put("fidelity", fScore(raster, truth))
-                    put("stability", if (isClean) JsonNull else JsonPrimitive(fScore(raster, reference!!.first)))
+                    put("stability", if (isClean) JsonNull else JsonPrimitive(fScore(raster, reference.first)))
                     put("psnrIn", if (denoise) JsonPrimitive(psnr(traced.gray!!, refGray!!)) else JsonNull)
                     put("psnrOut", if (denoise) JsonPrimitive(psnr(traced.denoised!!, refGray!!)) else JsonNull)
                     put("ssimIn", if (denoise) JsonPrimitive(ssim(traced.gray!!, refGray!!)) else JsonNull)

@@ -428,7 +428,7 @@ internal fun ExplorerTables(
         if (ready != null && ready.report.sheets.isNotEmpty() && sheet != null) {
             SheetPicker(ExplorerTableColumns.visibleSheets(ready.report.sheets, sheet.name, ready.query.isNotBlank()), sheet, ready.query.isNotBlank(), onPick = state::pick)
         }
-        TableSearch(state, sheet, searching && sheet != null && ready?.query?.isNotBlank() == true)
+        TableSearch(state, sheet, searching && sheet != null && ready.query?.isNotBlank() == true)
         state.busySeconds?.let { seconds ->
             Text(
                 ExplorerText.busy(seconds),

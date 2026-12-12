@@ -114,7 +114,7 @@ class SessionEndedSignalTest {
         val store = signedIn()
         val repository = repository(store) { gated }
 
-        val raised = raisedBy { runCatching { runBlocking { repository.refreshUser() } } }
+        val raised = raisedBy { val _ = runCatching { runBlocking { repository.refreshUser() } } }
 
         assertEquals("a live session owing a password is not an ended one", 0L to 1L, raised)
     }
@@ -124,7 +124,7 @@ class SessionEndedSignalTest {
         val store = signedOut()
         val repository = repository(store) { ended }
 
-        val raised = raisedBy { runCatching { runBlocking { repository.login("meera@example.org", "a-wrong-guess") } } }
+        val raised = raisedBy { val _ = runCatching { runBlocking { repository.login("meera@example.org", "a-wrong-guess") } } }
 
         assertEquals(0L to 0L, raised)
         assertNull("no token was sent", sent.single().header("Authorization"))
@@ -138,7 +138,7 @@ class SessionEndedSignalTest {
             ended
         }
 
-        val raised = raisedBy { runCatching { runBlocking { repository.refreshUser() } } }
+        val raised = raisedBy { val _ = runCatching { runBlocking { repository.refreshUser() } } }
 
         assertEquals(0L to 0L, raised)
         assertEquals("the request did carry the old token", "Bearer $held", sent.single().header("Authorization"))
@@ -170,7 +170,7 @@ class SessionEndedSignalTest {
             val store = signedIn()
             val repository = repository(store) { answer }
 
-            val raised = raisedBy { runCatching { runBlocking { repository.refreshUser() } } }
+            val raised = raisedBy { val _ = runCatching { runBlocking { repository.refreshUser() } } }
 
             assertEquals("HTTP ${answer.code}", 0L to 0L, raised)
         }
@@ -185,11 +185,11 @@ class SessionEndedSignalTest {
             .create(WorkshopRepositoryApi::class.java)
 
         runBlocking {
-            runCatching { service.changeOwnPassword(ChangePasswordRequest(currentPassword = "a", newPassword = "b")) }
-            runCatching { service.setPasswordWithLink(SetPasswordRequest(token = "a-link", password = "chosen-by-meera")) }
-            runCatching { service.issuePasswordLink(IssuePasswordLinkRequest(userId = "u-2")) }
-            runCatching { service.revokePasswordLink("link-1") }
-            runCatching { service.checkPasswordLinkInBody(PasswordLinkCheckRequest(token = "a-link")) }
+            val _ = runCatching { service.changeOwnPassword(ChangePasswordRequest(currentPassword = "a", newPassword = "b")) }
+            val _ = runCatching { service.setPasswordWithLink(SetPasswordRequest(token = "a-link", password = "chosen-by-meera")) }
+            val _ = runCatching { service.issuePasswordLink(IssuePasswordLinkRequest(userId = "u-2")) }
+            val _ = runCatching { service.revokePasswordLink("link-1") }
+            val _ = runCatching { service.checkPasswordLinkInBody(PasswordLinkCheckRequest(token = "a-link")) }
             runCatching { service.login(LoginRequest(email = "meera@example.org", password = "chosen-by-meera")) }
         }
 
