@@ -18,8 +18,6 @@ on:
         required: false
         default: ap-south-1
         type: string
-  push:
-    branches: [feature/trace-bench]
 
 permissions:
   contents: read
