@@ -5665,7 +5665,7 @@ private val AadhaarDigits = InputTransformation {
 }
 
 @Composable
-private fun ArtisanAadhaarField(
+internal fun ArtisanAadhaarField(
     value: String,
     error: String?,
     warning: String?,
