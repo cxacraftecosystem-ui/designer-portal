@@ -280,7 +280,7 @@ fun RichTextEditor(
         val target = pendingFocus ?: return@LaunchedEffect
         val requester = focusRequesters[target.block] ?: return@LaunchedEffect
         pendingFocus = null
-        runCatching { requester.requestFocus() }
+        val _ = runCatching { requester.requestFocus() }
         fieldValues[target.block] = TextFieldValue(
             annotatedString = doc.blocks.getOrNull(target.block)?.toAnnotatedString() ?: AnnotatedString(""),
             selection = TextRange(target.offset),

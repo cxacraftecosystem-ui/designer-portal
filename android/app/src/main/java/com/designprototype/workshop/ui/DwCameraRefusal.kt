@@ -49,7 +49,7 @@ private fun Context.dwCameraHostActivity(): Activity? {
 }
 
 internal fun Context.dwOpenAppPermissionSettings() {
-    runCatching {
+    val _ = runCatching {
         startActivity(
             Intent(
                 android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

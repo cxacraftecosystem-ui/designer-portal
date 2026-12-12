@@ -790,13 +790,12 @@ private fun AccessEditDialog(
                     }
                     Text(accessSignInNote(signIn), color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
                     if (signIn == AccessSignIn.PASSWORD) {
-                        OutlinedTextField(
+                        PasswordField(
                             value = password,
                             onValueChange = { password = it },
                             label = { Text(requiredMarked("Password *")) },
                             supportingText = { Text(passwordRuleLine()) },
-                            singleLine = true,
-                            visualTransformation = passwordTransformation(revealPassword),
+                            revealed = revealPassword,
                             trailingIcon = { PasswordRevealIcon(revealPassword, { revealPassword = !revealPassword }) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier.fillMaxWidth()

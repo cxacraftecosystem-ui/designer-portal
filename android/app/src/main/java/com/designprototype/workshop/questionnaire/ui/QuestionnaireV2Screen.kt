@@ -335,7 +335,7 @@ fun QuestionnaireHome(
     val fabClearance = homeFabClearance(with(density) { fabHeightPx.toDp() })
 
     LaunchedEffect(Unit) {
-        runCatching { v2.refreshConfig() }
+        val _ = runCatching { v2.refreshConfig() }
         forms = v2.formOptions()
         workshops = v2.workshops()
         defaultWorkshop = v2.defaultWorkshopId()
@@ -830,7 +830,7 @@ private fun markBatteryAsked(context: Context) {
 
 @SuppressLint("BatteryLife")
 private fun requestBatteryExemption(context: Context) {
-    runCatching {
+    val _ = runCatching {
         val ask = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
         context.startActivity(if (context is android.app.Activity) ask else ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -856,5 +856,5 @@ object QuestionnaireV2Nav {
 
 fun openAppDownloadPage(context: Context) {
     val site = QuestionnairePortal.apiBaseUrl.substringBefore("/api")
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    val _ = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

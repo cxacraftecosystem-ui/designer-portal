@@ -620,7 +620,7 @@ private suspend fun dwConfirmIntake(
         val hash = imported.sha256?.takeIf { it.isNotBlank() }
         val twin = hash?.let { known[it] }
         val mediaId = if (twin != null && twin != imported.id) {
-            runCatching { WorkshopDraftStore.removeMedia(context, workshopId, imported.id) }
+            val _ = runCatching { WorkshopDraftStore.removeMedia(context, workshopId, imported.id) }
             reused++
             twin
         } else {

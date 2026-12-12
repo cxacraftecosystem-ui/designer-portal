@@ -257,7 +257,7 @@ class DwQrLiveDecoder {
         val text = runCatching { reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
-        runCatching { reader.reset() }
+        val _ = runCatching { reader.reset() }
         return text
     }
 }

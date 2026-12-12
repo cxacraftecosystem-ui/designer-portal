@@ -47,7 +47,7 @@ class ExplorerBackgroundDownloadTest {
         }
 
         private fun serve(client: Socket) {
-            runCatching {
+            val _ = runCatching {
                 client.use { c ->
                     val reader = c.getInputStream().bufferedReader()
                     while (true) {
@@ -71,7 +71,7 @@ class ExplorerBackgroundDownloadTest {
 
         override fun close() {
             open.set(false)
-            runCatching { socket.close() }
+            val _ = runCatching { socket.close() }
         }
     }
 
@@ -83,7 +83,7 @@ class ExplorerBackgroundDownloadTest {
         started.forEach { id ->
             ExplorerDownloads.cancel(context, id)
             ExplorerDownloads.store(context).get(id)?.result?.uri?.let { uri ->
-                runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) }
+                val _ = runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) }
             }
             ExplorerDownloads.dismiss(context, id)
         }

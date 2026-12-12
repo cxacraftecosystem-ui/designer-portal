@@ -159,7 +159,7 @@ private const val DW_DICTATION_SCRATCH_STALE_MILLIS = 10L * 60L * 1000L
 
 fun dwSweepDictationScratch(context: Context) {
     val cutoff = System.currentTimeMillis() - DW_DICTATION_SCRATCH_STALE_MILLIS
-    runCatching {
+    val _ = runCatching {
         dictationScratchDir(context).listFiles()?.forEach { file ->
             if (file.lastModified() < cutoff) file.delete()
         }
@@ -188,8 +188,8 @@ class DwDictationRecorder {
         }
 
         if (configured.isFailure) {
-            runCatching { created.release() }
-            runCatching { file.delete() }
+            val _ = runCatching { created.release() }
+            val _ = runCatching { file.delete() }
             return "Couldn't open the microphone. Close other apps using it, check permission, and retry."
         }
 
@@ -207,8 +207,8 @@ class DwDictationRecorder {
             target = file
             null
         }.getOrElse {
-            runCatching { created.release() }
-            runCatching { file.delete() }
+            val _ = runCatching { created.release() }
+            val _ = runCatching { file.delete() }
             "Couldn't start recording. Close other apps using the mic and retry."
         }
     }
@@ -222,7 +222,7 @@ class DwDictationRecorder {
         setAudioEncodingBitRate(DW_DICTATION_BITS_PER_SECOND)
         setOutputFile(file)
         setMaxDuration(DW_DICTATION_MAX_MILLIS)
-        runCatching { setMaxFileSize(DW_DICTATION_MAX_BYTES) }
+        val _ = runCatching { setMaxFileSize(DW_DICTATION_MAX_BYTES) }
         prepare()
     }
 
@@ -232,10 +232,10 @@ class DwDictationRecorder {
         recorder = null
         target = null
         val failure = runCatching { active.stop() }.exceptionOrNull()
-        runCatching { active.release() }
+        val _ = runCatching { active.release() }
         val finalised = failure == null || failure is IllegalStateException
         if (!finalised || file == null || !file.exists() || file.length() <= 0L) {
-            runCatching { file?.delete() }
+            val _ = runCatching { file?.delete() }
             return null
         }
         return file
@@ -243,11 +243,11 @@ class DwDictationRecorder {
 
     fun discard() {
         recorder?.let { active ->
-            runCatching { active.stop() }
-            runCatching { active.release() }
+            val _ = runCatching { active.stop() }
+            val _ = runCatching { active.release() }
         }
         recorder = null
-        runCatching { target?.delete() }
+        val _ = runCatching { target?.delete() }
         target = null
     }
 }

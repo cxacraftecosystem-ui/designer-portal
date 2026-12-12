@@ -389,7 +389,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
         runCatching {
             var answer = repository.twoFactorStatus()
             if (!answer.enabled && answer.pending && !inSetup) {
-                runCatching { repository.cancelTwoFactorSetup() }
+                val _ = runCatching { repository.cancelTwoFactorSetup() }
                 answer = answer.copy(pending = false)
             }
             answer
@@ -421,7 +421,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
                     go(TwoStepStep.Idle)
                     notice = "Setup was stopped because you were away. Two-step verification is still off. Switch it on to get a new code to scan."
                     scope.launch {
-                        runCatching { repository.cancelTwoFactorSetup() }
+                        val _ = runCatching { repository.cancelTwoFactorSetup() }
                         load()
                     }
                 }
@@ -443,7 +443,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
     DisposableEffect(Unit) {
         onDispose {
             if (inSetup && TwoStepSwitch.leavingDiscards(TwoStepSwitch.Leave.SCREEN_CLOSED)) {
-                AppScope.io.launch { runCatching { repository.cancelTwoFactorSetup() } }
+                AppScope.io.launch { val _ = runCatching { repository.cancelTwoFactorSetup() } }
             }
         }
     }
@@ -452,7 +452,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
         go(TwoStepStep.Idle)
         notice = "Setup cancelled. Two-step verification is still off."
         scope.launch {
-            runCatching { repository.cancelTwoFactorSetup() }
+            val _ = runCatching { repository.cancelTwoFactorSetup() }
             load()
         }
     }
@@ -476,7 +476,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
                     }
                     else -> Unit
                 }
-                runCatching { repository.refreshUser() }
+                val _ = runCatching { repository.refreshUser() }
                 load()
             }.onFailure {
                 code = ""
@@ -537,7 +537,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
 
         when (val shown = step) {
             TwoStepStep.Idle -> if (current?.enabled == true) {
-                if ((current?.recoveryCodesRemaining ?: 0) <= 2) {
+                if (current.recoveryCodesRemaining <= 2) {
                     Text(
                         "You are running out of recovery codes. Make new ones so you can still get in without your phone.",
                         color = MaterialTheme.colorScheme.error,
@@ -638,7 +638,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
                                 putExtra(Intent.EXTRA_SUBJECT, "Design Prototype Workshop recovery codes")
                                 putExtra(Intent.EXTRA_TEXT, shown.codes.joinToString("\n"))
                             }
-                            runCatching { context.startActivity(Intent.createChooser(send, "Save recovery codes")) }
+                            val _ = runCatching { context.startActivity(Intent.createChooser(send, "Save recovery codes")) }
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text("Share") }

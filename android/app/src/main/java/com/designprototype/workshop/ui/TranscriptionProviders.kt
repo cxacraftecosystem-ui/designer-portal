@@ -97,14 +97,14 @@ object SttProviderClient {
                         val response = chain.proceed(request)
                         if (retriable && response.code in GATEWAY_CODES && attempt < 3) {
                             response.close()
-                            runCatching { Thread.sleep(600L * attempt) }
+                            val _ = runCatching { Thread.sleep(600L * attempt) }
                             continue
                         }
                         return@addInterceptor response
                     } catch (e: IOException) {
                         lastError = e
                         if (!retriable || attempt >= 3) throw e
-                        runCatching { Thread.sleep(600L * attempt) }
+                        val _ = runCatching { Thread.sleep(600L * attempt) }
                     }
                 }
                 throw lastError ?: IOException("Request failed after $attempt attempts")

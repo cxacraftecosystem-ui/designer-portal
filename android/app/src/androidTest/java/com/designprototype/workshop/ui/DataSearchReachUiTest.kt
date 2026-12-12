@@ -22,7 +22,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -208,7 +208,7 @@ class DataSearchReachUiTest {
             if (compose.onAllNodes(hasTestTag(line).and(hasText(done)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
                 true
             } else {
-                runCatching { compose.onNodeWithTag(list, useUnmergedTree = true).performScrollToNode(hasTestTag(more)) }
+                val _ = runCatching { compose.onNodeWithTag(list, useUnmergedTree = true).performScrollToNode(hasTestTag(more)) }
                 false
             }
         }

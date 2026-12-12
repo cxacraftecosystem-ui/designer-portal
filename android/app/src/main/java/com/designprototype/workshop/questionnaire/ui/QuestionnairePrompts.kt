@@ -22,7 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +41,7 @@ data class PromptButton(val label: String, val primary: Boolean = false, val des
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromptSheet(onDismiss: () -> Unit, dismissible: Boolean = true, content: @Composable () -> Unit) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { dismissible || it != SheetValue.Hidden })
+    val state = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded), confirmValueChange = { dismissible || it != SheetValue.Hidden })
     ModalBottomSheet(
         onDismissRequest = { if (dismissible) onDismiss() },
         sheetState = state,

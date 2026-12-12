@@ -151,8 +151,8 @@ private fun RecordDictationButton(
         DW_DICTATION_LANGUAGES.firstOrNull { it.tag == chosen }?.label ?: chosen
 
     fun release() {
-        runCatching { recognizer?.stopListening() }
-        runCatching { recognizer?.destroy() }
+        val _ = runCatching { recognizer?.stopListening() }
+        val _ = runCatching { recognizer?.destroy() }
         recognizer = null
         pcm.stop()
         localJob?.cancel()
@@ -379,8 +379,8 @@ private fun RecordDictationButton(
 
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { recognizer?.cancel() }
-            runCatching { recognizer?.destroy() }
+            val _ = runCatching { recognizer?.cancel() }
+            val _ = runCatching { recognizer?.destroy() }
             localJob?.cancel()
             pcm.stop()
         }
@@ -392,7 +392,7 @@ private fun RecordDictationButton(
             onClick = {
                 when (state) {
                     RecordDictationState.LISTENING, RecordDictationState.WORKING ->
-                        runCatching { recognizer?.stopListening() }
+                        val _ = runCatching { recognizer?.stopListening() }
                     RecordDictationState.RECORDING_FOR_THIS_PHONE -> pcm.requestStop()
                     RecordDictationState.TRANSCRIBING_ON_THIS_PHONE -> Unit
                     RecordDictationState.IDLE -> {

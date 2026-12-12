@@ -220,7 +220,7 @@ fun StageIndexScreen(
                     it.values.isNotEmpty() || it.rows.isNotEmpty() || it.custom.isNotEmpty()
                 } ?: false
                 if (touchedLocally || !serverScoreUsable) stage
-                else remote?.completeness?.get(stage.stageKey)?.let { fromServer(it, stage) } ?: stage
+                else remote.completeness?.get(stage.stageKey)?.let { fromServer(it, stage) } ?: stage
             }
             (remote?.title ?: draft?.title.orEmpty()) to merged
         }.onSuccess { (name, merged) ->
@@ -496,7 +496,7 @@ private suspend fun dwRecordDictationConsent(
         )
     }
     val acknowledged = recorded.copy(synced = true)
-    runCatching {
+    val _ = runCatching {
         WorkshopDraftStore.updateBookkeeping(context, workshopId) { it.copy(consent = acknowledged) }
     }
     return DwConsentWriteResult(acknowledged, storedOnDevice = draft != null)
@@ -552,7 +552,7 @@ private suspend fun dwLearnFromServer(
         recordedByName = remote.dictationConsentByName,
         synced = true,
     )
-    runCatching {
+    val _ = runCatching {
         WorkshopDraftStore.updateBookkeeping(context, workshopId) { it.copy(consent = learned) }
     }
     return learned
@@ -582,7 +582,7 @@ private suspend fun dwMarkSynced(
     onDevice: DraftConsent,
 ): DraftConsent {
     val acknowledged = onDevice.copy(synced = true)
-    runCatching {
+    val _ = runCatching {
         WorkshopDraftStore.updateBookkeeping(context, workshopId) { it.copy(consent = acknowledged) }
     }
     return acknowledged

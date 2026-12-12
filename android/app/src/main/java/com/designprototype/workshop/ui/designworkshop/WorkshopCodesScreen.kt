@@ -137,7 +137,7 @@ fun WorkshopCodesScreen(
     var artisanCardsOn by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         artisanCardsOn = runCatching { repository.artisanCardsEnabled(appContext) }.getOrDefault(false)
-        runCatching {
+        val _ = runCatching {
             loadArtisanRegister(appContext, repository) { list -> artisanRegister = list.associateBy { it.id } }
         }
     }
@@ -1064,12 +1064,12 @@ private fun DwHoldScreenBright() {
     val context = LocalContext.current
     DisposableEffect(context) {
         val window = context.dwCodeHostActivity()?.window
-        runCatching {
-            window?.attributes = window?.attributes?.apply { screenBrightness = 1f }
+        val _ = runCatching {
+            window.attributes = window.attributes?.apply { screenBrightness = 1f }
         }
         onDispose {
-            runCatching {
-                window?.attributes = window?.attributes?.apply { screenBrightness = -1f }
+            val _ = runCatching {
+                window.attributes = window.attributes?.apply { screenBrightness = -1f }
             }
         }
     }

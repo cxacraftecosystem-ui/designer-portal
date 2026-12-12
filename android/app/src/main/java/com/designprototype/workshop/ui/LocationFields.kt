@@ -163,7 +163,7 @@ internal object AddressReferenceCache {
     }.getOrNull()
 
     fun stamp(context: Context, at: String = Instant.now().toString()) {
-        runCatching { File(context.filesDir, REFERENCE_CACHE_STAMP_FILE).writeText(at) }
+        val _ = runCatching { File(context.filesDir, REFERENCE_CACHE_STAMP_FILE).writeText(at) }
     }
 }
 

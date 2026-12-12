@@ -431,9 +431,9 @@ class DwAsrModelTransferProbeTest {
     )
 
     private fun clearProbeState() {
-        runCatching { partFile().delete() }
-        runCatching { dwAsrModelDir(context, PROBE_MODEL.modelId).listFiles()?.forEach { it.delete() } }
-        runCatching { dwAsrModelDir(context, PROBE_MODEL.modelId).delete() }
+        val _ = runCatching { partFile().delete() }
+        val _ = runCatching { dwAsrModelDir(context, PROBE_MODEL.modelId).listFiles()?.forEach { it.delete() } }
+        val _ = runCatching { dwAsrModelDir(context, PROBE_MODEL.modelId).delete() }
     }
 
     private companion object {

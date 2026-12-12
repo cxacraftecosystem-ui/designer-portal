@@ -58,7 +58,7 @@ object FormDraftStore {
         if (!file.isFile) return@synchronized null
         val draft = runCatching { json.decodeFromString<FormDraft>(file.readText()) }.getOrNull()
         if (draft == null) {
-            runCatching { file.renameTo(File(file.parentFile, "${file.name}.damaged-${System.currentTimeMillis()}")) }
+            val _ = runCatching { file.renameTo(File(file.parentFile, "${file.name}.damaged-${System.currentTimeMillis()}")) }
             return@synchronized null
         }
         if (draft.schema > FORM_DRAFT_SCHEMA) return@synchronized null
@@ -95,7 +95,7 @@ object FormDraftStore {
                     if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
                 }
             } catch (e: Throwable) {
-                runCatching { temp.delete() }
+                val _ = runCatching { temp.delete() }
                 throw e
             }
         }
@@ -104,7 +104,7 @@ object FormDraftStore {
     fun clear(context: Context, ownerUserId: String?, formKey: String) = clear(root(context), ownerUserId, formKey)
 
     internal fun clear(root: File, ownerUserId: String?, formKey: String) {
-        synchronized(lock) { runCatching { fileFor(root, ownerUserId, formKey).delete() } }
+        synchronized(lock) { val _ = runCatching { fileFor(root, ownerUserId, formKey).delete() } }
     }
 
     internal fun referencedUris(root: File): Set<String> = synchronized(lock) {

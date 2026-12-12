@@ -392,7 +392,7 @@ fun QuestionnaireAnswerScreen(
                             notes = entryNotes,
                         )
                     }.onSuccess { updated ->
-                        form = loaded?.copy(
+                        form = loaded.copy(
                             entries = loaded.entries.map { row ->
                                 if (row.id == entryId) {
                                     row.copy(

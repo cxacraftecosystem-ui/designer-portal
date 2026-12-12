@@ -52,7 +52,7 @@ object ExplorerNetwork {
             override fun onLost(network: Network) { trySend(now(context)) }
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { trySend(now(context)) }
         }
-        runCatching { manager.registerDefaultNetworkCallback(callback) }
-        awaitClose { runCatching { manager.unregisterNetworkCallback(callback) } }
+        val _ = runCatching { manager.registerDefaultNetworkCallback(callback) }
+        awaitClose { val _ = runCatching { manager.unregisterNetworkCallback(callback) } }
     }.distinctUntilChanged()
 }

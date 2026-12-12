@@ -194,7 +194,7 @@ fun ArtisanQuestionnaireRecord(
                         if (wanted != null) {
                             LaunchedEffect(wanted, instrument.questionnaireId) {
                                 kotlinx.coroutines.delay(150)
-                                runCatching { focus.bringIntoView() }
+                                val _ = runCatching { focus.bringIntoView() }
                             }
                         }
                         if (instrument.retired.isNotEmpty()) Text(QuestionnaireCopy.s("record.retired"), style = MaterialTheme.typography.labelLarge)

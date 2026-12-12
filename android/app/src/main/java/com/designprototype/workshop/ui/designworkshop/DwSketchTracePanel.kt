@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import androidx.compose.material3.SliderState
 import com.designprototype.workshop.ui.AppToggle
 import com.designprototype.workshop.ui.ActionRow
 import android.graphics.Bitmap
@@ -560,7 +561,7 @@ private fun DwSketchTraceOpen(
             }
             attaching = false
             if (!written) {
-                runCatching { file.delete() }
+                val _ = runCatching { file.delete() }
                 onError("Couldn't save the line art.")
                 return@launch
             }
@@ -571,7 +572,7 @@ private fun DwSketchTraceOpen(
                     memory.recordAttachment(field.label)
                     onMessage("Attached as ${field.label}. Original photo unchanged.")
                 }
-                runCatching { file.delete() }
+                val _ = runCatching { file.delete() }
             }
         }
     }
@@ -1147,8 +1148,10 @@ private fun DwTraceSliderRow(
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DwTraceRowHeading(control.label, dwTraceFormatValue(live, control.step), changed)
+        val travelState = remember { SliderState(value = travel) }
+        travelState.value = travel
         Slider(
-            value = travel,
+            state = travelState,
             onValueChange = { travel = it },
             onValueChangeFinished = { onPatch(control.patch(control.valueAt(travel))) },
             modifier = Modifier
@@ -1157,7 +1160,6 @@ private fun DwTraceSliderRow(
                     stateDescription = "${control.label}, ${dwTraceFormatValue(live, control.step)}"
                 },
             enabled = enabled,
-            valueRange = 0f..1f,
         )
         DwTraceRowTail(control, inactive)
     }

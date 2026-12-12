@@ -54,7 +54,7 @@ class InterviewShotsTest {
             val root = File(app.getExternalFilesDir(null), "design-fidelity/interview-failures")
             root.mkdirs()
             val name = "${description.methodName}-$device"
-            runCatching {
+            val _ = runCatching {
                 instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
                     File(root, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
@@ -125,7 +125,7 @@ class InterviewShotsTest {
 
     private fun tap(text: String) {
         waitFor(text)
-        runCatching { node(text).performScrollTo() }
+        val _ = runCatching { node(text).performScrollTo() }
         node(text).performClick()
         compose.waitForIdle()
     }
@@ -159,8 +159,11 @@ class InterviewShotsTest {
 
     private fun openSection(code: String, title: String) {
         compose.waitUntil(30_000) { compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        node(title).performClick()
-        compose.waitForIdle()
+        for (attempt in 1..3) {
+            node(title).performClick()
+            compose.waitForIdle()
+            if (runCatching { waitFor(t("closeSection"), 10_000) }.isSuccess) break
+        }
         waitFor(t("closeSection"))
         waitFor("${code}1")
     }
@@ -276,7 +279,7 @@ class InterviewShotsTest {
 
     private fun tapPlay(description: String) {
         compose.waitUntil(30_000) { compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty() }
-        runCatching { compose.onAllNodes(hasContentDescription(description)).onFirst().performScrollTo() }
+        val _ = runCatching { compose.onAllNodes(hasContentDescription(description)).onFirst().performScrollTo() }
         compose.onAllNodes(hasContentDescription(description)).onFirst().performClick()
         compose.waitForIdle()
     }

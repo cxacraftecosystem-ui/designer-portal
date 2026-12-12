@@ -256,7 +256,7 @@ internal fun DataUnifiedSearch(
     var blocked by rememberSaveable { mutableStateOf(false) }
     var countdown by remember { mutableStateOf<Int?>(null) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (initial.isBlank()) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { if (initial.isBlank()) { val _ = runCatching { focus.requestFocus() } } }
     val context = LocalContext.current
     val sortMemory = remember { ExplorerSortMemory(context, ExplorerPortal.userId(context)) }
     var sortVersion by remember { mutableStateOf(0) }

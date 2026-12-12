@@ -59,7 +59,7 @@ suspend fun dwFetchResumable(
 
     val acceptsRanges = onDisk > 0L && dwServerAcceptsRanges(client, url)
     val askedFrom = dwResumeStartFrom(onDisk, expectedBytes, acceptsRanges)
-    if (askedFrom == 0L) runCatching { part.delete() }
+    if (askedFrom == 0L) { val _ = runCatching { part.delete() } }
 
     val builder = Request.Builder().url(url).get()
     if (askedFrom > 0L) builder.header("Range", "bytes=$askedFrom-")
@@ -126,18 +126,18 @@ class DwImageModelStore(private val root: File) {
         if (!part.isFile || part.length() != model.file.bytes ||
             dwAsrVerify(model.file.sha256, dwSha256OfFile(part)) != DwAsrVerification.VERIFIED
         ) {
-            runCatching { part.delete() }
+            val _ = runCatching { part.delete() }
             return DwImageModelInstallOutcome.DIGEST_MISMATCH
         }
         val out = fileFor(model)
-        runCatching { out.delete() }
+        val _ = runCatching { out.delete() }
         check(part.renameTo(out)) { "the verified file could not be moved into place" }
         return DwImageModelInstallOutcome.INSTALLED
     }
 
     fun remove(model: DwImageModel) {
-        runCatching { fileFor(model).delete() }
-        runCatching { partFor(model).delete() }
+        val _ = runCatching { fileFor(model).delete() }
+        val _ = runCatching { partFor(model).delete() }
     }
 
     suspend fun install(

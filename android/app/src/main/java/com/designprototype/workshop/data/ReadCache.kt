@@ -88,7 +88,7 @@ object ReadCache {
                     if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
                 }
             } catch (e: Throwable) {
-                runCatching { temp.delete() }
+                val _ = runCatching { temp.delete() }
                 throw e
             }
         }
@@ -106,7 +106,7 @@ object ReadCache {
         }
 
     suspend fun evictAll(context: Context) = withContext(Dispatchers.IO) {
-        synchronized(lock) { runCatching { root(context).deleteRecursively() } }
+        synchronized(lock) { val _ = runCatching { root(context).deleteRecursively() } }
         Unit
     }
 }

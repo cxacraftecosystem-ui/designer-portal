@@ -119,7 +119,7 @@ class MlKitQrFrameReader : DwQrFrameReader {
     }
 
     override fun close() {
-        runCatching { scanner?.close() }
+        val _ = runCatching { scanner?.close() }
     }
 }
 

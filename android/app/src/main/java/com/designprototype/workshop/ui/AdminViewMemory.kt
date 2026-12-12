@@ -15,7 +15,7 @@ fun readAdminView(context: Context, userId: String): Boolean? = runCatching {
 }.getOrNull()
 
 fun writeAdminView(context: Context, userId: String, on: Boolean) {
-    runCatching {
+    val _ = runCatching {
         context.getSharedPreferences(ADMIN_VIEW_PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(adminViewKey(userId), on)

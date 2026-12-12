@@ -353,7 +353,7 @@ fun ExplorerScreen(
     }
     LaunchedEffect(state) {
         state.start(startPath?.takeIf { it.isNotBlank() } ?: ExplorerPlace.read(app, owner), resume)
-        withContext(Dispatchers.IO) { runCatching { ExplorerDownloads.sweep(app) } }
+        withContext(Dispatchers.IO) { val _ = runCatching { ExplorerDownloads.sweep(app) } }
     }
     LaunchedEffect(tap) {
         if (tap > 0 && tap > ExplorerTapMemory.handled) {
@@ -435,7 +435,7 @@ fun ExplorerScreen(
 
     fun ensureNotifications() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ExplorerNotifications.allowed(app)) {
-            runCatching { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            val _ = runCatching { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
         }
     }
 

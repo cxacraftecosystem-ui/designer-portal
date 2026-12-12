@@ -733,11 +733,10 @@ private fun ApiKeyEditPanel(secret: ManagedSecretDto, state: ApiKeysState, busy:
             color = MaterialTheme.colorScheme.onPrimaryContainer
         )
         var revealDraft by remember { mutableStateOf(false) }
-        OutlinedTextField(
+        PasswordField(
             value = state.draft,
             onValueChange = state::onDraftChange,
-            singleLine = true,
-            visualTransformation = passwordTransformation(revealDraft),
+            revealed = revealDraft,
             trailingIcon = {
                 PasswordRevealIcon(
                     revealed = revealDraft,
@@ -749,7 +748,7 @@ private fun ApiKeyEditPanel(secret: ManagedSecretDto, state: ApiKeysState, busy:
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done
             ),
-            keyboardActions = KeyboardActions(onDone = { state.save(secret) }),
+            onKeyboardAction = { state.save(secret) },
             placeholder = {
                 Text(
                     "Paste the key — whitespace is trimmed",

@@ -124,7 +124,7 @@ class DwScreeningStore(private val scope: CoroutineScope) {
                     )
                 } else {
                     refusal = DwPhotoGate.RefusedPhoto(candidate.displayName, verdict.faults)
-                    candidate.staging?.let { file -> runCatching { file.delete() } }
+                    candidate.staging?.let { file -> val _ = runCatching { file.delete() } }
                 }
 
                 withContext(Dispatchers.Main) { settle(slot, refusal) }

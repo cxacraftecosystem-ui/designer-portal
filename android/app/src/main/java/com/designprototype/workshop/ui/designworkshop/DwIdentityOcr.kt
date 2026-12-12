@@ -165,7 +165,7 @@ private fun identityScratchDir(context: Context): File =
     File(context.filesDir, "identity-scratch").apply { mkdirs() }
 
 private fun sweepIdentityScratch(context: Context) {
-    runCatching { identityScratchDir(context).listFiles()?.forEach { it.delete() } }
+    val _ = runCatching { identityScratchDir(context).listFiles()?.forEach { it.delete() } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -203,7 +203,7 @@ internal fun DwIdentityCardControl(
     }
 
     fun discardPhoto() {
-        pending?.let { file -> runCatching { file.delete() } }
+        pending?.let { file -> val _ = runCatching { file.delete() } }
         pending = null
     }
 

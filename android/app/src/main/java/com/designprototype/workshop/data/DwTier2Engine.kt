@@ -64,7 +64,7 @@ internal object DwTier2Engine {
         try {
             built.initialize()
         } catch (failure: Throwable) {
-            runCatching { built.close() }
+            val _ = runCatching { built.close() }
             throw DwTier2LoadFailed(model, failure.message ?: failure.javaClass.simpleName)
         }
         engine = built
@@ -77,7 +77,7 @@ internal object DwTier2Engine {
     }
 
     private fun closeQuietly() {
-        runCatching { engine?.close() }
+        val _ = runCatching { engine?.close() }
         engine = null
         loadedPath = null
     }

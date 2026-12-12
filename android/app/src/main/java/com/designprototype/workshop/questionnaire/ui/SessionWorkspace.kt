@@ -54,10 +54,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -271,7 +272,7 @@ fun SessionWorkspace(
                 list.forEach { r -> if (removed.none { it.id == r.id }) removed += r }
             }
         }
-        runCatching {
+        val _ = runCatching {
             val since = v2.coverage.get(qid, workshopId)?.snapshot?.asOfSeq
             v2.coverage.apply(qid, workshopId, v2.api.snapshot(qid, workshopId, since), delta = since != null)
         }
@@ -904,7 +905,7 @@ fun SessionWorkspace(
             onUploadInstead = { micOff = null; openUpload(target.sectionId, target.lineageId) },
             onOpenSettings = {
                 micOff = null
-                runCatching {
+                val _ = runCatching {
                     context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             },
@@ -1655,7 +1656,7 @@ internal fun OutboxTraySheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(

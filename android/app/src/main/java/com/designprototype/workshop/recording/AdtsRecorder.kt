@@ -42,7 +42,7 @@ class AdtsRecorder(private val context: Context, private val output: File, priva
     fun stop() {
         val r = recorder ?: return
         recorder = null
-        runCatching { r.stop() }
-        runCatching { r.release() }
+        val _ = runCatching { r.stop() }
+        val _ = runCatching { r.release() }
     }
 }

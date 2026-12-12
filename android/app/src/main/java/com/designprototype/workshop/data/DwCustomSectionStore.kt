@@ -37,12 +37,12 @@ object DwCustomSectionStore {
                 if (!file.exists()) return@withLock null
                 val text = runCatching { file.readText() }.getOrNull()
                 if (text.isNullOrBlank()) {
-                    runCatching { file.delete() }
+                    val _ = runCatching { file.delete() }
                     return@withLock null
                 }
                 runCatching { json.decodeFromString(DwCustomCache.serializer(), text) }
                     .onSuccess { memory[workshopId] = it }
-                    .onFailure { runCatching { file.delete() } }
+                    .onFailure { val _ = runCatching { file.delete() } }
                     .getOrNull()
             }
         }
@@ -66,7 +66,7 @@ object DwCustomSectionStore {
                     }
                     if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
                 } catch (e: Throwable) {
-                    runCatching { temp.delete() }
+                    val _ = runCatching { temp.delete() }
                     throw e
                 }
             }

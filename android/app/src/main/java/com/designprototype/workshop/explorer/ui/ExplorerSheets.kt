@@ -1,6 +1,8 @@
 package com.designprototype.workshop.explorer.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import com.designprototype.workshop.ui.FieldRadioButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -31,7 +33,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,7 +99,7 @@ internal fun DownloadSheet(
     onStart: (choice: DownloadChoice, wifiOnly: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var choice by remember { mutableStateOf(DownloadChoice.EVERYTHING) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
@@ -219,7 +220,7 @@ internal fun DownloadsSheet(
     onPause: (ExplorerJob) -> Unit = {},
     onResume: (ExplorerJob) -> Unit = {},
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, shape = ExplorerShapes.sheet, containerColor = MaterialTheme.colorScheme.surface, dragHandle = { ExplorerSheetHandle() }) {
         DownloadsSheetBody(jobs, onCancel, onRetry, onOpen, onShare, onDismissJob, onClearFinished, onPause, onResume, Modifier.navigationBarsPadding())
     }

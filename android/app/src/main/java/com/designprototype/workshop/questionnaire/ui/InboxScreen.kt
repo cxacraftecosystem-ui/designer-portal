@@ -266,7 +266,7 @@ fun InboxScreen(
                         InboxSection.TO_FILE -> PromptButtons(listOfNotNull(
                             PromptButton(QuestionnaireCopy.s("inbox.notNeeded")) {
                                 dismiss(row)
-                                row.mediaId?.let { id -> scope.launch { runCatching { v2.api.mediaNotNeeded(id) } } }
+                                row.mediaId?.let { id -> scope.launch { val _ = runCatching { v2.api.mediaNotNeeded(id) } } }
                             },
                             row.mediaId?.let { PromptButton(QuestionnaireCopy.s("inbox.fileIt"), primary = true) { filing = row } }
                         ))

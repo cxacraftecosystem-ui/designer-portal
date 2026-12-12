@@ -209,7 +209,7 @@ object DwQuestionnaireStore {
                 if (text.isNullOrBlank()) return@withLock null
                 runCatching { json.decodeFromString(DwQuestionnaireCache.serializer(), text) }
                     .onSuccess { memory[workshopId] = it }
-                    .onFailure { runCatching { file.delete() } }
+                    .onFailure { val _ = runCatching { file.delete() } }
                     .getOrNull()
             }
         }
@@ -228,7 +228,7 @@ object DwQuestionnaireStore {
                     temp.writeText(json.encodeToString(DwQuestionnaireCache.serializer(), stamped))
                     if (file.exists()) file.delete()
                     temp.renameTo(file)
-                }.onFailure { runCatching { temp.delete() } }
+                }.onFailure { val _ = runCatching { temp.delete() } }
             }
         }
         memory[workshopId] = stamped

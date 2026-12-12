@@ -67,7 +67,7 @@ object ExplorerTransfer {
                     }
                     return Fetched(written, opened.conversion, opened.filename, head(target), opened.contentType)
                 } finally {
-                    runCatching { opened.closer() }
+                    val _ = runCatching { opened.closer() }
                 }
             } catch (failure: TransferFailed) {
                 lastError = failure

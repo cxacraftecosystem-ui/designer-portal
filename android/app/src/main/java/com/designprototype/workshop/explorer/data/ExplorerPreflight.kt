@@ -85,7 +85,7 @@ object ExplorerSpeedMemory {
 
     fun write(context: Context, metered: Boolean, bps: Long) {
         if (bps <= 0) return
-        runCatching {
+        val _ = runCatching {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val was = prefs.getLong(key(metered), 0L)
             val next = if (was > 0) blend(was, bps) else bps

@@ -381,7 +381,7 @@ object OfflineOutbox {
                 if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
             }
         } catch (e: Throwable) {
-            runCatching { temp.delete() }
+            val _ = runCatching { temp.delete() }
             throw e
         }
     }
@@ -600,7 +600,7 @@ object OfflineOutbox {
                 )
                 null
             }
-            dropped?.media?.forEach { runCatching { File(it.localPath).delete() } }
+            dropped?.media?.forEach { val _ = runCatching { File(it.localPath).delete() } }
             found
         }
 
@@ -725,7 +725,7 @@ object OfflineOutbox {
             write(context, current.filterNot { it.id == entryId })
             entry
         } ?: return@withContext false
-        doomed.media.forEach { runCatching { File(it.localPath).delete() } }
+        doomed.media.forEach { val _ = runCatching { File(it.localPath).delete() } }
         true
     }
 
@@ -749,7 +749,7 @@ object OfflineOutbox {
 
     suspend fun remove(context: Context, entry: PendingEntry) = withContext(Dispatchers.IO) {
         mutex.withLock { write(context, read(context).filterNot { it.id == entry.id }) }
-        entry.media.forEach { runCatching { File(it.localPath).delete() } }
+        entry.media.forEach { val _ = runCatching { File(it.localPath).delete() } }
     }
 
     fun stageMedia(
@@ -779,7 +779,7 @@ object OfflineOutbox {
             }
         } ?: throw IllegalStateException("Unable to read the captured media for offline storage")
         if (copied <= 0L || target.length() != copied) {
-            runCatching { target.delete() }
+            val _ = runCatching { target.delete() }
             throw IllegalStateException("Unable to read the captured media for offline storage")
         }
         return PendingMedia(

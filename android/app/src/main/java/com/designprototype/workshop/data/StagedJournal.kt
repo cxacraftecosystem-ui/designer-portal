@@ -69,7 +69,7 @@ object StagedJournal {
             unrescued = file.path
             return orphaned
         }
-        runCatching { write(dir, orphaned) }
+        val _ = runCatching { write(dir, orphaned) }
         return orphaned
     }
 
@@ -130,7 +130,7 @@ object StagedJournal {
             }
             Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } catch (e: Throwable) {
-            runCatching { temp.delete() }
+            val _ = runCatching { temp.delete() }
             throw e
         }
     }

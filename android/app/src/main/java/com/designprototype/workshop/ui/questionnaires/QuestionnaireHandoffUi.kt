@@ -419,7 +419,7 @@ internal fun ReceivedQuestionnairesCard(
                         if (busy) return@ReceivedQuestionnaireRow
                         busy = true
                         scope.launch {
-                            runCatching { repository.discardReceivedQuestionnaire(appContext, row.id) }
+                            val _ = runCatching { repository.discardReceivedQuestionnaire(appContext, row.id) }
                             reload++
                             busy = false
                         }

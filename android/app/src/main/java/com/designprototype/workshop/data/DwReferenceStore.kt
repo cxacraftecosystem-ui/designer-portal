@@ -116,7 +116,7 @@ object DwReferenceStore {
                 if (text.isNullOrBlank()) return@withLock null
                 runCatching { json.decodeFromString(DwReferenceList.serializer(), text) }
                     .onSuccess { memory[key] = it }
-                    .onFailure { runCatching { file.delete() } }
+                    .onFailure { val _ = runCatching { file.delete() } }
                     .getOrNull()
             }
         }
@@ -137,7 +137,7 @@ object DwReferenceStore {
                     temp.writeText(json.encodeToString(DwReferenceList.serializer(), stamped))
                     if (file.exists()) file.delete()
                     temp.renameTo(file)
-                }.onFailure { runCatching { temp.delete() } }
+                }.onFailure { val _ = runCatching { temp.delete() } }
             }
         }
         memory[key] = stamped

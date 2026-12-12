@@ -270,7 +270,7 @@ private fun ColumnScope.MediaPane(
             onShare = if (ready != null) ({
                 val text = turns.joinToString("\n") { "[${ExplorerUiText.clock(it.startMs / 1000.0)}] ${it.speakerName}: ${it.text}" }
                 val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, entry.name); putExtra(Intent.EXTRA_TEXT, text) }
-                runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                val _ = runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }) else null,
         )
     }
@@ -388,7 +388,7 @@ private fun ColumnScope.MediaPane(
             else -> {
                 val list = rememberLazyListState()
                 LaunchedEffect(active, follow) {
-                    if (follow && active != null) runCatching { list.animateScrollToItem((active - 1).coerceAtLeast(0)) }
+                    if (follow && active != null) { val _ = runCatching { list.animateScrollToItem((active - 1).coerceAtLeast(0)) } }
                 }
                 val (markBg, onMark) = explorerMark()
                 LazyColumn(state = list, modifier = Modifier.fillMaxSize().testTag("explorer.preview.segments"), verticalArrangement = Arrangement.spacedBy(2.dp)) {

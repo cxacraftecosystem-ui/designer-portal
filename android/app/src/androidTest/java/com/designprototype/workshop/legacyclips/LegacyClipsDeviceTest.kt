@@ -114,7 +114,7 @@ class LegacyClipsDeviceTest {
 
     @After fun stop() {
         screen?.media?.stagedDeferred?.values?.toList()?.let { inFlight ->
-            runBlocking { withTimeoutOrNull(30_000) { inFlight.forEach { runCatching { it.await() } } } }
+            runBlocking { withTimeoutOrNull(30_000) { inFlight.forEach { val _ = runCatching { it.await() } } } }
         }
         MicLock.reset()
         StagedObjects.reset()

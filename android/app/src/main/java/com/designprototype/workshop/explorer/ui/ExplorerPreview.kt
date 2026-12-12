@@ -123,7 +123,7 @@ private fun PdfDialog(file: File, title: String, onDismiss: () -> Unit, onOpenRe
     val renderer = remember(file) {
         runCatching { PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) }.getOrNull()
     }
-    DisposableEffect(renderer) { onDispose { runCatching { renderer?.close() } } }
+    DisposableEffect(renderer) { onDispose { val _ = runCatching { renderer?.close() } } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xF0101010)).testTag("explorer.preview.pdf")) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {

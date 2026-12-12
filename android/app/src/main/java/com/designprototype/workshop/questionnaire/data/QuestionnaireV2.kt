@@ -131,7 +131,7 @@ class QuestionnaireV2 private constructor(context: Context) {
         val file = File(cacheDir, key.filter { it.isLetterOrDigit() || it == '-' || it == '_' } + ".json")
         val fresh = runCatching { fetch() }
         fresh.getOrNull()?.let { value ->
-            runCatching {
+            val _ = runCatching {
                 cacheLock.withLock {
                     writeFileAtomically(file, outboxJson.encodeToString(Cached.serializer(), Cached(me, Instant.now().toString(), outboxJson.encodeToString(serializer, value))).toByteArray())
                 }
@@ -152,7 +152,7 @@ class QuestionnaireV2 private constructor(context: Context) {
 
     suspend fun sessionsPage(filters: QuestionnaireFilters, cursor: String? = null, limit: Int = 30, state: String? = null): Paged<QSession> =
         runCatching { api.sessionsFiltered(filters.toParams(), cursor, limit, state?.takeIf { it != "all" }) }.fold(
-            { page -> runCatching { offlineRows.keepSessions(page.items) }; Paged(page.items, page.nextCursor, false, page.totals) },
+            { page -> val _ = runCatching { offlineRows.keepSessions(page.items) }; Paged(page.items, page.nextCursor, false, page.totals) },
             { if (cursor != null) throw it else Paged(offlineRows.sessions(filters), null, true) }
         )
 
@@ -164,7 +164,7 @@ class QuestionnaireV2 private constructor(context: Context) {
 
     suspend fun recordingsPage(filters: QuestionnaireFilters, cursor: String? = null, limit: Int = 30, sort: String? = null): Paged<QRecording> =
         runCatching { api.recordings(filters.toParams(), cursor, limit, sort = sort) }.fold(
-            { page -> runCatching { offlineRows.keepRecordings(page.items) }; Paged(page.items, page.nextCursor, false) },
+            { page -> val _ = runCatching { offlineRows.keepRecordings(page.items) }; Paged(page.items, page.nextCursor, false) },
             { if (cursor != null) throw it else Paged(offlineRows.recordings(filters, sort ?: RecordingSort.ADDED), null, true) }
         )
 
@@ -342,13 +342,13 @@ object QuestionnaireSync {
         return pass(
             legacyDrain = legacyDrain,
             legacyQuestionnaireWaiting = { QuestionnairePortal.legacyQuestionnaireWaiting(context) },
-            v2 = { runCatching { v2.flushConsents() }; v2.outbox.sync(v2.transport, me) },
+            v2 = { val _ = runCatching { v2.flushConsents() }; v2.outbox.sync(v2.transport, me) },
             serverAnswering = serverAnswering
         ).also { report(v2) }
     }
 
     suspend fun report(v2: QuestionnaireV2) {
         if (v2.meId() == null) return
-        runCatching { v2.api.config() }
+        val _ = runCatching { v2.api.config() }
     }
 }

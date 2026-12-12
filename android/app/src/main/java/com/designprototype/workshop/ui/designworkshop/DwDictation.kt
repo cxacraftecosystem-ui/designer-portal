@@ -221,8 +221,8 @@ internal fun DwDictationButton(
     val currentKept by rememberUpdatedState(onKept)
 
     fun release() {
-        runCatching { recognizer?.stopListening() }
-        runCatching { recognizer?.destroy() }
+        val _ = runCatching { recognizer?.stopListening() }
+        val _ = runCatching { recognizer?.destroy() }
         recognizer = null
         uploadJob?.cancel()
         uploadJob = null
@@ -392,7 +392,7 @@ internal fun DwDictationButton(
             return
         }
         dwDictationOversize(clip.length())?.let { refusal ->
-            runCatching { clip.delete() }
+            val _ = runCatching { clip.delete() }
             release()
             currentError(refusal)
             return
@@ -400,7 +400,7 @@ internal fun DwDictationButton(
         val repository = DwDictationRun.repository()
         val sendUnder = sendingUnder
         if (repository == null || sendUnder == null) {
-            runCatching { clip.delete() }
+            val _ = runCatching { clip.delete() }
             advance(DwDictationRung.SERVER_DICTATE)
             return
         }
@@ -412,13 +412,13 @@ internal fun DwDictationButton(
             try {
                 answer = repository.designWorkshopDictate(sendUnder, clip, tag)
             } catch (e: CancellationException) {
-                runCatching { clip.delete() }
+                val _ = runCatching { clip.delete() }
                 sendingClip = null
                 throw e
             } catch (e: Throwable) {
                 failure = e
             }
-            runCatching { clip.delete() }
+            val _ = runCatching { clip.delete() }
             sendingClip = null
             uploadJob = null
 
@@ -576,8 +576,8 @@ internal fun DwDictationButton(
     DisposableEffect(Unit) {
         DwDictationRun.sweepScratchOnce(context)
         onDispose {
-            runCatching { recognizer?.cancel() }
-            runCatching { recognizer?.destroy() }
+            val _ = runCatching { recognizer?.cancel() }
+            val _ = runCatching { recognizer?.destroy() }
             uploadJob?.cancel()
             recorder.discard()
         }
@@ -627,7 +627,7 @@ internal fun DwDictationButton(
                     onClick = {
                         when (state) {
                             DwDictationState.LISTENING, DwDictationState.WORKING ->
-                                runCatching { recognizer?.stopListening() }
+                                val _ = runCatching { recognizer?.stopListening() }
                             DwDictationState.RECORDING -> finishRecording()
                             DwDictationState.RECORDING_FOR_THIS_PHONE -> pcm.requestStop()
                             DwDictationState.TRANSCRIBING_ON_THIS_PHONE -> Unit

@@ -163,7 +163,7 @@ private fun rememberMeasurablePhotos(
         items = withContext(Dispatchers.IO) {
             val live = uris.mapTo(mutableSetOf()) { it.toString() }
             resolved.keys.filterNot { it in live }.forEach { key ->
-                resolved.remove(key)?.let { if (it.copied) runCatching { File(it.path).delete() } }
+                resolved.remove(key)?.let { if (it.copied) { val _ = runCatching { File(it.path).delete() } } }
             }
             uris.mapIndexedNotNull { index, uri ->
                 val key = uri.toString()
@@ -185,7 +185,7 @@ private fun rememberMeasurablePhotos(
         onDispose {
             val paths = resolved.values.filter { it.copied }.map { it.path }
             resolved.clear()
-            AppScope.io.launch { paths.forEach { runCatching { File(it).delete() } } }
+            AppScope.io.launch { paths.forEach { val _ = runCatching { File(it).delete() } } }
         }
     }
 
@@ -215,7 +215,7 @@ private fun dwWorkingCopy(context: Context, uri: Uri): DwWorkingFile? {
         }
     }.getOrNull()
     if (copied == null || copied <= 0L || target.length() != copied) {
-        runCatching { target.delete() }
+        val _ = runCatching { target.delete() }
         return null
     }
     return DwWorkingFile(path = target.absolutePath, sizeBytes = copied, copied = true)

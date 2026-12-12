@@ -197,7 +197,7 @@ internal fun DwSketchChooserUploadTab(
             },
             detach = { id: String ->
                 scope.launch {
-                    runCatching { WorkshopDraftStore.removeMedia(appContext, workshopId, id) }
+                    val _ = runCatching { WorkshopDraftStore.removeMedia(appContext, workshopId, id) }
                     mediaIndex = mediaIndex - id
                 }
             },

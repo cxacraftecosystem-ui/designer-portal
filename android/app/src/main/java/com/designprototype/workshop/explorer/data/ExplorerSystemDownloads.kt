@@ -36,7 +36,7 @@ object ExplorerSystemDownloads {
     }.getOrNull()
 
     fun remove(context: Context, id: Long) {
-        runCatching { manager(context)?.remove(id) }
+        val _ = runCatching { manager(context)?.remove(id) }
     }
 
     fun query(context: Context, id: Long): ExplorerSystemStatus? = runCatching {

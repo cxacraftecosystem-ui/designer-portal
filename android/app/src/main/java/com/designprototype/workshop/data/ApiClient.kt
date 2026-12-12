@@ -121,7 +121,7 @@ object ApiClient {
                 ServerReachability.recordAnswer()
                 if (retriable && response.code in RETRIABLE_GATEWAY_CODES && attempt < maxAttempts && !chain.call().isCanceled()) {
                     response.close()
-                    runCatching { pause(backoffMillis(attempt)) }
+                    val _ = runCatching { pause(backoffMillis(attempt)) }
                     continue
                 }
                 return@Interceptor response
@@ -131,7 +131,7 @@ object ApiClient {
                 lastError = e
                 ServerReachability.recordFailure(e)
                 if (!retriable || attempt >= maxAttempts) throw e
-                runCatching { pause(backoffMillis(attempt)) }
+                val _ = runCatching { pause(backoffMillis(attempt)) }
                 if (chain.call().isCanceled()) throw e
             }
         }

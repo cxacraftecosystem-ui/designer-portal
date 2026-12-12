@@ -167,7 +167,7 @@ object DesignerPrefillCache {
     }
 
     private fun writeAtomically(target: File, text: String) {
-        runCatching {
+        val _ = runCatching {
             target.parentFile?.mkdirs()
             val temp = File(target.parentFile, "${target.name}.tmp")
             temp.writeText(text)

@@ -151,7 +151,7 @@ object ExplorerNotifications {
     }
 
     fun cancel(context: Context, jobId: String) {
-        runCatching {
+        val _ = runCatching {
             NotificationManagerCompat.from(context).cancel(idFor(jobId))
             NotificationManagerCompat.from(context).cancel(idFor(jobId) + DONE_OFFSET)
         }

@@ -26,7 +26,7 @@ class ExplorerOutput(
 ) {
     fun finish(): Pair<String, String?> = onFinish()
     fun abort() {
-        runCatching { onAbort() }
+        val _ = runCatching { onAbort() }
     }
 }
 
@@ -43,13 +43,13 @@ object ExplorerFolder {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val was = read(app)
         if (uri == null) {
-            if (was != null) runCatching { app.contentResolver.releasePersistableUriPermission(was, flags) }
-            runCatching { prefs(app).edit().remove(KEY).apply() }
+            if (was != null) { val _ = runCatching { app.contentResolver.releasePersistableUriPermission(was, flags) } }
+            val _ = runCatching { prefs(app).edit().remove(KEY).apply() }
             return
         }
-        runCatching { app.contentResolver.takePersistableUriPermission(uri, flags) }
-        if (was != null && was != uri) runCatching { app.contentResolver.releasePersistableUriPermission(was, flags) }
-        runCatching { prefs(app).edit().putString(KEY, uri.toString()).apply() }
+        val _ = runCatching { app.contentResolver.takePersistableUriPermission(uri, flags) }
+        if (was != null && was != uri) { val _ = runCatching { app.contentResolver.releasePersistableUriPermission(was, flags) } }
+        val _ = runCatching { prefs(app).edit().putString(KEY, uri.toString()).apply() }
     }
 
     fun writable(context: Context): Boolean {
@@ -107,7 +107,7 @@ object ExplorerSaver {
         val uri = doc.uri
         remember(context, uri.toString())
         val raw = context.contentResolver.openOutputStream(uri, "w") ?: run {
-            runCatching { doc.delete() }
+            val _ = runCatching { doc.delete() }
             forget(context, uri.toString())
             return null
         }
@@ -137,8 +137,8 @@ object ExplorerSaver {
         val closing = object : java.io.FilterOutputStream(stream) {
             override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
             override fun close() {
-                runCatching { super.close() }
-                runCatching { pfd.close() }
+                val _ = runCatching { super.close() }
+                val _ = runCatching { pfd.close() }
             }
         }
         val name = displayName(context, uri) ?: uri.lastPathSegment.orEmpty()
@@ -150,7 +150,7 @@ object ExplorerSaver {
         runCatching {
             if (uri.scheme == "file") File(uri.path.orEmpty()).delete() else context.contentResolver.delete(uri, null, null)
         }.onFailure {
-            runCatching { DocumentFile.fromSingleUri(context, uri)?.delete() }
+            val _ = runCatching { DocumentFile.fromSingleUri(context, uri)?.delete() }
         }
         forget(context, handle)
     }
@@ -171,7 +171,7 @@ object ExplorerSaver {
                 (if (media) location(stored) else folderLocation(context, stored)) to uri.toString()
             },
             onAbort = {
-                runCatching { stream.close() }
+                val _ = runCatching { stream.close() }
                 discard(context, uri.toString())
             },
             handle = uri.toString(),
@@ -189,7 +189,7 @@ object ExplorerSaver {
                 target.absolutePath to null
             },
             onAbort = {
-                runCatching { stream.close() }
+                val _ = runCatching { stream.close() }
                 target.delete()
                 forget(context, handle)
             },
@@ -282,7 +282,7 @@ object ExplorerSaver {
         var removed = 0
         stale.forEach { raw ->
             val uri = Uri.parse(raw)
-            runCatching {
+            val _ = runCatching {
                 if (uri.scheme == "file") File(uri.path.orEmpty()).delete() else context.contentResolver.delete(uri, null, null)
                 removed++
             }

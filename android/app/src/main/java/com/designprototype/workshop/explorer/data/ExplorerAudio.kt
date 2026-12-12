@@ -296,7 +296,7 @@ class ExplorerAudioService : MediaSessionService() {
         shown = spoken
         val now = player.currentMediaItem ?: return
         val next = now.buildUpon().setMediaMetadata(ExplorerAudio.metadata(item, spoken)).build()
-        runCatching { player.replaceMediaItem(player.currentMediaItemIndex, next) }
+        val _ = runCatching { player.replaceMediaItem(player.currentMediaItemIndex, next) }
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

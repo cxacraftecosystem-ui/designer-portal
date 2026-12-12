@@ -39,7 +39,7 @@ object DwInductionFlusher {
         val app = context.applicationContext
         flushNow(app)
         if (!watching.compareAndSet(false, true)) return
-        runCatching {
+        val _ = runCatching {
             val manager = app.getSystemService(ConnectivityManager::class.java) ?: return
             manager.registerDefaultNetworkCallback(
                 object : ConnectivityManager.NetworkCallback() {
@@ -81,8 +81,8 @@ object DwInductionFlusher {
 class DwInductionFlushProvider : ContentProvider() {
 
     override fun onCreate(): Boolean {
-        runCatching { context?.let { DwInductionFlusher.watch(it) } }
-        runCatching { context?.let { com.designprototype.workshop.data.BackgroundSync.ensureScheduled(it) } }
+        val _ = runCatching { context?.let { DwInductionFlusher.watch(it) } }
+        val _ = runCatching { context?.let { com.designprototype.workshop.data.BackgroundSync.ensureScheduled(it) } }
         return true
     }
 

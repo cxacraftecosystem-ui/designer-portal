@@ -141,7 +141,7 @@ internal class DwAsrRuntimeController(
 
     private fun sweepIncoming() {
         val incoming = File(File(context.filesDir, DW_ASR_DIR), DW_ASR_INCOMING)
-        runCatching { incoming.listFiles()?.forEach { it.delete() } }
+        val _ = runCatching { incoming.listFiles()?.forEach { it.delete() } }
     }
 
     private fun readInstalled(artifact: DwAsrArtifact): DwAsrRuntimeStatus {
@@ -151,7 +151,7 @@ internal class DwAsrRuntimeController(
             val file = File(dir, library.fileName)
             if (!file.isFile) return DwAsrRuntimeStatus(DwAsrRuntimeState.NOT_INSTALLED, artifact)
             if (file.length() != library.bytes) {
-                runCatching { file.delete() }
+                val _ = runCatching { file.delete() }
                 return DwAsrRuntimeStatus(
                     DwAsrRuntimeState.NOT_INSTALLED,
                     artifact,
@@ -161,7 +161,7 @@ internal class DwAsrRuntimeController(
             val digest = dwAsrSha256OfFile(file)
                 ?: return DwAsrRuntimeStatus(DwAsrRuntimeState.NOT_INSTALLED, artifact)
             if (dwAsrVerify(library.sha256, digest) != DwAsrVerification.VERIFIED) {
-                runCatching { file.delete() }
+                val _ = runCatching { file.delete() }
                 return DwAsrRuntimeStatus(
                     DwAsrRuntimeState.FAILED,
                     artifact,
@@ -195,8 +195,8 @@ internal class DwAsrRuntimeController(
             withContext(Dispatchers.IO) {
                 incoming.mkdirs()
                 target.mkdirs()
-                runCatching { container.delete() }
-                runCatching { target.listFiles()?.forEach { it.delete() } }
+                val _ = runCatching { container.delete() }
+                val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
                 download(artifact, container) { percent ->
                     withContext(Dispatchers.Main) {
                         if (status.state == DwAsrRuntimeState.DOWNLOADING) {
@@ -226,7 +226,7 @@ internal class DwAsrRuntimeController(
                         }
                     }
                 }
-                runCatching { container.delete() }
+                val _ = runCatching { container.delete() }
                 val installed = readInstalled(artifact)
                 if (installed.state == DwAsrRuntimeState.INSTALLED) {
                     installed
@@ -239,10 +239,10 @@ internal class DwAsrRuntimeController(
                 }
             }
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
-            runCatching { cleanUp(container, target) }
+            val _ = runCatching { cleanUp(container, target) }
             throw cancellation
         } catch (error: Exception) {
-            runCatching { cleanUp(container, target) }
+            val _ = runCatching { cleanUp(container, target) }
             failed(
                 artifact,
                 "Couldn't download: ${(error as? IllegalStateException)?.message ?: "the connection dropped"}. Try again.",
@@ -295,8 +295,8 @@ internal class DwAsrRuntimeController(
     }
 
     private fun cleanUp(container: File, target: File) {
-        runCatching { container.delete() }
-        runCatching { target.listFiles()?.forEach { it.delete() } }
+        val _ = runCatching { container.delete() }
+        val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
     }
 
     private fun failed(artifact: DwAsrArtifact, sentence: String): DwAsrRuntimeStatus =
@@ -319,8 +319,8 @@ internal class DwAsrRuntimeController(
         job = scope.launch {
             val next = withContext(Dispatchers.IO) {
                 val dir = dwAsrAbiDir(context, artifact.abi)
-                runCatching { dir.listFiles()?.forEach { it.delete() } }
-                runCatching { dir.delete() }
+                val _ = runCatching { dir.listFiles()?.forEach { it.delete() } }
+                val _ = runCatching { dir.delete() }
                 readInstalled(artifact)
             }
             status = next
