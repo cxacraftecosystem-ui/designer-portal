@@ -719,6 +719,29 @@ jobs:
             echo \"sign-in providers pinned: \$(grep -c -E \"^(MICROSOFT|YAHOO)_CLIENT_ID=\" \"\$ENVFILE\" || true)\"
           '"
 
+      - name: Pin the media CDN settings
+        env:
+          SHA: ${{ env.REL_ID }}
+          MEDIA_CDN_ENABLED: ${{ vars.MEDIA_CDN_ENABLED }}
+          MEDIA_CDN_DOMAIN: ${{ vars.MEDIA_CDN_DOMAIN }}
+          MEDIA_CDN_KEY_PAIR_ID: ${{ vars.MEDIA_CDN_KEY_PAIR_ID }}
+          MEDIA_CDN_PRIVATE_KEY: ${{ secrets.MEDIA_CDN_PRIVATE_KEY }}
+        run: |
+          frag=""
+          if [ -n "$MEDIA_CDN_DOMAIN" ] && [ -n "$MEDIA_CDN_KEY_PAIR_ID" ] && [ -n "$MEDIA_CDN_PRIVATE_KEY" ]; then
+            frag="MEDIA_CDN_ENABLED=${MEDIA_CDN_ENABLED:-false}"$'\n'"MEDIA_CDN_DOMAIN=$MEDIA_CDN_DOMAIN"$'\n'"MEDIA_CDN_KEY_PAIR_ID=$MEDIA_CDN_KEY_PAIR_ID"$'\n'"MEDIA_CDN_PRIVATE_KEY=$MEDIA_CDN_PRIVATE_KEY"$'\n'
+          else
+            echo "::warning::MEDIA_CDN_DOMAIN, MEDIA_CDN_KEY_PAIR_ID or MEDIA_CDN_PRIVATE_KEY is not set; media reads stay on S3 presigned URLs"
+          fi
+          printf '%s' "$frag" | ssh ubuntu@${{ secrets.EC2_HOST }} "ENVFILE='/home/ubuntu/app/releases/$SHA/backend/.env' bash -c '
+            set -euo pipefail
+            frag=\$(cat)
+            [ -s \"\$ENVFILE\" ] && [ -n \"\$(tail -c1 \"\$ENVFILE\")\" ] && printf \"\n\" >> \"\$ENVFILE\"
+            sed -i \"/^MEDIA_CDN_ENABLED=/d;/^MEDIA_CDN_DOMAIN=/d;/^MEDIA_CDN_KEY_PAIR_ID=/d;/^MEDIA_CDN_PRIVATE_KEY=/d\" \"\$ENVFILE\"
+            [ -n \"\$frag\" ] && printf \"%s\" \"\$frag\" >> \"\$ENVFILE\"
+            echo \"media CDN on: \$(grep -c -E \"^MEDIA_CDN_ENABLED=true\" \"\$ENVFILE\" || true)\"
+          '"
+
       - name: Require CloudFront's origin header in nginx
         env:
           SHA: ${{ env.REL_ID }}

@@ -247,4 +247,36 @@ class MediaUrlRefreshTest {
         assertFalse(MediaUrlRefresh.isExpired(expiresAtNoon, noon - 11_000L))
         assertTrue(MediaUrlRefresh.isExpired(expiresAtNoon, noon - 10_000L))
     }
+
+    private fun cdnSigned(expiresAtSeconds: Long): String =
+        "https://d111111abcdef8.cloudfront.net/media/u1/pit-loom.jpg" +
+            "?response-content-disposition=inline%3B%20filename%3D%22pit-loom.jpg%22" +
+            "&response-content-type=image%2Fjpeg" +
+            "&Expires=$expiresAtSeconds" +
+            "&Signature=Q2xvdWRGcm9udA__~abc-def" +
+            "&Key-Pair-Id=K2JCJMDEHXQW5F"
+
+    @Test
+    fun `a CloudFront signed url reads as signed and dies at its Expires`() {
+        val url = cdnSigned(noon / 1000L)
+        assertTrue(MediaUrlRefresh.isPresigned(url))
+        assertEquals(noon, MediaUrlRefresh.expiresAtMillis(url))
+        assertFalse(MediaUrlRefresh.isExpired(url, noon - 11_000L))
+        assertTrue(MediaUrlRefresh.isExpired(url, noon - 10_000L))
+    }
+
+    @Test
+    fun `a CloudFront url without its key pair id is not guessed at`() {
+        val url = "https://d111111abcdef8.cloudfront.net/media/u1/pit-loom.jpg?Expires=1788429600&Signature=abc"
+        assertFalse(MediaUrlRefresh.isPresigned(url))
+        assertNull(MediaUrlRefresh.expiresAtMillis(url))
+        assertFalse(MediaUrlRefresh.isExpired(url, noon))
+    }
+
+    @Test
+    fun `a 403 on an expired CloudFront url is refreshed like an S3 one`() {
+        val url = cdnSigned(noon / 1000L - 60L)
+        assertTrue(MediaUrlRefresh.isExpired(url, noon))
+        assertEquals(MediaUrlRefresh.Verdict.REFRESH, MediaUrlRefresh.verdictFor(mediaId, url, 403, online = true))
+    }
 }

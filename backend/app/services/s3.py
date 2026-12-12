@@ -162,10 +162,12 @@ def presign_get_url_aged(
     expires_in: int = 900,
     disposition: str = "attachment",
 ) -> tuple[str, int]:
+    from app.services import media_cdn
     from app.services.data_explorer import signing
 
     settings = get_settings()
     kind = "inline" if disposition == "inline" else "attachment"
+    edge = media_cdn.edge_for(object_key, settings)
     key = (
         object_key,
         settings.aws_s3_bucket,
@@ -176,18 +178,26 @@ def presign_get_url_aged(
         mime_type,
         kind,
         int(expires_in),
+        edge.marker if edge is not None else None,
     )
 
     def sign() -> str:
+        header = naming.content_disposition(filename, inline=kind == "inline")
+        if edge is not None:
+            return media_cdn.signed_url(
+                edge,
+                object_key,
+                mime_type=mime_type,
+                disposition=header,
+                expires_in=expires_in,
+            )
         return _client().generate_presigned_url(
             ClientMethod="get_object",
             Params={
                 "Bucket": settings.aws_s3_bucket,
                 "Key": object_key,
                 "ResponseContentType": mime_type,
-                "ResponseContentDisposition": naming.content_disposition(
-                    filename, inline=kind == "inline"
-                ),
+                "ResponseContentDisposition": header,
             },
             ExpiresIn=expires_in,
             HttpMethod="GET",

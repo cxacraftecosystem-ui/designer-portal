@@ -416,6 +416,10 @@ A monthly pack per scheme — an Excel workbook (Summary first, then one sheet p
 |---|---|---|---|---|
 | `MEDIA_PRESIGNED_READS` | No | **`true`** | No | Serve every media `url` as a short-lived signed URL. The bucket's `media/*` is private from the 0.0.15 cut-over, so `false` breaks every image and recording; see [RELEASE.md](RELEASE.md). |
 | `MEDIA_PRESIGNED_READ_TTL_SECONDS` | No | `900` (15 min) | No | How long a signed read URL stays good. Sized for *"a page renders, a person looks at it, a person clicks download"* and **not** for a long-running job — the surfaces that outlive a look sign their own with their own expiry (`/export/dataset` at six hours). `0` or negative reads as off. Leave it at `900` through the runbook; step 4's verification asserts `X-Amz-Expires=900` exactly. |
+| `MEDIA_CDN_ENABLED` | No | `false` | No | Serve signed media reads (downloads, previews, thumbnails, recordings, media `url`s) as CloudFront signed URLs on the media distribution instead of S3 presigned URLs. Same expiry, same permission checks. Off, or any of the three below missing or unreadable, means S3 as before: this is the fallback switch. Actions variable. |
+| `MEDIA_CDN_DOMAIN` | With the CDN | none | No | The media distribution's domain, terraform output `media_cdn_domain`. Actions variable. |
+| `MEDIA_CDN_KEY_PAIR_ID` | With the CDN | none | No | The CloudFront public key id, terraform output `media_cdn_key_pair_id`. Actions variable. |
+| `MEDIA_CDN_PRIVATE_KEY` | With the CDN | none | **Yes** | Base64 of the PEM private key that signs media URLs. Actions secret, pinned into the release `.env` by the deploy; readable backup in SSM SecureString `/iit/designer-portal/media-cdn-private-key` (ap-south-1). |
 
 ### Optional scaling layer — `SCALE_*` and the read replica
 
