@@ -180,7 +180,7 @@ object DwTranscriptStore {
                 if (text.isNullOrBlank()) return@withLock null
                 runCatching { json.decodeFromString(DwTranscriptCache.serializer(), text) }
                     .onSuccess { memory[workshopId] = it }
-                    .onFailure { runCatching { file.delete() } }
+                    .onFailure { val _ = runCatching { file.delete() } }
                     .getOrNull()
             }
         }
@@ -198,7 +198,7 @@ object DwTranscriptStore {
                     temp.writeText(json.encodeToString(DwTranscriptCache.serializer(), owned))
                     if (file.exists()) file.delete()
                     temp.renameTo(file)
-                }.onFailure { runCatching { temp.delete() } }
+                }.onFailure { val _ = runCatching { temp.delete() } }
             }
         }
         memory[workshopId] = owned

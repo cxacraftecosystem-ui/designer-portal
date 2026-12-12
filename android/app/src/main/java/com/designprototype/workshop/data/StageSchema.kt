@@ -959,7 +959,7 @@ object StageSchemaStore {
             json.decodeFromString(SchemaResponse.serializer(), file.readText())
         }.getOrNull()?.takeIf { it.stages.isNotEmpty() }
             ?: run {
-                runCatching { file.delete() }
+                val _ = runCatching { file.delete() }
                 null
             }
     }
@@ -988,7 +988,7 @@ object StageSchemaStore {
             }
             if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
         } catch (e: Throwable) {
-            runCatching { temp.delete() }
+            val _ = runCatching { temp.delete() }
             throw e
         }
     }

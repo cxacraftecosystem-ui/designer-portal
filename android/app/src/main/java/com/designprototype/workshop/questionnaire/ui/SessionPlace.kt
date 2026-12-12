@@ -102,11 +102,11 @@ private suspend fun oneFix(manager: LocationManager): Location? = suspendCancell
     }
     val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
-            runCatching { manager.removeUpdates(this) }
+            val _ = runCatching { manager.removeUpdates(this) }
             if (cont.isActive) cont.resume(location)
         }
     }
     runCatching { manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper()) }
         .onFailure { if (cont.isActive) cont.resume(null) }
-    cont.invokeOnCancellation { runCatching { manager.removeUpdates(listener) } }
+    cont.invokeOnCancellation { val _ = runCatching { manager.removeUpdates(listener) } }
 }

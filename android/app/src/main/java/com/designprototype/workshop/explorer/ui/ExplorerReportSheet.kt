@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import com.designprototype.workshop.ui.FieldCheckbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +30,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -170,7 +171,7 @@ internal fun ReportOptionsSheet(
     val filterParams = filters.query()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var listed by remember(path) { mutableStateOf<ExplorerReportSheets?>(null) }
     var unfiltered by remember(path) { mutableStateOf<ExplorerReportSheets?>(null) }
     var allStatuses by remember(path, status) { mutableStateOf(status == null) }
@@ -451,7 +452,7 @@ internal fun openShare(context: Context, url: String) {
         true
     }.getOrDefault(false)
     if (!tab) {
-        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        val _ = runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }
 
@@ -463,7 +464,7 @@ private fun viewLine(v: ExplorerView): String = listOfNotNull(
 ).joinToString(" · ")
 
 private fun copy(context: Context, text: String) {
-    runCatching {
+    val _ = runCatching {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("link", text))
     }
 }

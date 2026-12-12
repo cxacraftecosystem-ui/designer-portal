@@ -1,5 +1,9 @@
 package com.designprototype.workshop
 
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.insert
 import com.designprototype.workshop.questionnaire.portal.sessionLocationCard
 import com.designprototype.workshop.questionnaire.ui.LocalSessionLocationCard
 import com.designprototype.workshop.transcript.data.SpokenLanguageChoices
@@ -116,6 +120,7 @@ import com.designprototype.workshop.ui.PRODUCT_MEASURE_DIMENSIONS
 import com.designprototype.workshop.ui.RecordMeasureField
 import com.designprototype.workshop.ui.TOOL_MEASURE_DIMENSIONS
 import com.designprototype.workshop.ui.NavGroup
+import com.designprototype.workshop.ui.rememberSyncedTextFieldState
 import com.designprototype.workshop.ui.visibleNavItems
 import com.designprototype.workshop.ui.IslandEntry
 import com.designprototype.workshop.ui.IslandGroup
@@ -247,11 +252,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
 import com.designprototype.workshop.ui.PasswordRevealIcon
-import com.designprototype.workshop.ui.passwordTransformation
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
+import com.designprototype.workshop.ui.PasswordField
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.selected
@@ -1379,7 +1381,7 @@ private fun RepositoryApp(
         }
         DwInductionFlusher.resumeAfterPasswordGate(appContext)
         while (true) {
-            runCatching { repository.syncOutbox(appContext) }
+            val _ = runCatching { repository.syncOutbox(appContext) }
             outboxCounts = runCatching { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
             pendingUploads = outboxCounts.waiting
             if (user?.let { FieldPermissions.canManageAccessRoster(it) } == true) {
@@ -1390,9 +1392,9 @@ private fun RepositoryApp(
                 runCatching { repository.awaitingInspectionCount() }
                     .onSuccess { awaitingInspections = it.awaiting }
             }
-            runCatching { repository.syncNotifications(appContext) }
+            val _ = runCatching { repository.syncNotifications(appContext) }
             if (ServerReachability.unreachable.value && online) {
-                runCatching { repository.currentUser() }
+                val _ = runCatching { repository.currentUser() }
             }
             delay(if (pendingUploads > 0 || ServerReachability.unreachable.value) 12_000L else 45_000L)
         }
@@ -1405,7 +1407,7 @@ private fun RepositoryApp(
                 val wasOnline = online
                 online = nowOnline
                 if (shouldReprobeServer(wasOnline, nowOnline, ServerReachability.unreachable.value)) {
-                    scope.launch { runCatching { repository.currentUser() } }
+                    scope.launch { val _ = runCatching { repository.currentUser() } }
                 }
             }
 
@@ -1413,7 +1415,7 @@ private fun RepositoryApp(
                 com.designprototype.workshop.data.RequestGate.shared.networkReturned()
                 scope.launch {
                     settle(repository.isOnline(appContext))
-                    runCatching { repository.syncOutbox(appContext) }
+                    val _ = runCatching { repository.syncOutbox(appContext) }
                     outboxCounts = runCatching { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
                     pendingUploads = outboxCounts.waiting
                 }
@@ -1429,8 +1431,8 @@ private fun RepositoryApp(
                 scope.launch { online = false }
             }
         }
-        runCatching { cm?.registerDefaultNetworkCallback(callback) }
-        onDispose { runCatching { cm?.unregisterNetworkCallback(callback) } }
+        val _ = runCatching { cm?.registerDefaultNetworkCallback(callback) }
+        onDispose { val _ = runCatching { cm?.unregisterNetworkCallback(callback) } }
     }
 
     val bannersHeld = user == null || passwordHeld || usageConsentBlocks(user)
@@ -1576,7 +1578,7 @@ private fun RepositoryApp(
                 onSatisfied = { user = it },
                 onSignOut = {
                     scope.launch {
-                        runCatching { googleAuthClient.clear() }
+                        val _ = runCatching { googleAuthClient.clear() }
                         repository.logout(appContext)
                         consentDoor.reset()
                         doorPassword = ""
@@ -1594,7 +1596,7 @@ private fun RepositoryApp(
                 },
                 onSignOut = {
                     scope.launch {
-                        runCatching { googleAuthClient.clear() }
+                        val _ = runCatching { googleAuthClient.clear() }
                         repository.logout(appContext)
                         consentDoor.reset()
                         doorPassword = ""
@@ -1603,7 +1605,7 @@ private fun RepositoryApp(
                 },
                 onSessionEnded = { message ->
                     scope.launch {
-                        runCatching { googleAuthClient.clear() }
+                        val _ = runCatching { googleAuthClient.clear() }
                         repository.logout(appContext)
                         consentDoor.reset()
                         doorPassword = ""
@@ -1630,7 +1632,7 @@ private fun RepositoryApp(
                 onIncomingQuestionnaireConsumed = onIncomingQuestionnaireConsumed,
                 onLogout = {
                     scope.launch {
-                        runCatching { googleAuthClient.clear() }
+                        val _ = runCatching { googleAuthClient.clear() }
                         repository.logout(appContext)
                         consentDoor.reset()
                         doorPassword = ""
@@ -1721,11 +1723,11 @@ private fun LoginScreen(
                     label = { Text("Email, phone or empanelment number") },
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                PasswordField(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Password") },
-                    visualTransformation = passwordTransformation(showPassword),
+                    revealed = showPassword,
                     trailingIcon = {
                         PasswordRevealIcon(
                             revealed = showPassword,
@@ -2010,9 +2012,9 @@ private fun HomeScreen(
     var sections by remember { mutableStateOf<List<QuestionnaireSectionDto>>(emptyList()) }
     var crafts by remember { mutableStateOf<List<CraftDto>>(emptyList()) }
     var artisans by remember { mutableStateOf<List<ArtisanDto>>(emptyList()) }
-    var screen by rememberSaveable(stateSaver = ScreenSaver, key = "home.screen") { mutableStateOf<Screen>(Screen.Dashboard) }
+    var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Dashboard) }
     var questionnaireNewForm by remember { mutableIntStateOf(0) }
-    var dataBrowserPath by rememberSaveable(key = "home.dataPath") { mutableStateOf("") }
+    var dataBrowserPath by rememberSaveable { mutableStateOf("") }
     val dataExplorer = key(user.id) { com.designprototype.workshop.explorer.ui.rememberDataExplorerState() }
     val dataHolder = rememberSaveableStateHolder()
     val searchMemory = remember { SearchMemory() }
@@ -2096,7 +2098,7 @@ private fun HomeScreen(
     var updateError by remember { mutableStateOf<String?>(null) }
     var pushingUpdate by remember { mutableStateOf(false) }
     suspend fun checkForUpdate() {
-        runCatching {
+        val _ = runCatching {
             val latest = repository.latestAppRelease()
             if (latest.versionCode > repository.installedVersionCode(context) && !latest.url.isNullOrBlank()) {
                 pendingUpdate = latest
@@ -3512,7 +3514,7 @@ private fun canInstallUpdates(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
 private fun requestInstallPermission(context: Context) {
-    runCatching {
+    val _ = runCatching {
         context.startActivity(
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -4652,7 +4654,7 @@ internal class UnsavedGuard {
     }
 
     fun discard() {
-        runCatching { onDiscard?.invoke() }
+        val _ = runCatching { onDiscard?.invoke() }
         clear()
     }
 }
@@ -5013,7 +5015,7 @@ private fun GridMeasurementSection(
                 val deferred = media.stagedDeferred[previous]
                 media.forget(previous)
                 media.uris = media.uris.filterNot { it == previous }
-                AppScope.io.launch { runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
+                AppScope.io.launch { val _ = runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
             }
         }
         capturedUris = capturedUris + (group to uri)
@@ -5060,7 +5062,7 @@ private fun GridMeasurementSection(
         val deferred = media.stagedDeferred[uri]
         media.forget(uri)
         media.uris = media.uris.filterNot { it == uri }
-        AppScope.io.launch { runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
+        AppScope.io.launch { val _ = runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
         capturedUris = capturedUris - group
         status = status - group
         if (group == "lengthBreadth") proposedLengthBreadth = null else proposedHeight = null
@@ -5486,7 +5488,7 @@ private fun WorkshopField(state: WorkshopPickerState, saving: Boolean = false) {
         }
         if (blocked) {
             Text(
-                check?.refusalReason().orEmpty(),
+                check.refusalReason().orEmpty(),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -5652,23 +5654,18 @@ private fun aadhaarValidationError(value: String?): String? = ArtisanIdentity.aa
 
 private fun maskAadhaar(value: String?): String? = ArtisanIdentity.mask(value)
 
-private object AadhaarGroupingTransformation : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val digits = text.text
-        val grouped = digits.chunked(4).joinToString(" ")
-        val mapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int =
-                (offset + ((offset - 1) / 4).coerceIn(0, 2)).coerceIn(0, grouped.length)
+private val AadhaarGrouping = OutputTransformation {
+    if (length > 8) insert(8, " ")
+    if (length > 4) insert(4, " ")
+}
 
-            override fun transformedToOriginal(offset: Int): Int =
-                (offset - (offset / 5).coerceIn(0, 2)).coerceIn(0, digits.length)
-        }
-        return TransformedText(AnnotatedString(grouped), mapping)
-    }
+private val AadhaarDigits = InputTransformation {
+    val digits = asCharSequence().filter { it in '0'..'9' }.take(AADHAAR_LENGTH).toString()
+    if (digits != asCharSequence().toString()) replace(0, length, digits)
 }
 
 @Composable
-private fun ArtisanAadhaarField(
+internal fun ArtisanAadhaarField(
     value: String,
     error: String?,
     warning: String?,
@@ -5679,8 +5676,9 @@ private fun ArtisanAadhaarField(
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
-            value = value,
-            onValueChange = { input -> onValueChange(input.filter { it in '0'..'9' }.take(AADHAAR_LENGTH)) },
+            state = rememberSyncedTextFieldState(value, onValueChange),
+            inputTransformation = AadhaarDigits,
+            outputTransformation = AadhaarGrouping,
             label = { Text(requiredMarked(if (required) "Aadhaar number *" else "Aadhaar number")) },
             placeholder = { Text("1234 5678 9012") },
             isError = error != null,
@@ -5701,9 +5699,8 @@ private fun ArtisanAadhaarField(
                     )
                 }
             },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            visualTransformation = AadhaarGroupingTransformation,
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
@@ -5872,7 +5869,7 @@ internal fun AudioClipRecorder(
         runCatching {
             val file = createAppFile(context, "question-audio-", ".m4a").also { target = it }
             recorder = LegacyMic.start(context, file, micOwner) { rec ->
-                runCatching { rec.setMaxDuration(QUESTIONNAIRE_CLIP_MAX_MILLIS.toInt()) }
+                val _ = runCatching { rec.setMaxDuration(QUESTIONNAIRE_CLIP_MAX_MILLIS.toInt()) }
                 rec.setOnInfoListener { _, what, _ ->
                     if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
                         capNotice = questionnaireClipCapLine()
@@ -5900,7 +5897,7 @@ internal fun AudioClipRecorder(
     DisposableEffect(micOwner) {
         LegacyMic.register(micOwner) { stopAndSave() }
         onDispose {
-            runCatching { stopAndSave() }
+            val _ = runCatching { stopAndSave() }
             LegacyMic.unregister(micOwner)
         }
     }
@@ -6115,7 +6112,7 @@ internal fun MediaCaptureSection(
             DisposableEffect(micOwner) {
                 LegacyMic.register(micOwner) { stopHeld() }
                 onDispose {
-                    runCatching { stopHeld() }
+                    val _ = runCatching { stopHeld() }
                     LegacyMic.unregister(micOwner)
                 }
             }
@@ -6202,7 +6199,7 @@ internal fun MediaCaptureSection(
                             media.forget(uri)
                             media.uris = media.uris.filterNot { it == uri }
                             AppScope.io.launch {
-                                runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } }
+                                val _ = runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } }
                             }
                         }
                     )
@@ -6229,7 +6226,7 @@ internal fun MediaCaptureSection(
                             media.stagedFailed = emptySet()
                             media.uris = emptyList()
                             AppScope.io.launch {
-                                pending.forEach { d -> runCatching { d.await()?.let { repository.deleteStaged(it.objectKey) } } }
+                                pending.forEach { d -> val _ = runCatching { d.await()?.let { repository.deleteStaged(it.objectKey) } } }
                             }
                         }
                     ) { Text("Clear attachments") }
@@ -6395,7 +6392,7 @@ private fun RecordPickerScreen(
     val pickerContext = LocalContext.current.applicationContext
     val completenessKind = CompletenessKind.forMode(mode.name)
     var completenessFilter by remember(mode) { mutableStateOf(CompletenessFilterMemory.read(pickerContext, mode.name)) }
-    LaunchedEffect(Unit) { runCatching { repository.completenessRules(pickerContext) } }
+    LaunchedEffect(Unit) { val _ = runCatching { repository.completenessRules(pickerContext) } }
     var cachedNote by remember(mode) { mutableStateOf<String?>(null) }
     val mediaV2 = remember { com.designprototype.workshop.questionnaire.data.QuestionnaireV2.get(pickerContext) }
     val (mediaFilters, setMediaFilters) = com.designprototype.workshop.questionnaire.ui.rememberKeptFilters(mediaV2, com.designprototype.workshop.questionnaire.data.FilterStore.MEDIA)
@@ -7074,7 +7071,7 @@ private fun CraftForm(
     val craftCatalogue by CraftCatalogueCache.catalogue.collectAsState()
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { CraftCatalogueCache.cached(context) }
-        runCatching { repository.craftCatalogue(context) }
+        val _ = runCatching { repository.craftCatalogue(context) }
     }
     var subCategoryError by remember { mutableStateOf<String?>(null) }
     val workshop = rememberWorkshopPicker(repository, isEdit, editing?.workshopId, editing)
@@ -7421,7 +7418,7 @@ private fun ArtisanForm(
         },
     )
     val keepsStoredAadhaar = isEdit && storedAadhaarMask != null && aadhaar.isBlank()
-    val aadhaarRequired = (!isEdit || !editing?.aadhaarNumber.isNullOrBlank()) && !keepsStoredAadhaar
+    val aadhaarRequired = (!isEdit || !editing.aadhaarNumber.isNullOrBlank()) && !keepsStoredAadhaar
     val nameFocus = remember { FocusRequester() }
     val placeFocus = remember { FocusRequester() }
     val craftFocus = remember { FocusRequester() }
@@ -7475,29 +7472,29 @@ private fun ArtisanForm(
         phoneError = null
         DwTextFormats.emailError(email)?.let { message ->
             emailError = message
-            runCatching { emailFocus.requestFocus() }
+            val _ = runCatching { emailFocus.requestFocus() }
             onError("Fix the email highlighted above."); return
         }
         emailError = null
         if (aadhaarRequired && aadhaar.isBlank()) {
             aadhaarError = "Enter the 12-digit Aadhaar number."
-            runCatching { aadhaarFocus.requestFocus() }
+            val _ = runCatching { aadhaarFocus.requestFocus() }
             onError("Aadhaar number required — see the highlighted field."); return
         }
         aadhaarValidationError(aadhaar)?.let { msg ->
             aadhaarError = msg
-            runCatching { aadhaarFocus.requestFocus() }
+            val _ = runCatching { aadhaarFocus.requestFocus() }
             onError("Fix the Aadhaar number highlighted above."); return
         }
         aadhaarError = null
         if (pehchanAvailable == null) {
             pehchanError = "Answer whether the artisan has a Pehchan card."
-            runCatching { pehchanFocus.requestFocus() }
+            val _ = runCatching { pehchanFocus.requestFocus() }
             onError("Answer the Pehchan card question."); return
         }
         if (pehchanAvailable == true && pehchanNumber.isBlank()) {
             pehchanError = "Enter the Pehchan Card number, or set the card to 'No'."
-            runCatching { pehchanFocus.requestFocus() }
+            val _ = runCatching { pehchanFocus.requestFocus() }
             onError("Fix the highlighted Pehchan Card details."); return
         }
         pehchanError = null
@@ -7602,7 +7599,7 @@ private fun ArtisanForm(
                 landed = true
                 if (!isEdit) {
                     crossMatch?.let { match ->
-                        runCatching { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, fromCard) }
+                        val _ = runCatching { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, fromCard) }
                     }
                 }
                 uploadAttachments(repository, context, media, "artisan", artisanId, name, "Field media for ${name.trim()}")
@@ -7874,12 +7871,12 @@ private fun ArtisanForm(
         if (isEdit) {
             CrossPortalLinkCard(artisanId = editing!!.id) { artisan, changed ->
                 val values = CrossPortalPrefill.fromRefreshed(artisan, changed)
-                if (!fieldLocked(access, editing?.name)) values.name?.let { name = it }
-                if (!fieldLocked(access, editing?.localName)) values.localName?.let { localName = it }
-                if (!fieldLocked(access, editing?.gender)) values.gender?.let { gender = it }
-                if (!fieldLocked(access, editing?.pehchanCardAvailable?.toString())) values.pehchanCardAvailable?.let { pehchanAvailable = it }
-                if (!fieldLocked(access, editing?.pehchanCardNumber)) values.pehchanCardNumber?.let { pehchanNumber = it }
-                if (!fieldLocked(access, editing?.dateOfBirth)) values.dateOfBirth?.let { parseFieldDate(it) }?.let { dateOfBirth = it }
+                if (!fieldLocked(access, editing.name)) values.name?.let { name = it }
+                if (!fieldLocked(access, editing.localName)) values.localName?.let { localName = it }
+                if (!fieldLocked(access, editing.gender)) values.gender?.let { gender = it }
+                if (!fieldLocked(access, editing.pehchanCardAvailable.toString())) values.pehchanCardAvailable?.let { pehchanAvailable = it }
+                if (!fieldLocked(access, editing.pehchanCardNumber)) values.pehchanCardNumber?.let { pehchanNumber = it }
+                if (!fieldLocked(access, editing.dateOfBirth)) values.dateOfBirth?.let { parseFieldDate(it) }?.let { dateOfBirth = it }
             }
         } else {
             CrossPortalFindCard(
@@ -8920,7 +8917,7 @@ private fun ToolForm(
                 "craftIds" to editing?.craftLinks.orEmpty().map { it.craftId },
                 "artisanIds" to editing?.artisanLinks.orEmpty().map { it.artisanId },
             )
-            if ((!isEdit || editing?.id != null) && (forceOffline || !repository.isOnline(context))) {
+            if (forceOffline || !repository.isOnline(context)) {
                 val queued = runCatching {
                     val items = media.uris.mapIndexed { i, uri ->
                         com.designprototype.workshop.data.OfflineMediaSpec(uri = uri, caption = "Field media for ${toolkitName.trim()}", recordName = toolkitName.trim(), batchIndex = i + 1, purpose = media.purposes[uri])
@@ -8929,7 +8926,7 @@ private fun ToolForm(
                     }
                     repository.queueOfflineEntry(
                         context, "tool", offlineFormJson.encodeToString(body), toolkitName.trim(), items,
-                        targetId = if (isEdit) editing?.id else null,
+                        targetId = if (isEdit) editing.id else null,
                         unfiled = link.unfiledReasons(),
                         idempotencyKey = if (isEdit) null else createKey,
                         correctionBase = if (isEdit) {
@@ -9241,7 +9238,7 @@ private fun ToolStagesSection(
             DisposableEffect(micOwner) {
                 LegacyMic.register(micOwner) { stopHeld() }
                 onDispose {
-                    runCatching { stopHeld() }
+                    val _ = runCatching { stopHeld() }
                     LegacyMic.unregister(micOwner)
                 }
             }
@@ -9477,7 +9474,7 @@ private fun ProcessForm(
     fun submit(forceOffline: Boolean = false, retry: OnlineAttempt<ProcessCreateRequest>? = null) {
         nameError = null; productError = null; stepsError = null; preMediaError = null; artisanError = null
         var firstInvalid = false
-        if (name.isBlank()) { nameError = "This field cannot be empty"; if (!firstInvalid) { firstInvalid = true; runCatching { nameFocus.requestFocus() } } }
+        if (name.isBlank()) { nameError = "This field cannot be empty"; if (!firstInvalid) { firstInvalid = true; val _ = runCatching { nameFocus.requestFocus() } } }
         if (artisans.isNotEmpty() && artisanId.isBlank()) artisanError = "Please select an artisan"
         if (artisanProducts.isNotEmpty() && productId.isBlank()) productError = "Please select a product"
         if (preProcessAvailable && preMedia.uris.isEmpty() && (editing?.media?.isEmpty() != false)) {
@@ -9488,7 +9485,7 @@ private fun ProcessForm(
             step.nameError = null
             if (step.name.isBlank()) {
                 step.nameError = "This field cannot be empty"
-                if (!firstInvalid) { firstInvalid = true; runCatching { step.nameFocus.requestFocus() } }
+                if (!firstInvalid) { firstInvalid = true; val _ = runCatching { step.nameFocus.requestFocus() } }
             }
         }
         val blocked = nameError != null || productError != null || stepsError != null ||
@@ -9531,7 +9528,7 @@ private fun ProcessForm(
                 workshopId = link.workshopId(),
                 workshopName = link.field.workshops.firstOrNull { it.id == link.workshopId() }?.title
             )
-            if ((!isEdit || editing?.id != null) && (forceOffline || !repository.isOnline(context))) {
+            if (forceOffline || !repository.isOnline(context)) {
                 val queued = runCatching {
                     val items = mutableListOf<com.designprototype.workshop.data.OfflineMediaSpec>()
                     if (preProcessAvailable) {
@@ -9553,7 +9550,7 @@ private fun ProcessForm(
                     }
                     repository.queueOfflineEntry(
                         context, "process", offlineFormJson.encodeToString(body), name.trim(), items,
-                        targetId = if (isEdit) editing?.id else null,
+                        targetId = if (isEdit) editing.id else null,
                         unfiled = link.unfiledReasons(),
                         idempotencyKey = if (isEdit) null else createKey,
                         correctionBase = if (isEdit) {
@@ -12933,7 +12930,7 @@ private fun AndroidMediaForm(
             DisposableEffect(micOwner) {
                 LegacyMic.register(micOwner) { stopHeld() }
                 onDispose {
-                    runCatching { stopHeld() }
+                    val _ = runCatching { stopHeld() }
                     LegacyMic.unregister(micOwner)
                 }
             }
@@ -14256,7 +14253,7 @@ private fun WorkshopAssignmentCard(
     LaunchedEffect(Unit) {
         runCatching { workshops = repository.workshopsByOccurrence() }
             .onFailure { onError(it.apiErrorMessage("Unable to load workshops")) }
-        runCatching { levels = repository.workshopAccessLevels() }
+        val _ = runCatching { levels = repository.workshopAccessLevels() }
     }
 
     fun loadRoster(workshopId: String) {
@@ -14436,7 +14433,7 @@ private fun WorkshopAccessScreen(
         loading = true
         runCatching { workshops = repository.workshopsByOccurrence() }
             .onFailure { onError(it.apiErrorMessage("Unable to load workshops")) }
-        runCatching { levels = repository.workshopAccessLevels() }
+        val _ = runCatching { levels = repository.workshopAccessLevels() }
         loadMine()
         loading = false
     }
@@ -14561,7 +14558,7 @@ private fun WorkshopAccessQueueCard(
         }
     }
     LaunchedEffect(showAll) { refresh() }
-    LaunchedEffect(Unit) { runCatching { levels = repository.workshopAccessLevels() } }
+    LaunchedEffect(Unit) { val _ = runCatching { levels = repository.workshopAccessLevels() } }
 
     fun decide(row: WorkshopAssignmentDto, status: String) {
         scope.launch {
@@ -15619,7 +15616,7 @@ private fun validateRequired(checks: List<RequiredCheck>): Boolean {
     checks.forEach { it.setError(null) }
     val firstMissing = checks.firstOrNull { it.isBlank } ?: return true
     firstMissing.setError("This field cannot be empty")
-    runCatching { firstMissing.focus.requestFocus() }
+    val _ = runCatching { firstMissing.focus.requestFocus() }
     return false
 }
 
@@ -15650,7 +15647,7 @@ private fun saveMediaToDevice(context: Context, url: String?, filename: String, 
         return
     }
     val safeName = filename.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "media" }
-    runCatching {
+    val _ = runCatching {
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(safeName)
             .setDescription("Saving to Downloads")
@@ -15709,7 +15706,7 @@ private fun openUri(context: Context, uri: Uri, mimeType: String?) {
         }
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    runCatching {
+    val _ = runCatching {
         context.startActivity(Intent.createChooser(intent, "Open media"))
     }
 }
@@ -15747,7 +15744,7 @@ internal object LegacyMic {
 
     fun start(context: Context, file: File, owner: Any, configure: (MediaRecorder) -> Unit = {}): MediaRecorder {
         val holder = MicLock.holder.value
-        if (holder != null && holder != owner) stoppers[holder]?.let { stop -> runCatching { stop() } }
+        if (holder != null && holder != owner) stoppers[holder]?.let { stop -> val _ = runCatching { stop() } }
         if (!MicLock.acquire(owner)) throw MicBusyException()
         return try {
             createAudioRecorder(context, file).also { configure(it); it.start() }
@@ -15759,7 +15756,7 @@ internal object LegacyMic {
 
     fun stop(recorder: MediaRecorder?, owner: Any): Boolean {
         val stopped = recorder != null && runCatching { recorder.stop() }.isSuccess
-        runCatching { recorder?.release() }
+        val _ = runCatching { recorder?.release() }
         MicLock.release(owner)
         return stopped
     }

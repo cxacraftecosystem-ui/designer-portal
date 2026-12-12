@@ -141,7 +141,7 @@ class InspectionNotesSyncTest {
         assertTrue("nothing may be posted on a report that is no longer under review", sent.none { it.first.startsWith("POST") })
         val kept = store().notes().single()
         assertEquals("Redo stage 9.", kept.note)
-        assertTrue(kept.held!!, kept.held!!.contains("moved on"))
+        assertTrue(kept.held!!, kept.held.contains("moved on"))
     }
 
     @Test
@@ -175,7 +175,7 @@ class InspectionNotesSyncTest {
         val report = runBlocking { repository().syncInspectionNotes(context) }
         assertEquals(1, report.held)
         val kept = store().notes().single()
-        assertTrue(kept.held!!, kept.held!!.contains("moved on before your send-back arrived"))
+        assertTrue(kept.held!!, kept.held.contains("moved on before your send-back arrived"))
         assertEquals("Redo.", kept.note)
     }
 

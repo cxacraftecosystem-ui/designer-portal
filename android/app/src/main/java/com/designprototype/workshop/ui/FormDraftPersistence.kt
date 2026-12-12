@@ -60,7 +60,7 @@ class FormDraftHandle internal constructor(
         gate.close()
         restoredAt = null
         val k = key ?: return
-        AppScope.io.launch { io.withLock { runCatching { FormDraftStore.clear(context, owner, k) } } }
+        AppScope.io.launch { io.withLock { val _ = runCatching { FormDraftStore.clear(context, owner, k) } } }
     }
 
     fun startOver() {
@@ -68,7 +68,7 @@ class FormDraftHandle internal constructor(
         leftovers = emptyMap()
         restoreFn(baseline)
         val k = key ?: return
-        AppScope.io.launch { io.withLock { runCatching { FormDraftStore.clear(context, owner, k) } } }
+        AppScope.io.launch { io.withLock { val _ = runCatching { FormDraftStore.clear(context, owner, k) } } }
     }
 }
 
@@ -122,7 +122,7 @@ fun rememberFormDraft(
 
     LaunchedEffect(key) {
         if (sweptThisProcess.compareAndSet(false, true)) {
-            AppScope.io.launch { runCatching { FormDraftStore.sweepUnreferencedMedia(context) } }
+            AppScope.io.launch { val _ = runCatching { FormDraftStore.sweepUnreferencedMedia(context) } }
         }
         val draft = withContext(Dispatchers.IO) { runCatching { FormDraftStore.load(context, owner, key) }.getOrNull() }
         if (draft != null && formDraftIsWorthKeeping(draft.fields, baseline)) {
@@ -172,7 +172,7 @@ private suspend fun persist(
     baseline: Map<String, String>,
 ) = withContext(Dispatchers.IO) { handle.io.withLock {
     if (!handle.gate.admits(values)) return@withLock
-    runCatching {
+    val _ = runCatching {
         if (!formDraftIsWorthKeeping(values, baseline)) {
             FormDraftStore.clear(context, owner, key)
             return@runCatching

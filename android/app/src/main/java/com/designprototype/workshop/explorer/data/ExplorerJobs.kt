@@ -140,7 +140,7 @@ class ExplorerJobStore(private val file: File) {
         synchronized(lock) {
             val next = trim(transform(state.value))
             state.value = next
-            runCatching {
+            val _ = runCatching {
                 file.parentFile?.mkdirs()
                 val temp = File(file.parentFile, file.name + ".writing")
                 temp.writeText(json.encodeToString(ListSerializer(ExplorerJob.serializer()), next))

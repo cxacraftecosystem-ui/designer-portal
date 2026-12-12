@@ -43,8 +43,8 @@ object MlKitIdentityCardRecognizer : IdentityCardRecognizer {
                 )
             }
         } finally {
-            runCatching { client.close() }
-            runCatching { bitmap.recycle() }
+            val _ = runCatching { client.close() }
+            val _ = runCatching { bitmap.recycle() }
         }
     }
 

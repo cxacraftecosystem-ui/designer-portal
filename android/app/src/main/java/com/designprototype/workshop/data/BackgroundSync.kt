@@ -23,7 +23,7 @@ object BackgroundSync {
     private const val BACKOFF_MS = 30_000L
 
     fun ensureScheduled(context: Context) {
-        runCatching {
+        val _ = runCatching {
             val scheduler = scheduler(context) ?: return
             if (scheduler.getPendingJob(PERIODIC_JOB_ID) != null) return
             scheduler.schedule(
@@ -37,7 +37,7 @@ object BackgroundSync {
     }
 
     fun requestSoon(context: Context) {
-        runCatching {
+        val _ = runCatching {
             val scheduler = scheduler(context) ?: return
             if (soonPassRunning.get()) {
                 askedDuringPass.set(true)
@@ -88,11 +88,11 @@ class OutboxSyncJobService : JobService() {
                 val signedIn = !tokens.getToken().isNullOrBlank() && tokens.getUser() != null
                 if (signedIn) {
                     val repository = WorkshopRepository(ApiClient.create(tokens), tokens)
-                    runCatching { repository.syncOutbox(app) }
-                    runCatching { com.designprototype.workshop.transcript.portal.TranscriptPortal.repository(app)?.drain() }
+                    val _ = runCatching { repository.syncOutbox(app) }
+                    val _ = runCatching { com.designprototype.workshop.transcript.portal.TranscriptPortal.repository(app)?.drain() }
                     if (!com.designprototype.workshop.ui.mustChangePasswordBlocks(tokens.getUser())) {
-                        runCatching { DwInductionQueue.flush(app) }
-                        runCatching { repository.syncNotifications(app) }
+                        val _ = runCatching { DwInductionQueue.flush(app) }
+                        val _ = runCatching { repository.syncNotifications(app) }
                     }
                     val waiting = runCatching { repository.outboxCounts(app).waiting }.getOrDefault(0)
                     val takes = runCatching {

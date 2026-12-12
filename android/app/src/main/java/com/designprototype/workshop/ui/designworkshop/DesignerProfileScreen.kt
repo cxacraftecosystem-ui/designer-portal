@@ -1254,7 +1254,7 @@ private suspend fun copyIntoProfileMedia(context: Context, uri: Uri): File = wit
             }
         }
     } catch (e: Throwable) {
-        runCatching { target.delete() }
+        val _ = runCatching { target.delete() }
         throw e
     }
     target

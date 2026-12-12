@@ -31,8 +31,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -243,7 +244,7 @@ fun CoverageScreen(
     if (filtersOpen) {
         ModalBottomSheet(
             onDismissRequest = { filtersOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
         ) {
             CoverageFilterSheet(
                 query = query,
@@ -260,7 +261,7 @@ fun CoverageScreen(
     selected?.let { unit ->
         ModalBottomSheet(
             onDismissRequest = { selected = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
             modifier = Modifier.testTag("coverage-unit-sheet")
         ) {
             CoverageUnitSheet(
@@ -334,7 +335,7 @@ private fun CoverageFilterSheet(
         if (!catalogue?.schemes.isNullOrEmpty()) {
             Text("Workshop type", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                catalogue!!.schemes.forEach { scheme ->
+                catalogue.schemes.forEach { scheme ->
                     val on = scheme.value in query.scheme
                     FilterChip(
                         selected = on,

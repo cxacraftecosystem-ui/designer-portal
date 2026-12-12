@@ -45,7 +45,7 @@ private fun qrScratchDir(context: Context): File =
     File(context.filesDir, "qr-scratch").apply { mkdirs() }
 
 private fun sweepQrScratch(context: Context) {
-    runCatching { qrScratchDir(context).listFiles()?.forEach { it.delete() } }
+    val _ = runCatching { qrScratchDir(context).listFiles()?.forEach { it.delete() } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -70,7 +70,7 @@ fun DwQrScanControl(
     }
 
     fun discardPhoto() {
-        pending?.let { file -> runCatching { file.delete() } }
+        pending?.let { file -> val _ = runCatching { file.delete() } }
         pending = null
     }
 

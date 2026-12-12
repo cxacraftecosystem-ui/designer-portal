@@ -40,8 +40,8 @@ class ExplorerWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 resumedFrom = 0,
             )
         }
-        if (!resume) runCatching { ExplorerDownloads.fileLog(app).delete(id) }
-        runCatching { setForeground(foreground(store.get(id) ?: job)) }
+        if (!resume) { val _ = runCatching { ExplorerDownloads.fileLog(app).delete(id) } }
+        val _ = runCatching { setForeground(foreground(store.get(id) ?: job)) }
         val engine = ExplorerDownloads.engine(app, ExplorerEnvironment.api(app))
         return try {
             val result = engine.run(id, job.request, resume) { tick -> onTick(id, tick) }
@@ -62,7 +62,7 @@ class ExplorerWorker(context: Context, params: WorkerParameters) : CoroutineWork
             store.get(id)?.let { done ->
                 val elapsed = System.currentTimeMillis() - started
                 if (elapsed > 5_000 && result.bytes > 8L * 1024 * 1024) {
-                    runCatching { ExplorerSpeedMemory.write(app, ExplorerNetwork.now(app).metered, result.bytes * 1000 / elapsed) }
+                    val _ = runCatching { ExplorerSpeedMemory.write(app, ExplorerNetwork.now(app).metered, result.bytes * 1000 / elapsed) }
                 }
                 ExplorerNotifications.finished(app, done)
             }
@@ -125,14 +125,14 @@ class ExplorerWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 resumedFrom = tick.resumedFrom,
             )
         }
-        tick.finished?.let { entry -> runCatching { ExplorerDownloads.fileLog(app).append(id, entry) } }
+        tick.finished?.let { entry -> val _ = runCatching { ExplorerDownloads.fileLog(app).append(id, entry) } }
         if (now - lastSaved > SAVE_MS) {
             lastSaved = now
             store.flush()
         }
         if (now - lastNotified > NOTIFY_MS) {
             lastNotified = now
-            store.get(id)?.let { job -> runCatching { setForegroundAsync(foreground(job)) } }
+            store.get(id)?.let { job -> val _ = runCatching { setForegroundAsync(foreground(job)) } }
         }
     }
 

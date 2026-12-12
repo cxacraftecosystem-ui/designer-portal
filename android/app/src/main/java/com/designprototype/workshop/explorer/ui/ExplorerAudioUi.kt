@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -84,6 +85,7 @@ import com.designprototype.workshop.explorer.data.ExplorerPeaks
 import com.designprototype.workshop.transcript.data.Transcript
 import com.designprototype.workshop.transcript.ui.speakerColor
 import com.designprototype.workshop.ui.field
+import com.designprototype.workshop.ui.rememberSyncedTextFieldState
 import kotlinx.coroutines.flow.first
 
 internal fun audioLines(view: Transcript?): List<ExplorerAudioLine> =
@@ -229,7 +231,7 @@ internal fun ColumnScope.AudioPane(entry: ExplorerEntry, view: Transcript?, star
                 Pill(AudioText.clear, ticked = clear, filled = clear, enabled = true, tag = "explorer.audio.clear", role = Role.Switch) {
                     val on = !clear
                     clear = on
-                    val source = if (on) isolatedSource(entry.mediaId!!) else audioSource(entry)
+                    val source = if (on) isolatedSource(entry.mediaId) else audioSource(entry)
                     val item = source?.let { audioItem(entry, it, lines) }
                     if (item != null) ExplorerAudio.play(context, item, if (mine) audio.positionMs else 0L)
                 }
@@ -301,9 +303,9 @@ internal fun ColumnScope.AudioPane(entry: ExplorerEntry, view: Transcript?, star
             LaunchedEffect(focus, lines.size) {
                 if (focus < 0) return@LaunchedEffect
                 snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > 0 }
-                runCatching { list.scrollToItem((focus - 1).coerceAtLeast(0)) }
+                val _ = runCatching { list.scrollToItem((focus - 1).coerceAtLeast(0)) }
                 withFrameNanos { }
-                runCatching { list.scrollToItem((focus - 1).coerceAtLeast(0)) }
+                val _ = runCatching { list.scrollToItem((focus - 1).coerceAtLeast(0)) }
             }
             val (markBg, _) = explorerMark()
             val mark = if (dark) AudioColors.markDark to AudioColors.onMarkDark else AudioColors.markLight to AudioColors.onMarkLight
@@ -392,9 +394,8 @@ internal fun FindField(needle: String, label: String, onChange: (String) -> Unit
         Box(Modifier.weight(1f)) {
             if (needle.isEmpty()) Text(AudioText.findHint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.field.placeholder)
             BasicTextField(
-                value = needle,
-                onValueChange = onChange,
-                singleLine = true,
+                state = rememberSyncedTextFieldState(needle, onChange),
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = AudioText.findHint },

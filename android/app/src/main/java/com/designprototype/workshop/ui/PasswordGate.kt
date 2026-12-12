@@ -100,35 +100,32 @@ fun PasswordGateScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (askCurrent) {
-                    OutlinedTextField(
+                    PasswordField(
                         value = current,
                         onValueChange = { current = it },
                         label = { Text("Current password") },
-                        singleLine = true,
-                        visualTransformation = passwordTransformation(reveal),
+                        revealed = reveal,
                         trailingIcon = {
                             PasswordRevealIcon(revealed = reveal, onToggle = { reveal = !reveal })
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                OutlinedTextField(
+                PasswordField(
                     value = next,
                     onValueChange = { next = it },
                     label = { Text("New password") },
-                    singleLine = true,
-                    visualTransformation = passwordTransformation(reveal),
+                    revealed = reveal,
                     trailingIcon = {
                         PasswordRevealIcon(revealed = reveal, onToggle = { reveal = !reveal })
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                PasswordField(
                     value = confirm,
                     onValueChange = { confirm = it },
                     label = { Text("Repeat password") },
-                    singleLine = true,
-                    visualTransformation = passwordTransformation(reveal),
+                    revealed = reveal,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
@@ -316,23 +313,21 @@ fun SetPasswordLinkScreen(
 
                 if (token.isNotBlank() && refusal == null) {
                     HorizontalDivider()
-                    OutlinedTextField(
+                    PasswordField(
                         value = next,
                         onValueChange = { next = it },
                         label = { Text("New password") },
-                        singleLine = true,
-                        visualTransformation = passwordTransformation(reveal),
+                        revealed = reveal,
                         trailingIcon = {
                             PasswordRevealIcon(revealed = reveal, onToggle = { reveal = !reveal })
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    PasswordField(
                         value = confirm,
                         onValueChange = { confirm = it },
                         label = { Text("Repeat password") },
-                        singleLine = true,
-                        visualTransformation = passwordTransformation(reveal),
+                        revealed = reveal,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(

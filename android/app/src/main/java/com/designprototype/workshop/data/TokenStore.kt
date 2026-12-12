@@ -107,7 +107,7 @@ class KeystoreTokenSealer(private val alias: String = "session_token_key") : Tok
             )
             generateKey()
         }
-    }.onFailure { runCatching { Log.w(TAG, "Keystore unavailable; the session token stays as it was", it) } }.getOrNull()
+    }.onFailure { val _ = runCatching { Log.w(TAG, "Keystore unavailable; the session token stays as it was", it) } }.getOrNull()
 
     override fun seal(plain: String): String? {
         val key = key() ?: return null
@@ -133,7 +133,7 @@ class KeystoreTokenSealer(private val alias: String = "session_token_key") : Tok
             val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
             store.getKey(alias, null) as? SecretKey ?: return OpenResult.Unreadable
         } catch (e: Exception) {
-            runCatching { Log.w(TAG, "Keystore unavailable; the sealed session token is kept for the next read", e) }
+            val _ = runCatching { Log.w(TAG, "Keystore unavailable; the sealed session token is kept for the next read", e) }
             return OpenResult.Unavailable
         }
         return try {
@@ -144,7 +144,7 @@ class KeystoreTokenSealer(private val alias: String = "session_token_key") : Tok
         } catch (_: KeyPermanentlyInvalidatedException) {
             OpenResult.Unreadable
         } catch (e: Exception) {
-            runCatching { Log.w(TAG, "Keystore could not open the session token just now; it is kept", e) }
+            val _ = runCatching { Log.w(TAG, "Keystore could not open the session token just now; it is kept", e) }
             OpenResult.Unavailable
         }
     }

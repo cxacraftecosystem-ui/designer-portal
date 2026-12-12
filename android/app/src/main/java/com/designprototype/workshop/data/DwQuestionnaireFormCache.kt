@@ -73,7 +73,7 @@ object DwQuestionnaireFormCache {
                     out.fd.sync()
                 }
                 if (!temp.renameTo(target)) {
-                    runCatching { temp.delete() }
+                    val _ = runCatching { temp.delete() }
                     throw IOException("Unable to replace ${target.name}")
                 }
                 true
@@ -108,15 +108,15 @@ object DwQuestionnaireFormCache {
 
     suspend fun forget(context: Context, id: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            runCatching { file(context, id, includeRetired = true).delete() }
-            runCatching { file(context, id, includeRetired = false).delete() }
+            val _ = runCatching { file(context, id, includeRetired = true).delete() }
+            val _ = runCatching { file(context, id, includeRetired = false).delete() }
             Unit
         }
     }
 
     suspend fun forgetAll(context: Context) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            runCatching { dir(context).listFiles()?.forEach { file -> file.delete() } }
+            val _ = runCatching { dir(context).listFiles()?.forEach { file -> file.delete() } }
             Unit
         }
     }

@@ -156,7 +156,7 @@ class ExplorerSortMemory(context: Context, private val viewer: String?) : Explor
     override fun read(level: String): ExplorerSort? = runCatching { ExplorerSort.parse(prefs().getString(key(viewer, level), null)) }.getOrNull()
 
     override fun write(level: String, sort: ExplorerSort) {
-        runCatching { prefs().edit().putString(key(viewer, level), sort.param).apply() }
+        val _ = runCatching { prefs().edit().putString(key(viewer, level), sort.param).apply() }
     }
 
     companion object {
@@ -165,7 +165,7 @@ class ExplorerSortMemory(context: Context, private val viewer: String?) : Explor
         fun key(viewer: String?, level: String): String = "dataExplorer.sort.${viewer?.trim()?.takeIf { it.isNotEmpty() } ?: "guest"}.$level"
 
         fun clear(context: Context) {
-            runCatching { context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit() }
+            val _ = runCatching { context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit() }
         }
     }
 }

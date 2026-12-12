@@ -434,7 +434,7 @@ private fun DwSketchRectifyOpen(
             val ok = withContext(Dispatchers.IO) { DwSketchPlate.platePng(rendered, file) }
             working = false
             if (!ok) {
-                runCatching { file.delete() }
+                val _ = runCatching { file.delete() }
                 onError("Couldn't save the straightened image.")
                 return@launch
             }
@@ -444,7 +444,7 @@ private fun DwSketchRectifyOpen(
                     onAttached(id)
                     onMessage("Attached as ${field.label}. Original photo unchanged.")
                 }
-                runCatching { file.delete() }
+                val _ = runCatching { file.delete() }
             }
         }
     }

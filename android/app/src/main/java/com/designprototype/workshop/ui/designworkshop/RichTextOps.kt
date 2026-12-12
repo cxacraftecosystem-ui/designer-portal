@@ -747,9 +747,9 @@ fun toolbarState(doc: RichDoc, range: DocRange, pending: List<String>?): RichToo
     for (mark in Mark.entries) if (isMarkActiveIn(doc, range, mark, pendingMarks)) active.add(mark.name)
     return RichToolbarState(
         marks = active,
-        kind = if (sameKind) first?.kind?.name else null,
-        level = if (sameLevel) first?.level else null,
-        align = if (sameAlign) first?.align?.name else null,
+        kind = if (sameKind) first.kind.name else null,
+        level = if (sameLevel) first.level else null,
+        align = if (sameAlign) first.align.name else null,
         canIndent = canShiftIndent(doc, range, 1),
         canOutdent = canShiftIndent(doc, range, -1),
     )

@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.insert
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -35,6 +40,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimeInputColors
+import androidx.compose.material3.TimeInputDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerColors
 import androidx.compose.material3.TimePickerDefaults
@@ -46,8 +53,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,11 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -183,45 +188,42 @@ fun fieldTimePickerColors(): TimePickerColors {
     return TimePickerDefaults.colors(
         clockDialColor = tokens.surface100,
         clockDialSelectedContentColor = scheme.onPrimary,
-        clockDialUnselectedContentColor = scheme.onSurface,
+        clockDialContentColor = scheme.onSurface,
         selectorColor = scheme.primary,
         containerColor = scheme.surface,
         periodSelectorBorderColor = tokens.hairline,
         periodSelectorSelectedContainerColor = scheme.primaryContainer,
-        periodSelectorUnselectedContainerColor = scheme.surface,
+        periodSelectorContainerColor = scheme.surface,
         periodSelectorSelectedContentColor = scheme.onPrimaryContainer,
-        periodSelectorUnselectedContentColor = tokens.muted,
+        periodSelectorContentColor = tokens.muted,
         timeSelectorSelectedContainerColor = scheme.primaryContainer,
-        timeSelectorUnselectedContainerColor = tokens.surface100,
+        timeSelectorContainerColor = tokens.surface100,
         timeSelectorSelectedContentColor = scheme.onPrimaryContainer,
-        timeSelectorUnselectedContentColor = scheme.onSurface
+        timeSelectorContentColor = scheme.onSurface
     )
 }
 
-private object DateSlashTransformation : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val digits = text.text.take(8)
-        val out = buildString {
-            digits.forEachIndexed { index, c ->
-                if (index == 2 || index == 4) append('/')
-                append(c)
-            }
-        }
-        val mapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int = when {
-                offset <= 2 -> offset
-                offset <= 4 -> offset + 1
-                else -> offset + 2
-            }.coerceAtMost(out.length)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun fieldTimeInputColors(picker: TimePickerColors): TimeInputColors =
+    TimeInputDefaults.colors(
+        containerColor = picker.containerColor,
+        periodSelectorBorderColor = picker.periodSelectorBorderColor,
+        periodSelectorSelectedContainerColor = picker.periodSelectorSelectedContainerColor,
+        periodSelectorContainerColor = picker.periodSelectorContainerColor,
+        periodSelectorSelectedContentColor = picker.periodSelectorSelectedContentColor,
+        periodSelectorContentColor = picker.periodSelectorContentColor,
+        timeTextFieldColors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = picker.timeSelectorSelectedContainerColor,
+            unfocusedContainerColor = picker.timeSelectorContainerColor,
+            focusedTextColor = picker.timeSelectorSelectedContentColor,
+            unfocusedTextColor = picker.timeSelectorContentColor
+        )
+    )
 
-            override fun transformedToOriginal(offset: Int): Int = when {
-                offset <= 2 -> offset
-                offset <= 5 -> offset - 1
-                else -> offset - 2
-            }.coerceIn(0, digits.length)
-        }
-        return TransformedText(AnnotatedString(out), mapping)
-    }
+private val DateSlashes = OutputTransformation {
+    if (length > 4) insert(4, "/")
+    if (length > 2) insert(2, "/")
 }
 
 private fun LocalDate?.toDateDigits(): String = this?.format(fieldDateFormatter)?.filter { it.isDigit() } ?: ""
@@ -260,15 +262,29 @@ fun FieldDateField(
         if (rangeError != null) return
         if (digits.isEmpty()) onValueChange(null) else if (parsed != null) onValueChange(parsed)
     }
+    val field = rememberTextFieldState(digits)
+    val latestCommit by rememberUpdatedState(::commit)
+
+    LaunchedEffect(field, digits) {
+        if (field.text.toString() != digits) field.setTextAndPlaceCursorAtEnd(digits)
+    }
+
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }.collect { raw ->
+            if (raw != digits) {
+                latestCommit(raw)
+                if (field.text.toString() != digits) field.setTextAndPlaceCursorAtEnd(digits)
+            }
+        }
+    }
 
     OutlinedTextField(
-        value = digits,
-        onValueChange = ::commit,
+        state = field,
         label = { Text(requiredMarked(label)) },
         placeholder = { Text(placeholder, color = MaterialTheme.field.placeholder) },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         isError = rangeError != null,
-        visualTransformation = DateSlashTransformation,
+        outputTransformation = DateSlashes,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         supportingText = (rangeError ?: supportingText)?.let { msg -> { Text(msg) } },
         colors = OutlinedTextFieldDefaults.colors(
@@ -616,6 +632,7 @@ private fun FieldTimePickerDialog(
 ) {
     val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
     val colors = fieldTimePickerColors()
+    val inputColors = fieldTimeInputColors(colors)
     var keyboardEntry by rememberSaveable { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -631,7 +648,7 @@ private fun FieldTimePickerDialog(
                     color = MaterialTheme.field.muted,
                     style = MaterialTheme.typography.labelLarge
                 )
-                if (keyboardEntry) TimeInput(state = state, colors = colors)
+                if (keyboardEntry) TimeInput(state = state, colors = inputColors)
                 else TimePicker(state = state, colors = colors)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     IconButton(onClick = { keyboardEntry = !keyboardEntry }) {

@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -57,7 +57,7 @@ class SessionPlaceFieldUiTest {
             MaterialTheme {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     Box(Modifier.requiredWidth(widthDp.dp).background(MaterialTheme.colorScheme.background).padding(16.dp).testTag("place.frame")) {
-                        SessionPlaceField(value = value, onChange = { value = it; onValue(it) })
+                        SessionPlaceField(value = value, onChange = { update -> value = update(value); onValue(value) })
                     }
                 }
             }
@@ -66,19 +66,19 @@ class SessionPlaceFieldUiTest {
     }
 
     @Test fun theNewSessionPlaceSearchesTypesAndUnpins() {
-        var seen: SessionWhere? = null
-        field(SessionWhere("Bagru, Jaipur", pin), 390) { seen = it }
+        val seen = mutableListOf<SessionWhere>()
+        field(SessionWhere("Bagru, Jaipur", pin), 390) { seen += it }
         compose.onNodeWithText("Search a place").assertExists()
         compose.onNodeWithText("Pick on map").assertExists()
         compose.onNodeWithText("Pinned at 26.81050, 75.54660").assertExists()
         capture("phone")
         compose.onNodeWithTag("q-place-unpin").performClick()
         compose.waitForIdle()
-        assertNull(seen!!.location)
-        assertEquals("Bagru, Jaipur", seen!!.place)
+        assertNull(seen.last().location)
+        assertEquals("Bagru, Jaipur", seen.last().place)
         compose.onNodeWithTag("q-place-text").performTextReplacement("Sanganer")
         compose.waitForIdle()
-        assertEquals("Sanganer", seen!!.place)
+        assertEquals("Sanganer", seen.last().place)
     }
 
     @Test fun thePlaceFieldAtTabletWidth() {

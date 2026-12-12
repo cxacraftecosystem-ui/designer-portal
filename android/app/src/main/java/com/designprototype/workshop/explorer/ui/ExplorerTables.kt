@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -71,6 +72,7 @@ import com.designprototype.workshop.explorer.data.ExplorerReport
 import com.designprototype.workshop.explorer.data.ExplorerSheet
 import com.designprototype.workshop.explorer.data.ExplorerText
 import com.designprototype.workshop.ui.field
+import com.designprototype.workshop.ui.rememberSyncedTextFieldState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -428,7 +430,7 @@ internal fun ExplorerTables(
         if (ready != null && ready.report.sheets.isNotEmpty() && sheet != null) {
             SheetPicker(ExplorerTableColumns.visibleSheets(ready.report.sheets, sheet.name, ready.query.isNotBlank()), sheet, ready.query.isNotBlank(), onPick = state::pick)
         }
-        TableSearch(state, sheet, searching && sheet != null && ready?.query?.isNotBlank() == true)
+        TableSearch(state, sheet, searching && sheet != null && ready.query.isNotBlank())
         state.busySeconds?.let { seconds ->
             Text(
                 ExplorerText.busy(seconds),
@@ -496,13 +498,12 @@ private fun TableSearch(state: ExplorerTablesState, sheet: ExplorerSheet?, showC
     var focused by remember { mutableStateOf(false) }
     val line = if (focused || state.query.isNotEmpty()) (if (MaterialTheme.field.isDark) MaterialTheme.colorScheme.primary else ExplorerInk.focus) else explorerControlLine()
     BasicTextField(
-        value = state.query,
-        onValueChange = state::search,
-        singleLine = true,
+        state = rememberSyncedTextFieldState(state.query, state::search),
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.testTag("explorer.tables.search"),
-        decorationBox = { field ->
+        decorator = { field ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).background(MaterialTheme.colorScheme.surface, ExplorerShapes.control).border(1.dp, line, ExplorerShapes.control).padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

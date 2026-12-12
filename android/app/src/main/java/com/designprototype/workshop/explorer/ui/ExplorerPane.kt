@@ -46,7 +46,7 @@ object ExplorerPaneWidth {
     fun read(context: Context): Float? = runCatching { prefs(context).getFloat(KEY, -1f).takeIf { it > 0f } }.getOrNull()
 
     fun write(context: Context, dp: Float) {
-        runCatching { prefs(context).edit().putFloat(KEY, dp).apply() }
+        val _ = runCatching { prefs(context).edit().putFloat(KEY, dp).apply() }
     }
 
     fun max(screen: Float): Float = maxOf(MIN, minOf(screen * MAX_SHARE, screen - DIVIDER - CONTENT_MIN))

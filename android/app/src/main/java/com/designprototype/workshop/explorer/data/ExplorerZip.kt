@@ -228,7 +228,7 @@ class ExplorerZipWriter(
 
     fun detach() {
         closed = true
-        runCatching { out.flush() }
+        val _ = runCatching { out.flush() }
     }
 
     private fun central(r: ExplorerZipRecord): ByteArray {

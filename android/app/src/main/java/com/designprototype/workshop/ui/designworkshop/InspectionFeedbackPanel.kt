@@ -195,7 +195,7 @@ internal fun InspectionFeedbackPanel(
                                 scope.launch {
                                     note = item.note
                                     stageKey = item.stageKey.orEmpty()
-                                    runCatching { repository.discardInspectionNote(appContext, item.id) }
+                                    val _ = runCatching { repository.discardInspectionNote(appContext, item.id) }
                                     outcome = "Your note is back in the box."
                                     reread++
                                 }
@@ -343,7 +343,7 @@ internal fun InspectionFeedbackPanel(
                 Button(onClick = {
                     confirmDiscard = null
                     scope.launch {
-                        runCatching { repository.discardInspectionNote(appContext, doomed.id) }
+                        val _ = runCatching { repository.discardInspectionNote(appContext, doomed.id) }
                         outcome = "Discarded."
                         reread++
                     }

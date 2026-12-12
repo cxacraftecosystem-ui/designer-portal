@@ -1282,7 +1282,7 @@ class PdfWriter(
             }
             document.writeTo(out)
         } finally {
-            page?.let { runCatching { document.finishPage(it) } }
+            page?.let { val _ = runCatching { document.finishPage(it) } }
             page = null
             document.close()
             pdf = null

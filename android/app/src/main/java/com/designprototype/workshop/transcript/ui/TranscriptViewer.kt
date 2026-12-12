@@ -65,6 +65,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -899,8 +900,11 @@ private fun TimelineSeekBar(playback: TranscriptPlayback, duration: Double, mark
     var bubble by remember { mutableStateOf<String?>(null) }
     BoxWithConstraints(modifier) {
         val interaction = remember { MutableInteractionSource() }
+        val position = if (duration > 0) (playback.positionSeconds / duration).toFloat().coerceIn(0f, 1f) else 0f
+        val seekState = remember { SliderState(value = position) }
+        seekState.value = position
         Slider(
-            value = if (duration > 0) (playback.positionSeconds / duration).toFloat().coerceIn(0f, 1f) else 0f,
+            state = seekState,
             onValueChange = { f -> if (duration > 0) playback.seek(f * duration, play = false) },
             enabled = duration > 0,
             interactionSource = interaction,

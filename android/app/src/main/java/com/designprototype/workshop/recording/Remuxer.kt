@@ -36,7 +36,7 @@ object Remuxer {
             }
             muxer.stop()
         } finally {
-            runCatching { muxer.release() }
+            val _ = runCatching { muxer.release() }
             extractor.release()
         }
         return Result(m4a, lastUs / 1000, m4a.length(), sha256(m4a))

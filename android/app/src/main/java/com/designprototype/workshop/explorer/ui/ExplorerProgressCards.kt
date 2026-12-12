@@ -1,5 +1,7 @@
 package com.designprototype.workshop.explorer.ui
 
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
@@ -324,7 +326,7 @@ internal fun AllFilesSheet(job: ExplorerJob, onDismiss: () -> Unit) {
             runCatching { com.designprototype.workshop.explorer.data.ExplorerDownloads.files(context, job.id) }.getOrDefault(emptyList())
         }
     }
-    val sheet = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = androidx.compose.material3.rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, shape = ExplorerShapes.sheet, containerColor = MaterialTheme.colorScheme.surface, dragHandle = { ExplorerSheetHandle() }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("explorer.allfiles")) {
             Text(ExplorerUiText.allFiles, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)

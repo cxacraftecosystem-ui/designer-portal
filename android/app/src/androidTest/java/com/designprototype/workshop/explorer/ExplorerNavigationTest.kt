@@ -16,7 +16,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -281,7 +281,7 @@ class ExplorerNavigationTest {
         }
         compose.waitForIdle()
         assertTrue(abs(paneWidthDp() - 1200f * ExplorerPaneWidth.MAX_SHARE) < 2f)
-        compose.onNodeWithTag("explorer.pane.divider").performSemanticsAction(SemanticsActions.SetProgress) { it(400f) }
+        compose.onNodeWithTag("explorer.pane.divider").performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(400f)) }
         compose.waitForIdle()
         assertTrue(abs(paneWidthDp() - 400f) < 2f)
         assertTrue(abs((ExplorerPaneWidth.read(app) ?: 0f) - 400f) < 2f)

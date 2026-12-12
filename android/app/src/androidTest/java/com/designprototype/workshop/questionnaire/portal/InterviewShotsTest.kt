@@ -33,6 +33,7 @@ import com.designprototype.workshop.questionnaire.ui.QuestionnaireV2Nav
 import com.designprototype.workshop.ui.DesignWorkshopTheme
 import com.designprototype.workshop.ui.LocalMayDelete
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -54,7 +55,7 @@ class InterviewShotsTest {
             val root = File(app.getExternalFilesDir(null), "design-fidelity/interview-failures")
             root.mkdirs()
             val name = "${description.methodName}-$device"
-            runCatching {
+            val _ = runCatching {
                 instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
                     File(root, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
@@ -125,7 +126,7 @@ class InterviewShotsTest {
 
     private fun tap(text: String) {
         waitFor(text)
-        runCatching { node(text).performScrollTo() }
+        val _ = runCatching { node(text).performScrollTo() }
         node(text).performClick()
         compose.waitForIdle()
     }
@@ -159,6 +160,10 @@ class InterviewShotsTest {
 
     private fun openSection(code: String, title: String) {
         compose.waitUntil(30_000) { compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        val before = node(title).fetchSemanticsNode().boundsInRoot.top
+        compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag("questionnaire.person"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals("section $code moved when the session detail landed", before, node(title).fetchSemanticsNode().boundsInRoot.top, 0.5f)
         node(title).performClick()
         compose.waitForIdle()
         waitFor(t("closeSection"))
@@ -276,7 +281,7 @@ class InterviewShotsTest {
 
     private fun tapPlay(description: String) {
         compose.waitUntil(30_000) { compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty() }
-        runCatching { compose.onAllNodes(hasContentDescription(description)).onFirst().performScrollTo() }
+        val _ = runCatching { compose.onAllNodes(hasContentDescription(description)).onFirst().performScrollTo() }
         compose.onAllNodes(hasContentDescription(description)).onFirst().performClick()
         compose.waitForIdle()
     }

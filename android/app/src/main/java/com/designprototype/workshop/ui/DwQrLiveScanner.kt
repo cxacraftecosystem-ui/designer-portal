@@ -361,14 +361,14 @@ fun DwQrLiveScannerDialog(
 
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { analysisSink.get()?.clearAnalyzer() }
-            runCatching { providerSink.get()?.unbindAll() }
+            val _ = runCatching { analysisSink.get()?.clearAnalyzer() }
+            val _ = runCatching { providerSink.get()?.unbindAll() }
             val closeReaders = Runnable {
-                runCatching { mlKitReader.close() }
-                runCatching { referenceReader.close() }
+                val _ = runCatching { mlKitReader.close() }
+                val _ = runCatching { referenceReader.close() }
             }
             runCatching { analysisExecutor.execute(closeReaders) }.onFailure { closeReaders.run() }
-            runCatching { analysisExecutor.shutdown() }
+            val _ = runCatching { analysisExecutor.shutdown() }
         }
     }
 
@@ -399,9 +399,9 @@ fun DwQrLiveScannerDialog(
 
     LaunchedEffect(hit) {
         val text = hit ?: return@LaunchedEffect
-        runCatching { analysisSink.get()?.clearAnalyzer() }
-        runCatching { providerSink.get()?.unbindAll() }
-        runCatching { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+        val _ = runCatching { analysisSink.get()?.clearAnalyzer() }
+        val _ = runCatching { providerSink.get()?.unbindAll() }
+        val _ = runCatching { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
         if (!reduceMotion) delay(220)
         onText(text)
     }
@@ -515,7 +515,7 @@ fun DwQrLiveScannerDialog(
                 }
                 if (torchAvailable) {
                     TextButton(
-                        onClick = { runCatching { cameraSink.get()?.cameraControl?.enableTorch(!torchOn) } },
+                        onClick = { val _ = runCatching { cameraSink.get()?.cameraControl?.enableTorch(!torchOn) } },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Icon(
@@ -612,7 +612,7 @@ private class DwQrFrameAnalyzer(
         } catch (_: Throwable) {
         } finally {
             onFrame(System.currentTimeMillis())
-            runCatching { image.close() }
+            val _ = runCatching { image.close() }
         }
     }
 }
@@ -620,7 +620,7 @@ private class DwQrFrameAnalyzer(
 @Suppress("DEPRECATION")
 private fun dwDisplayRotation(context: Context): Int = runCatching {
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-        context.display?.rotation
+        context.display.rotation
     } else {
         (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)
             ?.defaultDisplay

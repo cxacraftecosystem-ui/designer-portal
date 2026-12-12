@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,8 +24,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.designprototype.workshop.data.UserDto
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,9 +38,31 @@ class StaticControlsUiTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun pixels(tag: String): IntArray {
+    private companion object {
+        const val EDGE_RASTER_NOISE = 2
+    }
+
+    private class Shot(val width: Int, val pixels: IntArray)
+
+    private fun shot(tag: String): Shot {
         val image = compose.onNodeWithTag(tag).captureToImage()
-        return IntArray(image.width * image.height).also { image.readPixels(it) }
+        return Shot(image.width, IntArray(image.width * image.height).also { image.readPixels(it) })
+    }
+
+    private fun channelDelta(a: Int, b: Int): Int =
+        (0 until 32 step 8).maxOf { shift -> abs((a ushr shift and 0xFF) - (b ushr shift and 0xFF)) }
+
+    private fun difference(before: Shot, after: Shot, tolerance: Int = 0): String {
+        if (before.width != after.width || before.pixels.size != after.pixels.size) {
+            return "the captures differ in size: ${before.width}x${before.pixels.size / before.width} and ${after.width}x${after.pixels.size / after.width}"
+        }
+        val deltas = IntArray(before.pixels.size) { channelDelta(before.pixels[it], after.pixels[it]) }
+        val changed = deltas.indices.filter { deltas[it] > tolerance }
+        if (changed.isEmpty()) return ""
+        val xs = changed.map { it % before.width }
+        val ys = changed.map { it / before.width }
+        val samples = changed.sortedByDescending { deltas[it] }.take(8).joinToString { "(${it % before.width},${it / before.width}) %08X to %08X".format(before.pixels[it], after.pixels[it]) }
+        return "${changed.size} of ${before.pixels.size} pixels differ by more than $tolerance (largest channel difference ${deltas.max()}, ${deltas.count { it > 0 }} differ at all) in x ${xs.min()}..${xs.max()}, y ${ys.min()}..${ys.max()} of a ${before.width}x${before.pixels.size / before.width} frame: $samples"
     }
 
     @Test
@@ -52,29 +76,29 @@ class StaticControlsUiTest {
             }
         }
         compose.waitForIdle()
-        val unchecked = pixels("frame")
+        val unchecked = shot("frame")
         compose.mainClock.autoAdvance = false
 
         compose.onNodeWithTag("check").performClick()
         compose.mainClock.advanceTimeByFrame()
-        val firstFrame = pixels("frame")
+        val firstFrame = shot("frame")
         compose.mainClock.advanceTimeBy(16L)
-        val secondFrame = pixels("frame")
+        val secondFrame = shot("frame")
         compose.mainClock.advanceTimeBy(1_000L)
-        val settled = pixels("frame")
+        val settled = shot("frame")
         assertTrue(checked)
-        assertFalse("the first frame after the tap must already show the tick", unchecked.contentEquals(firstFrame))
-        assertTrue("no frame between the tap and the settled tick may differ", firstFrame.contentEquals(secondFrame))
-        assertTrue("no frame between the tap and the settled tick may differ", firstFrame.contentEquals(settled))
+        assertNotEquals("the first frame after the tap must already show the tick", "", difference(unchecked, firstFrame, EDGE_RASTER_NOISE))
+        assertEquals("no frame between the tap and the settled tick may differ", "", difference(firstFrame, secondFrame))
+        assertEquals("no frame between the tap and the settled tick may differ", "", difference(firstFrame, settled))
 
         compose.onNodeWithTag("check").performClick()
         compose.mainClock.advanceTimeByFrame()
-        val clearedFirst = pixels("frame")
+        val clearedFirst = shot("frame")
         compose.mainClock.advanceTimeBy(1_000L)
-        val clearedSettled = pixels("frame")
+        val clearedSettled = shot("frame")
         assertFalse(checked)
-        assertTrue(clearedFirst.contentEquals(clearedSettled))
-        assertTrue(clearedFirst.contentEquals(unchecked))
+        assertEquals("no frame after the untick may differ", "", difference(clearedFirst, clearedSettled))
+        assertEquals("the cleared box must look as it did before the tick", "", difference(unchecked, clearedFirst, EDGE_RASTER_NOISE))
     }
 
     @Test

@@ -126,7 +126,7 @@ fun saveToDownloads(context: Context, source: Uri, displayName: String, mimeType
     try {
         copyMediaInto(context, source, target)
     } catch (error: Throwable) {
-        runCatching { resolver.delete(target, null, null) }
+        val _ = runCatching { resolver.delete(target, null, null) }
         throw error
     }
     values.clear()
@@ -148,7 +148,7 @@ fun copyMediaInto(context: Context, source: Uri, target: Uri) {
 
 fun mediaDisplayNameOf(context: Context, uri: Uri): String? {
     if (uri.scheme == "content") {
-        runCatching {
+        val _ = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (index >= 0 && cursor.moveToFirst()) cursor.getString(index)?.takeIf { it.isNotBlank() }?.let { return it }

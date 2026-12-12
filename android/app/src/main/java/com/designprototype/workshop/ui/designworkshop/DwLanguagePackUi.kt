@@ -211,7 +211,7 @@ internal class DwLanguagePackController(
     fun release() {
         checkJob?.cancel()
         checkJob = null
-        runCatching { recognizer?.destroy() }
+        val _ = runCatching { recognizer?.destroy() }
         recognizer = null
         checking = false
     }

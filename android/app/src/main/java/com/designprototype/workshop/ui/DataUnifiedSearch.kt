@@ -256,7 +256,7 @@ internal fun DataUnifiedSearch(
     var blocked by rememberSaveable { mutableStateOf(false) }
     var countdown by remember { mutableStateOf<Int?>(null) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (initial.isBlank()) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { if (initial.isBlank()) { val _ = runCatching { focus.requestFocus() } } }
     val context = LocalContext.current
     val sortMemory = remember { ExplorerSortMemory(context, ExplorerPortal.userId(context)) }
     var sortVersion by remember { mutableStateOf(0) }
@@ -439,7 +439,7 @@ internal fun DataUnifiedSearch(
                         }
                         if (now.more) {
                             item("more") {
-                                LaunchedEffect(now.items.size, now.type, now.page) { if (now.type == type && now.page == page) page = now.page + 1 }
+                                if (type != null) LaunchedEffect(now.items.size, now.type, now.page) { if (now.type == type && now.page == page) page = now.page + 1 }
                                 OutlinedButton(
                                     onClick = { if (now.type == type && now.page == page) page = now.page + 1 },
                                     shape = RoundedCornerShape(12.dp),

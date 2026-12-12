@@ -100,7 +100,7 @@ internal object DwAsrSpeechModel {
                 engine.decode(stream)
                 engine.getResult(stream).text
             } finally {
-                runCatching { stream.release() }
+                val _ = runCatching { stream.release() }
             }
             val done = SystemClock.elapsedRealtime()
             Log.i(TAG, "decoded in ${done - loaded} ms")
@@ -118,7 +118,7 @@ internal object DwAsrSpeechModel {
     private fun releaseLocked() {
         val engine = recognizer ?: return
         recognizer = null
-        runCatching { engine.release() }
+        val _ = runCatching { engine.release() }
     }
 }
 
@@ -192,7 +192,7 @@ internal class DwAsrPcmRecorder {
             )
         }.getOrNull()
         if (built == null || built.state != AudioRecord.STATE_INITIALIZED) {
-            runCatching { built?.release() }
+            val _ = runCatching { built?.release() }
             return "Couldn't start the microphone."
         }
         return runCatching {
@@ -200,7 +200,7 @@ internal class DwAsrPcmRecorder {
             record = built
             null
         }.getOrElse {
-            runCatching { built.release() }
+            val _ = runCatching { built.release() }
             "Couldn't start the microphone."
         }
     }
@@ -239,7 +239,7 @@ internal class DwAsrPcmRecorder {
         stopping = true
         val device = record ?: return
         record = null
-        runCatching { device.stop() }
-        runCatching { device.release() }
+        val _ = runCatching { device.stop() }
+        val _ = runCatching { device.release() }
     }
 }

@@ -98,7 +98,7 @@ object CompletenessFilterMemory {
         CompletenessFilter.parse(runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(mode, null) }.getOrNull())
 
     fun write(context: Context, mode: String, value: CompletenessFilter) {
-        runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(mode, value.name).apply() }
+        val _ = runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(mode, value.name).apply() }
     }
 }
 
@@ -125,8 +125,8 @@ fun CompletenessAnchor(key: String, focus: FocusRequester? = null, content: @Com
     LaunchedEffect(wanted) {
         if (wanted?.key != key) return@LaunchedEffect
         delay(150)
-        runCatching { requester.bringIntoView() }
-        runCatching { focus?.requestFocus() }
+        val _ = runCatching { requester.bringIntoView() }
+        val _ = runCatching { focus?.requestFocus() }
     }
     Box(modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester)) { content() }
 }

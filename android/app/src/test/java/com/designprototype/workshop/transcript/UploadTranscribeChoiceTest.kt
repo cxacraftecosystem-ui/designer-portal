@@ -83,7 +83,7 @@ class UploadTranscribeChoiceTest {
             BackfillView.serializer(),
             """{"estimate":{"recordings":12,"hours":3.25,"costUsd":0.81},"progress":{"enabled":false}}""",
         )
-        assertEquals("12 files, about 3.3 h, about \$0.81", backfillEstimateText(view.estimate!!.recordings, view.estimate!!.hours, view.estimate!!.costUsd))
+        assertEquals("12 files, about 3.3 h, about \$0.81", backfillEstimateText(view.estimate!!.recordings, view.estimate.hours, view.estimate.costUsd))
     }
 
     @QFeature("F6")

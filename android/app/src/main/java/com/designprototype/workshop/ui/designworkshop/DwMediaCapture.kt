@@ -201,7 +201,7 @@ internal fun DwMediaCaptureCard(
                     }
                 }
             }
-            admitted.forEach { photo -> photo.candidate.staging?.let { runCatching { it.delete() } } }
+            admitted.forEach { photo -> photo.candidate.staging?.let { val _ = runCatching { it.delete() } } }
         }
     }
 
@@ -221,7 +221,7 @@ internal fun DwMediaCaptureCard(
                 chosen = uris.size,
             )
             if (trimmed.isEmpty()) {
-                staging.forEach { file -> runCatching { file.delete() } }
+                staging.forEach { file -> val _ = runCatching { file.delete() } }
                 return
             }
         } else {
@@ -270,7 +270,7 @@ internal fun DwMediaCaptureCard(
         if (ok) {
             adopt(listOf(dwCaptureUri(context, file)), listOf(file))
         } else {
-            runCatching { file.delete() }
+            val _ = runCatching { file.delete() }
         }
     }
 
@@ -278,7 +278,7 @@ internal fun DwMediaCaptureCard(
         val file = pendingCapture
         pendingCapture = null
         if (file == null) return@rememberLauncherForActivityResult
-        if (ok) adopt(listOf(dwCaptureUri(context, file)), listOf(file)) else runCatching { file.delete() }
+        if (ok) adopt(listOf(dwCaptureUri(context, file)), listOf(file)) else { val _ = runCatching { file.delete() } }
     }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -292,7 +292,7 @@ internal fun DwMediaCaptureCard(
         val file = pendingCapture
         if (!granted) {
             pendingCapture = null
-            runCatching { file?.delete() }
+            val _ = runCatching { file?.delete() }
             onError("Camera permission denied. Allow it in Settings, or pick from the gallery.")
             return@rememberLauncherForActivityResult
         }
@@ -329,15 +329,15 @@ internal fun DwMediaCaptureCard(
         runCatching {
             active?.stop()
         }.onFailure {
-            runCatching { file?.delete() }
-            runCatching { active?.release() }
+            val _ = runCatching { file?.delete() }
+            val _ = runCatching { active?.release() }
             onError("That recording was too short to save.")
             return
         }
-        runCatching { active?.release() }
+        val _ = runCatching { active?.release() }
         if (file == null) return
         if (file.length() <= 0L) {
-            runCatching { file.delete() }
+            val _ = runCatching { file.delete() }
             onError("That recording captured no audio.")
             return
         }
@@ -369,7 +369,7 @@ internal fun DwMediaCaptureCard(
             recording = true
             onMessage("Recording…")
         }.onFailure { error ->
-            runCatching { file.delete() }
+            val _ = runCatching { file.delete() }
             recorder = null
             recordingFile = null
             recording = false
@@ -386,11 +386,11 @@ internal fun DwMediaCaptureCard(
                 val active = recorder
                 val file = recordingFile
                 val stopped = runCatching { active?.stop() }.isSuccess
-                runCatching { active?.release() }
+                val _ = runCatching { active?.release() }
                 if (stopped && file != null && file.length() > 0L) {
                     currentAdopt(listOf(dwCaptureUri(context, file)), listOf(file))
                 } else {
-                    runCatching { file?.delete() }
+                    val _ = runCatching { file?.delete() }
                 }
             }
         }

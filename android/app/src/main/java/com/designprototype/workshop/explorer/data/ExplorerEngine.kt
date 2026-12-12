@@ -274,11 +274,11 @@ class ExplorerEngine(
             } catch (stopped: Throwable) {
                 if (resumable && stopped !is ExplorerSpaceException) {
                     zip.detach()
-                    runCatching { out.stream.close() }
+                    val _ = runCatching { out.stream.close() }
                     output = null
                     keepWork = true
                 } else {
-                    runCatching { zip.detach() }
+                    val _ = runCatching { zip.detach() }
                 }
                 throw stopped
             }
@@ -319,7 +319,7 @@ class ExplorerEngine(
             val response = call()
             val body = response.body()
             if (!response.isSuccessful || body == null) {
-                runCatching { body?.close() }
+                val _ = runCatching { body?.close() }
                 val code = response.code()
                 val detail = ExplorerText.errorDetail(response.errorBody()?.string(), json)
                 if (ExplorerBusy.isBusy(code)) {
@@ -442,7 +442,7 @@ class ExplorerEngine(
     private fun openApi(response: Response<ResponseBody>): Opened {
         val body = response.body()
         if (!response.isSuccessful || body == null) {
-            runCatching { response.errorBody()?.close() }
+            val _ = runCatching { response.errorBody()?.close() }
             return Opened(response.code(), false, null, retryAfter = response.headers()["Retry-After"])
         }
         return Opened(

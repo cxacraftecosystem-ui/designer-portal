@@ -51,7 +51,7 @@ class DwDroppedAnswerTest {
         assertEquals(0, record.refusedFields)
         assertFalse(record.permanent)
         assertFalse("the record survives precisely because of the dropped keys", record.refusal!!.isEmpty)
-        assertEquals(2, record.refusal?.droppedCustomKeys?.size)
+        assertEquals(2, record.refusal.droppedCustomKeys.size)
     }
 
     @Test

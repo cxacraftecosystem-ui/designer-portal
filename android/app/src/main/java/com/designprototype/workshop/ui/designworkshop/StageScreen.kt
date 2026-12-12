@@ -538,7 +538,7 @@ private fun StageScreenBody(
                     )
                 }.onSuccess {
                     if (outstanding.syncable) {
-                        runCatching {
+                        val _ = runCatching {
                             WorkshopSyncEngine.pushStage(
                                 appContext, repository, outstanding.workshopId, outstanding.stage,
                             )
@@ -654,7 +654,7 @@ private fun StageScreenBody(
             },
             detach = { id: String ->
                 scope.launch {
-                    runCatching { WorkshopDraftStore.removeMedia(appContext, workshopId, id) }
+                    val _ = runCatching { WorkshopDraftStore.removeMedia(appContext, workshopId, id) }
                     mediaIndex = mediaIndex - id
                 }
             },

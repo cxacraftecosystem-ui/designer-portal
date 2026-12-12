@@ -100,7 +100,7 @@ class TakesInPlaceTest {
         val entry = InPlaceTakes.entry(take, "Section E")
         assertEquals("local:c1", entry.mediaId)
         assertTrue(entry.previewPath!!.startsWith("file:"))
-        assertTrue(entry.previewPath!!.endsWith("/data/clips/c1.m4a"))
+        assertTrue(entry.previewPath.endsWith("/data/clips/c1.m4a"))
         assertFalse(entry.transcriptAvailable)
     }
 

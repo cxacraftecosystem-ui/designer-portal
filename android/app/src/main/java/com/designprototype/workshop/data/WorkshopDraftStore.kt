@@ -282,7 +282,7 @@ object WorkshopDraftStore {
             }
             Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } catch (e: Throwable) {
-            runCatching { temp.delete() }
+            val _ = runCatching { temp.delete() }
             throw e
         }
     }
@@ -476,7 +476,7 @@ object WorkshopDraftStore {
                 }
             }
         } catch (e: Throwable) {
-            runCatching { target.delete() }
+            val _ = runCatching { target.delete() }
             throw e
         }
 
@@ -584,7 +584,7 @@ object WorkshopDraftStore {
         withContext(Dispatchers.IO) {
             val path = detachedFileToDelete(removedPath, doomed.media) ?: return@withContext
             val file = mediaFile(context, workshopId, path)
-            if (file.isFile) runCatching { file.delete() }
+            if (file.isFile) { val _ = runCatching { file.delete() } }
         }
     }
 
@@ -658,7 +658,7 @@ object WorkshopDraftStore {
     }
 
     internal fun displayName(context: Context, uri: Uri): String? {
-        runCatching {
+        val _ = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (index >= 0 && cursor.moveToFirst()) return cursor.getString(index)

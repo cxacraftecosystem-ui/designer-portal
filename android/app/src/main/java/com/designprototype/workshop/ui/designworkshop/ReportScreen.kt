@@ -392,7 +392,7 @@ fun ReportScreen(
                 }
                 val remoteId = stored?.remoteId ?: workshopId.takeUnless { isLocalOnlyWorkshop(it) }
                 if (remoteId != null) {
-                    runCatching {
+                    val _ = runCatching {
                         repository.recordDesignWorkshopExport(
                             appContext,
                             remoteId,

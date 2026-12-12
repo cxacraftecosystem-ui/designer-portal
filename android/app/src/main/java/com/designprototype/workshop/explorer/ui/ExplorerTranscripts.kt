@@ -353,7 +353,7 @@ internal fun ExplorerTranscriptsTab(
             keys = sortKeys,
             onPick = { next: ExplorerSort ->
                 chosen = next
-                runCatching { sorts.write(ExplorerSorts.TRANSCRIPTS_LEVEL, next) }
+                val _ = runCatching { sorts.write(ExplorerSorts.TRANSCRIPTS_LEVEL, next) }
             },
             onDismiss = { sortOpen = false },
         )

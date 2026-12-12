@@ -237,7 +237,7 @@ fun EditSessionDialog(initial: SessionEdit, onDismiss: () -> Unit, extra: @Compo
                 SessionPlaceField(
                     value = SessionWhere(form.place, form.location),
                     label = QuestionnaireCopy.s("start.place"),
-                    onChange = { where -> form = form.copy(place = where.place, location = where.location) },
+                    onChange = { update -> val where = update(SessionWhere(form.place, form.location)); form = form.copy(place = where.place, location = where.location) },
                     editing = true
                 )
                 SearchableMultiSelectField(

@@ -311,7 +311,7 @@ stateDiagram-v2
 | Android | |
 |---|---|
 | Version | **0.0.8**, versionCode 50 (the line restarted at 0.0.1 on 9 Nov 2026, after 0.0.16; codes keep rising) |
-| Toolchain | AGP 9.5, Gradle 9.8.2, Kotlin 2.4, Compose, R8 with a 4 GB Gradle heap |
+| Toolchain | AGP 9.5.3, Gradle 9.9.4, Kotlin 2.5, JDK 27, Compose, R8 with a 4 GB Gradle heap |
 | Network | CloudFront over HTTPS, dual-stack, so IPv6-only mobile networks work |
 | Updates | in-app release check against the published APK; `publish-android.yml` refuses a code at or below the live one |
 | Parity | everything a designer does is on both clients; ministry and admin surfaces are web only |
@@ -461,7 +461,7 @@ One release per platform at a time: everything is batched, checked once and depl
 |---|---|
 | Web | Next.js 16, React 19, Tailwind 4, framer-motion 14, GSAP 3, TypeScript 7 for checks and 6 for tooling |
 | API | FastAPI on Python 3.15, prisma-client-py 0.15, ReportLab, ffmpeg |
-| Android | Kotlin 2.4, Jetpack Compose, ML Kit, LiteRT, sherpa-onnx |
+| Android | Kotlin 2.5, Jetpack Compose, ML Kit, LiteRT, sherpa-onnx |
 | Data | Postgres 17, S3 with presigned uploads, CloudFront |
 | Delivery | GitHub Actions, Terraform, Vercel, systemd, nginx |
 

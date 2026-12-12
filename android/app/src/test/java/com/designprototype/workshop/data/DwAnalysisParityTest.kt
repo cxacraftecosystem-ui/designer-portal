@@ -97,7 +97,7 @@ class DwAnalysisParityTest {
         val golden = resource("dw-analysis-expected.json").jsonObject
         val computed = computeAll(table)
 
-        runCatching {
+        val _ = runCatching {
             val dump = File("build/parity/kotlin-analysis.json").absoluteFile
             dump.parentFile?.mkdirs()
             dump.writeText(

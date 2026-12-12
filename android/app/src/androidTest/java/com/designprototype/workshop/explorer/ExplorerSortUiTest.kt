@@ -6,7 +6,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -172,7 +172,7 @@ class ExplorerSortUiTest {
         assertEquals(listOf("s4", "s2", "s5", "s1", "s3"), expected)
         compose.waitUntil(15_000) {
             runCatching { scrollTo("explorer.file.${expected.last()}") }.isSuccess || run {
-                runCatching { scrollTo("explorer.more") }
+                val _ = runCatching { scrollTo("explorer.more") }
                 false
             }
         }

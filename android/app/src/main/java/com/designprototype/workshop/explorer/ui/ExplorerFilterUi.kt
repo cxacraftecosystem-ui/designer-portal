@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -36,9 +37,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDateRangePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +66,7 @@ import com.designprototype.workshop.explorer.data.ExplorerFilterOption
 import com.designprototype.workshop.explorer.data.ExplorerFilters
 import com.designprototype.workshop.ui.FieldCheckbox
 import com.designprototype.workshop.ui.field
+import com.designprototype.workshop.ui.rememberSyncedTextFieldState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -178,7 +181,7 @@ internal fun ExplorerFilterSheet(
 ) {
     var picking by remember { mutableStateOf<ExplorerFilterKey?>(null) }
     var dates by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         val key = picking
         if (key == null) {
             Column(
@@ -347,13 +350,12 @@ internal fun ExplorerMultiSelectPanel(
 @Composable
 private fun OptionSearch(query: String, key: ExplorerFilterKey, onQuery: (String) -> Unit) {
     BasicTextField(
-        value = query,
-        onValueChange = onQuery,
-        singleLine = true,
+        state = rememberSyncedTextFieldState(query, onQuery),
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = Modifier.fillMaxWidth().testTag("explorer.filter.${key.facet}.search"),
-        decorationBox = { field ->
+        decorator = { field ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).background(MaterialTheme.colorScheme.surface, ExplorerShapes.control).border(1.dp, explorerControlLine(), ExplorerShapes.control).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

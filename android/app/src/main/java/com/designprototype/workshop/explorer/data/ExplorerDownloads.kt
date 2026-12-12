@@ -51,8 +51,8 @@ object ExplorerDownloads {
     fun discard(context: Context, id: String) {
         val app = context.applicationContext
         val work = File(workRoot(app), id)
-        ExplorerCheckpoint(work).handle()?.let { runCatching { ExplorerSaver.discard(app, it) } }
-        runCatching { work.deleteRecursively() }
+        ExplorerCheckpoint(work).handle()?.let { val _ = runCatching { ExplorerSaver.discard(app, it) } }
+        val _ = runCatching { work.deleteRecursively() }
     }
 
     private fun forgetJob(context: Context, id: String) {
@@ -170,7 +170,7 @@ object ExplorerDownloads {
 
     fun forgetFiles(filesDir: File, cacheDir: File) {
         listOf(File(filesDir, ExplorerCache.DIR), File(cacheDir, WORK_DIR), File(cacheDir, PREVIEW_DIR)).forEach { dir ->
-            runCatching { dir.deleteRecursively() }
+            val _ = runCatching { dir.deleteRecursively() }
         }
     }
 
@@ -179,15 +179,15 @@ object ExplorerDownloads {
         val jobs = store(app).jobs.value
         jobs.forEach { job ->
             val systemId = job.systemId
-            if (job.active && systemId != null) runCatching { ExplorerSystemDownloads.remove(app, systemId) }
-            runCatching { ExplorerNotifications.cancel(app, job.id) }
+            if (job.active && systemId != null) { val _ = runCatching { ExplorerSystemDownloads.remove(app, systemId) } }
+            val _ = runCatching { ExplorerNotifications.cancel(app, job.id) }
         }
-        runCatching { WorkManager.getInstance(app).cancelAllWorkByTag(TAG) }
-        jobs.forEach { job -> runCatching { discard(app, job.id) } }
+        val _ = runCatching { WorkManager.getInstance(app).cancelAllWorkByTag(TAG) }
+        jobs.forEach { job -> val _ = runCatching { discard(app, job.id) } }
         store(app).clear()
-        runCatching { fileLog(app).clear() }
+        val _ = runCatching { fileLog(app).clear() }
         ExplorerMoreApi.forget()
-        runCatching { android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { ExplorerAudio.stop() } } }
+        val _ = runCatching { android.os.Handler(android.os.Looper.getMainLooper()).post { val _ = runCatching { ExplorerAudio.stop() } } }
         forgetFiles(app.filesDir, app.cacheDir)
     }
 

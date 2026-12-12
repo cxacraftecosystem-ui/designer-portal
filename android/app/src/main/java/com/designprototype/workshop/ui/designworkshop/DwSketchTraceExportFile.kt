@@ -46,7 +46,7 @@ suspend fun dwSaveTraceExport(
             sizeBytes = bytes.size.toLong(),
         )
     } finally {
-        runCatching { tmp.delete() }
+        val _ = runCatching { tmp.delete() }
     }
 }
 

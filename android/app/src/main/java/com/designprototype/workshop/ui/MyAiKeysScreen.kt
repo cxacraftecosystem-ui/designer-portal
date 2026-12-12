@@ -245,13 +245,12 @@ private fun ProviderKeyCard(
             }
 
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            PasswordField(
                 value = typedKey,
                 onValueChange = { typedKey = it },
                 label = { Text(if (state.configured) "Replace the key" else "Paste your key") },
                 placeholder = { Text(provider.keyPrefix?.let { "$it…" } ?: "Your API key") },
-                singleLine = true,
-                visualTransformation = passwordTransformation(revealKey),
+                revealed = revealKey,
                 trailingIcon = {
                     PasswordRevealIcon(
                         revealed = revealKey,

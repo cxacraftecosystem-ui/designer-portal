@@ -72,6 +72,6 @@ class OidcAuthClient(activity: ComponentActivity) {
         val cancelled = exception == null ||
             exception.code == AuthorizationException.GeneralErrors.USER_CANCELED_AUTH_FLOW.code ||
             exception.code == AuthorizationException.GeneralErrors.PROGRAM_CANCELED_AUTH_FLOW.code
-        return Outcome.Failed(if (cancelled) "cancelled" else exception?.error)
+        return Outcome.Failed(if (cancelled) "cancelled" else exception.error)
     }
 }

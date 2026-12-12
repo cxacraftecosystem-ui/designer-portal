@@ -26,7 +26,7 @@ class AppVersionCodeTest {
         client.newCall(Request.Builder().url("http://localhost/api/questionnaire/config").build()).execute().close()
         assertEquals("27", seen!!.header(ClientClock.APP_VERSION_CODE_HEADER))
         assertEquals("X-App-Version-Code", ClientClock.APP_VERSION_CODE_HEADER)
-        assertEquals("0.0.1", seen!!.header(ClientClock.APP_VERSION_HEADER))
+        assertEquals("0.0.1", seen.header(ClientClock.APP_VERSION_HEADER))
     }
 
     @Test fun `the P14 banner compares versionCodes, never names`() {

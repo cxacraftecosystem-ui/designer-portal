@@ -16,7 +16,7 @@ internal fun writeFileAtomically(target: File, bytes: ByteArray) {
         }
         Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     } catch (e: Throwable) {
-        runCatching { temp.delete() }
+        val _ = runCatching { temp.delete() }
         throw e
     }
 }

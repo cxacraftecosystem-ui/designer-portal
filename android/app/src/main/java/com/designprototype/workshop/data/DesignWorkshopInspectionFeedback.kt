@@ -322,7 +322,7 @@ class DwInspectionStore(private val dir: File) {
         val parsed = text?.takeIf { it.isNotBlank() }
             ?.let { runCatching { json.decodeFromString<List<DwQueuedInspectionNote>>(it) }.getOrNull() }
         if (parsed == null) {
-            runCatching { file.renameTo(File(dir, "notes.damaged-${System.currentTimeMillis()}.json")) }
+            val _ = runCatching { file.renameTo(File(dir, "notes.damaged-${System.currentTimeMillis()}.json")) }
             return emptyList()
         }
         return parsed
@@ -344,7 +344,7 @@ class DwInspectionStore(private val dir: File) {
                 if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
             }
         } catch (e: Throwable) {
-            runCatching { temp.delete() }
+            val _ = runCatching { temp.delete() }
             throw e
         }
     }

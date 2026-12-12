@@ -201,7 +201,7 @@ class RequestContractFixturesTest {
             }
         }
         val out = File("build/request-contract/android-requests.json")
-        out.parentFile.mkdirs()
+        out.parentFile?.mkdirs()
         out.writeText(
             Json { prettyPrint = true }.encodeToString(
                 JsonObject.serializer(),

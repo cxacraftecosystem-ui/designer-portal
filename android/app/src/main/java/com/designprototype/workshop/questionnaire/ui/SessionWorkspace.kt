@@ -54,10 +54,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -199,6 +200,7 @@ fun SessionWorkspace(
     val names = remember(artisans) { artisans.associate { it.id to it.name } + v2.localArtisanNames() }
     var unit by remember { mutableStateOf<SessionUnit?>(null) }
     var detail by remember { mutableStateOf<QSessionDetail?>(null) }
+    var detailSettled by remember { mutableStateOf(false) }
     var overlay by remember { mutableStateOf<List<OverlayTake>>(emptyList()) }
     var snapshotTakes by remember { mutableStateOf<List<QSnapshotTake>>(emptyList()) }
     var openSection by rememberSaveable(clientKey) { mutableStateOf(initialSection) }
@@ -261,17 +263,18 @@ fun SessionWorkspace(
     suspend fun reload() {
         val u = v2.outbox.unit(clientKey) ?: unit
         unit = u
-        val qid = u?.questionnaireId ?: instrument?.id ?: return
+        val qid = u?.questionnaireId ?: instrument?.id ?: run { detailSettled = true; return }
         val workshopId = u?.workshopId
         val sessionId = u?.sessionId ?: detail?.id
+        if (sessionId != null) runCatching { v2.api.session(sessionId) }.onSuccess { detail = it }
+        detailSettled = true
         if (sessionId != null) {
-            runCatching { v2.api.session(sessionId) }.onSuccess { detail = it }
             runCatching { v2.api.removedRecordings(sessionId = sessionId).items }.onSuccess { list ->
                 removed.removeAll { r -> list.none { it.id == r.id } && r.removedAt != null }
                 list.forEach { r -> if (removed.none { it.id == r.id }) removed += r }
             }
         }
-        runCatching {
+        val _ = runCatching {
             val since = v2.coverage.get(qid, workshopId)?.snapshot?.asOfSeq
             v2.coverage.apply(qid, workshopId, v2.api.snapshot(qid, workshopId, since), delta = since != null)
         }
@@ -403,6 +406,7 @@ fun SessionWorkspace(
     val language = (detail?.languageCode ?: frozen?.languageCode)?.let { code ->
         if (code == "other") detail?.languageOther ?: frozen?.languageOther else SharedLanguages.labels[code] ?: code
     }
+    val awaitingDetail = !detailSettled && detail == null
     val headerSubline = listOfNotNull(crafts.joinToString(", ").ifBlank { null }, language?.ifBlank { null }, sessionDay?.let { QuestionnaireCopy.dayOrToday(it) }).joinToString(" · ")
     val joinQr = detail?.joinQr ?: unit?.let { u ->
         frozen?.let { f -> JoinQr.encode(JoinQrPayload(clientKey = u.clientKey, questionnaireId = u.questionnaireId, workshopId = u.workshopId, sessionDate = f.sessionDate, participants = QSubjects.artisans(participantIds))) }
@@ -712,7 +716,8 @@ fun SessionWorkspace(
         topBar = {
             SessionTopBar(
                 title = headerTitle, subline = headerSubline, showReview = instrument != null,
-                onBack = { leave() }, onReview = { reviewing = true }, onMenu = { menu = true }
+                onBack = { leave() }, onReview = { reviewing = true }, onMenu = { menu = true },
+                pending = awaitingDetail
             )
         },
         bottomBar = {
@@ -751,7 +756,8 @@ fun SessionWorkspace(
                         },
                         onOpenGuest = { id -> editingGuest = id },
                         onAddArtisan = { addingArtisan = true },
-                        onAddGuest = { addingGuest = true }
+                        onAddGuest = { addingGuest = true },
+                        pending = awaitingDetail
                     )
                 }
             }
@@ -904,7 +910,7 @@ fun SessionWorkspace(
             onUploadInstead = { micOff = null; openUpload(target.sectionId, target.lineageId) },
             onOpenSettings = {
                 micOff = null
-                runCatching {
+                val _ = runCatching {
                     context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             },
@@ -1655,7 +1661,7 @@ internal fun OutboxTraySheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(

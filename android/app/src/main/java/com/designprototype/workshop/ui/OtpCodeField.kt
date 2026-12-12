@@ -15,10 +15,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -88,24 +92,27 @@ fun OtpCodeField(
             offsets.forEachIndexed { i, x -> x at (i * 360 / (offsets.size - 1)) }
         })
     }
-    LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { if (autoFocus) { val _ = runCatching { focus.requestFocus() } } }
 
     val red = MaterialTheme.colorScheme.error
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = MaterialTheme.field.muted)
+        val otpState = rememberSyncedTextFieldState(code) { next ->
+            onValueChange(next)
+            if (OtpCode.isComplete(next) && !OtpCode.isComplete(code)) onComplete?.invoke(next)
+        }
+        LaunchedEffect(otpState) {
+            snapshotFlow { otpState.selection }.collect { selection ->
+                if (selection != TextRange(otpState.text.length)) otpState.edit { placeCursorAtEnd() }
+            }
+        }
         BasicTextField(
-            value = TextFieldValue(code, selection = TextRange(code.length)),
-            onValueChange = { edit ->
-                val next = OtpCode.accept(code, edit.text)
-                if (next != code) {
-                    onValueChange(next)
-                    if (OtpCode.isComplete(next) && !OtpCode.isComplete(code)) onComplete?.invoke(next)
-                }
-            },
+            state = otpState,
+            inputTransformation = OtpAccept,
             enabled = enabled,
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (OtpCode.isComplete(code)) onComplete?.invoke(code) }),
+            onKeyboardAction = { if (OtpCode.isComplete(code)) onComplete?.invoke(code) },
             textStyle = TextStyle(color = androidx.compose.ui.graphics.Color.Transparent),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Transparent),
             modifier = Modifier
@@ -115,7 +122,7 @@ fun OtpCodeField(
                     contentDescription = OtpCode.spoken(label, code)
                     if (isError) error(supportingText ?: "That code was not accepted")
                 },
-            decorationBox = { inner ->
+            decorator = { inner ->
                 Box {
                     Box(Modifier.height(1.dp)) { inner() }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,4 +171,10 @@ fun OtpCodeField(
             )
         }
     }
+}
+
+private val OtpAccept = InputTransformation {
+    val next = OtpCode.accept(originalText.toString(), asCharSequence().toString())
+    if (next != asCharSequence().toString()) replace(0, length, next)
+    placeCursorAtEnd()
 }

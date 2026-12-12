@@ -305,7 +305,7 @@ fun LocationCaptureCard(
                     Unit
                 }
             }
-            onDispose { runCatching { locationManager.removeUpdates(listener) } }
+            onDispose { val _ = runCatching { locationManager.removeUpdates(listener) } }
         }
     }
 
@@ -525,7 +525,7 @@ fun LocationCaptureCard(
 }
 
 private fun Context.openAppSettings() {
-    runCatching {
+    val _ = runCatching {
         startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -534,7 +534,7 @@ private fun Context.openAppSettings() {
 }
 
 private fun Context.openLocationSettings() {
-    runCatching {
+    val _ = runCatching {
         startActivity(
             Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )

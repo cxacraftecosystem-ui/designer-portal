@@ -294,7 +294,7 @@ internal fun TakePreview(
             )
         }
     }
-    LaunchedEffect(take.key) { runCatching { bring.bringIntoView() } }
+    LaunchedEffect(take.key) { val _ = runCatching { bring.bringIntoView() } }
     if (full && !take.local) ExplorerMediaDialog(
         entries = listOf(entry),
         start = 0,
@@ -330,7 +330,7 @@ internal fun TakeInPlaceRow(
         delay(250)
         val top = with(density) { clearance.top.toPx() }
         val bottom = with(density) { clearance.bottom.toPx() }
-        runCatching { bring.bringIntoView(Rect(0f, -top, 1f, rowHeight + bottom)) }
+        val _ = runCatching { bring.bringIntoView(Rect(0f, -top, 1f, rowHeight + bottom)) }
     }
     val retry = take.retryStep?.takeIf { onRetry != null }
     Column(Modifier.fillMaxWidth().then(modifier).bringIntoViewRequester(bring).onSizeChanged { rowHeight = it.height }.testTag("questionnaire.take.${take.key}")) {

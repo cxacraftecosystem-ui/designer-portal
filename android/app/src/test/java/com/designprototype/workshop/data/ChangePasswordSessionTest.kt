@@ -167,7 +167,7 @@ class ChangePasswordSessionTest {
 
         val withToken = """{"ok":true,"accessToken":"$fresh"}"""
         try {
-            ApiClient.json.decodeFromString(shipped, withToken)
+            val _ = ApiClient.json.decodeFromString(shipped, withToken)
             fail("the shipped decoder took a string beside `ok`")
         } catch (expected: SerializationException) {
         }

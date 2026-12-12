@@ -805,7 +805,7 @@ private fun ScalarInput(
                         },
                         onError = { message ->
                             spoken = ""
-                            services?.onError?.invoke(message)
+                            services.onError(message)
                         },
                         onKept = { id -> keptMediaId = id },
                     )
@@ -901,7 +901,7 @@ private fun DwNumberedPointsInput(
                     onError = { message ->
                         spoken = ""
                         spokenRow = -1
-                        services?.onError?.invoke(message)
+                        services.onError(message)
                     },
                     onKept = { id -> keptMediaId = id },
                 )
@@ -1305,7 +1305,7 @@ private fun MediaField(
                         exporter = rememberDwTraceExporter(),
                         busy = slot.busy,
                         onBusyChange = slot.onBusyChange,
-                        onError = services?.onError ?: {},
+                        onError = services.onError,
                         onBackgroundChange = slot.onBackgroundChange,
                         onNeedFullResolution = slot.onNeedFullResolution,
                     )

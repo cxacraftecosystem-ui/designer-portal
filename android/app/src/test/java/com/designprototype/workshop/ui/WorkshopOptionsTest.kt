@@ -346,7 +346,7 @@ class WorkshopOptionsTest {
             "a narrowed read must not blame the device for a list it was never asked for",
             filteredOut.hint!!.contains("could not list it"),
         )
-        assertTrue("and must point at the control that did it", filteredOut.hint!!.contains("type chosen above"))
+        assertTrue("and must point at the control that did it", filteredOut.hint.contains("type chosen above"))
     }
 
     @Test

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,14 +36,17 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +83,7 @@ fun SessionTopBar(
     onBack: () -> Unit,
     onReview: () -> Unit,
     onMenu: () -> Unit,
+    pending: Boolean = false,
     menu: @Composable () -> Unit = {}
 ) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
@@ -97,7 +102,10 @@ fun SessionTopBar(
                 if (subline.isNotBlank()) Text(
                     subline, style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.field.muted, maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
+                ) else if (pending) Box(Modifier.testTag("questionnaire.subline.pending"), contentAlignment = Alignment.CenterStart) {
+                    Text(" ", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    Box(Modifier.width(168.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.field.surface100))
+                }
             }
             if (showReview) TextButton(onClick = onReview, modifier = Modifier.height(48.dp)) {
                 Text(QuestionnaireCopy.t("review"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
@@ -145,7 +153,8 @@ fun PeopleRow(
     onTogglePresent: (artisanId: String, present: Boolean) -> Unit,
     onOpenGuest: (subjectId: String) -> Unit,
     onAddArtisan: () -> Unit,
-    onAddGuest: () -> Unit
+    onAddGuest: () -> Unit,
+    pending: Boolean = false
 ) {
     var adding by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -173,12 +182,17 @@ fun PeopleRow(
         Modifier.fillMaxWidth().padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        if (pending && participants.isEmpty()) listOf(96.dp, 72.dp).forEach { w ->
+            Box(Modifier.minimumInteractiveComponentSize().testTag("questionnaire.person.pending"), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(w).height(FilterChipDefaults.Height).clip(FilterChipDefaults.shape).background(MaterialTheme.field.surface100))
+            }
+        }
         participants.forEach { p ->
             if (p.guest) FilterChip(
-                selected = true, onClick = { onOpenGuest(p.artisanId) },
+                selected = true, onClick = { onOpenGuest(p.artisanId) }, modifier = Modifier.testTag("questionnaire.person"),
                 label = { Text(QuestionnaireCopy.firstName(p.name).ifBlank { QuestionnaireCopy.s("guest.label") } + " · " + QuestionnaireCopy.s("guest.label")) }
             ) else FilterChip(
-                selected = p.present, enabled = !locked, onClick = { onTogglePresent(p.artisanId, !p.present) },
+                selected = p.present, enabled = !locked, onClick = { onTogglePresent(p.artisanId, !p.present) }, modifier = Modifier.testTag("questionnaire.person"),
                 label = { Text(QuestionnaireCopy.firstName(p.name) + if (p.present) "" else " · ${QuestionnaireCopy.s("workspace.away")}") }
             )
         }
@@ -210,7 +224,7 @@ fun SessionMenuSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(

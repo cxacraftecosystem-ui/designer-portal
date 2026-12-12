@@ -12,7 +12,7 @@ import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +71,7 @@ internal fun DwSketchChooserTabStrip(
     LaunchedEffect(selected, keyboardMove) {
         if (!keyboardMove) return@LaunchedEffect
         keyboardMove = false
-        runCatching { requesters[selected]?.requestFocus() }
+        val _ = runCatching { requesters[selected]?.requestFocus() }
     }
 
     fun move(to: DwSketchChooserTab) {
@@ -81,7 +81,7 @@ internal fun DwSketchChooserTabStrip(
     }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        TabRow(
+        SecondaryTabRow(
             selectedTabIndex = tabs.indexOf(selected).coerceAtLeast(0),
             containerColor = MaterialTheme.field.surface50,
             contentColor = MaterialTheme.colorScheme.primary,

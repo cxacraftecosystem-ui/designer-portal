@@ -99,7 +99,7 @@ internal fun dwTracePlateResult(
 
 internal fun dwTraceStoredSize(path: String): Pair<Int, Int> {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    runCatching { BitmapFactory.decodeFile(path, bounds) }
+    val _ = runCatching { BitmapFactory.decodeFile(path, bounds) }
     return bounds.outWidth.coerceAtLeast(0) to bounds.outHeight.coerceAtLeast(0)
 }
 

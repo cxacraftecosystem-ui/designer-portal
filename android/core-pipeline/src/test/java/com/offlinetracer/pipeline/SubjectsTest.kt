@@ -116,7 +116,7 @@ class SubjectsTest {
     fun adjustingLeavesTheReceiverAlone() {
         val base = Styles.default().params
         val snapshot = base.copy()
-        for (subject in Subjects.ALL) subject.adjust(base)
+        for (subject in Subjects.ALL) { val _ = subject.adjust(base) }
         assertEquals(snapshot, base, "a subject mutated the parameters it was handed")
     }
 

@@ -159,7 +159,7 @@ object DwInductionQueue {
     }.getOrElse { emptyList() }
 
     private fun write(context: Context, rows: List<DwPendingInduction>) {
-        runCatching {
+        val _ = runCatching {
             val target = file(context)
             if (rows.isEmpty()) {
                 target.delete()
@@ -292,7 +292,7 @@ data class DwBootMark(
                         wallNowMs = wallNowMs,
                         mint = { java.util.UUID.randomUUID().toString() },
                     )
-                    runCatching {
+                    val _ = runCatching {
                         file.writeText(DW_BOOT_JSON.encodeToString(serializer(), advanced.first))
                     }
                     advanced

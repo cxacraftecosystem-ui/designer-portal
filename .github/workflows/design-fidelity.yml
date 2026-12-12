@@ -133,11 +133,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Make the Gradle wrapper executable
@@ -164,11 +164,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          aar="app/libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
-          sha="b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
-          mkdir -p app/libs
-          "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
-          echo "$sha  $aar" | sha256sum -c -
+          "$GITHUB_WORKSPACE/scripts/ci/fetch_sherpa_aar.sh" app/libs > /dev/null
 
       - name: Build the app and test APKs before the emulator boots
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain --stacktrace
@@ -188,8 +184,8 @@ jobs:
           SHOTS: ${{ github.workspace }}/design-fidelity
           APP_ID: com.designprototype.workshop
         with:
-          api-level: "37.0"
-          target: google_apis
+          api-level: "37.2"
+          target: google_apis_ps16k
           arch: x86_64
           profile: Nexus 6
           emulator-options: >-
@@ -197,7 +193,7 @@ jobs:
             -no-snapshot-save -no-snapshot-load -camera-back none -camera-front none
           disable-animations: true
           disk-size: 8G
-          ram-size: 4096M
+          ram-size: 6144M
           working-directory: android
           script: |
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" install -r -t app/build/outputs/apk/debug/app-debug.apk
@@ -205,7 +201,7 @@ jobs:
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e package $APP_ID.explorer.shots $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/shots.txt" 2>&1; cat "$RUNNER_TEMP/shots.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e package $APP_ID.explorer.capture $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/capture.txt" 2>&1; cat "$RUNNER_TEMP/capture.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.LearnedModelsShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/learned.txt" 2>&1; cat "$RUNNER_TEMP/learned.txt"
-            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.SessionPlaceFieldUiTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/place.txt" 2>&1; cat "$RUNNER_TEMP/place.txt"
+            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.SessionPlaceFieldUiTest,$APP_ID.ui.MaskedFieldsUiTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/place.txt" 2>&1; cat "$RUNNER_TEMP/place.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.TakesInPlaceShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/takes.txt" 2>&1; cat "$RUNNER_TEMP/takes.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.UploadFeedbackShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/upload.txt" 2>&1; cat "$RUNNER_TEMP/upload.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.ui.designworkshop.CleanPhotoShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/clean.txt" 2>&1; cat "$RUNNER_TEMP/clean.txt"
@@ -236,6 +232,8 @@ jobs:
             test -s "$SHOTS/AndroidFileActions/impl-android-font2.png"
             test -s "$SHOTS/AndroidSessionPlace/impl-android-phone.png"
             test -s "$SHOTS/AndroidSessionPlace/impl-android-tablet.png"
+            test -s "$SHOTS/AndroidMaskedFields/impl-android-phone.png"
+            test -s "$SHOTS/AndroidMaskedFields/impl-android-tablet-dark.png"
             test -s "$SHOTS/AndroidFilterSheet/impl-android-1.png"
             test -s "$SHOTS/AndroidFilterSheet/impl-android-2.png"
             test -s "$SHOTS/AndroidFilterSheet/impl-android-3.png"
@@ -472,11 +470,11 @@ jobs:
       - name: Prepare the sessions the screens open
         run: python scripts/ci/interview_sessions.py "$INTERVIEW_SEED" "$RUNNER_TEMP/interview-sessions.json"
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Fetch the vendored sherpa-onnx AAR
@@ -485,11 +483,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          aar="app/libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
-          sha="b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
-          mkdir -p app/libs
-          "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
-          echo "$sha  $aar" | sha256sum -c -
+          "$GITHUB_WORKSPACE/scripts/ci/fetch_sherpa_aar.sh" app/libs > /dev/null
 
       - name: Fetch the reduced ONNX Runtime AAR and the trace test model
         working-directory: android
@@ -530,12 +524,12 @@ jobs:
           INTERVIEW_DEVICES: ${{ matrix.device }}
           APP_ID: com.designprototype.workshop
         with:
-          api-level: "37.0"
-          target: google_apis
+          api-level: "37.2"
+          target: google_apis_ps16k
           arch: x86_64
           profile: pixel_7
           cores: 4
-          ram-size: 4096M
+          ram-size: 6144M
           disk-size: 8G
           emulator-boot-timeout: 900
           emulator-options: >-

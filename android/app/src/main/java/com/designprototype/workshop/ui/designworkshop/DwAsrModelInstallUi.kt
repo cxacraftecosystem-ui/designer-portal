@@ -147,7 +147,7 @@ internal fun dwAsrReadInstalledModel(
         val file = File(dir, pinned.fileName)
         if (!file.isFile) return DwAsrModelStatus(DwAsrModelState.NOT_INSTALLED, model)
         if (file.length() != pinned.bytes) {
-            runCatching { file.delete() }
+            val _ = runCatching { file.delete() }
             return DwAsrModelStatus(DwAsrModelState.NOT_INSTALLED, model)
         }
         val progress: ((Long) -> Unit)? = onBytesHashed?.let { sink ->
@@ -157,7 +157,7 @@ internal fun dwAsrReadInstalledModel(
             ?: return DwAsrModelStatus(DwAsrModelState.NOT_INSTALLED, model)
         hashedInEarlierFiles += pinned.bytes
         if (dwAsrVerify(pinned.sha256, digest) != DwAsrVerification.VERIFIED) {
-            runCatching { file.delete() }
+            val _ = runCatching { file.delete() }
             return DwAsrModelStatus(
                 DwAsrModelState.FAILED,
                 model,
@@ -294,7 +294,7 @@ internal class DwAsrModelController(
 
     private fun sweepIncoming() {
         val incoming = File(File(context.filesDir, DW_ASR_MODEL_DIR), DW_ASR_MODEL_INCOMING)
-        runCatching {
+        val _ = runCatching {
             incoming.listFiles()?.forEach { file ->
                 if (!dwIsPartialFileName(file.name)) file.delete()
             }
@@ -417,9 +417,9 @@ internal class DwAsrModelController(
             withContext(Dispatchers.IO) {
                 pinned?.let { m ->
                     dwAsrModelArtifactFor(m.modelId, artifacts)?.let {
-                        runCatching { partialFor(m, it).delete() }
+                        val _ = runCatching { partialFor(m, it).delete() }
                     }
-                    m.files.forEach { file -> runCatching { endpointPartFor(m, file).delete() } }
+                    m.files.forEach { file -> val _ = runCatching { endpointPartFor(m, file).delete() } }
                     runCatching { dwAsrModelDir(context, m.modelId).listFiles()?.forEach { it.delete() } }
                 }
             }
@@ -448,7 +448,7 @@ internal class DwAsrModelController(
                         "Model files are missing. Push them again and tap “Check again”.",
                     )
                 target.mkdirs()
-                runCatching { target.listFiles()?.forEach { it.delete() } }
+                val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
 
                 val total = model.files.sumOf { it.bytes }.coerceAtLeast(1L)
                 startMeter(DwTransferPhase.COPYING, total, resumedFrom = 0L)
@@ -480,10 +480,10 @@ internal class DwAsrModelController(
                 finishOrCleanUp(model, target, onBytesHashed = { countedBytes = it })
             }
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
-            runCatching { target.listFiles()?.forEach { it.delete() } }
+            val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
             throw cancellation
         } catch (error: Exception) {
-            runCatching { target.listFiles()?.forEach { it.delete() } }
+            val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
             failed(
                 model,
                 if (dwIsDiskFull(error.message)) {
@@ -512,7 +512,7 @@ internal class DwAsrModelController(
             withContext(Dispatchers.IO) {
                 incoming.mkdirs()
                 target.mkdirs()
-                runCatching { target.listFiles()?.forEach { it.delete() } }
+                val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
 
                 val spaceRefusal = dwTransferSpaceRefusal(
                     measurement?.freeStorageBytes,
@@ -568,7 +568,7 @@ internal class DwAsrModelController(
                         }
                     }
                 }
-                runCatching { container.delete() }
+                val _ = runCatching { container.delete() }
                 startMeter(
                     DwTransferPhase.VERIFYING,
                     model.onDiskBytes,
@@ -578,13 +578,13 @@ internal class DwAsrModelController(
                 finishOrCleanUp(model, target, onBytesHashed = { countedBytes = it })
             }
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
-            runCatching { target.listFiles()?.forEach { it.delete() } }
+            val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
             if (stopIntent != DwTransferControlState.PAUSED) {
-                runCatching { container.delete() }
+                val _ = runCatching { container.delete() }
             }
             throw cancellation
         } catch (error: Exception) {
-            runCatching { target.listFiles()?.forEach { it.delete() } }
+            val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
             val kept = runCatching { if (container.isFile) container.length() else 0L }.getOrDefault(0L)
             failed(
                 model,
@@ -610,7 +610,7 @@ internal class DwAsrModelController(
             withContext(Dispatchers.IO) {
                 incomingDir().mkdirs()
                 target.mkdirs()
-                runCatching { target.listFiles()?.forEach { it.delete() } }
+                val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
 
                 val alreadyHere = parts.sumOf { (_, part) -> if (part.isFile) part.length() else 0L }
                 val refusal = dwTransferSpaceRefusal(
@@ -635,9 +635,9 @@ internal class DwAsrModelController(
 
                 parts.forEach { (pinned, part) ->
                     val out = File(target, pinned.fileName)
-                    runCatching { out.delete() }
+                    val _ = runCatching { out.delete() }
                     if (!part.renameTo(out)) {
-                        runCatching { target.listFiles()?.forEach { it.delete() } }
+                        val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
                         return@withContext failed(
                             model,
                             "Couldn't finish installing. Tap “Check again” and retry.",
@@ -654,13 +654,13 @@ internal class DwAsrModelController(
                 finishOrCleanUp(model, target, onBytesHashed = { countedBytes = it })
             }
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
-            runCatching { target.listFiles()?.forEach { it.delete() } }
+            val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
             if (stopIntent != DwTransferControlState.PAUSED) {
-                parts.forEach { (_, part) -> runCatching { part.delete() } }
+                parts.forEach { (_, part) -> val _ = runCatching { part.delete() } }
             }
             throw cancellation
         } catch (error: Exception) {
-            runCatching { target.listFiles()?.forEach { it.delete() } }
+            val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
             val kept = runCatching {
                 parts.sumOf { (_, part) -> if (part.isFile) part.length() else 0L }
             }.getOrDefault(0L)
@@ -706,7 +706,7 @@ internal class DwAsrModelController(
         var startFrom = when (plan) {
             DwResumeDecision.RESUME_FROM_PARTIAL -> onDisk
             DwResumeDecision.START_FRESH, DwResumeDecision.DISCARD_AND_RESTART -> {
-                runCatching { container.delete() }
+                val _ = runCatching { container.delete() }
                 0L
             }
         }
@@ -799,7 +799,7 @@ internal class DwAsrModelController(
     ): DwAsrModelStatus {
         val installed = readInstalled(model, onBytesHashed)
         if (installed.state == DwAsrModelState.INSTALLED) return installed
-        runCatching { target.listFiles()?.forEach { it.delete() } }
+        val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
         return failed(
             model,
             installed.failure ?: "Files didn't verify, so nothing was installed.",
@@ -807,8 +807,8 @@ internal class DwAsrModelController(
     }
 
     private fun cleanUp(container: File, target: File) {
-        runCatching { container.delete() }
-        runCatching { target.listFiles()?.forEach { it.delete() } }
+        val _ = runCatching { container.delete() }
+        val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
     }
 
     private fun failed(model: DwAsrModel, sentence: String): DwAsrModelStatus =
@@ -832,8 +832,8 @@ internal class DwAsrModelController(
             val next = withContext(Dispatchers.IO) {
                 DwAsrSpeechModel.release()
                 val dir = dwAsrModelDir(context, pinned.modelId)
-                runCatching { dir.listFiles()?.forEach { it.delete() } }
-                runCatching { dir.delete() }
+                val _ = runCatching { dir.listFiles()?.forEach { it.delete() } }
+                val _ = runCatching { dir.delete() }
                 readInstalled(pinned)
             }
             status = next

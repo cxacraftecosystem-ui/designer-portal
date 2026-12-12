@@ -117,7 +117,7 @@ object CraftCatalogueCache {
     private fun write(target: File, next: StoredCatalogue) {
         stored = next
         state.value = next.catalogue
-        runCatching {
+        val _ = runCatching {
             val temp = File(target.parentFile, "$FILE_NAME.tmp")
             temp.writeText(json.encodeToString(StoredCatalogue.serializer(), next))
             if (!temp.renameTo(target)) {
@@ -276,7 +276,7 @@ object CraftCatalogueCache {
         for (craft in crafts) {
             val key = craft.subCategoryId ?: craft.categoryId ?: "none"
             groups.getOrPut(key) { mutableListOf() }.add(craft)
-            headings.getOrPut(key) { path(catalogue, craft) }
+            if (key !in headings) headings[key] = path(catalogue, craft)
         }
         return groups.map { (key, rows) -> Group(key, headings[key].orEmpty(), rows) }
     }

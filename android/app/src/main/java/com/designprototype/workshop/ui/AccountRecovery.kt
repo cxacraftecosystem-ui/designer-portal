@@ -288,36 +288,33 @@ fun AccountPasswordCard(repository: WorkshopRepository) {
             Text(passwordCardTitle(hasPassword), display = true, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
             Text(passwordCardIntro(hasPassword, user), color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall, lineHeight = 19.sp)
             if (hasPassword) {
-                OutlinedTextField(
+                PasswordField(
                     value = current,
                     onValueChange = { current = it; error = null; saved = null },
                     label = { Text("Current password") },
-                    singleLine = true,
                     enabled = !busy,
-                    visualTransformation = passwordTransformation(reveal),
+                    revealed = reveal,
                     trailingIcon = { PasswordRevealIcon(reveal, { reveal = !reveal }) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            OutlinedTextField(
+            PasswordField(
                 value = next,
                 onValueChange = { next = it; error = null; saved = null },
                 label = { Text("New password") },
                 supportingText = { Text(passwordRuleLine()) },
-                singleLine = true,
                 enabled = !busy,
-                visualTransformation = passwordTransformation(reveal),
+                revealed = reveal,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            PasswordField(
                 value = confirm,
                 onValueChange = { confirm = it; error = null; saved = null },
                 label = { Text("Type it again") },
-                singleLine = true,
                 enabled = !busy,
-                visualTransformation = passwordTransformation(reveal),
+                revealed = reveal,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -531,14 +528,13 @@ private fun TemporaryPasswordDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(temporaryPasswordIntro(name), color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
+                PasswordField(
                     value = password,
                     onValueChange = { password = it; problem = null },
                     label = { Text("Temporary password") },
                     supportingText = { Text(problem ?: passwordRuleLine()) },
                     isError = problem != null,
-                    singleLine = true,
-                    visualTransformation = passwordTransformation(reveal),
+                    revealed = reveal,
                     trailingIcon = { PasswordRevealIcon(reveal, { reveal = !reveal }) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth()

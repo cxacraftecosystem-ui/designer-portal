@@ -964,7 +964,7 @@ private fun IndiaMapCanvas(
                         ". All places are listed below."
                 }
                 .testTag("places-map")
-                .mapZoomGestures(zoom, Size(frame.widthPx, frame.heightPx), reducedMotion) { tap -> onTap.value(tap) }
+                .mapZoomGestures(zoom, Size(frame.widthPx, frame.heightPx), reducedMotion) { tap -> val _ = onTap.value(tap) }
         ) {
             val zoomScale = zoom.scale
             val residual = frame.contentWidth * zoomScale / bucketScale
@@ -1891,7 +1891,7 @@ private fun PointRecordRow(
                     onClickLabel = RecordOpen.openClickLabel(row.title.ifBlank { "Untitled" }),
                     role = Role.Button
                 ) {
-                    onOpenRecord?.invoke(singularRecordType(row.type), row.id)
+                    onOpenRecord.invoke(singularRecordType(row.type), row.id)
                 }
             }
             .heightIn(min = 48.dp)

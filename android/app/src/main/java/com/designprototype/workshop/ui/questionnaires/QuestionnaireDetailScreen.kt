@@ -190,7 +190,7 @@ fun QuestionnaireDetailScreen(
             }
             .onSuccess {
                 form = it
-                runCatching { DwQuestionnaireStore.mergeQuestionnaire(appContext, it, repository.cachedUser()?.id) }
+                val _ = runCatching { DwQuestionnaireStore.mergeQuestionnaire(appContext, it, repository.cachedUser()?.id) }
             }
             .onFailure { error ->
                 if (error !is CancellationException) {
@@ -276,8 +276,8 @@ fun QuestionnaireDetailScreen(
                                 if (repository.isOnline(appContext)) pickWorkbook() else onError(WORKBOOK_UPLOAD_OFFLINE)
                             }
                             FormMenuItem.REUSE -> if (uploadedOrSay()) reusing = true
-                            FormMenuItem.SEND_TO_PHONE -> scope.launch { runCatching { handoffAnchor.bringIntoView() } }
-                            FormMenuItem.BINDINGS -> scope.launch { runCatching { bindingsAnchor.bringIntoView() } }
+                            FormMenuItem.SEND_TO_PHONE -> scope.launch { val _ = runCatching { handoffAnchor.bringIntoView() } }
+                            FormMenuItem.BINDINGS -> scope.launch { val _ = runCatching { bindingsAnchor.bringIntoView() } }
                             FormMenuItem.KIND -> choosingKind = true
                             FormMenuItem.DELETE -> confirmingDelete = true
                             FormMenuItem.RESTORE -> mutate("The questionnaire could not be restored.") {

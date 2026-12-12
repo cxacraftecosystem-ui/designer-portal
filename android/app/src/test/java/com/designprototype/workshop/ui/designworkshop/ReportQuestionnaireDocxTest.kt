@@ -124,7 +124,7 @@ class ReportQuestionnaireDocxTest {
         val out = ByteArrayOutputStream()
         renderDocx(document(questionnaires), { null }, out)
         val bytes = out.toByteArray()
-        runCatching {
+        val _ = runCatching {
             val dir = File("build/verify-annexure").apply { mkdirs() }
             File(dir, name).writeBytes(bytes)
         }

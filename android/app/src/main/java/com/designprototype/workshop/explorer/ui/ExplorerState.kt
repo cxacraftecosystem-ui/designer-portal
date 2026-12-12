@@ -378,7 +378,7 @@ class ExplorerState(
         val level = sortLevel
         if (next == sort && sortChosen[level] == next) return
         sortChosen[level] = next
-        runCatching { sortStore?.write(level, next) }
+        val _ = runCatching { sortStore?.write(level, next) }
         resort()
     }
 
@@ -533,7 +533,7 @@ class ExplorerState(
             val response = api.path(ExplorerPaths.api(route))
             val body = response.body()
             if (!response.isSuccessful || body == null) {
-                runCatching { response.errorBody()?.close() }
+                val _ = runCatching { response.errorBody()?.close() }
                 if (response.code() == 404) return entry.content
                 throw IOException(ExplorerText.transcriptFailed)
             }

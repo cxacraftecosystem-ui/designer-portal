@@ -1538,7 +1538,7 @@ class WorkshopRepository(
         val savedTo = try {
             persistFileToDownloads(context, staging, name, QUESTIONNAIRE_BUNDLE_MIME)
         } finally {
-            runCatching { staging.delete() }
+            val _ = runCatching { staging.delete() }
         }
         QuestionnaireHandoffFile(
             savedTo = savedTo,
@@ -2296,10 +2296,10 @@ class WorkshopRepository(
     suspend fun logout(context: Context) {
         val signedOut = tokenStore.getUser()?.id
         tokenStore.clear()
-        runCatching { DwQuestionnaireFormCache.forgetAll(context) }
-        runCatching { NotificationSync.signOut(context, signedOut) }
-        runCatching { ReadCache.evictAll(context) }
-        runCatching { com.designprototype.workshop.explorer.data.ExplorerDownloads.forgetAll(context) }
+        val _ = runCatching { DwQuestionnaireFormCache.forgetAll(context) }
+        val _ = runCatching { NotificationSync.signOut(context, signedOut) }
+        val _ = runCatching { ReadCache.evictAll(context) }
+        val _ = runCatching { com.designprototype.workshop.explorer.data.ExplorerDownloads.forgetAll(context) }
     }
 
     suspend fun currentUser(): UserDto = api.me()
@@ -2956,7 +2956,7 @@ class WorkshopRepository(
         expectedBytes: Long? = null,
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { runCatching { it.delete() } }
+        dir.listFiles()?.forEach { val _ = runCatching { it.delete() } }
         val out = File(dir, "design-workshop-v$versionCode.apk")
         val request = Request.Builder().url(url).get().build()
         storageClient.newCall(request).execute().use { response ->
@@ -3021,7 +3021,7 @@ class WorkshopRepository(
         }
 
     suspend fun refreshCraftCatalogueIfStale(context: Context) {
-        if (CraftCatalogueCache.isStale(context)) runCatching { craftCatalogue(context) }
+        if (CraftCatalogueCache.isStale(context)) { val _ = runCatching { craftCatalogue(context) } }
     }
 
     suspend fun fullCraftCatalogue(): CraftCatalogue? {
@@ -3264,7 +3264,7 @@ class WorkshopRepository(
         val ndjson = response.isSuccessful && body != null &&
             ManifestStream.isNdjson(response.headers()["Content-Type"])
         if (!ndjson) {
-            runCatching { body?.close() }
+            val _ = runCatching { body?.close() }
             val fallback = buffered()
             for (entry in fallback.files) onEntry(entry, fallback.total)
             return ManifestOutcome(
@@ -3340,7 +3340,7 @@ class WorkshopRepository(
                     zip.closeEntry()
                 }.onFailure {
                     failed++
-                    runCatching { zip.closeEntry() }
+                    val _ = runCatching { zip.closeEntry() }
                 }
                 written++
                 onProgress(written, if (announced >= 0) announced else written)
@@ -3415,7 +3415,7 @@ class WorkshopRepository(
                     zip.closeEntry()
                 }.onFailure {
                     failed++
-                    runCatching { zip.closeEntry() }
+                    val _ = runCatching { zip.closeEntry() }
                 }
                 written++
                 onProgress(written, if (announced >= 0) announced else written)
@@ -3453,7 +3453,7 @@ class WorkshopRepository(
         }
         storageClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("The file could not be downloaded. Try again.")
-            resp.body?.byteStream()?.copyTo(sink)
+            resp.body.byteStream().copyTo(sink)
         }
     }
 
@@ -4445,7 +4445,7 @@ class WorkshopRepository(
                 )
             )
         } catch (e: Throwable) {
-            media.forEach { runCatching { File(it.localPath).delete() } }
+            media.forEach { val _ = runCatching { File(it.localPath).delete() } }
             throw e
         }
         OfflineQueueResult(entryId = entryId, queuedFiles = media.size, unreadableFiles = unreadable)
@@ -4457,12 +4457,12 @@ class WorkshopRepository(
     suspend fun syncOutbox(context: Context): Int {
         if (mustChangePasswordBlocks(cachedUser())) return 0
         if (sweptStagedObjects.compareAndSet(false, true)) {
-            AppScope.io.launch { runCatching { sweepStagedObjects(context) } }
-            AppScope.io.launch { runCatching { OfflineOutbox.reclaimOrphanMedia(context) } }
+            AppScope.io.launch { val _ = runCatching { sweepStagedObjects(context) } }
+            AppScope.io.launch { val _ = runCatching { OfflineOutbox.reclaimOrphanMedia(context) } }
         }
-        AppScope.io.launch { runCatching { refreshDictationAllowance(context) } }
-        AppScope.io.launch { runCatching { refreshAiVerbAllowance(context) } }
-        AppScope.io.launch { runCatching { syncInspectionNotes(context) } }
+        AppScope.io.launch { val _ = runCatching { refreshDictationAllowance(context) } }
+        AppScope.io.launch { val _ = runCatching { refreshAiVerbAllowance(context) } }
+        AppScope.io.launch { val _ = runCatching { syncInspectionNotes(context) } }
         val synced = syncMutex.withLock {
             val queue = OfflineOutbox.all(context)
             OfflineOutbox.takeAlert()?.let { notifyUser(context, it) }
@@ -4537,12 +4537,12 @@ class WorkshopRepository(
             synced
         }
 
-        runCatching {
+        val _ = runCatching {
             com.designprototype.workshop.questionnaire.data.QuestionnaireSync.run(
                 context, legacyDrain = {}, serverAnswering = { !ServerReachability.unreachable.value }
             )
         }
-        runCatching { WorkshopSyncEngine.syncAll(context, this) }
+        val _ = runCatching { WorkshopSyncEngine.syncAll(context, this) }
         return synced
     }
 
@@ -5164,7 +5164,7 @@ class WorkshopRepository(
 
     private suspend fun executeCancellable(call: Call): Response =
         suspendCancellableCoroutine { continuation ->
-            continuation.invokeOnCancellation { runCatching { call.cancel() } }
+            continuation.invokeOnCancellation { val _ = runCatching { call.cancel() } }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
                     if (continuation.isActive) continuation.resumeWithException(e)
@@ -5269,7 +5269,7 @@ class WorkshopRepository(
         return UploadSource(
             size = temp.length(),
             open = { FileInputStream(temp) },
-            cleanup = { runCatching { temp.delete() } }
+            cleanup = { val _ = runCatching { temp.delete() } }
         )
     }
 

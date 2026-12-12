@@ -13,7 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollToNode
@@ -79,7 +79,7 @@ class ExplorerLargeTextUiTest {
         assertTrue("no text at $where", texts.isNotEmpty())
         texts.forEach { node ->
             val layouts = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            if (node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) != true) return@forEach
             val layout = layouts.firstOrNull() ?: return@forEach
             val words = node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
             assertTrue("\"$words\" is cut off at fontScale 2 ($where): size ${layout.size}, wide ${layout.multiParagraph.intrinsics.maxIntrinsicWidth} vs ${layout.size.width}, tall ${layout.didOverflowHeight}, constraints ${layout.layoutInput.constraints}, lines ${layout.lineCount}, maxLines ${layout.layoutInput.maxLines}", !(layout.didOverflowHeight || layout.lineCount == 1 && layout.multiParagraph.intrinsics.maxIntrinsicWidth - layout.size.width > 2f || layout.lineCount > 0 && layout.isLineEllipsized(layout.lineCount - 1)))

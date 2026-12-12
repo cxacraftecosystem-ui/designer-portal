@@ -17,7 +17,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -250,7 +250,7 @@ class ExplorerFiltersUiTest {
         repeat(3) {
             if (isOn(tag)) return@repeat
             compose.onNodeWithTag(tag).performClick()
-            runCatching { compose.waitUntil(2_000) { isOn(tag) } }
+            val _ = runCatching { compose.waitUntil(2_000) { isOn(tag) } }
         }
         compose.onNodeWithTag(tag).assertIsOn()
     }

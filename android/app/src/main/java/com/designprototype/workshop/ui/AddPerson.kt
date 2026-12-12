@@ -159,12 +159,11 @@ fun AddPersonCard(
             }
             when (mode) {
                 PasswordMode.SET -> {
-                    OutlinedTextField(
+                    PasswordField(
                         value = password, onValueChange = { password = it; error = null },
                         label = { Text(requiredMarked("Password *")) },
                         supportingText = { Text(passwordRuleLine()) },
-                        singleLine = true,
-                        visualTransformation = passwordTransformation(reveal),
+                        revealed = reveal,
                         trailingIcon = { PasswordRevealIcon(reveal, { reveal = !reveal }) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth()

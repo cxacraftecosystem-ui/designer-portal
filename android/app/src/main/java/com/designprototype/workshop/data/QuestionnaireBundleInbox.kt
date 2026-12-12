@@ -55,7 +55,7 @@ object QuestionnaireBundleInbox {
         val text = runCatching { file.readText() }.getOrNull() ?: return emptyList()
         if (text.isBlank()) return emptyList()
         return runCatching { json.decodeFromString<List<ReceivedQuestionnaire>>(text) }.getOrElse {
-            runCatching {
+            val _ = runCatching {
                 file.renameTo(File(file.parentFile, "index.damaged-${System.currentTimeMillis()}.json"))
             }
             emptyList()
@@ -74,7 +74,7 @@ object QuestionnaireBundleInbox {
             }
             if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
         } catch (e: Throwable) {
-            runCatching { temp.delete() }
+            val _ = runCatching { temp.delete() }
             throw e
         }
     }
@@ -140,7 +140,7 @@ object QuestionnaireBundleInbox {
             write(context, current.filterNot { it.id == id })
             row
         } ?: return@withContext false
-        runCatching { File(doomed.localPath).delete() }
+        val _ = runCatching { File(doomed.localPath).delete() }
         true
     }
 }

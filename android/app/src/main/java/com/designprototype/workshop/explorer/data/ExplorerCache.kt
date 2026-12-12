@@ -22,7 +22,7 @@ class ExplorerCache(private val root: File, private val owner: String?, private 
     }
 
     fun write(key: String, tree: ExplorerTree, now: Long = System.currentTimeMillis()) = synchronized(lock) {
-        runCatching {
+        val _ = runCatching {
             val file = fileFor(key)
             file.parentFile?.mkdirs()
             val temp = File(file.parentFile, file.name + ".writing")
@@ -35,7 +35,7 @@ class ExplorerCache(private val root: File, private val owner: String?, private 
         Unit
     }
 
-    fun clear() = synchronized(lock) { runCatching { File(root, segment(owner)).deleteRecursively() }; Unit }
+    fun clear() = synchronized(lock) { val _ = runCatching { File(root, segment(owner)).deleteRecursively() }; Unit }
 
     companion object {
         const val DIR = "explorer-cache"
