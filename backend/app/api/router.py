@@ -14,6 +14,7 @@ from app.api.routes import (
     artisans,
     asr_models,
     auth,
+    badges,
     completeness,
     craft_categories,
     craft_codes,
@@ -158,6 +159,7 @@ api_router.include_router(feedback.router)
 api_router.include_router(idempotency_keys.router)
 api_router.include_router(notifications.router)
 api_router.include_router(preferences.router)
+api_router.include_router(badges.router)
 api_router.include_router(settings.router)
 api_router.include_router(transcription_admin.router)
 api_router.include_router(ai_keys.router)

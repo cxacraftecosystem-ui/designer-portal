@@ -54,7 +54,7 @@ import { draftReportInput, generateOfflineFile } from "@/lib/offlineReport/gener
 import { warmReportAssets } from "@/lib/offlineReport/offlineAssets";
 import { getSources, putSources } from "@/lib/offlineReport/reportCache";
 import { TEMPLATES } from "@/lib/offlineReport/templates";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { reportServerId, reportTemplateId } from "./reportTarget";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 
@@ -110,6 +110,7 @@ export default function DesignWorkshopReportPage({ params }: { params: Promise<{
   const [unsentStages, setUnsentStages] = useState(0);
   const [stage20Pending, setStage20Pending] = useState(false);
   const previewGeneration = useRef(0);
+  const earlyPreview = useRef<{ remoteId: string; request: Promise<DwPreview> } | null>(null);
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const [builtHere, setBuiltHere] = useState(false);
@@ -178,6 +179,11 @@ export default function DesignWorkshopReportPage({ params }: { params: Promise<{
   useEffect(() => {
     if (!remoteId) return;
     let cancelled = false;
+    if (typeof navigator === "undefined" || navigator.onLine !== false) {
+      const request = previewDesignWorkshopReport(remoteId, undefined);
+      request.catch(() => undefined);
+      earlyPreview.current = { remoteId, request };
+    }
     (async () => {
       try {
         const [nextRegistry, nextDetail, nextTemplates] = await Promise.all([
@@ -193,10 +199,12 @@ export default function DesignWorkshopReportPage({ params }: { params: Promise<{
         const nextSettings = nextDetail.stages?.[REPORT_STAGE_KEY]?.singleton ?? EMPTY_SETTINGS;
         setSettings(nextSettings);
         const seeded = reportTemplateId(settingText(nextSettings, "templateId"), nextDetail.templateId);
+        if (!seeded) earlyPreview.current = null;
         setTemplateId(seeded);
         if (!seeded) setPreviewing(false);
       } catch (err) {
         if (cancelled) return;
+        earlyPreview.current = null;
         if (isUnreachable(err)) {
           void adoptDraftForReport();
           return;
@@ -222,6 +230,8 @@ export default function DesignWorkshopReportPage({ params }: { params: Promise<{
   const loadPreview = useCallback(
     async (template: string) => {
       const mine = ++previewGeneration.current;
+      const early = earlyPreview.current;
+      earlyPreview.current = null;
       setPreviewing(true);
       setPreviewFailed(false);
       const fromDevice = async (): Promise<boolean> => {
@@ -240,7 +250,9 @@ export default function DesignWorkshopReportPage({ params }: { params: Promise<{
           return;
         }
         try {
-          const next = await previewDesignWorkshopReport(remoteId, template || undefined);
+          const next = await (early && early.remoteId === remoteId && !template
+            ? early.request
+            : previewDesignWorkshopReport(remoteId, template || undefined));
           if (mine !== previewGeneration.current) return;
           setPreview(next);
           setBuiltHere(false);

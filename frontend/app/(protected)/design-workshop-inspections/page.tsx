@@ -33,7 +33,7 @@ import {
   type DwRegistry
 } from "@/lib/designWorkshops";
 import { formatDate } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { canInspectDesignWorkshops, roleLabel } from "@/lib/permissions";
 import type { AddressReference } from "@/lib/types";
 import { CalendarField } from "@/components/ui/CalendarField";

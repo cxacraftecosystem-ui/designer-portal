@@ -334,6 +334,7 @@ REFUSED_PROBES: tuple[tuple[str, str, Any], ...] = (
     ("GET", "/api/design-workshops", None),
     ("POST", "/api/questionnaires", {}),
     ("PUT", "/api/preferences/me", {}),
+    ("GET", "/api/badges", None),
     ("POST", "/api/users", {}),
 )
 

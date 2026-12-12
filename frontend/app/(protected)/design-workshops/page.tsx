@@ -59,7 +59,7 @@ import { AdoptLocalDraftDialog } from "@/components/designworkshop/AdoptLocalDra
 import { WorkshopDesignerPicker } from "@/components/designworkshop/WorkshopDesignerPicker";
 import { DesignWorkshopViewersPanel } from "@/components/settings/DesignWorkshopViewersPanel";
 import { DeletedWorkshopsCard } from "@/components/admin/DeletedWorkshopsCard";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { formatDate } from "@/lib/format";
 import {
   DESIGN_WORKSHOP_CREATE_REFUSAL,

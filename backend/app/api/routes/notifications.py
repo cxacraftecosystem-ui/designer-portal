@@ -10,7 +10,7 @@ from app.core.db import db
 from app.core.deps import get_current_user
 from app.schemas.common import APIModel
 from app.schemas.notifications import DigestPreferenceUpdate
-from app.services import weekly_digest
+from app.services import badge_cache, weekly_digest
 from app.services.notifications import serialize
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -24,7 +24,7 @@ class MarkReadRequest(APIModel):
     all: bool = False
 
 
-async def _unread(user_id: str) -> int:
+async def unread_total(user_id: str) -> int:
     return await db.notification.count(where={"userId": user_id, "readAt": None})
 
 
@@ -55,14 +55,14 @@ async def list_notifications(
     )
     return {
         "items": [serialize(row) for row in rows[:limit]],
-        "unreadCount": await _unread(current_user.id),
+        "unreadCount": await unread_total(current_user.id),
         "hasMore": len(rows) > limit,
     }
 
 
 @router.get("/unread-count")
 async def unread_count(current_user: Any = Depends(get_current_user)) -> dict[str, int]:
-    return {"unreadCount": await _unread(current_user.id)}
+    return {"unreadCount": await unread_total(current_user.id)}
 
 
 @router.post("/read")
@@ -71,10 +71,11 @@ async def mark_read(payload: MarkReadRequest, current_user: Any = Depends(get_cu
     if not payload.all:
         ids = [value for value in dict.fromkeys(payload.ids) if value]
         if not ids:
-            return {"updated": 0, "unreadCount": await _unread(current_user.id)}
+            return {"updated": 0, "unreadCount": await unread_total(current_user.id)}
         where["id"] = {"in": ids}
     updated = await db.notification.update_many(where=where, data={"readAt": datetime.now(UTC)})
-    return {"updated": int(updated or 0), "unreadCount": await _unread(current_user.id)}
+    badge_cache.invalidate(current_user.id)
+    return {"updated": int(updated or 0), "unreadCount": await unread_total(current_user.id)}
 
 
 
@@ -113,4 +114,5 @@ async def mark_one_read(notification_id: str, current_user: Any = Depends(get_cu
             where={"id": row.id, "readAt": None}, data={"readAt": datetime.now(UTC)}
         )
         row = await db.notification.find_unique(where={"id": row.id})
-    return {"item": serialize(row), "unreadCount": await _unread(current_user.id)}
+        badge_cache.invalidate(current_user.id)
+    return {"item": serialize(row), "unreadCount": await unread_total(current_user.id)}

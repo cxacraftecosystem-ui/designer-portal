@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MessageSquareWarning } from "lucide-react";
 
+import { Skeleton } from "@/components/ui/Skeleton";
 import { apiFetch } from "@/lib/api";
 import type { FeedbackReportPage } from "@/lib/feedback";
 
@@ -42,7 +43,7 @@ export function GrievanceRedressalCard() {
         <Link className="field-button" href="/feedback">
           Open
         </Link>
-        {total === null ? null : total === 0 ? (
+        {total === null ? <Skeleton className="h-4 w-36" /> : total === 0 ? (
           <p className="text-xs text-ink-500">You have not reported anything yet.</p>
         ) : (
           <p className="text-xs text-ink-500">

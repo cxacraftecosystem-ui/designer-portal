@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ApiError } from "@/lib/api";
 import { getDesignWorkshop, type DwSummary } from "@/lib/designWorkshops";
 import { isLocalWorkshopId, loadDraft } from "@/lib/designWorkshopStore";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 
 type LoadState =

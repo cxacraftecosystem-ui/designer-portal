@@ -11,7 +11,7 @@ import {
   type DwTier,
   type DwValue
 } from "@/lib/designWorkshops";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 
 export const CUSTOM_ENTITY_KEY = "_custom";
 

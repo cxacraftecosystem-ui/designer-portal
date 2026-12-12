@@ -1,5 +1,5 @@
 import { ApiError, ApiUnconfiguredError, apiFetch, buildQuery } from "@/lib/api";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 
 export type DwAiLayerKind =
   | "RAW_TRANSCRIPT"

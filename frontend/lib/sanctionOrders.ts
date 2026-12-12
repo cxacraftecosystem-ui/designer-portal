@@ -3,7 +3,6 @@ import { downloadFile } from "@/lib/fileDownload";
 import { hasRank } from "@/lib/permissions";
 import type { DwStatus } from "@/lib/designWorkshops";
 import type { User } from "@/lib/types";
-import { exportFilename } from "@/lib/naming";
 
 export type SanctionOrder = {
   id: string;
@@ -395,5 +394,6 @@ export async function confirmSanctionImport(body: {
 }
 
 export async function downloadSanctionProForma(): Promise<void> {
+  const { exportFilename } = await import("@/lib/naming");
   await downloadFile("/sanction-orders/pro-forma.xlsx", exportFilename("Sanction-Orders", "Pro-Forma", "xlsx", { dated: false }));
 }

@@ -476,6 +476,10 @@ export function DataExplorer({ config }: { config: ExplorerConfig }) {
   }, [viewId, navigate, expand]);
 
   const current = trees[url.path];
+  const [landing, setLanding] = useState(true);
+  const rootTree = trees[""];
+  const landingPath = landing && !url.path && !params.get("viewId") ? (rootTree?.taxonomies?.find((taxonomy) => taxonomy.default)?.path ?? null) : null;
+  if (landing && (url.path || params.get("viewId") || (rootTree && landingPath === null))) setLanding(false);
   useEffect(() => {
     if (current) setLoadedAt(Date.now());
   }, [current]);
@@ -549,7 +553,7 @@ export function DataExplorer({ config }: { config: ExplorerConfig }) {
   }, [current, config.rootName]);
   const parentPath = url.path.split("/").slice(0, -1).join("/");
   const ownEntry = trees[parentPath]?.entries.find((entry) => entry.path === url.path) ?? null;
-  const folderPending = Boolean(url.path) && !current;
+  const folderPending = (Boolean(url.path) && !current) || landingPath !== null;
   const folderTitle = folderPending ? (ownEntry?.name ?? "") : crumbs[crumbs.length - 1]?.name || config.rootName;
   const folderName = folderTitle || "Folder";
   const recordType = ownEntry?.recordType ?? null;
@@ -874,8 +878,8 @@ export function DataExplorer({ config }: { config: ExplorerConfig }) {
                   {!local ? <FilteredEmpty lines={["Portal: other portal only"]} onClear={clearFilters} what="This portal is filtered out" /> : (
                   <FolderContents
                     path={url.path}
-                    tree={current}
-                    loading={tree.loading.has(url.path)}
+                    tree={landingPath === null ? current : undefined}
+                    loading={landingPath !== null || tree.loading.has(url.path) || (!current && !tree.errors[url.path])}
                     error={url.path ? (tree.errors[url.path] ?? null) : null}
                     extra={extra}
                     selection={selection}

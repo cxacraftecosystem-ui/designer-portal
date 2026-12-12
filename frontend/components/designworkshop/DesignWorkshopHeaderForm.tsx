@@ -30,7 +30,7 @@ import {
 } from "@/lib/designWorkshops";
 import { adoptServerSummaries } from "@/lib/designWorkshopStore";
 import { useUnsavedChanges } from "@/lib/forms";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import type { Workshop } from "@/lib/types";
 import {
   NO_FIELD_WORKSHOP,

@@ -48,7 +48,7 @@ import {
 } from "@/lib/designWorkshopApprovals";
 import { fetchStageRegistry, overallPercent, saveBlobToDisk, type DwRegistry, type DwStage } from "@/lib/designWorkshops";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { canApproveDesignWorkshops, isAdmin } from "@/lib/permissions";
 import { plural } from "@/lib/sharingScope";
 import { reviseBody, sendBackLabel, type DwNoteDraft, type DwReviewNote } from "@/lib/reviewAids";

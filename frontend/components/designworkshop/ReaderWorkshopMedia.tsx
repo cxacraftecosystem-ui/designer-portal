@@ -6,7 +6,7 @@ import { FileText, ImageOff, RefreshCw } from "lucide-react";
 import { FieldProvenance } from "@/components/designworkshop/FieldProvenance";
 import type { DwCustomDefinition } from "@/lib/customSections";
 import type { DwEntryData, DwFieldStamp, DwValue } from "@/lib/designWorkshops";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { TranscriptViewer } from "@/components/transcript/TranscriptViewer";
 import {
   customAnswersForStage,

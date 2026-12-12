@@ -12,7 +12,7 @@ import { questionnaireApi, type Annexure, type FormFor, type Recording } from "@
 import { qs } from "@/lib/questionnaire/qs";
 import { formHref, listForms, type PortalForm } from "@/lib/questionnairePortal";
 
-export function WorkshopQuestionnairesCard({ designWorkshopId }: { designWorkshopId: string }) {
+export function WorkshopQuestionnairesCard({ designWorkshopId, onSettled }: { designWorkshopId: string; onSettled?: () => void }) {
   const config = useQuestionnaireConfig();
   const on = Boolean(config?.v2Enabled);
   const [resolved, setResolved] = useState<FormFor | null>(null);
@@ -21,6 +21,7 @@ export function WorkshopQuestionnairesCard({ designWorkshopId }: { designWorksho
   const [showAnnexure, setShowAnnexure] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [takes, setTakes] = useState<Recording[] | null>(null);
+  const [formsSettled, setFormsSettled] = useState(false);
   const goChip = useChipNavigator();
 
   useEffect(() => {
@@ -43,14 +44,22 @@ export function WorkshopQuestionnairesCard({ designWorkshopId }: { designWorksho
         if (cancelled) return;
         setResolved(r);
         setForms(f);
+        setFormsSettled(true);
       })
       .catch((failure: unknown) => {
-        if (!cancelled) setError(failure instanceof Error ? failure.message : String(failure));
+        if (cancelled) return;
+        setError(failure instanceof Error ? failure.message : String(failure));
+        setFormsSettled(true);
       });
     return () => {
       cancelled = true;
     };
   }, [on, designWorkshopId]);
+
+  const settled = config !== null && (!on || (takes !== null && formsSettled));
+  useEffect(() => {
+    if (settled) onSettled?.();
+  }, [settled, onSettled]);
 
   useEffect(() => {
     if (!on || !showAnnexure || annexure) return;

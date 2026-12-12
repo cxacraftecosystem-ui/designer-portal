@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 
+import { useAuth } from "@/components/AuthProvider";
+import { ToggleRowSkeleton } from "@/components/settings/ToggleRowSkeleton";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Toggle } from "@/components/ui/Toggle";
 import {
   HAND_IN_MODES,
@@ -12,6 +15,7 @@ import {
   type HandInMode,
   type NotificationPreferences
 } from "@/lib/notifications";
+import { canApproveDesignWorkshops, isInspectorTier } from "@/lib/permissions";
 
 type SwitchKey = "emailReviewNotes" | "emailWorkshopUpdates" | "emailAccessNotices";
 
@@ -33,7 +37,42 @@ export const EMAIL_SWITCHES: { key: SwitchKey; label: string; description: strin
   }
 ];
 
+function EmailHeading() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="grid h-8 w-8 place-items-center rounded-md bg-purple-950 text-purple-100">
+        <Mail className="h-4 w-4" aria-hidden />
+      </span>
+      <h2 id="email-notifications-heading" className="font-display font-bold text-ink-900">
+        E-mail
+      </h2>
+    </div>
+  );
+}
+
+function EmailNotificationsSkeleton({ handIns }: { handIns: boolean }) {
+  return (
+    <section className="panel p-5" aria-labelledby="email-notifications-heading" aria-busy="true">
+      <EmailHeading />
+      <div className="mt-3 grid gap-1">
+        {EMAIL_SWITCHES.map((item) => (
+          <ToggleRowSkeleton key={item.key} label={item.label} description={item.description} />
+        ))}
+      </div>
+      {handIns ? (
+        <div className="mt-4 grid gap-1.5 sm:max-w-xs" aria-hidden>
+          <span className="text-sm font-medium text-ink-900">Reports handed in for review</span>
+          <Skeleton className="h-[42px]" />
+          <span className="text-xs leading-5 text-ink-500">“Once a day” sends one summary at 9 am.</span>
+        </div>
+      ) : null}
+      <Skeleton className="mt-4 h-5 w-36" />
+    </section>
+  );
+}
+
 export function EmailNotificationsCard() {
+  const { user } = useAuth();
   const [state, setState] = useState<NotificationPreferences | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +87,8 @@ export function EmailNotificationsCard() {
     };
   }, []);
 
-  if (!state?.available) return null;
+  if (!state) return <EmailNotificationsSkeleton handIns={canApproveDesignWorkshops(user) || isInspectorTier(user)} />;
+  if (!state.available) return null;
 
   async function save(change: Partial<NotificationPreferences>) {
     const before = state;
@@ -67,14 +107,7 @@ export function EmailNotificationsCard() {
 
   return (
     <section className="panel p-5" aria-labelledby="email-notifications-heading">
-      <div className="flex items-center gap-2.5">
-        <span className="grid h-8 w-8 place-items-center rounded-md bg-purple-950 text-purple-100">
-          <Mail className="h-4 w-4" aria-hidden />
-        </span>
-        <h2 id="email-notifications-heading" className="font-display font-bold text-ink-900">
-          E-mail
-        </h2>
-      </div>
+      <EmailHeading />
       <div className="mt-3 grid gap-1">
         {EMAIL_SWITCHES.map((item) => (
           <Toggle

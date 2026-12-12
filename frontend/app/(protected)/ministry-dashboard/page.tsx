@@ -46,7 +46,7 @@ import {
   type RegisterPerson,
   type RegisterSummary
 } from "@/lib/ministryDashboard";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { canApproveDesignWorkshops, canManageMinistryExports, canReadWorkshopAnalytics, canSeeMinistryDashboard, roleLabel } from "@/lib/permissions";
 import { registerRowHref } from "@/lib/reviewAids";
 import { AttentionCards, MinistryAnalyticsPanel, StageDataExportPanel, StateBreakdown } from "./MinistryInsights";

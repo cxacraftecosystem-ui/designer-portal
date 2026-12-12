@@ -9,7 +9,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { useAppReducedMotion } from "@/components/guide/useAppReducedMotion";
 import type { DwStage, DwStageCompleteness, DwStageData } from "@/lib/designWorkshops";
 import { formatDate } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import {
   changesSummary,
   comparableRounds,

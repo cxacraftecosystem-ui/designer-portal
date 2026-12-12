@@ -13,7 +13,7 @@ import {
   type DwTranscriptList,
   type DwValue
 } from "@/lib/designWorkshops";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { TranscriptPreview } from "@/components/transcript/TranscriptPreview";
 

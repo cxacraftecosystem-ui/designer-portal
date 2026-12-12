@@ -7,7 +7,7 @@ import {
   joinOutcomeSentence,
   redeemJoinCard
 } from "@/lib/joinCards";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { SCAN_CODECS } from "@/lib/scanCodecs";
 import {
   SCAN_COPY,

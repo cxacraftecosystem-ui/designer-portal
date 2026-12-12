@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Download, Smartphone } from "lucide-react";
 
@@ -51,7 +52,15 @@ export function GetTheAppPanel() {
       </div>
 
       {status === "loading" ? (
-        <p className="text-xs text-ink-500">Checking for the latest version…</p>
+        <div className="grid gap-2" aria-busy="true">
+          <span className="sr-only">Checking for the latest version…</span>
+          <div className="flex flex-wrap items-center gap-3" aria-hidden>
+            <Skeleton className="h-10 w-60" />
+            <span className="text-xs text-ink-500">Android will ask you to allow installing from this browser the first time.</span>
+          </div>
+          <Skeleton className="h-4 w-full max-w-lg" />
+          <Skeleton className="h-[38px]" />
+        </div>
       ) : status === "none" ? (
         <p className="rounded-md border border-line-200 bg-surface-50 px-3 py-2 text-xs text-ink-500">
           No version published yet.

@@ -28,7 +28,7 @@ import {
 } from "@/lib/reportDiff";
 import { loadDraft } from "@/lib/designWorkshopStore";
 import { bytes, formatDateTime } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { reportServerId } from "../reportTarget";
 
 function Chip({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "warn" | "good" }) {

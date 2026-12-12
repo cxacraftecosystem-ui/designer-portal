@@ -1,7 +1,7 @@
 import { API_BASE, ApiError, ApiUnconfiguredError, apiFetch, assertApiConfigured, describeApiBody, statusFallback } from "@/lib/api";
 import { fileNameFromDisposition } from "@/lib/designWorkshops";
 import { blockText, orderedRange, sliceSpans, type DocRange, type RichDoc } from "@/lib/richText";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import type { DwAiLayer } from "@/lib/aiLayers";
 
 export type DwAiVerb = "PROOFREAD" | "EXPAND" | "TRANSLATE" | "CAPTION" | "SUBTITLES";

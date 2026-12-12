@@ -553,6 +553,7 @@ this table is that "grep `deps.py`" is no longer a complete way to check a row.
 |---|---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
 | Sign in, read lists and search | `get_current_user` | ✅ | ✅ | ✅ | ✅³ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Upload media¹⁷, answer an open interview, comment | `get_current_user` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the **header badges** in one call — `GET /api/badges` (§2.2) | `get_current_user`; each guarded member behind its own route's predicate, `null` when that predicate refuses | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Create** artisan / product / tool / process / interview | `require_record_creator` | ⬜ | ⬜ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Edit **own** record¹⁷ | ownership | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Fill an **empty** field on someone else's record¹⁷ | `assert_can_contribute_fields` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -1035,6 +1036,31 @@ queue, decide an identity photograph either way, or relink it out of the worksho
 such a record or file under a crafts workshop, or delete it, from the unfiled-records report, whose
 bulk filing leaves it alone for that account. Whatever these rows say for its tier, the answer is §4.8
 rule 5's 403 naming the post. Approving, rejecting and sending back such a record are not refused.
+
+### 2.2 The header badges in one call
+
+`GET /api/badges` (`backend/app/api/routes/badges.py`) gives every signed-in account the seven counts
+the web's header used to fetch one by one. Its only gate is `get_current_user`, it is not on the
+password-change allow-list, and it never refuses a member: a member whose own route would refuse the
+caller is `null`. Each member is its old route's body, computed by the same function and admitted by
+the predicate that route's guard raises on:
+
+| Member | Same body as | Admitted by |
+|---|---|---|
+| `unreadNotifications` | `GET /notifications/unread-count`, its `unreadCount` | every signed-in account |
+| `openTasks` | `GET /tasks?view=assigned&status=OPEN`, its `total` | every signed-in account |
+| `pendingAccess` | `GET /access/roster/pending-count` | `deps.can_manage_access_roster` (`require_access_manager`) |
+| `awaitingApproval` | `GET /design-workshop-approvals/awaiting-count` | `deps.can_approve_design_workshops` (`require_approving_authority`) |
+| `awaitingInspection` | `GET /design-workshop-inspections/awaiting-count` | `design_workshop_inspectors.may_hold_an_inspection` (`require_inspector`) |
+| `awaitingSanction` | `GET /sanction-orders/awaiting-count` | `sanction_orders.can_record_sanction_orders` (`require_sanction_recorder`) |
+| `preferences` | `GET /preferences/me` | every signed-in account |
+
+The answer is held in-process for 15 seconds per user id, with the caller's four admissions beside
+it; it is reused only for the same id holding the same admissions, so a changed role is honoured on
+the next call. `?fresh=1` recomputes and replaces it, and `PUT /preferences/me` and both mark-read
+routes drop the caller's entry. The keys, the TTL and the parameter are `shared/badges-contract.json`,
+byte-identical in both portals; documentation-portal answers the same keys with its three
+design-workshop members always `null`. The old routes are unchanged; Android calls them, not this one.
 
 ## 3. The review and approval state machine
 
@@ -2812,6 +2838,7 @@ mechanical standing behind it.
 | The five Professor floors OUTSIDE `deps.py` (§2's ⁸) | `backend/tests/test_directorate_tiers.py`'s last four tests, which call `artisans._may_read_full_aadhaar`, `records.apply_status_policy_create`, `records.owned_or_granted_where` and `records.media_url_owners` directly. Nothing else watches them: `test_role_ladder_parity`'s sweep stops at `frontend/` and `android/`, and no route test parametrises a directorate tier over an artisan detail read. **The tell that this row has rotted is `grep -rn 'has_rank(' backend/app --include=*.py \| grep -v core/deps.py` returning a site that is not in §2's ⁸.** Added 2026-09-13. |
 | The inspector scope (§4.5) | **Two modules, split along what needs a database, and §4.5's status note says why.** `backend/tests/test_dw_inspector_scope_gate.py` replaces `db` with a tripwire and asserts what is true of the SOURCE — which doors exist, that every role outside the holder set is refused the read surface while an administrator reaches it and the rows decide what they see, that only an assigner reads or writes the roster, that the literal `/eligible-inspectors` path is not swallowed by the `/{workshop_id}` route, that every stage-write door refuses an inspector **before** the database, that the read-only loader has no `for_edit` parameter, that a viewer row and an inspection row cannot satisfy each other's predicate, that the tier stays out of the designer set while the holders overlap it by ruling, and that no module outside the feature names its predicates. `backend/tests/test_dw_inspector_scope.py` asserts what only a database can show — the zero state against a deliberately non-empty database, the 404 on the detail route that must agree with it, the three write doors that call `load_workshop_or_404` before they gate, the absent `transcripts`, the two rows' mutual invisibility, and the roster refusals (a co-designer, a designer, a barred account, an unknown id — and, since 2026-10-09, NOT the creator who wrote nothing). **This row read “the service header, and nothing else yet” for part of 2026-08-27**, then named the zero state as the one unasserted property; both were overtaken within the day — see §4.5's status note, which keeps the superseded sentences as the worked example. The single thing to re-check before trusting §4.5 is that `load_inspectable_workshop_or_404` still has **no `for_edit` parameter**: `grep -n "for_edit" backend/app/services/design_workshop_inspectors.py` should find it only in prose. The day it is a parameter, §4.5 is describing a write grant. The RANK half (§2's ⁴) is `backend/tests/test_inspector_tier.py`, including `test_an_inspector_has_no_design_workshop_authority`. |
 | The §2 capability matrix | `backend/tests/test_permission_matrix.py`. Run `python -m pytest -rf tests/test_permission_matrix.py` from `backend/` — never with `-q`, which hides the `database:` header that says whether the database-backed cases ran. Every ⬜/✅ should correspond to a case there; a row with no test is a row to distrust. |
+| The header badges (§2.2) | `backend/tests/test_badges.py`: for every tier, each member equals its old route's body when that route answers 200 and is `null` when it answers 403; the keys equal `shared/badges-contract.json`; `?fresh=1` bypasses the held answer, which serves only its own account. `scripts/ci/peer_checkout.sh` fails a contract that differs from the other portal's. |
 | The two `can_run_design_workshops` rows and §2's ² (added 2026-09-16) | **One frozenset moves both rows and nothing in this document will go red when it does.** `deps.DESIGN_WORKSHOP_ROLES`, mirrored in `frontend/lib/permissions.ts`; `backend/tests/test_design_workshop_gate.py` reads the web file to hold the two copies identical, and `backend/tests/test_asr_model_download.py` derives its parameter lists by subtracting that set from `ROLE_RANK`, so the speech-model row follows the set without an edit. Neither test has any opinion about this table. **The tell is a tier appearing in that frozenset with a ⬜ still beside it here** — which is what §5's corrected paragraph records having happened for two days. |
 | §4.4.5's closed disagreement (OQ-4) | Closed on 2026-10-09, and now an invariant rather than an open question: both eligibility clauses — in `eligible_viewers` (`backend/app/services/design_workshop_viewers.py`) and in `workshop_capable_accounts` (`backend/app/services/designers.py`) — read `designers.roster_exempt_workshop_roles()`, which is derived from `deps.DESIGN_WORKSHOP_ROLES`. `backend/tests/test_viewer_grant_role_gate.py` holds the pickers to the write. **The day those two clauses stop agreeing with each other, §4.7's doors start giving different answers**, which is the failure that section's shared-query design exists to prevent. |
 | §4.7's five designer directories (OQ-1) | `grep -rn "workshop_capable_accounts\|assignable_designers_payload" backend/app` finds every door. `backend/tests/test_sanction_order_gate.py` pins the fifth one's gate, its `include_admins=False` narrowing, and — in the other direction — that `is_admin` and `OVERSIGHT_ASSIGNER_ROLES` did NOT grow to accommodate it. The optional `workshopId` on `/design-workshops/eligible-viewers` and `/design-workshop-oversight/designers` (2026-10-09) is pinned in `backend/tests/test_admin_serve_as.py`: without a database by `test_the_designer_directories_leave_the_caller_out_only_for_a_workshop_that_exists` and `test_the_directory_queries_leave_the_caller_out_inside_the_where`, and over Postgres by `test_the_designer_pickers_leave_the_reader_out_only_for_a_workshop_that_exists`. |

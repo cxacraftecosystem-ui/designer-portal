@@ -57,7 +57,7 @@ import { saveOrQueue } from "@/lib/offline";
 import { FILL_EMPTY_NOTE, FILLED_FIELD_REASON, fillsOnly, lockFilledFields, VIEW_ONLY_NOTE, viewOnly } from "@/lib/recordDiff";
 import { craftBody } from "@/lib/recordPayloads";
 import { canManageCrafts, isContentAdmin } from "@/lib/permissions";
-import { UnmappedCraftsPanel } from "@/components/crafts/UnmappedCraftsPanel";
+import { UnmappedCraftsPanel, loadUnmappedCrafts } from "@/components/crafts/UnmappedCraftsPanel";
 import { UploadsProvider, useUploads } from "@/lib/uploads";
 import type { Craft } from "@/lib/types";
 import { ActionGroup } from "@/components/ui/ActionGroup";
@@ -87,13 +87,33 @@ export default function CraftsPage() {
 function CraftsPageBody() {
   const confirm = useConfirm();
   const { user } = useAuth();
-  const { adminMode, canDeleteRecords } = useAdminView();
+  const { adminMode, adminViewResolved, canDeleteRecords } = useAdminView();
   const { addCompleted } = useUploads();
   const searchParams = useSearchParams();
   const allowManage = canManageCrafts(user);
   const contentAdmin = canAdministerCraftList(user);
   const { catalogue, error: catalogueError, reload: reloadCatalogue } = useCraftCatalogue();
   const [referenceCounts, setReferenceCounts] = useState<Map<string, number> | null>(null);
+  const unmappedWanted = isContentAdmin(user) && adminMode;
+  const [unmappedSettled, setUnmappedSettled] = useState(false);
+  useEffect(() => {
+    if (!unmappedWanted) return;
+    let cancelled = false;
+    loadUnmappedCrafts()
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setUnmappedSettled(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [unmappedWanted]);
+  const firstListReady = catalogue !== null && adminViewResolved && (!unmappedWanted || unmappedSettled);
+  const [listShown, setListShown] = useState(false);
+  useEffect(() => {
+    if (firstListReady) setListShown(true);
+  }, [firstListReady]);
+  const listReady = listShown || firstListReady;
   const [tab, setTab] = useState<Tab>("crafts");
 
   const [query, setQuery] = useState("");
@@ -391,13 +411,15 @@ function CraftsPageBody() {
         description={catalogue ? `${catalogue.crafts.length} crafts in ${catalogue.categories.length} categories.` : "The craft list."}
         icon={<Landmark className="h-5 w-5" aria-hidden />}
       />
-      {isContentAdmin(user) && adminMode ? <UnmappedCraftsPanel /> : null}
+      <div hidden={!listReady}>
+        {isContentAdmin(user) && adminMode ? <UnmappedCraftsPanel /> : null}
+      </div>
       {error ? <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
       {deepLinkLoading ? (
         <div className="mb-4 rounded-md border border-line-200 bg-surface-50 px-3 py-2 text-sm text-ink-muted">Loading the craft…</div>
       ) : null}
 
-      <div role="tablist" aria-label="Craft list" className="mb-4 inline-flex rounded-full border border-line-200 bg-card p-1">
+      <div role="tablist" aria-label="Craft list" hidden={!listReady} className="mb-4 inline-flex rounded-full border border-line-200 bg-card p-1">
         {tabs.map((item) => (
           <button
             key={item.key}
@@ -415,7 +437,7 @@ function CraftsPageBody() {
         ))}
       </div>
 
-      {!catalogue ? (
+      {!catalogue || !listReady ? (
         <div className="panel flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-ink-700">
           <span>{catalogueError ?? "Loading…"}</span>
           {catalogueError ? (

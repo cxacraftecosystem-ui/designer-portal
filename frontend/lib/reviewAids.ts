@@ -13,7 +13,10 @@ import {
   type DwSummary,
   type DwValue
 } from "@/lib/designWorkshops";
+import { TRAY_KEY } from "@/lib/reviewTrays";
 import { plural } from "@/lib/sharingScope";
+
+export { clearReviewTrays } from "@/lib/reviewTrays";
 
 export type DwClearance = {
   inspectorId: string;
@@ -316,25 +319,10 @@ export function comparableRounds(
     .sort((a, b) => b - a);
 }
 
-const TRAY_KEY = "dw_review_tray";
-
 export type DwTraySurface = "inspect" | "approve" | "supervise";
 
 export function trayKey(userId: string | undefined, workshopId: string, surface: DwTraySurface): string {
   return `${TRAY_KEY}:${surface}:${userId ?? "anon"}:${workshopId}`;
-}
-
-export function clearReviewTrays(): void {
-  try {
-    const storage = window.localStorage;
-    const keys: string[] = [];
-    for (let index = 0; index < storage.length; index += 1) {
-      const key = storage.key(index);
-      if (key && key.startsWith(`${TRAY_KEY}:`)) keys.push(key);
-    }
-    keys.forEach((key) => storage.removeItem(key));
-  } catch {
-  }
 }
 
 export function loadTray(userId: string | undefined, workshopId: string, surface: DwTraySurface): DwNoteDraft[] {

@@ -16,7 +16,7 @@ import { ApiError } from "@/lib/api";
 import type { DwSummary } from "@/lib/designWorkshops";
 import type { DwReadiness } from "@/lib/reviewAids";
 import { formatDate } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { canReadWorkshopOversight, roleLabel } from "@/lib/permissions";
 import type { PageResult } from "@/lib/types";
 import {

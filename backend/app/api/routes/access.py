@@ -96,11 +96,15 @@ def _clean(value: Any) -> Any:
 
 
 
-@router.get("/roster/pending-count")
-async def pending_request_count(_: Any = Depends(require_access_manager)) -> dict[str, Any]:
+async def pending_count_body() -> dict[str, Any]:
     waiting = await access_roster.pending_count()
     cap = access_roster.pending_cap()
     return {"pending": waiting, "capacity": cap, "capReached": waiting >= cap}
+
+
+@router.get("/roster/pending-count")
+async def pending_request_count(_: Any = Depends(require_access_manager)) -> dict[str, Any]:
+    return await pending_count_body()
 
 
 @router.get("/roster")

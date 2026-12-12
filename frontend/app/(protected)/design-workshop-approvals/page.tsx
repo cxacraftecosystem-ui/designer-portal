@@ -25,7 +25,7 @@ import {
   type DwApprovalRow
 } from "@/lib/designWorkshopApprovals";
 import { formatDate } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { canApproveDesignWorkshops } from "@/lib/permissions";
 import type { DwClearedFilter, DwQueueSort } from "@/lib/reviewAids";
 import type { PageResult } from "@/lib/types";

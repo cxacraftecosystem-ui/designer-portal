@@ -51,6 +51,7 @@ test("tapping Continue with Google opens Google's sign-in window", async ({ page
     await expect(agree).toBeChecked();
   }
 
+  await page.mouse.move(8, 8);
   await expect(page.locator(GOOGLE_FRAME), "Google's button frame never rendered").toHaveCount(1, { timeout: 30_000 });
   if ((await agree.count()) > 0) {
     await page.waitForLoadState("load");

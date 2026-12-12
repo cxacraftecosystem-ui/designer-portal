@@ -18,7 +18,7 @@ import { RENDER_CAP } from "@/components/ui/selectFilter";
 import { ApiError } from "@/lib/api";
 import { getDesignWorkshop, listDesignWorkshops, type DwSummary } from "@/lib/designWorkshops";
 import { formatDate } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { canRunDesignWorkshops, roleLabel } from "@/lib/permissions";
 import {
   CHOOSER_NO_WORKSHOPS_BODY,

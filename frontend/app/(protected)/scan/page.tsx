@@ -3,7 +3,7 @@
 import { QrCode } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
-import { ScanPanel } from "@/components/scan/ScanSheet";
+import { ScanPanel } from "@/components/scan/ScanPanel";
 
 export default function ScanCodePage() {
   return (
