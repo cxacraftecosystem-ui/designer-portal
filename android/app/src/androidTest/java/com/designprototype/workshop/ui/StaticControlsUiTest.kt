@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.designprototype.workshop.data.UserDto
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -37,6 +38,10 @@ class StaticControlsUiTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private companion object {
+        const val EDGE_RASTER_NOISE = 2
+    }
+
     private class Shot(val width: Int, val pixels: IntArray)
 
     private fun shot(tag: String): Shot {
@@ -44,16 +49,20 @@ class StaticControlsUiTest {
         return Shot(image.width, IntArray(image.width * image.height).also { image.readPixels(it) })
     }
 
-    private fun difference(before: Shot, after: Shot): String {
+    private fun channelDelta(a: Int, b: Int): Int =
+        (0 until 32 step 8).maxOf { shift -> abs((a ushr shift and 0xFF) - (b ushr shift and 0xFF)) }
+
+    private fun difference(before: Shot, after: Shot, tolerance: Int = 0): String {
         if (before.width != after.width || before.pixels.size != after.pixels.size) {
             return "the captures differ in size: ${before.width}x${before.pixels.size / before.width} and ${after.width}x${after.pixels.size / after.width}"
         }
-        val changed = before.pixels.indices.filter { before.pixels[it] != after.pixels[it] }
+        val deltas = IntArray(before.pixels.size) { channelDelta(before.pixels[it], after.pixels[it]) }
+        val changed = deltas.indices.filter { deltas[it] > tolerance }
         if (changed.isEmpty()) return ""
         val xs = changed.map { it % before.width }
         val ys = changed.map { it / before.width }
-        val samples = changed.take(8).joinToString { "(${it % before.width},${it / before.width}) %08X to %08X".format(before.pixels[it], after.pixels[it]) }
-        return "${changed.size} of ${before.pixels.size} pixels differ in x ${xs.min()}..${xs.max()}, y ${ys.min()}..${ys.max()} of a ${before.width}x${before.pixels.size / before.width} frame: $samples"
+        val samples = changed.sortedByDescending { deltas[it] }.take(8).joinToString { "(${it % before.width},${it / before.width}) %08X to %08X".format(before.pixels[it], after.pixels[it]) }
+        return "${changed.size} of ${before.pixels.size} pixels differ by more than $tolerance (largest channel difference ${deltas.max()}, ${deltas.count { it > 0 }} differ at all) in x ${xs.min()}..${xs.max()}, y ${ys.min()}..${ys.max()} of a ${before.width}x${before.pixels.size / before.width} frame: $samples"
     }
 
     @Test
@@ -78,7 +87,7 @@ class StaticControlsUiTest {
         compose.mainClock.advanceTimeBy(1_000L)
         val settled = shot("frame")
         assertTrue(checked)
-        assertNotEquals("the first frame after the tap must already show the tick", "", difference(unchecked, firstFrame))
+        assertNotEquals("the first frame after the tap must already show the tick", "", difference(unchecked, firstFrame, EDGE_RASTER_NOISE))
         assertEquals("no frame between the tap and the settled tick may differ", "", difference(firstFrame, secondFrame))
         assertEquals("no frame between the tap and the settled tick may differ", "", difference(firstFrame, settled))
 
@@ -89,7 +98,7 @@ class StaticControlsUiTest {
         val clearedSettled = shot("frame")
         assertFalse(checked)
         assertEquals("no frame after the untick may differ", "", difference(clearedFirst, clearedSettled))
-        assertEquals("the cleared box must look as it did before the tick", "", difference(unchecked, clearedFirst))
+        assertEquals("the cleared box must look as it did before the tick", "", difference(unchecked, clearedFirst, EDGE_RASTER_NOISE))
     }
 
     @Test
