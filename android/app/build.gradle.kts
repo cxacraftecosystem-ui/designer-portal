@@ -221,7 +221,7 @@ dependencies {
 
     implementation(":sherpa-onnx-static-link-onnxruntime-2.0.4@aar")
 
-    implementation(":onnxruntime-android-reduced-1.32.0@aar")
+    implementation(":onnxruntime-android-reduced-1.32.0-build-2@aar")
 
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.1")
 

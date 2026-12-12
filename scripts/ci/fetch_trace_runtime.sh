@@ -4,8 +4,8 @@ set -euo pipefail
 libs="${1:-app/libs}"
 assets="${2:-app/src/androidTest/assets/trace-models}"
 
-ORT_AAR="onnxruntime-android-reduced-1.32.0"
-ORT_AAR_SHA256="f4e51eed9a18908093d9f5da82aba0d7b52fe3e80543a157fa0dc08efda210df"
+ORT_AAR="onnxruntime-android-reduced-1.32.0-build-2"
+ORT_AAR_SHA256="62ab834f9ab7c31715261bb96e5e193f974d1097083d81246996696ab095fd03"
 ORT_AAR_BYTES="14974950"
 TEED_ID="teed-biped-5-opset17"
 TEED_FILE="model.fp32.onnx"
