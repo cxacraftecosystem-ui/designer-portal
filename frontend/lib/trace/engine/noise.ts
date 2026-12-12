@@ -305,11 +305,18 @@ export function plan(pinned: DenoiseMode, multiplier: number, sigmaY: number, me
   return withBilateral(PLAN_MEDIAN_BILATERAL, s, capped, NOISE.strongMedianRadius);
 }
 
-export function traceSmoothing(src: GrayF, pinned: DenoiseMode, multiplier: number): GrayF {
+export function traceSmoothingRuns(pinned: DenoiseMode, multiplier: number): boolean {
+  return pinned !== DenoiseMode.NONE && Math.fround(multiplier) > 0;
+}
+
+export function traceSmoothing(src: GrayF, pinned: DenoiseMode, multiplier: number, kind: string | null = null): GrayF {
   const m = Math.fround(multiplier);
   if (pinned === DenoiseMode.NONE || m <= 0) return src;
-  const sigmaSpace = NOISE.traceSmoothSpaceBase + NOISE.traceSmoothSpacePerStrength * m;
-  const sigmaRange = NOISE.traceSmoothRangeBase + NOISE.traceSmoothRangePerStrength * m;
+  const flat = kind === 'FLAT_GRAPHIC';
+  const spacePerStrength = flat ? NOISE.traceSmoothFlatSpacePerStrength : NOISE.traceSmoothSpacePerStrength;
+  const rangePerStrength = flat ? NOISE.traceSmoothFlatRangePerStrength : NOISE.traceSmoothRangePerStrength;
+  const sigmaSpace = NOISE.traceSmoothSpaceBase + spacePerStrength * m;
+  const sigmaRange = NOISE.traceSmoothRangeBase + rangePerStrength * m;
   return Denoise.bilateral(src, sigmaSpace, sigmaRange);
 }
 

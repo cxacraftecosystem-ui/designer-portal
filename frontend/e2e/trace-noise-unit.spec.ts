@@ -108,6 +108,27 @@ test("trace smoothing runs the spec's bilateral at the preset multiplier and ski
   expect(after).toBeLessThan(before);
 });
 
+test("trace smoothing keeps a narrow range on a flat graphic and the full filter on every other class", () => {
+  const src = new GrayF(24, 24);
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) src.data[y * 24 + x] = 0.4 + (0.2 * ((x * 7 + y * 13) % 17)) / 16;
+  const m = Math.fround(1.4);
+  const flat = Denoise.bilateral(
+    src,
+    NOISE.traceSmoothSpaceBase + NOISE.traceSmoothFlatSpacePerStrength * m,
+    NOISE.traceSmoothRangeBase + NOISE.traceSmoothFlatRangePerStrength * m,
+  );
+  expect(Array.from(Noise.traceSmoothing(src, DenoiseMode.AUTO, 1.4, "FLAT_GRAPHIC").data)).toEqual(Array.from(flat.data));
+  const full = Array.from(Noise.traceSmoothing(src, DenoiseMode.AUTO, 1.4).data);
+  for (const kind of ["LINE_ART", "TEXTURED", "SMOOTH_OBJECT", "PHOTOGRAPH", "UNKNOWN"]) {
+    expect(Array.from(Noise.traceSmoothing(src, DenoiseMode.AUTO, 1.4, kind).data)).toEqual(full);
+  }
+  expect(Noise.traceSmoothing(src, DenoiseMode.NONE, 1.4, "FLAT_GRAPHIC")).toBe(src);
+  expect(NOISE.traceSmoothFlatRangePerStrength).toBeLessThan(NOISE.traceSmoothRangePerStrength);
+  expect(Noise.traceSmoothingRuns(DenoiseMode.NONE, 1)).toBe(false);
+  expect(Noise.traceSmoothingRuns(DenoiseMode.AUTO, 0)).toBe(false);
+  expect(Noise.traceSmoothingRuns(DenoiseMode.BILATERAL, 0.7)).toBe(true);
+});
+
 test("blockiness finds an 8-pixel grid and deblocking softens only small steps on it", () => {
   expect(Noise.blockiness(blocky(64, 48))).toBeGreaterThan(NOISE.deblockAbove);
   expect(Noise.blockiness(grey(64, 36, 6))).toBeLessThan(NOISE.deblockAbove);

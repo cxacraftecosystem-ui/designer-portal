@@ -112,8 +112,13 @@ object Pipeline {
         }
 
         var profile: Classify.SourceProfile? = null
-        val oriented = stage(Stages.ORIENT, variant = { if (profile != null) "on" else "off" }) {
-            if (classify || requested.auto.mode == AutoMode.APPLY) profile = Classify.profile(src)
+        var measured: Classify.SourceProfile? = null
+        val oriented = stage(Stages.ORIENT, variant = { if (measured != null) "on" else "off" }) {
+            val reported = classify || requested.auto.mode == AutoMode.APPLY
+            val smoothed = requested.output.vectorMode != VectorModeParam.COLOUR_REGIONS &&
+                Noise.traceSmoothingRuns(requested.preprocess.denoise.name, requested.preprocess.denoiseStrength)
+            if (reported || smoothed) measured = Classify.profile(src)
+            if (reported) profile = measured
             StageOps.orient(src, requested.preprocess)
         }
 
@@ -182,7 +187,7 @@ object Pipeline {
         val flattened = flattenOutcome.image
         val cleanupParams = noiseOutcome.cleanup
         val processedGray = stage(Stages.CONTRAST, variant = { if (it !== flattened) "on" else "off" }) {
-            StageOps.contrast(flattened, p.preprocess, !colourMode, cancel)
+            StageOps.contrast(flattened, p.preprocess, !colourMode, measured?.kind?.name, cancel)
         }
 
         val shaped: TracedShapes = if (colourMode) {

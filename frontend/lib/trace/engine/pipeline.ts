@@ -281,12 +281,16 @@ export async function run(
   ctx.frames.proxy = proxyPixels(ctx.frames.source);
 
   await ctx.begin(STAGE_ORIENT);
-  const sourceProfile =
-    classify || requested.auto.mode === AutoMode.APPLY ? profileSource(src) : null;
+  const reported = classify || requested.auto.mode === AutoMode.APPLY;
+  const smoothed =
+    requested.output.vectorMode !== VectorModeParam.COLOUR_REGIONS &&
+    Noise.traceSmoothingRuns(requested.preprocess.denoise, requested.preprocess.denoiseStrength);
+  const measuredProfile = reported || smoothed ? profileSource(src) : null;
+  const sourceProfile = reported ? measuredProfile : null;
   const decision = autoDecide(sourceProfile, requested);
   for (const note of decision.notes) ctx.note(note);
   const p = decision.params;
-  ctx.end(STAGE_ORIENT, src, sourceProfile !== null ? 'on' : 'off');
+  ctx.end(STAGE_ORIENT, src, measuredProfile !== null ? 'on' : 'off');
 
   await ctx.begin(STAGE_PERSPECTIVE);
   let frame = src;
@@ -505,7 +509,12 @@ export async function run(
   await ctx.begin(STAGE_CONTRAST);
   const beforeContrast = grey;
   if (!colourMode) {
-    grey = Noise.traceSmoothing(grey, p.preprocess.denoise, p.preprocess.denoiseStrength);
+    grey = Noise.traceSmoothing(
+      grey,
+      p.preprocess.denoise,
+      p.preprocess.denoiseStrength,
+      measuredProfile?.kind ?? null,
+    );
   }
   if (p.preprocess.claheEnabled) {
     grey = Contrast.clahe(

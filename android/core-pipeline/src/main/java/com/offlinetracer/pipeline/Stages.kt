@@ -229,8 +229,8 @@ internal object StageOps {
         return FlattenOutcome(Flatten.applyGray(gray, lighting), "on", lighting)
     }
 
-    fun contrast(gray: GrayF, p: PreprocessParams, lineMode: Boolean, cancel: CancellationToken): GrayF {
-        var g = if (lineMode) Noise.traceSmoothing(gray, p.denoise.name, p.denoiseStrength) else gray
+    fun contrast(gray: GrayF, p: PreprocessParams, lineMode: Boolean, kind: String?, cancel: CancellationToken): GrayF {
+        var g = if (lineMode) Noise.traceSmoothing(gray, p.denoise.name, p.denoiseStrength, kind) else gray
         cancel.throwIfCancelled()
         if (p.claheEnabled) g = Contrast.clahe(g, p.claheTiles, p.claheTiles, p.claheClip)
         cancel.throwIfCancelled()

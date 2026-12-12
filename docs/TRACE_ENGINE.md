@@ -800,6 +800,47 @@ Every family meets Phase 0 within 0.01 on stability and fidelity, and is above i
 
 On motifs they do not. With the old fitter the smoothing gave motif stability +0.036 for fidelity -0.050; with the new fitter it gives +0.005 (0.8468 to 0.8522) for fidelity -0.065 (0.5589 to 0.4943), so motif fidelity ends 0.011 under 1.3.0 (0.013 over all line-mode runs) and 40 motif runs lose more than 0.05 fidelity against 1.3.0. The loss follows the subjects whose presets smooth hardest: painting 0.7877 to 0.6339, stone carving 0.6764 to 0.5305, textile 0.7072 to 0.5769, wood carving 0.6979 to 0.5794, metalwork 0.4406 to 0.3416 (curves alone to 1.5.0); the smoothing merges flat shapes of close grey before the fitter sees them, and the new fitter, which no longer bulges past its points, no longer covers part of that loss. Single motif runs also lose stability against the curves alone, most on Poisson and sigma 20 noise under metalwork, sculpture and pottery (`motif-poisson` under metalwork -0.405). Two line runs under architecture lose stability against 1.3.0 (`lines-gauss-5` -0.126, `lines-gauss-20` -0.110), and `texture-light-gradient` under Sketch loses 0.097 (pen outlines at tight turns, see "Still open").
 
+## Trace smoothing on flat graphics (2026-12-12)
+
+Engine 1.6.0. The trace smoothing of 1.4.0 now depends on what the source is, as the classifier measures it: when `Classify.profile` names the source a flat graphic, the filter is sigmaSpace = 1 + 1.5 m and sigmaRange = 0.05, Phase 0's spatial term with the range held at its base (`noise.traceSmoothFlatSpacePerStrength` 1.5, `noise.traceSmoothFlatRangePerStrength` 0). Line art, textured surfaces, smooth objects, photographs and unknown sources keep the 1.4.0 filter bit for bit. `Noise.traceSmoothing` takes the class name in both engines.
+
+The class comes from the ORIENT stage. It is now computed whenever the requested parameters will run the smoothing (a line mode, denoise not pinned to none, a multiplier above 0), also when the caller asked for no classification: previews and batch traces classify too, so a preview is smoothed as its full trace will be. Auto-detection is not told about that profile, so its notes and decisions are unchanged, and the ORIENT stage reports `on` whenever the classifier ran, so the working-set estimate counts it. The classifier works on a 512 px proxy: about 130 to 150 ms on a 12 MP source on the web.
+
+**Why.** With the corner-aware fitter the smoothing cost motifs 0.065 fidelity for 0.005 stability (see "Engine 1.5.0"). The range term is the cause: at m = 1.4 the 1.4.0 range is 0.1725, 44 grey levels, and it blends a flat shape into a paper of close grey before the edge stage. `motif-poisson` under metalwork shows it plainly: the noisy frame is not matted (the subject matte is not sure enough, with or without smoothing), and the filter erased its light triangle, so its stability against the matted clean trace fell to 0.528 (0.933 without the filter). Now the triangle is traced and the run reads 0.944. Holding the range at 0.05 keeps those edges while the spatial term still flattens the noise inside the shapes.
+
+**What was measured** (web bench, 312 Phase 0 runs, motif stability / fidelity):
+
+| Filter on motifs | Stability | Fidelity |
+|---|---|---|
+| none (the curves alone) | 0.8468 | 0.5589 |
+| 1.4.0 filter at 0.15, 0.2, 0.3, 0.5 of Phase 0 | 0.8663, 0.8676, 0.8640, 0.8554 | 0.5583, 0.5489, 0.5409, 0.5379 |
+| 1.4.0 filter (0.7 of Phase 0), engine 1.5.0 | 0.8522 | 0.4943 |
+| range 0.05, space at 0.3 and 0.7 of Phase 0 | 0.8709, 0.8842 | 0.5722, 0.6044 |
+| range 0.05 + 0.00375 m, space 0.7 | 0.8823 | 0.5980 |
+| **range 0.05, Phase 0's space (chosen)** | **0.8907** | **0.6170** |
+| range 0.05, space 1.5 times Phase 0's | 0.8975 | 0.6287 |
+
+The wider space reads a little higher, but its window at m = 1.7 is 21 px instead of 17 (1.5 times the work) and its worst single run is worse (`motif-chroma-10`, default style, fidelity -0.151 against 1.5.0; -0.075 with the chosen filter). Lines and textures were swept too. The 1.4.0 filter at 0, 0.3, 0.5, 0.7, 0.85 and 1.0 of Phase 0 reads lines 0.9482 / 0.8772, 0.9481 / 0.8786, 0.9472 / 0.8785, 0.9497 / 0.8797, 0.9481 / 0.8800 and 0.9483 / 0.8803, textures 0.8730 / 0.4788, 0.8903 / 0.4958, 0.8910 / 0.5063, 0.8966 / 0.5154, 0.8963 / 0.5202 and 0.8970 / 0.5232, so 0.7 stays. The range held at its base on lines and textures gives lines 0.9514 / 0.8793 but textures 0.8675 / 0.4752: wood grain is low-contrast texture, and the wide range is what flattens it. One rule for every source is therefore worse than one per class. On the bench the classifier names all 10 line images line art, all 10 motifs flat graphics and all 10 textures textured surfaces, noisy variants included.
+
+**Benchmark.**
+
+| Family (runs) | Version | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR | Nodes | SVG bytes |
+|---|---|---|---|---|---|---|---|---|
+| lines, 312 Phase 0 runs | Phase 0 | 32.233 | 0.9561 | 0.9263 | 0.8493 | 40 of 91 | 252.2 | 11,230 |
+| lines, 312 Phase 0 runs | 1.3.0 | 35.482 | 0.9538 | 0.9248 | 0.8521 | 0 of 91 | 239.8 | 11,256 |
+| lines, 312 Phase 0 runs | 1.5.0 and 1.6.0 | 35.482 | 0.9538 | 0.9497 | 0.8797 | 0 of 91 | 147.3 | 2,858 |
+| motif, 312 Phase 0 runs | Phase 0 | 37.109 | 0.9397 | 0.7581 | 0.4255 | 31 of 91 | 278.8 | 11,619 |
+| motif, 312 Phase 0 runs | 1.3.0 | 39.289 | 0.9419 | 0.7247 | 0.5049 | 0 of 91 | 221.1 | 11,211 |
+| motif, 312 Phase 0 runs | 1.5.0 | 39.289 | 0.9419 | 0.8522 | 0.4943 | 0 of 91 | 134.8 | 2,592 |
+| motif, 312 Phase 0 runs | 1.6.0 | 39.289 | 0.9419 | 0.8907 | 0.6170 | 0 of 91 | 147.8 | 2,830 |
+| texture, 312 Phase 0 runs | Phase 0 | 33.414 | 0.9561 | 0.8876 | 0.4812 | 43 of 91 | 935.6 | 33,851 |
+| texture, 312 Phase 0 runs | 1.3.0 | 36.498 | 0.9565 | 0.8594 | 0.4677 | 0 of 91 | 815.4 | 33,668 |
+| texture, 312 Phase 0 runs | 1.5.0 and 1.6.0 | 36.498 | 0.9565 | 0.8966 | 0.5154 | 0 of 91 | 405.7 | 7,045 |
+
+Over all line-mode runs, motifs read 0.8961 / 0.6222 (1.5.0 0.8622 / 0.5078); lines and textures are unchanged. Every motif subject gains fidelity over 1.5.0 (painting 0.6315 to 0.8026, stone carving 0.5328 to 0.7618, textile 0.5711 to 0.7567, wood carving 0.5715 to 0.7502, metalwork 0.3345 to 0.6191), and motif fidelity is now above the curves alone (0.5589) as well as 1.3.0. PSNR and SSIM are read before this filter and do not move, no run loses PSNR, and colour regions do not run the filter. Against 1.5.0, 11 single runs lose more than 0.05, all motifs and none by more than 0.075 (most under architecture, whose m of 0.7 gives the narrowest space); against 1.3.0, 10 runs lose more than 0.05, where 1.5.0 had 49.
+
+The other worst runs of 1.5.0 are not the smoothing's to fix. `lines-gauss-5` and `lines-gauss-20` under architecture (-0.126 and -0.110 against 1.3.0) both lose to their clean reference: on the smoothed clean drawing the right apex of the M is not found as a corner, the fit splits there, and the G1 join turns both handles to their average, so the apex is rounded and both legs bulge 3 to 4 px off a correct skeleton (see "Still open"). `texture-light-gradient` under Sketch (-0.097) is the pen outlines at tight turns, already in "Still open".
+
 ## Changing engine behaviour safely
 
 1. Change both engines in the same pull request.
@@ -1102,7 +1143,7 @@ populated separately.
 - **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
 - **SSIM against Phase 0 on two variants.** `lines-jpeg-30` is 0.9678 (Phase 0 0.9859) and `texture-gauss-20` 0.8858 (0.9018). Phase 0's fixed filter inside noise removal reached them and lost PSNR in 182 runs; the JPEG ringing on `lines-jpeg-30` sits beside the strokes, where the estimator skips pixels, and neither blockiness (1.17) nor a band beside the edges separates it from clean line art (see "Trace smoothing and the Phase 0 gate").
 - **Pen outlines at tight turns.** Each side is offset by w/2 along the normal, so where a centre line turns tighter than w/2, typically a hooked end left by a blotchy binarisation, the inner side crosses itself and the outline shows a spike or a notch, and the round cap follows the hooked end's direction. `texture-light-gradient` under Sketch loses 0.057 stability to it. Removing the self-intersections of the offset is not done yet.
-- **Motif fidelity under trace smoothing.** With the new fitter the 1.4.0 trace smoothing costs motif fidelity 0.065 for 0.005 stability, so 1.5.0 reads motif fidelity 0.4943 against 1.3.0's 0.5049, worst under painting, stone carving, textile, wood carving and metalwork (see "Engine 1.5.0"). A smaller range for flat art, or skipping the filter where the classifier reads a flat graphic, has not been measured.
+- **Rounded apexes on a smoothed clean drawing.** On `lines-clean` under architecture the right apex of the M (160, 32) is not found as a corner after the 1.4.0 smoothing, although the skeleton there is two straight legs; the fit splits at the apex and the G1 join turns the incoming handle (186.3, 54.9) and the outgoing one (150.7, 23.9) onto one line, so the apex is rounded and both legs bulge 3 to 4 px. The noisy traces keep the corner, so `lines-gauss-5` and `lines-gauss-20` under architecture read 0.874 and 0.864 stability (0.9997 and 0.971 without the smoothing). Corner detection on few, far-apart Douglas-Peucker vertices and a G1 join made without re-checking the error are where to look.
 - **Corners on gentle curves.** With the 3-sample window on Douglas-Peucker vertices about 20 degrees of arc apart, a circle turns 60 degrees across the window, so the 45 degree threshold finds corners on it and the fit keeps a kink there (the disc preview has five).
 - **Browser decode.** `createImageBitmap` with a resize can still allocate the full image inside some
   browsers. The header cap bounds how large that allocation can be, but not every browser avoids it.

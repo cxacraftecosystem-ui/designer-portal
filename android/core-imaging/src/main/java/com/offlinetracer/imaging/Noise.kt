@@ -268,11 +268,16 @@ object Noise {
         return withBilateral(PLAN_MEDIAN_BILATERAL, s, capped, NoiseSpec.STRONG_MEDIAN_RADIUS)
     }
 
-    fun traceSmoothing(src: GrayF, pinned: String, multiplier: Float): GrayF {
+    fun traceSmoothingRuns(pinned: String, multiplier: Float): Boolean = pinned != "NONE" && multiplier.toDouble() > 0.0
+
+    fun traceSmoothing(src: GrayF, pinned: String, multiplier: Float, kind: String? = null): GrayF {
         val m = multiplier.toDouble()
         if (pinned == "NONE" || m <= 0.0) return src
-        val sigmaSpace = NoiseSpec.TRACE_SMOOTH_SPACE_BASE + NoiseSpec.TRACE_SMOOTH_SPACE_PER_STRENGTH * m
-        val sigmaRange = NoiseSpec.TRACE_SMOOTH_RANGE_BASE + NoiseSpec.TRACE_SMOOTH_RANGE_PER_STRENGTH * m
+        val flat = kind == "FLAT_GRAPHIC"
+        val spacePerStrength = if (flat) NoiseSpec.TRACE_SMOOTH_FLAT_SPACE_PER_STRENGTH else NoiseSpec.TRACE_SMOOTH_SPACE_PER_STRENGTH
+        val rangePerStrength = if (flat) NoiseSpec.TRACE_SMOOTH_FLAT_RANGE_PER_STRENGTH else NoiseSpec.TRACE_SMOOTH_RANGE_PER_STRENGTH
+        val sigmaSpace = NoiseSpec.TRACE_SMOOTH_SPACE_BASE + spacePerStrength * m
+        val sigmaRange = NoiseSpec.TRACE_SMOOTH_RANGE_BASE + rangePerStrength * m
         return Denoise.bilateral(src, sigmaSpace, sigmaRange)
     }
 

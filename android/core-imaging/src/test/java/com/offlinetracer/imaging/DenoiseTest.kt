@@ -160,4 +160,28 @@ class DenoiseTest {
         }
         assertTrue(after < before, "smoothed $after against $before")
     }
+
+    @Test
+    fun traceSmoothingKeepsANarrowRangeOnAFlatGraphicAndTheFullFilterOnEveryOtherClass() {
+        val src = GrayF(24, 24)
+        for (y in 0 until 24) for (x in 0 until 24) src[x, y] = 0.4f + 0.2f * ((x * 7 + y * 13) % 17) / 16f
+        val m = 1.4f.toDouble()
+        val flat = Denoise.bilateral(
+            src,
+            NoiseSpec.TRACE_SMOOTH_SPACE_BASE + NoiseSpec.TRACE_SMOOTH_FLAT_SPACE_PER_STRENGTH * m,
+            NoiseSpec.TRACE_SMOOTH_RANGE_BASE + NoiseSpec.TRACE_SMOOTH_FLAT_RANGE_PER_STRENGTH * m,
+        )
+        val out = Noise.traceSmoothing(src, "AUTO", 1.4f, "FLAT_GRAPHIC")
+        for (i in out.data.indices) assertEquals(flat.data[i], out.data[i])
+        val full = Noise.traceSmoothing(src, "AUTO", 1.4f)
+        for (kind in listOf("LINE_ART", "TEXTURED", "SMOOTH_OBJECT", "PHOTOGRAPH", "UNKNOWN")) {
+            val other = Noise.traceSmoothing(src, "AUTO", 1.4f, kind)
+            for (i in full.data.indices) assertEquals(full.data[i], other.data[i])
+        }
+        assertTrue(Noise.traceSmoothing(src, "NONE", 1.4f, "FLAT_GRAPHIC") === src)
+        assertTrue(NoiseSpec.TRACE_SMOOTH_FLAT_RANGE_PER_STRENGTH < NoiseSpec.TRACE_SMOOTH_RANGE_PER_STRENGTH)
+        assertTrue(!Noise.traceSmoothingRuns("NONE", 1f))
+        assertTrue(!Noise.traceSmoothingRuns("AUTO", 0f))
+        assertTrue(Noise.traceSmoothingRuns("BILATERAL", 0.7f))
+    }
 }

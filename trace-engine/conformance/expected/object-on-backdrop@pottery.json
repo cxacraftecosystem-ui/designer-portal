@@ -217,12 +217,12 @@
       "kind": "gray",
       "width": 300,
       "height": 240,
-      "mean": 0.845492484892408,
-      "std": 0.260901363545545,
+      "mean": 0.8437281386406265,
+      "std": 0.2651044892398012,
       "q": [
-        0.22184662520885468,
-        0.3498823642730713,
-        0.6690413951873779,
+        0.16026143729686737,
+        0.3719390034675598,
+        0.6719346642494202,
         1,
         1,
         1,
@@ -235,8 +235,8 @@
       "kind": "gray",
       "width": 300,
       "height": 240,
-      "mean": 0.9203091027198146,
-      "std": 0.27068136288026257,
+      "mean": 0.9258121152245371,
+      "std": 0.2619869564993163,
       "q": [
         0,
         0,
@@ -253,9 +253,9 @@
       "kind": "mask",
       "width": 300,
       "height": 240,
-      "count": 5741,
-      "components": 3,
-      "hash": "f63babd5da41d4d0",
+      "count": 5343,
+      "components": 2,
+      "hash": "108f9f4b47329b97",
       "peakBytes": 936000
     },
     {
@@ -263,9 +263,9 @@
       "kind": "mask",
       "width": 300,
       "height": 240,
-      "count": 6358,
+      "count": 5961,
       "components": 1,
-      "hash": "27c374dc742c54ca",
+      "hash": "e280147f3a1511e8",
       "peakBytes": 864000
     },
     {
@@ -273,9 +273,9 @@
       "kind": "mask",
       "width": 300,
       "height": 240,
-      "count": 6358,
+      "count": 5961,
       "components": 1,
-      "hash": "27c374dc742c54ca",
+      "hash": "e280147f3a1511e8",
       "peakBytes": 1080000
     },
     {
@@ -283,9 +283,9 @@
       "kind": "mask",
       "width": 300,
       "height": 240,
-      "count": 1245,
+      "count": 1225,
       "components": 1,
-      "hash": "8cf128cc88b3754d",
+      "hash": "4e87d9b21ec675ca",
       "peakBytes": 1080000
     },
     {
@@ -293,9 +293,9 @@
       "kind": "mask",
       "width": 300,
       "height": 240,
-      "count": 1239,
+      "count": 1225,
       "components": 1,
-      "hash": "6ce65dbe874d5fea",
+      "hash": "4e87d9b21ec675ca",
       "peakBytes": 1152000
     },
     {
@@ -303,9 +303,9 @@
       "kind": "mask",
       "width": 300,
       "height": 240,
-      "count": 1239,
+      "count": 1225,
       "components": 1,
-      "hash": "6ce65dbe874d5fea",
+      "hash": "4e87d9b21ec675ca",
       "peakBytes": 720000
     },
     {
@@ -313,68 +313,68 @@
       "kind": "gray",
       "width": 300,
       "height": 240,
-      "mean": 0.18657093731893434,
-      "std": 0.7018702427156007,
+      "mean": 0.1731121291750007,
+      "std": 0.6846969881586885,
       "q": [
         0,
         0,
         0,
         0,
         0,
-        2,
-        3.605551242828369
+        1.4142135381698608,
+        3.1622776985168457
       ],
       "peakBytes": 1872000
     },
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 61,
-      "nodes": 139,
-      "length": 1440.170942859335,
+      "paths": 60,
+      "nodes": 143,
+      "length": 1444.5423451557433,
       "bbox": [
-        80.78114777803421,
-        41.4482387304306,
-        217.36594581604004,
-        206.31151854991913
+        80.99430360458791,
+        42.17199732083827,
+        217,
+        207.0163516998291
       ],
-      "peakBytes": 1300448
+      "peakBytes": 1300576
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 61,
-      "nodes": 139,
-      "length": 1440.170942859335,
+      "paths": 60,
+      "nodes": 143,
+      "length": 1444.5423451557433,
       "bbox": [
-        80.78114777803421,
-        41.4482387304306,
-        217.36594581604004,
-        206.31151854991913
+        80.99430360458791,
+        42.17199732083827,
+        217,
+        207.0163516998291
       ],
-      "peakBytes": 944896
+      "peakBytes": 945152
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 300,
       "height": 240,
-      "paths": 61,
-      "nodes": 139,
-      "length": 1440.170942859335,
+      "paths": 60,
+      "nodes": 143,
+      "length": 1444.5423451557433,
       "bbox": [
-        80.78114777803421,
-        41.4482387304306,
-        217.36594581604004,
-        206.31151854991913
+        80.99430360458791,
+        42.17199732083827,
+        217,
+        207.0163516998291
       ],
-      "peakBytes": 944896
+      "peakBytes": 945152
     }
   ],
   "raster": {
     "width": 300,
     "height": 240,
-    "bits": "eNrtWL2O2zAMpmzD8SAkHjUcGj+Cux3QA+pHMdAXyNihQHRP0NfpVg99jA5+BI8ZDnUhSs45OZEielthDk4MU58o/okkwEYbbbTRRhsh5bNNM+3GnQBpgIckkxoATkmu0TPy9NUJlmJCifap4+HzMS05JIU/rXlZoVLCL18fBUIBsBs+gmDDcvljOK5hZaLkfpBbwX6s17yeq6eZXiXOGfeM8b+hPrb1PenYKd6YZnX2luRqI7ZkVMX58np5k1YVoyy1fqkFot+uWFMmgmokUHkkhN7SeV7RmDYgrQZlKcVRWgCwaQPe7b6ijnkjFlPuZ0n1kkfKBb5AmrBlNBf3BYAqGYF0FBYgUcPAIsetsZMolEjKhl8U928tUCjhDRlI1NAk3qNLM4GHEnmtSBw4rpuoY1UiKDRz/sJDHed5ht14TQ1/LBHyh3nYu/NXpI8ifud4W38MS5m5cBpSloZCBXYlugEJlXmoybmwJqHQrMMDRnLHQmm8lk1Jel+DqjjhndRS3ofL64MHjNn96jFKYR7uDQWFK5snNCPmDhKq9BWFqViozvul7Tgo7V1clyyU9UkDEUko47+UyklHQKnn8KUxIwE1AOxbHez0g5DKnfxTsG2zp6Ry3ycT8vrAQOUhpOqKg6q9QhUah4JSIYfUNQs1CqCWYD5OlIu61WcPdfhOebuD2n3BL2r6TQXOz3mefx18VVG58mGgbonuiKnDWgrKO5y9KjQqFaqmr7xtWKjMr294qAafmWKhlL/9+pqFMhjIWpFZ1CcWc80MirxLCnS7S0lCYb7qSyxpBwoq81pyWw2ahzLuWAa1oOjy0aF4vPg9WPsDdEG0+D3o8dsC4IMv2huyGlDzBfbnC32leluUYx4qj565B31OpqJrKXe05mqGZelHy5UfQQo1cZXMcqDWckVRqBF2misslopx7LlSLajhIeO0ENSQ25aro8PaKfSxBVOLHi+QzxN8jicGgB2WE/jX/VSS4p5oFIp/qZBFxbZON15ksZ2LpDISqe46AyPpcXJRu9S/p/NqBd3LXVZpBQ023WEPAtFvvUELJhb0zCKXtLI3yZWepFjJnEELmtRb2QdJ309Pblay01On9Yill4x3CtGkyEqGTvU751eyUViZCtNb5+X2e42DXjI21CDYUFnJMPMkmYvys2Yj2O86xOz5ubbHeOIHv4fVk6anMChPT7bZAWu4uwAuIOD6lmRSLyqNBHCeYKONNtro/6a/jkq+xA=="
+    "bits": "eNrtWDtu3EAM5WgUaQvBVqnC8E6VtCo3QJDVAXIIHcFlCidWlTZXyFGUz0GUKmXcxYVhBfPZtbSrxyGQJoUIWGt7OW8o8pHDIdEqq6yyyiqryGU/PsWV3hLto0rX4YeVC/t4E1HKO/u84ZVU7z4GXqt2T92xSsXENigHjJrVamfGAbkKnxm73/wVgByd1Mffj99QdZIN63P1c8nm4Y7tx21Yk2DDbOFVz6U/i9KCVAsBwKGZL1imAh+ddPk1TmT66kZgOinodZLYXqPNp5JM/9ggKCOB0iKou3EifYzrnEfnXKolXkAZneHdJ9JAZsDFiYAL0PYKBx3+uxJ4AYXwxNhNPCNgUqTsn2BtI3Ao8mjHEBY5J5E4lEqJQ5frmiZJcAwJgpPwXgFQTZzsKDhhqb7noMLS/Oc9B+UZo3s1MFCXviIMpAfajuP4CBmjrR/1OEIoR1yjncM7FGflvWrj2BcwCV3wTeZerUFJqL1Xm4PqMmVcbJrC6RsE5Uy9cmyqNExC4zqZ2vGuRJRxltTuWTjADQrzC+/GtkBQ6dF00k4XQqU+EcqUheq9r7uWg9rknugJC9V5crWGhfLZoiNQ/puKhwqx/Yag3FbfQwgglOVxGirpS9aqd4EYPRvBsHzHQt1M6AqhsmmBQ1CXId/11wcMpT/5+p7/GXoMNbzyv/9ocgB1N44PyZYCr7bLXYMz22xdDekaVCDtF9onnknZxCk3Ph17LgeVX282CMoRrgpQHToBzDP7hoqtDEXu60OkyLyf1Adcr2w1bhMeytgL05XzArZKW2fn/kJUwsOysufA4AxSsCCrTlvNmi/IBVWkfJxwbaeWejK+4zMQSlNGmc+bBDeZ11TTlwvcWXiG/Brp9WemZe38MVhklx3xh5e1vpeczg9cF3ZY2jZcQxeq0EUmaD9UqNx8J7NT3N0rUDI/YNTM7VoNoWiBO4BrKPb3pMYOjxFyWxOejj3Go6S5B71oJmprjaRDljXbor5ddgUoJbeJkx2We98TY5P4VR1flzKJQ2WXuDnddoILNpwOzMvmzb/cUudM6knghkJyo4eTFCW5Fc9CqCXTFjxuySSmTy1hhkBdPIAzljCzMCMY3EydhWdAE2cpZqrWxKc702RJGagyOmyZubGMzWqjc8qdZAJ5TLwdO/eNTw2fva17ySB2kMx0d4KZdcSoABIZNAd7IjNrH55bik3JiehjTMlO5D9ElWj/+zGuxM58V1lllVX+d/kLqCS0Dw=="
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was flat graphic at 47% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
@@ -382,8 +382,8 @@
     "Subject matting removed 74% of the frame.",
     "That matte removed most of the frame. If part of your artwork is missing, that is where it went, so lower the matte tolerance or turn matting off.",
     "The matte left noise 0.4 on what remains (effective 0.5), so no smoothing was needed.",
-    "Dropped 191 paths shorter than 3 px, and kept 61 paths.",
-    "Fitted 61 paths with 139 nodes, 2.3 nodes per path."
+    "Dropped 191 paths shorter than 3 px, and kept 60 paths.",
+    "Fitted 60 paths with 143 nodes, 2.4 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",
@@ -392,14 +392,14 @@
   },
   "outline": {
     "kind": "outline",
-    "paths": 61,
-    "nodes": 1050,
-    "length": 3212.775830679623,
+    "paths": 60,
+    "nodes": 1093,
+    "length": 3225.3786100215443,
     "bbox": [
-      80.06835442883022,
-      40.649793991818576,
-      218.16572768178406,
-      207.1103576402422
+      80.22227484712158,
+      41.380797658834375,
+      217.79985255025125,
+      207.8155809129044
     ]
   }
 }

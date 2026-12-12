@@ -1,7 +1,7 @@
 package com.offlinetracer.imaging
 
 object NoiseSpec {
-    const val ENGINE_VERSION = "1.5.0"
+    const val ENGINE_VERSION = "1.6.0"
     const val EDGE_PERCENTILE = 0.9
     const val GRADIENT_BINS = 2048
     const val NONE_BELOW = 1.5
@@ -49,4 +49,6 @@ object NoiseSpec {
     const val TRACE_SMOOTH_SPACE_PER_STRENGTH = 1.05
     const val TRACE_SMOOTH_RANGE_BASE = 0.05
     const val TRACE_SMOOTH_RANGE_PER_STRENGTH = 0.0875
+    const val TRACE_SMOOTH_FLAT_SPACE_PER_STRENGTH = 1.5
+    const val TRACE_SMOOTH_FLAT_RANGE_PER_STRENGTH = 0.0
 }

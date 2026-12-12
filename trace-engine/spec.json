@@ -1,6 +1,6 @@
 {
   "format": "trace-engine-spec@1",
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "stages": ["orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
   "enums": {
     "AutoMode": [
@@ -2096,7 +2096,9 @@
     "traceSmoothSpaceBase": 1.0,
     "traceSmoothSpacePerStrength": 1.05,
     "traceSmoothRangeBase": 0.05,
-    "traceSmoothRangePerStrength": 0.0875
+    "traceSmoothRangePerStrength": 0.0875,
+    "traceSmoothFlatSpacePerStrength": 1.5,
+    "traceSmoothFlatRangePerStrength": 0.0
   },
   "resources": {
     "decode": {
