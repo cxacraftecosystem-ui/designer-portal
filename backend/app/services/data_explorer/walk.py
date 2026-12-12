@@ -36,8 +36,26 @@ _memo: contextvars.ContextVar[dict[Any, Any] | None] = contextvars.ContextVar(
 )
 
 
-def begin() -> contextvars.Token[dict[Any, Any] | None]:
-    return _memo.set({})
+WIDE = "__wide__"
+WIDE_SEGMENTS = 2
+
+
+def begin(*, wide: bool = False) -> contextvars.Token[dict[Any, Any] | None]:
+    store = _memo.get()
+    if store is None:
+        store = {}
+    if wide:
+        store[WIDE] = True
+    return _memo.set(store)
+
+
+def wide() -> bool:
+    store = _memo.get()
+    return bool(store and store.get(WIDE))
+
+
+def is_wide(paths: list[tuple[str, str]]) -> bool:
+    return any(len([s for s in norm.split("/") if s]) <= WIDE_SEGMENTS for norm, _rel in paths)
 
 
 def end(token: contextvars.Token[dict[Any, Any] | None]) -> None:
@@ -282,7 +300,7 @@ async def manifest_files(
     media_entries: list[dict[str, Any]] | None = None,
     fill: bool = True,
 ) -> tuple[list[dict[str, Any]], bool]:
-    token = begin()
+    token = begin(wide=is_wide(paths))
     try:
         walker = Walk(list_level, scope, include)
         if media_entries:

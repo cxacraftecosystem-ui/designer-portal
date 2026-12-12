@@ -12,6 +12,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.services.concurrency import gather_reads
+
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 MASTER_FILE = DATA_DIR / "craft_master_list.json"
 ALIASES_FILE = DATA_DIR / "craft_master_aliases.json"
@@ -401,8 +403,11 @@ async def reference_counts(client: Any, craft_ids: list[str]) -> dict[str, int]:
     reads.append((client.tooldocumentation, {**wanted, "craftLinks": {"none": {}}}))
     reads.append((client.toolcraft, wanted))
     reads.append((client.workshopcraft, wanted))
-    for delegate, where in reads:
-        for row in await delegate.group_by(by=["craftId"], where=where, count=True):
+    grouped = await gather_reads(
+        *(delegate.group_by(by=["craftId"], where=where, count=True) for delegate, where in reads)
+    )
+    for rows in grouped:
+        for row in rows:
             craft_id = row.get("craftId") if isinstance(row, dict) else getattr(row, "craftId", None)
             if craft_id in counts:
                 counts[craft_id] += _group_count(row)

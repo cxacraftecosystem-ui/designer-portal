@@ -39,6 +39,7 @@ from app.services.data_explorer import (
     slim,
     sorting as explorer_sorting,
     tree as explorer_tree,
+    universe as explorer_universe,
     walk as explorer_walk,
 )
 from app.services.datareport import jobs as report_jobs
@@ -504,12 +505,33 @@ async def _media(where: dict[str, Any], scope: Scope, *, named: bool = False) ->
         kwargs["include"] = _NAMING_INCLUDE
 
     async def load() -> list[Any]:
+        everything = await _media_universe(scope)
+        if everything is not None:
+            try:
+                return explorer_universe.select(everything, where, named=named)
+            except explorer_universe.Unsupported:
+                pass
         return await _every(
             slim.find_media,
             where=slim.live(_and(where, scope.media)), order={"createdAt": "asc"}, **kwargs
         )
 
     return await explorer_walk.memo(_memo_key("media", where, scope.media, named), load)
+
+
+async def _media_universe(scope: Scope) -> explorer_universe.Media | None:
+    if not explorer_walk.wide():
+        return None
+
+    async def fetch() -> list[Any]:
+        return await _every(
+            slim.find_media, where=slim.live(scope.media), order={"createdAt": "asc"}, include=_NAMING_INCLUDE
+        )
+
+    return await explorer_walk.memo(
+        _memo_key("media-universe", scope.media),
+        lambda: explorer_universe.load(fetch, tuple(_NAMING_INCLUDE)),
+    )
 
 
 async def _workshop_misc_media(wid: str, scope: Scope, *, named: bool = False) -> list[Any]:

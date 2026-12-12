@@ -95,6 +95,19 @@ async def find_one(**kwargs: Any) -> Any | None:
     return row
 
 
+def detached_copy(row: Any, cleared: tuple[str, ...] | list[str] = ()) -> Any:
+    flag = getattr(row, "hasTranscript", None)
+    copy = row.model_copy(update=dict.fromkeys(cleared))
+    if flag is not None:
+        _set(copy, "hasTranscript", flag)
+    return copy
+
+
+def with_text(row: Any, text: str | None) -> Any:
+    _set(row, "transcriptText", text)
+    return row
+
+
 def has_transcript(row: Any) -> bool:
     flag = getattr(row, "hasTranscript", None)
     if flag is not None:
