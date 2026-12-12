@@ -235,67 +235,52 @@ export default function HeroLanding({ census }: { census?: CorpusCensus }) {
         >
           <div className="grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
             <div className="max-w-2xl">
-              <motion.p {...heroEntrance(reduce, 0.05, 0.5, { y: 18 })} className="eyebrow mb-5 text-gold-300!">
+              <p className="eyebrow mb-5 text-gold-300!">
                 Living craft documentation
-              </motion.p>
+              </p>
               <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl sm:leading-none lg:text-6xl">
-                {HEADLINE.map((line, index) => (
+                {HEADLINE.map((line) => (
                   <span key={line.text} className="block overflow-hidden pb-[0.08em]">
-                    <motion.span
-                      {...heroEntrance(reduce, 0.15 + index * 0.09, 0.9, { yPercent: 115 })}
-                      className={line.gold ? "block text-gold-gradient" : "block"}
-                    >
-                      {line.text}
-                    </motion.span>
+                    <span className={line.gold ? "block text-gold-gradient" : "block"}>{line.text}</span>
                   </span>
                 ))}
               </h1>
-              <motion.p
-                {...heroEntrance(reduce, 0.55, 0.6, { y: 20 })}
-                className="mt-6 max-w-xl text-lg leading-relaxed text-white/75"
-              >
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/75">
                 Document artisan crafts in the field, then run a {STAGE_COUNT_WORD_LOWER}-stage design &amp; prototype
                 workshop and hand over the report. Works offline.
-              </motion.p>
+              </p>
 
               <div className="mt-9 flex flex-wrap items-center gap-4">
-                <motion.div {...heroEntrance(reduce, 0.7, 0.5, { y: 16 })}>
+                <div>
                   <Link
                     href={enterHref}
                     className="inline-flex h-12 items-center rounded-md bg-purple-700 px-8 font-display text-lg font-bold tracking-tight text-white shadow-cta transition hover:-translate-y-0.5 hover:bg-purple-600 active:translate-y-0 active:scale-[0.98]"
                   >
                     {user ? "Open the app" : "Enter the repository"}
                   </Link>
-                </motion.div>
-                <motion.div {...heroEntrance(reduce, 0.78, 0.5, { y: 16 })}>
+                </div>
+                <div>
                   <Link
                     href="/guide"
                     className="inline-flex h-12 items-center rounded-md border border-white/25 px-7 font-display text-lg font-bold tracking-tight text-white/90 transition hover:-translate-y-0.5 hover:border-white/45 hover:bg-white/5 hover:text-white active:translate-y-0"
                   >
                     See the walkthrough
                   </Link>
-                </motion.div>
+                </div>
               </div>
 
               <ul className="mt-10 flex flex-wrap gap-x-7 gap-y-3">
-                {TRUST_ITEMS.map(({ icon: Icon, label }, index) => (
-                  <motion.li
-                    key={label}
-                    {...heroEntrance(reduce, 0.88 + index * 0.07, 0.45, { y: 12 })}
-                    className="flex items-center gap-2 text-sm text-white/60"
-                  >
+                {TRUST_ITEMS.map(({ icon: Icon, label }) => (
+                  <li key={label} className="flex items-center gap-2 text-sm text-white/60">
                     <Icon className="h-4 w-4 text-gold-400" aria-hidden />
                     {label}
-                  </motion.li>
+                  </li>
                 ))}
               </ul>
             </div>
 
             <div className="relative lg:ml-auto lg:w-full lg:max-w-xl">
-              <motion.div
-                {...heroEntrance(reduce, 0.5, 0.9, { y: 36, rotate: 1.2 })}
-                className="glass-dark rounded-xl p-5 shadow-lg"
-              >
+              <div className="glass-dark rounded-xl p-5 shadow-lg">
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-sm font-semibold text-white/85">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-500/15 text-gold-300">
@@ -336,7 +321,7 @@ export default function HeroLanding({ census }: { census?: CorpusCensus }) {
                 <p className="mt-4 text-xs leading-relaxed text-white/50">
                   Illustrative wording. The spoken language is detected automatically.
                 </p>
-              </motion.div>
+              </div>
             </div>
           </div>
         </motion.div>
