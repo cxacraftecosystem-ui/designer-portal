@@ -8,12 +8,7 @@ import {
   exportVectorFile,
   isExported
 } from "@/components/sketches/upload/traceExport";
-import {
-  PERSPECTIVE_SKIPPED_PREFIX,
-  engineRectified,
-  traceFrameSteps,
-  traceWorkingScale
-} from "@/components/sketches/upload/traceScale";
+import { traceFrameSteps, traceWorkingScale } from "@/components/sketches/upload/traceScale";
 
 const NOTE = "Traced on the device from sheet.png by the Design & Prototype Workshop portal.";
 
@@ -41,8 +36,8 @@ function fixture(width = 1000, height = 705): SvgInput {
   return { geometry, width, height, background: null };
 }
 
-function traced(width: number, perspectiveCorrect = false, notes: string[] = []) {
-  return { width, height: width, notes, appliedParams: { preprocess: { perspectiveCorrect } } };
+function traced(width: number, rectified = false) {
+  return { width, height: width, rectified };
 }
 
 test("a reference gives millimetres per photo pixel, and nothing for a reference that cannot be one", () => {
@@ -78,15 +73,12 @@ test("the decode resize, the frame crop and the engine compose to millimetres pe
   expect(traceWorkingScale(scale, whole, null, traced(600))).toBeCloseTo(0.2, 12);
 });
 
-test("an engine rectification ends a photo-plane scale; a skipped one keeps it", () => {
+test("an engine rectification ends a photo-plane scale; an unrectified trace keeps it", () => {
   const scale = scaleFromReference(400, 40);
   const decoded = { width: 1200, height: 900, sourceWidth: 1200, sourceHeight: 900 };
-  expect(engineRectified(traced(1200, false))).toBe(false);
-  expect(engineRectified(traced(1200, true))).toBe(true);
-  const skipped = traced(1200, true, [`${PERSPECTIVE_SKIPPED_PREFIX}, so perspective correction was skipped.`]);
-  expect(engineRectified(skipped)).toBe(false);
+  expect(traceFrameSteps(decoded, null, true, 1100)).toEqual([{ kind: "rectify" }]);
   expect(traceWorkingScale(scale, decoded, null, traced(1100, true))).toBeNull();
-  expect(traceWorkingScale(scale, decoded, null, skipped)).toBeCloseTo(0.1, 12);
+  expect(traceWorkingScale(scale, decoded, null, traced(1200, false))).toBeCloseTo(0.1, 12);
   expect(traceWorkingScale(null, decoded, null, traced(1200))).toBeNull();
 });
 

@@ -1,7 +1,5 @@
 import { engineSteps, workingScale, type FrameStep, type PhotoScale } from "@/lib/trace/engine/trueScale";
 
-export const PERSPECTIVE_SKIPPED_PREFIX = "No page outline was found";
-
 export interface DecodedSize {
   readonly width: number;
   readonly height: number;
@@ -18,17 +16,11 @@ export interface FramedSize {
 export interface TracedSize {
   readonly width: number;
   readonly height: number;
-  readonly notes: readonly string[];
-  readonly appliedParams: { readonly preprocess: { readonly perspectiveCorrect: boolean } };
+  readonly rectified: boolean;
 }
 
 function longEdge(width: number, height: number): number {
   return Math.max(width, height);
-}
-
-export function engineRectified(result: TracedSize): boolean {
-  if (!result.appliedParams.preprocess.perspectiveCorrect) return false;
-  return !result.notes.some((note) => note.startsWith(PERSPECTIVE_SKIPPED_PREFIX));
 }
 
 export function traceFrameSteps(
@@ -57,8 +49,8 @@ export function traceWorkingScale(
   scale: PhotoScale | null,
   decoded: DecodedSize | null,
   framed: FramedSize | null,
-  result: (TracedSize & { readonly width: number }) | null
+  result: TracedSize | null
 ): number | null {
   if (scale === null || decoded === null || result === null) return null;
-  return workingScale(scale, traceFrameSteps(decoded, framed, engineRectified(result), result.width));
+  return workingScale(scale, traceFrameSteps(decoded, framed, result.rectified, result.width));
 }
