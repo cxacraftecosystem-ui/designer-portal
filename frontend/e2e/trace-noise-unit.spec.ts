@@ -72,12 +72,14 @@ test("the mode table follows the spec rows, a pinned mode takes its strength fro
   const strong = Noise.plan(DenoiseMode.AUTO, 1, 20, 3);
   expect(strong.mode).toBe(Noise.PLAN_MEDIAN_BILATERAL);
   expect(strong.medianRadius).toBe(NOISE.strongMedianRadius);
-  expect(strong.sigmaSpace).toBe(1 + 14 / 4);
+  expect(strong.sigmaSpace).toBe(1 + 6 / 4);
+  expect(strong.sigmaRange).toBe((2.5 * 14) / 255);
   expect(Noise.plan(DenoiseMode.AUTO, 2, 3, 1).mode).toBe(Noise.PLAN_ANISOTROPIC);
   expect(Noise.plan(DenoiseMode.AUTO, 0, 30, 1).mode).toBe(Noise.PLAN_NONE);
   expect(Noise.plan(DenoiseMode.NONE, 1, 30, 1).mode).toBe(Noise.PLAN_NONE);
   expect(Noise.plan(DenoiseMode.BILATERAL, 1, 20, 1).sigma).toBe(20);
-  expect(Noise.plan(DenoiseMode.BILATERAL, 1, 20, 1).sigmaSpace).toBe(1 + 14 / 4);
+  expect(Noise.plan(DenoiseMode.BILATERAL, 1, 20, 1).sigmaSpace).toBe(1 + 6 / 4);
+  expect(Noise.plan(DenoiseMode.BILATERAL, 1, 5, 1).sigmaSpace).toBe(1 + 5 / 4);
   expect(Noise.plan(DenoiseMode.MEDIAN, 1, 20, 2).mode).toBe(Noise.PLAN_MEDIAN_BILATERAL);
   expect(Noise.plan(DenoiseMode.MEDIAN, 1, 3, 2).mode).toBe(Noise.PLAN_BILATERAL);
   expect(Noise.plan(DenoiseMode.MEDIAN, 1, 10, 2).mode).toBe(Noise.PLAN_ANISOTROPIC);
@@ -149,6 +151,13 @@ test("despeckle sizes scale up with the working size, never below the preset, an
   expect(Noise.effectiveLength(12, 512)).toBe(12);
   expect(Noise.effectiveLength(1, 300)).toBe(1);
   expect(Noise.effectiveMinBlobArea(16, 256, 0)).toBe(16);
+});
+
+test("a blob above the noise-free dust size and four noise-scaled dust sides long is a stroke, not dust", () => {
+  expect(Noise.keepsStroke(194, 106, 160, 440)).toBe(true);
+  expect(Noise.keepsStroke(194, 83, 160, 440)).toBe(false);
+  expect(Noise.keepsStroke(160, 84, 160, 440)).toBe(true);
+  expect(Noise.keepsStroke(159, 300, 160, 440)).toBe(false);
 });
 
 test("cleanPhoto lowers the noise, leaves a clean photo alone and reports provenance", () => {

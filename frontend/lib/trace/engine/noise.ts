@@ -219,7 +219,8 @@ function bilateralSupport(sigmaSpace: number): number {
 }
 
 function withBilateral(mode: string, s: number, f: number, medianRadius: number): DenoisePlan {
-  const sigmaSpace = NOISE.bilateralSpaceBase + NOISE.bilateralSpacePerSigma * f;
+  const spaceSigma = f < NOISE.bilateralBelow ? f : NOISE.bilateralBelow;
+  const sigmaSpace = NOISE.bilateralSpaceBase + NOISE.bilateralSpacePerSigma * spaceSigma;
   const sigmaRange = (NOISE.bilateralRangePerSigma * f) / 255;
   return {
     mode,
@@ -346,6 +347,11 @@ export function effectiveMinBlobArea(minBlobArea: number, workingLongEdge: numbe
   const k = despeckleFactor(workingLongEdge);
   const excess = s > NOISE.despeckleNoiseKnee ? s - NOISE.despeckleNoiseKnee : 0;
   return Math.round(minBlobArea * (k * k) * (1 + excess / NOISE.despeckleNoiseSpan));
+}
+
+export function keepsStroke(area: number, longSide: number, floor: number, minBlobArea: number): boolean {
+  const sides = NOISE.despeckleLineSides;
+  return area >= floor && longSide * longSide >= sides * sides * minBlobArea;
 }
 
 export function effectiveLength(length: number, workingLongEdge: number): number {

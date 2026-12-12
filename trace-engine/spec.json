@@ -1,6 +1,6 @@
 {
   "format": "trace-engine-spec@1",
-  "engineVersion": "1.7.1",
+  "engineVersion": "1.7.2",
   "stages": ["orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
   "enums": {
     "AutoMode": [
@@ -2070,6 +2070,7 @@
     "despeckleReferenceEdge": 1024.0,
     "despeckleNoiseKnee": 4.0,
     "despeckleNoiseSpan": 8.0,
+    "despeckleLineSides": 4,
     "cleanBandRows": 256,
     "cleanJpegQuality": 92,
     "cleanBytesPerPixel": 25,
@@ -2252,7 +2253,7 @@
       "webMaxBudgetBytes": 2147483648,
       "refusal": "This trace needs about {need} MB of memory and this device has about {have} MB free, so it was not started. Lower the trace resolution, choose another edge engine, or close other apps and tabs."
     }
-    },
+  },
   "learned": {
     "edge": {
       "option": "MODEL",

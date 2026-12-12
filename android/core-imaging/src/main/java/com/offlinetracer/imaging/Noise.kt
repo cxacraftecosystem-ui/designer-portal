@@ -223,7 +223,8 @@ object Noise {
     private fun bilateralSupport(sigmaSpace: Double): Int = max(1, ceil(2 * sigmaSpace).toInt())
 
     private fun withBilateral(mode: String, s: Double, f: Double, medianRadius: Int): Plan {
-        val sigmaSpace = NoiseSpec.BILATERAL_SPACE_BASE + NoiseSpec.BILATERAL_SPACE_PER_SIGMA * f
+        val spaceSigma = if (f < NoiseSpec.BILATERAL_BELOW) f else NoiseSpec.BILATERAL_BELOW
+        val sigmaSpace = NoiseSpec.BILATERAL_SPACE_BASE + NoiseSpec.BILATERAL_SPACE_PER_SIGMA * spaceSigma
         val sigmaRange = NoiseSpec.BILATERAL_RANGE_PER_SIGMA * f / 255
         return Plan(mode, s, sigmaSpace, sigmaRange, 0, 0f, medianRadius, medianRadius + bilateralSupport(sigmaSpace))
     }
@@ -303,6 +304,11 @@ object Noise {
     fun despeckleFactor(workingLongEdge: Int): Double {
         val k = workingLongEdge / NoiseSpec.DESPECKLE_REFERENCE_EDGE
         return if (k > 1.0) k else 1.0
+    }
+
+    fun keepsStroke(area: Int, longSide: Int, floor: Int, minBlobArea: Int): Boolean {
+        val sides = NoiseSpec.DESPECKLE_LINE_SIDES
+        return area >= floor && longSide.toDouble() * longSide >= sides * sides * minBlobArea
     }
 
     fun effectiveMinBlobArea(minBlobArea: Int, workingLongEdge: Int, s: Double): Int {

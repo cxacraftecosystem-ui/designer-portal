@@ -149,8 +149,10 @@ def apply_fit(per_proxy, per_working, fitted_on):
     model["perProxyPixel"] = per_proxy
     model["perWorkingPixel"] = {engine: per_working.get(engine, 0) for engine in model["perWorkingPixel"]}
     marker = '\n  "resources": '
-    head = raw[: raw.rindex(marker)]
-    text = head + marker + dump(spec["resources"], 1) + "\n}\n"
+    start = raw.rindex(marker)
+    after = raw.find('\n  "', start + len(marker))
+    tail = "," + raw[after:] if after >= 0 else "\n}\n"
+    text = raw[:start] + marker + dump(spec["resources"], 1) + tail
     if json.loads(text) != spec:
         raise SystemExit("the refitted spec.json does not round-trip")
     SPEC.write_text(text, encoding="utf8", newline="\n")

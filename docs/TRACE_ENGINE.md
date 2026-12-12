@@ -1003,6 +1003,78 @@ Runs more than 0.05 below 1.5.0: 4 -> 1.
 
 Mean signed distance from the traced edges to the drawn edges on the `motif-edges` fixture (its clean-line style with each subject), in px, 1.7.0 -> 1.7.1: default 0.033 -> 0.033, painting 0.039 -> 0.039, pottery -0.019 -> -0.019, textile -0.111 -> -0.111, jewellery 0.077 -> 0.077, sculpture -0.067 -> -0.067, architecture 0.049 -> -0.002, sketch 0.019 -> 0.019, photo 0.033 -> 0.033, wood carving -0.074 -> -0.074, stone carving 0.027 -> 0.027, metalwork 0.066 -> 0.066; logo traces no paths in either. Corners on the fixtures are unchanged: `corners-curves` 1, `gentle-curves` 0, `tight-turns` 12, `pen-hooks` 30, `brush-stroke` 62; self-crossing pen outlines 0. Only `motif-edges` under architecture keeps more of its shapes' corners, 8 instead of 5.
 
+## Engine 1.7.2: the last open benchmark items (2026-12-12)
+
+Engine 1.7.2 closes two of the four items 1.7.1 left open and measures the other two. Both changes are in both languages, written the same way.
+
+**A pinned bilateral keeps the spatial sigma of the bilateral rung.** `texture-gauss-20` read SSIM 0.8858 against Phase 0's 0.9018. The Auto rung was not the cause: the subjects that run Auto there (default, sketch, textile, wood and stone carving) read 0.978, above Phase 0. The loss was in the subjects that pin BILATERAL (architecture 0.872, painting, metalwork, pottery and sculpture 0.909, photo 0.906; Phase 0 0.95 to 0.96). Their measured noise lies above Auto's bilateral rung (s >= 6), and the rung's spatial term, sigmaSpace = 1 + s/4, kept growing with it, to 3.3 to 4.5 px, which blurs the texture. Now the spatial term stops at the top of the rung: sigmaSpace = 1 + min(f, `noise.bilateralBelow`)/4, at most 2.5 px, and the range, 2.5 f / 255, still grows with the noise. That matches the measured behaviour of the bilateral filter (Zhang and Gunturk, 2008): the best spatial sigma hardly depends on the noise level, and the best range sigma is proportional to it. Auto's own bilateral rung (s < 6) is unchanged, and so is the median-plus-bilateral rung's median. A cap at s = 4 (2 px) was measured too: `texture-gauss-20` 0.9039, but line SSIM fell 0.0025 and motif SSIM 0.0033, so the rung's own top was kept.
+
+**A long blob is a stroke, not dust.** `motif-gauss-20` under textile read stability 0.923 (1.000 in 1.5.0). Rasterised, the noisy trace lost the triangle's base. The base edge reaches the BLOBS stage intact, but as its own component (194 px, about 106 px long), and the noise term of the dust size (1.6) had raised textile's 160 px to 510 px (effective noise 21.5), so it was dropped as dust. The dust size grows with the noise because noise specks grow in area; a stroke broken off by the noise grows in length. Now, in both engines, a blob under the noise-scaled size A is kept when its area is at least the noise-free size (the same formula with s = 0) and the long side L of its bounding box satisfies L^2 >= 16 A, that is, it is at least four sides of a square of the noise-scaled dust area long (`Noise.keepsStroke`, constant `noise.despeckleLineSides` 4; integer arithmetic, exact in both languages). When the noise did not raise the dust size, nothing changes. Measured with one, three, four and six sides: one side (L^2 >= A) restored the run but kept noise worms under logo and textile, and four runs fell more than 0.05 below 1.5.0; three and four sides restored it with no such run, and four changed fewer other runs; six sides did not restore it.
+
+**Measured and not taken: interpolating unmeasured shifts.** Under architecture, `motif-jpeg-50` read 0.955 (0.979 in 1.5.0), and 1.7.1 put it down to junction samples that edge placement cannot measure while their neighbours move. Their shift was interpolated from the measured samples along the path (by arc length, `sqrt` of the chords in double): with a sample whose sides are symmetric counted as measured at zero, motif stability rose 0.0010 and fidelity 0.0016, but the run moved only to 0.956, and the pen outlines changed: `brush-stroke` 62 corners became 79 (60 with interior gaps only, 79 with gaps of at most five samples) and `motif-edges` under sketch 89 became 134. Counting symmetric samples as unmeasured lowered line stability 0.0057. Rasterised, the remaining difference on `motif-jpeg-50` lies along whole sides, the rectangle's right and bottom edges and the triangle's base 1.5 to 2 px apart between the clean and the JPEG trace, not at the junction. Edge placement is unchanged.
+
+**Measured and not taken: a JPEG estimate from the pixels.** On `lines-jpeg-30` the luma estimate reads 1.3, under Auto's first rung, because the ringing sits beside the strokes. A quantisation step can be recovered from decoded pixels: in each 8x8 block the DCT coefficients of a JPEG lie on multiples of the step (the largest q with 12 mean(r^2)/q^2 < 0.25 over coefficients of at least q/2). It finds the bench's JPEG tables on every motif and texture variant (in R, G and B, which the bench quantises separately; in Y on real JPEG files) and never on a clean or noisy one, but not on `lines-jpeg-30`: every block with a stroke rings past 255 on white paper and is clipped, and the unclipped blocks hold no coefficient that large. The tables in the file itself would settle it, but they would have to be carried from the web and Android decoders to the engine, and only when the decode was neither resized nor rotated (see "Still open").
+
+Benchmark (web; 312 Phase 0 runs per family, and all 130 line-mode runs of each family):
+
+| Family (runs) | Version | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR | Nodes | SVG bytes |
+|---|---|---|---|---|---|---|---|---|
+| lines, 312 Phase 0 runs | 1.7.1 | 35.343 | 0.9540 | 0.9538 | 0.8890 | 0 of 91 | 149.6 | 2,944 |
+| lines, 312 Phase 0 runs | 1.7.2 | 35.362 | 0.9530 | 0.9537 | 0.8887 | 0 of 91 | 149.8 | 2,947 |
+| motif, 312 Phase 0 runs | 1.7.1 | 39.324 | 0.9423 | 0.9021 | 0.8861 | 0 of 91 | 149.7 | 3,151 |
+| motif, 312 Phase 0 runs | 1.7.2 | 39.326 | 0.9411 | 0.9066 | 0.8897 | 0 of 91 | 149.5 | 3,149 |
+| texture, 312 Phase 0 runs | 1.7.1 | 36.498 | 0.9565 | 0.8966 | 0.5182 | 0 of 91 | 397.2 | 6,819 |
+| texture, 312 Phase 0 runs | 1.7.2 | 36.906 | 0.9613 | 0.8989 | 0.5175 | 0 of 91 | 397.4 | 6,818 |
+| lines, all 130 line-mode runs | 1.7.1 | 33.117 | 0.9530 | 0.9596 | 0.8914 | 0 of 117 | 140.9 | 2,808 |
+| lines, all 130 line-mode runs | 1.7.2 | 33.131 | 0.9522 | 0.9595 | 0.8912 | 0 of 117 | 141.1 | 2,810 |
+| motif, all 130 line-mode runs | 1.7.1 | 36.860 | 0.9450 | 0.9089 | 0.8894 | 0 of 117 | 137.4 | 2,953 |
+| motif, all 130 line-mode runs | 1.7.2 | 36.861 | 0.9441 | 0.9124 | 0.8922 | 0 of 117 | 137.2 | 2,951 |
+| texture, all 130 line-mode runs | 1.7.1 | 36.571 | 0.9555 | 0.9046 | 0.5170 | 0 of 117 | 390.9 | 6,749 |
+| texture, all 130 line-mode runs | 1.7.2 | 36.888 | 0.9592 | 0.9064 | 0.5164 | 0 of 117 | 391.1 | 6,748 |
+
+Colour regions do not run either rule: IoU 0.9712, dE00 1.0512, 195.5 nodes, 5,575 bytes, unchanged. No run loses PSNR. 50 runs change; the largest single losses against 1.7.1 are stability on `lines-poisson` under architecture (-0.024) and fidelity on `texture-gauss-20` under painting (-0.020) and `lines-gauss-20` under architecture (-0.016). No run is more than 0.05 below 1.5.0 (one in 1.7.1). Line SSIM falls 0.0010 and motif SSIM 0.0012: under architecture, photo and painting the narrower bilateral leaves a little more noise on `lines-gauss-20`, `lines-poisson`, `motif-gauss-20` and `motif-poisson` (at most -0.011 on one run), and PSNR rises on lines by 0.019 dB. Both engines agree on all 400 runs: nodes, paths, SVG bytes and peak bytes are identical, and the largest score difference is 1e-6. `regenerate.py` wrote 52 expectations, which both engines meet; two moved, `line-gauss-20@metalwork` and `bench-texture-poisson@architecture`, both from the capped spatial sigma.
+
+Per variant, 1.7.1 -> 1.7.2 (means over the 13 line-mode presets; one value where nothing moved):
+
+| Variant | PSNR out | SSIM out | Stability | Fidelity | Nodes | SVG bytes |
+|---|---|---|---|---|---|---|
+| `lines-chroma-10` | 39.542 | 0.9870 | 0.9862 | 0.9019 | 104.7 | 2,250 |
+| `lines-clean` | - | - | - | 0.9031 | 110.3 | 2,323 |
+| `lines-gauss-10` | 39.390 -> 39.419 | 0.9669 -> 0.9668 | 0.9721 | 0.8992 -> 0.8995 | 112.6 -> 112.7 | 2,361 |
+| `lines-gauss-20` | 28.850 -> 28.901 | 0.9011 -> 0.8979 | 0.9148 -> 0.9145 | 0.8458 -> 0.8439 | 244.5 -> 244.8 | 4,542 -> 4,545 |
+| `lines-gauss-5` | 44.935 | 0.9865 | 0.9771 | 0.9010 | 109.1 | 2,292 |
+| `lines-jpeg-30` | 32.467 | 0.9668 | 0.9648 | 0.9057 | 137.7 | 2,673 |
+| `lines-jpeg-50` | 35.099 | 0.9774 | 0.9784 | 0.9048 | 122.2 | 2,474 |
+| `lines-jpeg-70` | 38.147 | 0.9858 | 0.9771 | 0.9017 | 114.5 | 2,352 |
+| `lines-light-gradient` | 11.106 | 0.9122 | 0.9732 | 0.9006 | 107.6 | 2,282 |
+| `lines-poisson` | 28.515 -> 28.562 | 0.8932 -> 0.8895 | 0.8925 -> 0.8917 | 0.8504 -> 0.8501 | 245.5 -> 247.0 | 4,532 -> 4,553 |
+| `motif-chroma-10` | 41.540 | 0.9846 | 0.9679 | 0.9124 | 86.5 | 2,137 |
+| `motif-clean` | - | - | - | 0.9146 | 96.9 | 2,292 |
+| `motif-gauss-10` | 40.313 -> 40.340 | 0.9376 -> 0.9374 | 0.8694 -> 0.8695 | 0.8699 | 145.4 -> 143.5 | 3,116 -> 3,086 |
+| `motif-gauss-20` | 31.308 -> 31.299 | 0.8537 -> 0.8494 | 0.8123 -> 0.8345 | 0.8245 -> 0.8481 | 275.9 -> 277.4 | 5,086 -> 5,120 |
+| `motif-gauss-5` | 46.555 | 0.9767 | 0.9277 | 0.8828 | 116.6 | 2,660 |
+| `motif-jpeg-30` | 39.750 | 0.9853 | 0.9758 | 0.9155 | 87.4 | 2,132 |
+| `motif-jpeg-50` | 41.854 | 0.9909 | 0.9742 | 0.9141 | 86.1 | 2,174 |
+| `motif-jpeg-70` | 44.287 | 0.9943 | 0.9173 | 0.9169 | 86.1 | 2,174 |
+| `motif-light-gradient` | 14.929 | 0.9246 | 0.8975 | 0.8927 | 89.5 | 2,187 |
+| `motif-poisson` | 31.202 -> 31.199 | 0.8575 -> 0.8537 | 0.8382 -> 0.8469 | 0.8506 -> 0.8555 | 303.2 -> 301.6 | 5,576 -> 5,551 |
+| `texture-chroma-10` | 57.239 | 0.9995 | 0.9760 | 0.5182 | 355.0 | 6,208 |
+| `texture-clean` | - | - | - | 0.5185 | 355.7 | 6,254 |
+| `texture-gauss-10` | 36.081 -> 36.553 | 0.9545 -> 0.9581 | 0.8802 -> 0.8842 | 0.5116 -> 0.5112 | 419.7 -> 416.7 | 7,075 -> 7,040 |
+| `texture-gauss-20` | 31.151 -> 32.298 | 0.8858 -> 0.9031 | 0.8372 -> 0.8455 | 0.5180 -> 0.5137 | 486.5 | 7,968 -> 7,942 |
+| `texture-gauss-5` | 40.417 | 0.9801 | 0.9232 -> 0.9239 | 0.5154 -> 0.5148 | 369.5 -> 369.6 | 6,487 -> 6,489 |
+| `texture-jpeg-30` | 36.151 | 0.9814 | 0.9196 | 0.5198 | 386.6 | 6,821 |
+| `texture-jpeg-50` | 38.168 | 0.9881 | 0.9298 | 0.5216 | 359.9 | 6,361 |
+| `texture-jpeg-70` | 40.841 | 0.9928 | 0.9382 | 0.5194 | 360.8 | 6,299 |
+| `texture-light-gradient` | 16.410 | 0.9045 | 0.8894 | 0.5062 | 376.5 | 6,726 |
+| `texture-poisson` | 32.680 -> 33.914 | 0.9124 -> 0.9254 | 0.8478 -> 0.8512 | 0.5216 -> 0.5207 | 439.2 -> 443.6 | 7,287 -> 7,335 |
+
+The four single runs, 1.7.1 -> 1.7.2: SSIM of `lines-jpeg-30` 0.9668 -> 0.9668 (Phase 0 0.9859) and `texture-gauss-20` 0.8858 -> 0.9031 (Phase 0 0.9018); stability / fidelity of `motif-gauss-20` under textile 0.923 / 0.921 -> 0.973 / 0.995 and `motif-jpeg-50` under architecture 0.955 / 0.995 -> 0.955 / 0.995.
+
+Corners on the fixtures are unchanged (`corners-curves` 1, `gentle-curves` 0, `tight-turns` 12, `pen-hooks` 30, `brush-stroke` 62; self-crossing pen outlines 0), and so is the inset on `motif-edges` under every subject (the clean fixture measures no noise, so neither rule runs).
+
+`update_baseline.py` rewrote `spec.json` from the `resources` block to the end, so since the `learned` block followed it, every refit failed its own round-trip check. It now keeps the keys after `resources` as they are.
+
 ## True-scale export (2.4, 2026-12-12)
 
 A trace can be written at its real size when the photo it came from was measured. `trueScale.ts` and `TrueScale.kt` hold the rule; the writers take one number, `mmPerPx`, in millimetres per working pixel.
@@ -1337,9 +1409,9 @@ populated separately.
 ## Still open
 
 - **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
-- **SSIM against Phase 0 on two variants.** `lines-jpeg-30` is 0.9678 (Phase 0 0.9859) and `texture-gauss-20` 0.8858 (0.9018). Phase 0's fixed filter inside noise removal reached them and lost PSNR in 182 runs; the JPEG ringing on `lines-jpeg-30` sits beside the strokes, where the estimator skips pixels, and neither blockiness (1.17) nor a band beside the edges separates it from clean line art (see "Trace smoothing and the Phase 0 gate").
+- **SSIM on `lines-jpeg-30`.** 0.9668 against Phase 0's 0.9859. The JPEG ringing sits beside the strokes, where the noise estimator skips pixels, so it reads 1.3 and Auto leaves the image alone; neither blockiness (1.17) nor a band beside the edges separates it from clean line art, and the quantisation lattice cannot be read from the pixels of line art on white paper (see "Engine 1.7.2"). The JPEG's own quantisation tables would settle it, but they would have to travel from the web and Android decoders to the engine as decode metadata, and only for a decode that was neither resized nor rotated. (`texture-gauss-20`, the other variant, reads 0.9031 since 1.7.2.)
 - **Edges under heavy smoothing.** Under wood carving and stone carving the traced motif edges still sit 0.46 and 0.57 px inside the drawn shapes on the clean motif (0.88 px under wood carving at sigma 10), and noisy motifs under jewellery, which has no denoise, 0.80 px; every other subject is within 0.32 px clean (see "Edges on the true edge").
-- **Motif stability after 1.7.1.** One run is still more than 0.05 below 1.5.0, `motif-gauss-20` under textile (stability 0.923, 1.000 in 1.5.0, unchanged since 1.7.0), and `motif-jpeg-50` under architecture reads 0.955 against 0.979: junction samples that edge placement cannot measure stay on the skeleton while their neighbours move, and architecture's 3 px fit tolerance places a vertex there differently on the clean and the noisy trace (see "Engine 1.7.1").
+- **`motif-jpeg-50` under architecture.** Stability 0.955 against 0.979 in 1.5.0. Rasterised, the clean and the JPEG traces lie 1.5 to 2 px apart along whole sides (the rectangle's right and bottom edges, the triangle's base), not at the junction 1.7.1 named; interpolating the shift of unmeasured samples moved it to 0.956 and changed the pen-outline corners, so it was not taken (see "Engine 1.7.2"). `motif-gauss-20` under textile, the one run more than 0.05 below 1.5.0 in 1.7.1, reads 0.973 since 1.7.2.
 - **Browser decode.** `createImageBitmap` with a resize can still allocate the full image inside some
   browsers. The header cap bounds how large that allocation can be, but not every browser avoids it.
 ## How this document is kept true
