@@ -87,7 +87,7 @@ def _pieces(pdf: bytes) -> tuple[list[_Piece], float, float]:
         def visit(text, _cm, tm, font_dict, font_size, number=number):
             if not text.strip():
                 return
-            drawn = text.replace("\n", "").replace("\r", "")
+            drawn = text.strip()
             base = _registered_name(str((font_dict or {}).get("/BaseFont", "")), faces)
             size = font_size or 10.0
             width = pdfmetrics.stringWidth(drawn, base, size)

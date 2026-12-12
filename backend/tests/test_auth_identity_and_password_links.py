@@ -944,6 +944,7 @@ def _uvicorn_access_record(path: str, query: bytes) -> logging.LogRecord:
         "client": ("203.0.113.7", 51234),
         "method": "GET",
         "path": path,
+        "raw_path": path.encode("ascii"),
         "query_string": query,
         "http_version": "1.1",
     }
