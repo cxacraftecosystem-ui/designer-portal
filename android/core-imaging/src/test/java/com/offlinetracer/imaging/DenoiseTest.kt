@@ -137,4 +137,27 @@ class DenoiseTest {
         val out = Denoise.bilateral(step(8, 8, 4), 2f, 0f)
         for (v in out.data) assertTrue(!v.isNaN() && !v.isInfinite(), "got $v")
     }
+
+    @Test
+    fun traceSmoothingRunsTheSpecBilateralAndSkipsAPinnedNoneOrAZeroMultiplier() {
+        val src = GrayF(24, 24)
+        for (y in 0 until 24) for (x in 0 until 24) src[x, y] = 0.4f + 0.2f * ((x * 7 + y * 13) % 17) / 16f
+        assertTrue(Noise.traceSmoothing(src, "NONE", 1f) === src)
+        assertTrue(Noise.traceSmoothing(src, "AUTO", 0f) === src)
+        val m = 1.4f.toDouble()
+        val expected = Denoise.bilateral(
+            src,
+            NoiseSpec.TRACE_SMOOTH_SPACE_BASE + NoiseSpec.TRACE_SMOOTH_SPACE_PER_STRENGTH * m,
+            NoiseSpec.TRACE_SMOOTH_RANGE_BASE + NoiseSpec.TRACE_SMOOTH_RANGE_PER_STRENGTH * m,
+        )
+        val out = Noise.traceSmoothing(src, "AUTO", 1.4f)
+        for (i in out.data.indices) assertEquals(expected.data[i], out.data[i])
+        var before = 0.0
+        var after = 0.0
+        for (y in 0 until 24) for (x in 1 until 24) {
+            before += abs(src[x, y] - src[x - 1, y])
+            after += abs(out[x, y] - out[x - 1, y])
+        }
+        assertTrue(after < before, "smoothed $after against $before")
+    }
 }

@@ -2365,6 +2365,10 @@ export const NOISE = {
   "flattenSurfaceTolerance": 6,
   "flattenSurfaceFit": 0.9,
   "flattenSurfaceMinCells": 12,
+  "traceSmoothSpaceBase": 1,
+  "traceSmoothSpacePerStrength": 1.05,
+  "traceSmoothRangeBase": 0.05,
+  "traceSmoothRangePerStrength": 0.0875,
 } as const;
 
 export const COLOUR = {
@@ -2387,4 +2391,4 @@ export const COLOUR = {
   "flattenTolerance": 0.25,
 } as const;
 
-export const ENGINE_VERSION = "1.3.0";
+export const ENGINE_VERSION = "1.5.0";

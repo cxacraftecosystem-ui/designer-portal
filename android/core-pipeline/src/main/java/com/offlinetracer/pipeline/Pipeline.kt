@@ -183,7 +183,7 @@ object Pipeline {
         val flattened = flattenOutcome.image
         val cleanupParams = noiseOutcome.cleanup
         val processedGray = stage(Stages.CONTRAST, variant = { if (it !== flattened) "on" else "off" }) {
-            StageOps.contrast(flattened, p.preprocess, cancel)
+            StageOps.contrast(flattened, p.preprocess, !colourMode, cancel)
         }
 
         val shaped: TracedShapes = if (colourMode) {

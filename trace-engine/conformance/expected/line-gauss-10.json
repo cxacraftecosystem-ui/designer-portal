@@ -217,16 +217,16 @@
       "kind": "gray",
       "width": 256,
       "height": 192,
-      "mean": 0.8905477865570598,
-      "std": 0.19253748982811938,
+      "mean": 0.89678666924965,
+      "std": 0.19446309977335702,
       "q": [
-        0.11268892884254456,
-        0.1933363974094391,
-        0.9354575276374817,
-        0.9439529776573181,
-        0.9529411792755127,
-        0.9647058844566345,
-        0.9715149998664856
+        0.12202052772045135,
+        0.18959099054336548,
+        0.944159746170044,
+        0.9501646757125854,
+        0.960661768913269,
+        0.9662326574325562,
+        0.9725490212440491
       ],
       "peakBytes": 983040
     },
@@ -235,8 +235,8 @@
       "kind": "gray",
       "width": 256,
       "height": 192,
-      "mean": 0.9102652398589038,
-      "std": 0.28569338637257463,
+      "mean": 0.9132169667332218,
+      "std": 0.2814418174469785,
       "q": [
         0,
         0,
@@ -253,9 +253,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 4410,
+      "count": 4267,
       "components": 3,
-      "hash": "8a2e37de6dff1d05",
+      "hash": "9e15139094b5c372",
       "peakBytes": 638976
     },
     {
@@ -263,9 +263,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 4447,
+      "count": 4310,
       "components": 2,
-      "hash": "5ce5fb374aa83160",
+      "hash": "69d7bdf24f08477f",
       "peakBytes": 589824
     },
     {
@@ -273,9 +273,9 @@
       "kind": "mask",
       "width": 256,
       "height": 192,
-      "count": 4447,
+      "count": 4310,
       "components": 2,
-      "hash": "5ce5fb374aa83160",
+      "hash": "69d7bdf24f08477f",
       "peakBytes": 737280
     },
     {
@@ -285,7 +285,7 @@
       "height": 192,
       "count": 1161,
       "components": 2,
-      "hash": "fcd1ab9ac6c08930",
+      "hash": "5288d575163176f0",
       "peakBytes": 737280
     },
     {
@@ -295,7 +295,7 @@
       "height": 192,
       "count": 1161,
       "components": 2,
-      "hash": "fcd1ab9ac6c08930",
+      "hash": "5288d575163176f0",
       "peakBytes": 786432
     },
     {
@@ -305,7 +305,7 @@
       "height": 192,
       "count": 1161,
       "components": 2,
-      "hash": "fcd1ab9ac6c08930",
+      "hash": "5288d575163176f0",
       "peakBytes": 491520
     },
     {
@@ -313,8 +313,8 @@
       "kind": "gray",
       "width": 256,
       "height": 192,
-      "mean": 0.12817840948991943,
-      "std": 0.43187056969965,
+      "mean": 0.12219207228918094,
+      "std": 0.41817231794566945,
       "q": [
         0,
         0,
@@ -329,60 +329,60 @@
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 40,
-      "nodes": 96,
-      "length": 1299.335582301411,
+      "paths": 31,
+      "nodes": 78,
+      "length": 1278.6751151081532,
       "bbox": [
         19,
-        32.25,
+        31.859993880148977,
         233,
-        181.13618541136384
+        181.21167746186256
       ],
-      "peakBytes": 887808
+      "peakBytes": 887232
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 40,
-      "nodes": 96,
-      "length": 1299.335582301411,
+      "paths": 31,
+      "nodes": 78,
+      "length": 1278.6751151081532,
       "bbox": [
         19,
-        32.25,
+        31.859993880148977,
         233,
-        181.13618541136384
+        181.21167746186256
       ],
-      "peakBytes": 645120
+      "peakBytes": 643968
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 256,
       "height": 192,
-      "paths": 40,
-      "nodes": 96,
-      "length": 1299.335582301411,
+      "paths": 31,
+      "nodes": 78,
+      "length": 1278.6751151081532,
       "bbox": [
         19,
-        32.25,
+        31.859993880148977,
         233,
-        181.13618541136384
+        181.21167746186256
       ],
-      "peakBytes": 645120
+      "peakBytes": 643968
     }
   ],
   "raster": {
     "width": 256,
     "height": 192,
-    "bits": "eNrtmD2O3DgQhR9FQpIB7YyATWRgMK3M4Spw0MFirWAPoiN0aEemscCei0dpwBeY0MHAcvOfLEqaxGETttHmR0pkvVdFScC93du93VtoTB7zWh3zp/mYT8sxH8c3+PQGH4753L7Buze4KPvOyW9Vl/zf5LesSv5/Gn5WSvJf8hsbPNGMA4WALOmqgEJAnnQJoBCwQtSsA5aSR81aYCx51GwAppL30R5I/uMth6jpaG6RN5F0LWaJdH7sms0W6fzYJfVw0rrIdaQLAdvIuftLeJOEvxRwQCPDUlEK2EOoGP5SwAliieEvBRwhpnAplAKOED7mFxfjrC0Q5rrrK1NOI8o7E5tmjTdJUwZCB0hvsrmiFFBB6H0/6+rxzwaXEJVb24WrUkAJwQGzNqVH1UVFEwx4tD+fCgEZblyaJGZmMqfpcbujxNXKxyUVsNJccenkU7SEGj4/uOzS0ZfEnhBYWi/vQAU2fOy9vEUGCv1nGl126eEjsS8E+tkrx6mAreaD8sozKqDh72RwjsRA7AuBkwzOU0TAXvOPMjh7IQJOZn8ynD0j4aPhKmTORAS0fA6Z1xMBl8Art162wReffWiJgHOIr/DxkLl9PW89V7k9Ne+dPEaPueB9HxJH5AIzy4eQeCIXmJmuvg2JK3IBueVdSHzCK8tFKBwiz0DH61B4RF5ia8urULhEnqGWTyw8Wog8Q4XjIa+6PEM7yyG9rG2eoa3jys8a8hJreY/Z37XPH3IGx4PtprwE9+6EmTwf8xI8Gd5h8FFZ8hI7uhOm81Gd8xJreR1PMZmX2MVwjtpxs/aecgbu7MURnBZud1u5ZLKPR0yb2dee+mqMR0yX2dNabplDvFKBpbfUJEM8EoGZ9JZ5bzuuQCowc5dr8JA8f/LMvpozVcXlJwJXfjkX9/y5xy3AC3nKrT23ZzSXcVc5t2ffAwgX4Z+/EVcReRe4Pv/sRRoVDdTGcP4Evpp5X9b1usHZuppp+iLn1L6kYOqdnGR64udcR+L5mti3LMj445zYk3DjmG6Xmz3WdWLPnBtFK77LzUzuFZoL3lmBVVxMzgcr8JIIUXLIcY+Pt2cFiblPjCLIefH5M5YhMZrIzwumHjC2cbM5V6jB5dRFe+Zc6h2qXuzzAbgMdZIOIj8vJuDcVnvc7OBJpFcmXJ94gsdgU66AqmbRnpTrh+SKJcEuOa9sZPtNXoFxHHN2wNWNf0trOInPUgO7HBJam2/pIU30ezprjh0+o3khjwjUP/QlgPrvkE95Ad32d73PW1LgN/Nr2Od1+Q5Q5vf1+AsDO/qKoBBfmDY/IWy845H6djnijeTHHzFef+6ufV3lxhteaF+B9WDrJ33f0+6Axh5On/ZW9+rvkpiLv8arh+50/X/6AewlTvqRDnCjT0nfYzZgJdMBfEgHvNMDHvO1/pUmgFiv2UcS3X5kBvr0XRVv5Vl7vn+a+/3tF6UPrcU="
+    "bits": "eNrtmE2OpTYUhQ/YArdk1SOjEOWpiyUQKYNKBikGWYizgxpm0FJZipR1ZCleylvCG2ZQCmnb+O8aaKmVWcoqlR582Nj3nHsNAO/tvb23/1FjX+CdPufCfIEv53yYzvk8n/NpOOdqPOeLOOean+Jmjz9lHG3Nf83DvyPAn1n40dT3/CP95mgqgZrslARqnp0SwFJbIp0aAEV5m52aganmSbMJmGueNFuAoeZJMwNUAnZImmmgEpDbVYelIh2k/jJ3P6/7izQV1ALK1L/b4yINybc5EN5n8tR8BNNJnlrAAZ3JOc3AGVzlnAo8Qc7xVqgFniCGJH8tsIJw4/bret88QLlb1xvw7Q21wAuEjctFA9dfUAtsIGxcf7aI7QisIVqgMe7Wt1pgDcHgY6xsLnKashDNlqTGdu5oeny+o3ZRabSFbVUxBbTLMeYuYdS+EDB9sIehAju+PAR7KJrBneXqKcg3UwM4Pv0e5BupAbjl8y0oI6kBpOXDX0H5jgos7N93Jjin3eUfdHBeQwUeLX/UPnzu30DsC4EfdXS+IQLPbn067k0L4ZPjJmaeIgJ7viAIOxGBVeR8u1+7w1WsHAMReHHxnUJ2YSQCG9d/isYWRGDnaLdtDSGeB3wO3JT2tXyMiUkEblyXScTE5mWGM89lLAy8FLj1nMfCwssM33gXCxMvDdB53iIsm5cZvvEmFj5eZjh3fE55JcsMl44P0EE2UWa42LgJZ0WZ4YEvYdSxzPDR8dFWwehXVtoXws4wrGoqS/jsuMQYoqLKEj5tO4QMUV32eAceVDFlCVeOM3Sbqi7KivIm7uKMlPBls2SjTdQjF9iEpwKjY7xzgbXnE37TaQsZKz7ihxSPTOBm4xLfp/lmAjfb5T0e0vWZgIE3xovWR1Mme7rbvfjjK3nKjfyjP35Jo6ZwWM5ceBqTzSLY0y/HVeBLtmrCex0uygWUKRyfwvC9SQKKxPvbdt+f1vW2w/F8ewxzfMrtGcP9fA8huu7yFKKHEz77KSZ7Em4Rfznkbo2tzOxZcqdN2+eBEmS/A1hQoObSC2jSZEouvIBLJpQg+5U9r464zw0zZ0YRZL9Z71DDEVfo8dEX7GBEUe4nEkzPIjMy4SNwG+QRN3aGLyNPwSq5tjN8Et0xV8BVtsm+lC9Ax9sU7B3edvnKRblfWd4ecqcp2wQed3n7+Z3GKzN8DVf8nM+OL8Qyaf6jtBz7HBoPY/FOVXF2J48QRN/qJaLm3TGfUL3E1P4Vx5wW8N38mY85T2W0OFVU3NvZK3Qss/vNVI/oZXvJytteu9LpkdZrdv4R4/Wfr/268rq+neFnA3Yydm+jdnLBJ19Siluwv+PPy2bJvrjgsoZf8crygm/eyu7uTU9nBundCM0977Su2cEHO/IjUTl3wMWQ7uVHE+C1X+u38ny0t+H9091/3/4Fa2GoTA=="
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
     "Auto-detection read this as line art (60% sure) and applied \"Sketch & drawing\", which changed the noise filter (median), local contrast, now off, simplify, minimum blob area and spur pruning.",
     "Measured noise 6.5 on 0 to 255 (effective 6.5), so it was smoothed with anisotropic diffusion.",
     "Colour speckle (about 6 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
-    "Dropped 65 paths shorter than 3 px, and kept 40 paths.",
-    "Fitted 40 paths with 96 nodes, 2.4 nodes per path."
+    "Dropped 72 paths shorter than 3 px, and kept 31 paths.",
+    "Fitted 31 paths with 78 nodes, 2.5 nodes per path."
   ],
   "classifier": {
     "kind": "LINE_ART",
@@ -391,14 +391,14 @@
   },
   "outline": {
     "kind": "outline",
-    "paths": 40,
-    "nodes": 1036,
-    "length": 2839.9170844184696,
+    "paths": 31,
+    "nodes": 1034,
+    "length": 2751.6165581103855,
     "bbox": [
-      18.264683975985555,
-      31.57090820311625,
-      233.77433443328857,
-      181.93556976127803
+      18.250936657944763,
+      31.118759337036163,
+      233.7614960766099,
+      182.01048885483158
     ]
   }
 }

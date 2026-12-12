@@ -27,7 +27,7 @@ the web and `Stages.ALL` in Kotlin both list them, and so do the progress tables
 | 5 | crop | crop to the detected subject when auto-detection applies | colour image |
 | 6 | grayscale | luminance, inverted when asked | grey |
 | 7 | denoise | bilateral, median or anisotropic diffusion | grey |
-| 8 | contrast | CLAHE, then brightness and contrast, gamma, unsharp mask | grey |
+| 8 | contrast | Trace smoothing (line modes), then CLAHE, brightness and contrast, gamma, unsharp mask | grey |
 | 9 | edge | the edge engine's response, or its mask for Canny, adaptive and LoG | grey or mask |
 | 10 | binarise | the ink threshold from the sensitivity | mask |
 | 11 | morphology | close, open, fill small holes | mask |
@@ -685,6 +685,42 @@ Engine 1.3.0. Every rule below is the same in both languages and every constant 
 
 No run loses PSNR now (10 before). Lines are back within tolerance of Phase 0 on every metric. Motif stability and fidelity fall from the 3c0d17a2 figures because motifs are no longer flattened: the old trigger divided every flat-colour motif by a background its own shapes had dragged, which happened to calm the traces. Motif stability is 0.7247 against Phase 0's 0.7581, and texture stability 0.8594 against 0.8876 and texture fidelity 0.4677 against 0.4812 remain short of Phase 0 (see "Still open"). SSIM on `lines-jpeg-30` is 0.9678 (Phase 0 0.9859): the noise estimate reads 1.3 on that image, because JPEG ringing sits beside the strokes, where the estimator skips pixels, so Auto leaves it alone; on `texture-gauss-20` it is 0.8858 (Phase 0 0.9018).
 
+## Trace smoothing and the Phase 0 gate (2026-12-12)
+
+Engine 1.4.0. In the line modes, the contrast stage now starts with one edge-preserving bilateral filter on every image, whatever its noise: sigmaSpace = 1 + 1.05 m and sigmaRange = 0.05 + 0.0875 m (0..1 units), with m the preset's noise multiplier (`Noise.traceSmoothing`, constants `noise.traceSmooth*`). It is skipped when the preset pins denoise to none or m is 0, and in colour regions, which smooth in Lab themselves. Noise removal is unchanged: the denoise stage still runs the adaptive plan, and Clean photo never runs this filter.
+
+**Why.** Phase 0 ran one fixed bilateral (sigmaSpace 1 + 3s, sigmaRange 0.05 + 0.25s, s = m/2) on every image, the clean reference included. Run in place of the adaptive plan on today's engine, that filter reproduces Phase 0 on every family (lines stability 0.9329, motif 0.7686, texture 0.8897, texture fidelity 0.4990), so the remaining gap was the smoothing of the clean image, not the noisy one. Doing it inside noise removal costs PSNR: Phase 0's filter there loses PSNR in 182 of the 400 runs. The new filter is 0.7 of Phase 0's: at 0.5 motif stability stays at 0.7465, and at 1.0 motif fidelity falls to 0.4110.
+
+**What was measured and rejected** (web bench, 312 Phase 0 runs):
+
+- A sigma floor in the trace plan, s = m max(sigmaY, 2): motif stability 0.7406, texture stability down to 0.8575, texture fidelity down to 0.4635, and 23 runs lose PSNR. The noisy inputs do not all measure above the floor: `texture-chroma-10` measures 0.29 against `texture-clean`'s 0.28 (its luma is the clean luma), so it lost 5.2 to 9.8 dB, and the light-gradient and JPEG variants measure 0.07 to 0.5. No rule on the luma estimate can smooth the clean image and spare those. A floor only in the plan made after a matte: motif stability 0.7422 and three `motif-jpeg-70` runs lose 0.03 to 0.18 dB.
+- A ringing-aware estimate for JPEG. `lines-jpeg-30` has blockiness 1.17, under the 1.3 threshold, so a function of b never fires there, and b is no JPEG signal on flat art (`motif-clean` 2.57, `motif-gauss-10` 1.18). The noise measured in a 1 or 2 px band beside the excluded edges is 7.85 on `lines-clean` and 8.08 on `lines-jpeg-30`: antialiased stroke shoulders dominate it.
+- Noise measured on the subject only after a matte: motif stability 0.7419 and fidelity 0.5197, but 12 line-drawing runs under metalwork, pottery and sculpture lose PSNR again (up to 11 dB), the loss the matted-frame estimate was added to stop. With a matte floor of 2 as well: motif stability 0.7570, the same 12 losses plus 3.
+- The rung at sigma 20 on textures. `texture-gauss-20` measures 13.3, so Auto runs anisotropic diffusion; moving the median-plus-bilateral rung down to 12 lowers its SSIM from 0.8858 to 0.8816 and texture stability to 0.8562, so the current rung is the better one.
+- Scaling the estimate (1.25 and 1.5 times sigmaY): texture stability falls to 0.8548 and 0.8511. On a flat field the estimator reads 0.995 to 1.009 of the true sigma for sigma 2 to 20, so the bench's 0.67 ratio is white clipping, not estimator bias. Scaling by 0.75 is worse on every family.
+
+**Benchmark (400 runs).**
+
+| Family (runs) | Version | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR |
+|---|---|---|---|---|---|---|
+| lines, 312 Phase 0 runs | Phase 0 | 32.233 | 0.9561 | 0.9263 | 0.8493 | 40 of 91 |
+| lines, 312 Phase 0 runs | 1.3.0 | 35.482 | 0.9538 | 0.9248 | 0.8521 | 0 of 91 |
+| lines, 312 Phase 0 runs | 1.4.0 | 35.482 | 0.9538 | 0.9290 | 0.8522 | 0 of 91 |
+| lines, all line-mode runs | 1.3.0 | 33.180 | 0.9526 | 0.9333 | 0.8549 | 0 of 117 |
+| lines, all line-mode runs | 1.4.0 | 33.180 | 0.9526 | 0.9363 | 0.8537 | 0 of 117 |
+| motif, 312 Phase 0 runs | Phase 0 | 37.109 | 0.9397 | 0.7581 | 0.4255 | 31 of 91 |
+| motif, 312 Phase 0 runs | 1.3.0 | 39.289 | 0.9419 | 0.7247 | 0.5049 | 0 of 91 |
+| motif, 312 Phase 0 runs | 1.4.0 | 39.289 | 0.9419 | 0.7602 | 0.4550 | 0 of 91 |
+| motif, all line-mode runs | 1.3.0 | 36.823 | 0.9446 | 0.7334 | 0.5209 | 0 of 117 |
+| motif, all line-mode runs | 1.4.0 | 36.823 | 0.9446 | 0.7681 | 0.4713 | 0 of 117 |
+| texture, 312 Phase 0 runs | Phase 0 | 33.414 | 0.9561 | 0.8876 | 0.4812 | 43 of 91 |
+| texture, 312 Phase 0 runs | 1.3.0 | 36.498 | 0.9565 | 0.8594 | 0.4677 | 0 of 91 |
+| texture, 312 Phase 0 runs | 1.4.0 | 36.498 | 0.9565 | 0.8826 | 0.5025 | 0 of 91 |
+| texture, all line-mode runs | 1.3.0 | 36.571 | 0.9555 | 0.8718 | 0.4698 | 0 of 117 |
+| texture, all line-mode runs | 1.4.0 | 36.571 | 0.9555 | 0.8908 | 0.5016 | 0 of 117 |
+
+Every family now meets Phase 0 within its 0.01 tolerance on stability and fidelity, and lines and motifs are above it on both. Texture stability is 0.005 under Phase 0, inside the tolerance. No run loses PSNR. Colour regions do not run the filter (IoU 0.8984, dE00 3.145, unchanged), and the classifier does not trace, so its figures are unchanged. PSNR and SSIM are read at the denoise stage, before this filter, so they do not move. Motif fidelity is 0.4550, above Phase 0's 0.4255 but under 1.3.0's 0.5049: the filter's range merges flat shapes of close grey, which is why it is 0.7 of Phase 0's and not 1.0. SSIM on `lines-jpeg-30` (0.9678, Phase 0 0.9859) and `texture-gauss-20` (0.8858, Phase 0 0.9018) stays where it was (see "Still open").
+
 ## Curves, pen pressure and compact SVG (2026-12-12)
 
 Phase 2 sections 2.2, 2.3 and 2.5, in both languages, line for line alike. Each formula is written the same way in `bezierFit.ts` / `BezierFit.kt`, `strokeStyle.ts` / `StrokeStyle.kt`, `svgPathData.ts` / `SvgPathData.kt` and `svgWriter.ts` / `SvgWriter.kt`. Parameters enter as their 32-bit values, the arithmetic is in double, and only points are stored in 32 bits. No step uses `Math.hypot` or a transcendental function whose last bit can differ between JavaScript engines and the JVM: corner thresholds use `StrictMath.cos` in Kotlin (fdlibm, as V8's `Math.cos`), and round caps use the rational parametrisation of the circle, so they need no sine or cosine at all.
@@ -741,6 +777,28 @@ The benchmark (400 runs per engine, means per family; before is the quality-tuni
 Both engines agree on every run: nodes, paths, SVG bytes and peak bytes are identical on all 400, and four runs differ by 0.000001 dB in output PSNR, inside the contract's 0.0001. Nodes fall by about a third to two fifths, mostly from node reduction and the tolerance read as pixels, and SVG bytes by about three quarters, mostly from relative commands at 0.1 px and merged strokes. Most of the quality gain is the error measured between the points: on the merged tree it alone moves colour IoU from 0.8997 to 0.9709, motif stability from 0.7219 to 0.8614 and lines fidelity from 0.8526 to 0.8799, for 1 to 3 percent more nodes.
 
 Single runs still lose against 139fc8c1. The largest fidelity drops are on flat motifs under pottery and jewellery (`motif-jpeg-30` under pottery -0.103, `motif-light-gradient` under jewellery -0.088): there the traced contour sits 1.5 to 2 px inside the drawn shapes, and the old fits bulged 2 to 3 px outside their points, which happened to land on the true edge; the new fits stay on the contour. The largest stability drop is `texture-light-gradient` under Sketch (-0.057), from pen outlines at tight turns (see "Still open").
+
+## Engine 1.5.0: trace smoothing with the new curves (2026-12-12)
+
+Engine 1.5.0 is 1.4.0's trace smoothing and the curve fitting, pen pressure and compact SVG above, together; no rule changed in either. Both engines agree on all 400 runs: nodes, paths, SVG bytes and peak bytes are identical, and four runs differ by 0.000001 dB in output PSNR, inside the contract's 0.0001. `regenerate.py` wrote 48 expectations, which both engines meet, and the memory model stands (44 per proxy pixel; 40 or 56 per working pixel).
+
+| Family (runs) | Version | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR | Nodes | SVG bytes |
+|---|---|---|---|---|---|---|---|---|
+| lines, 312 Phase 0 runs | Phase 0 | 32.233 | 0.9561 | 0.9263 | 0.8493 | 40 of 91 | 252.2 | 11,230 |
+| lines, 312 Phase 0 runs | 1.3.0 | 35.482 | 0.9538 | 0.9248 | 0.8521 | 0 of 91 | 239.8 | 11,256 |
+| lines, 312 Phase 0 runs | 1.5.0 | 35.482 | 0.9538 | 0.9497 | 0.8797 | 0 of 91 | 147.3 | 2,858 |
+| motif, 312 Phase 0 runs | Phase 0 | 37.109 | 0.9397 | 0.7581 | 0.4255 | 31 of 91 | 278.8 | 11,619 |
+| motif, 312 Phase 0 runs | 1.3.0 | 39.289 | 0.9419 | 0.7247 | 0.5049 | 0 of 91 | 221.1 | 11,211 |
+| motif, 312 Phase 0 runs | 1.5.0 | 39.289 | 0.9419 | 0.8522 | 0.4943 | 0 of 91 | 134.8 | 2,592 |
+| texture, 312 Phase 0 runs | Phase 0 | 33.414 | 0.9561 | 0.8876 | 0.4812 | 43 of 91 | 935.6 | 33,851 |
+| texture, 312 Phase 0 runs | 1.3.0 | 36.498 | 0.9565 | 0.8594 | 0.4677 | 0 of 91 | 815.4 | 33,668 |
+| texture, 312 Phase 0 runs | 1.5.0 | 36.498 | 0.9565 | 0.8966 | 0.5154 | 0 of 91 | 405.7 | 7,045 |
+
+SVG bytes are the web writer's; the Kotlin writer writes the same bytes since the compact SVG. Colour regions do not run the trace smoothing, so they keep the curves figures: IoU 0.9709, dE00 1.058, 198.5 nodes, 5,656 bytes. Over all line-mode runs (117 noisy of 130 per family), 1.5.0 reads lines stability 0.9566 and fidelity 0.8812, motif 0.8622 and 0.5078, texture 0.9044 and 0.5144.
+
+Every family meets Phase 0 within 0.01 on stability and fidelity, and is above it on both; texture stability moves from 0.005 under Phase 0 to 0.009 over it, and no run loses PSNR. On lines and textures the two changes add up: texture stability is 0.8966 against 0.8826 with the smoothing alone and 0.8730 with the curves alone, and texture fidelity 0.5154 against 0.5025 and 0.4788.
+
+On motifs they do not. With the old fitter the smoothing gave motif stability +0.036 for fidelity -0.050; with the new fitter it gives +0.005 (0.8468 to 0.8522) for fidelity -0.065 (0.5589 to 0.4943), so motif fidelity ends 0.011 under 1.3.0 (0.013 over all line-mode runs) and 40 motif runs lose more than 0.05 fidelity against 1.3.0. The loss follows the subjects whose presets smooth hardest: painting 0.7877 to 0.6339, stone carving 0.6764 to 0.5305, textile 0.7072 to 0.5769, wood carving 0.6979 to 0.5794, metalwork 0.4406 to 0.3416 (curves alone to 1.5.0); the smoothing merges flat shapes of close grey before the fitter sees them, and the new fitter, which no longer bulges past its points, no longer covers part of that loss. Single motif runs also lose stability against the curves alone, most on Poisson and sigma 20 noise under metalwork, sculpture and pottery (`motif-poisson` under metalwork -0.405). Two line runs under architecture lose stability against 1.3.0 (`lines-gauss-5` -0.126, `lines-gauss-20` -0.110), and `texture-light-gradient` under Sketch loses 0.097 (pen outlines at tight turns, see "Still open").
 
 ## True-scale export (2.4, 2026-12-12)
 
@@ -1070,8 +1128,9 @@ populated separately.
 - **Unscaled web PDF colours.** The unscaled web PDF writer does not mask each channel to a byte, so opaque black is written as `256 65536 16777216 RG` and readers clamp it to white: black line art is invisible on a white page. This dates from 2026-08-23. The scaled path in both engines masks the channels. The unscaled line is kept because unscaled exports must keep their bytes; fix it in a release that may change them, together with the next entry.
 - **Unscaled EPS matrix.** The web EPS writer writes `1 0 0 -1 0 h concat` without the brackets PostScript needs for a matrix. The scaled path writes `[k 0 0 -k 0 H] concat`. The unscaled line is kept because unscaled exports must keep their bytes; fix it in a release that may change them.
 - **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
-- **Stability against Phase 0.** Phase 0 smoothed every image, the clean reference included, with one fixed bilateral filter, so the clean and noisy traces were smoothed alike. Auto leaves a clean image alone and smooths only the noisy copies, so the two traces differ more. Lines are back within tolerance; motif and texture stability and texture fidelity are not (see the benchmark table in "Quality tuning"). Stronger anisotropic diffusion (kappa 3.5 or 5 per sigma), a multiplier capped at 1, and dropping the noise term from the despeckle area were each measured and each made it worse or moved it by less than 0.01.
+- **SSIM against Phase 0 on two variants.** `lines-jpeg-30` is 0.9678 (Phase 0 0.9859) and `texture-gauss-20` 0.8858 (0.9018). Phase 0's fixed filter inside noise removal reached them and lost PSNR in 182 runs; the JPEG ringing on `lines-jpeg-30` sits beside the strokes, where the estimator skips pixels, and neither blockiness (1.17) nor a band beside the edges separates it from clean line art (see "Trace smoothing and the Phase 0 gate").
 - **Pen outlines at tight turns.** Each side is offset by w/2 along the normal, so where a centre line turns tighter than w/2, typically a hooked end left by a blotchy binarisation, the inner side crosses itself and the outline shows a spike or a notch, and the round cap follows the hooked end's direction. `texture-light-gradient` under Sketch loses 0.057 stability to it. Removing the self-intersections of the offset is not done yet.
+- **Motif fidelity under trace smoothing.** With the new fitter the 1.4.0 trace smoothing costs motif fidelity 0.065 for 0.005 stability, so 1.5.0 reads motif fidelity 0.4943 against 1.3.0's 0.5049, worst under painting, stone carving, textile, wood carving and metalwork (see "Engine 1.5.0"). A smaller range for flat art, or skipping the filter where the classifier reads a flat graphic, has not been measured.
 - **Corners on gentle curves.** With the 3-sample window on Douglas-Peucker vertices about 20 degrees of arc apart, a circle turns 60 degrees across the window, so the 45 degree threshold finds corners on it and the fit keeps a kink there (the disc preview has five).
 - **Browser decode.** `createImageBitmap` with a resize can still allocate the full image inside some
   browsers. The header cap bounds how large that allocation can be, but not every browser avoids it.
