@@ -2409,7 +2409,7 @@ export const LEARNED = {
     "meanR": 122.679,
   },
   "denoise": {
-    "label": "Learned denoise (camera noise)",
+    "label": "Learned denoise",
     "method": "NAFNET_SIDD_WIDTH32",
     "modelId": "nafnet-sidd-width32-opset17",
     "fileName": "model.fp16.onnx",
@@ -2420,7 +2420,7 @@ export const LEARNED = {
     "multiple": 16,
     "budgetWebMs": 20000,
     "budgetAndroidMs": 30000,
-    "offered": true,
+    "offered": false,
   },
 } as const;
 

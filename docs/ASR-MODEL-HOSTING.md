@@ -453,8 +453,9 @@ the reader key (`designrepo-model-artifacts-reader`, keys in SSM under
 On by default since 2026-12-12: the owner turned the learned models on without the authors' licence
 confirmations, risks R2 (TEED's BIPED checkpoint exception) and R3 (NAFNet's weights) in
 `trace-work/PHASE3_MODELS.md`, entry D44 in `C:/dev/IIT/docs/DEFERRED_FOR_LAUNCH.md`. The release deploy
-pins it from the `TRACE_IMAGE_MODELS_ENABLED` Actions variable (`true` when unset) and provisions the
-files of §5.2 itself, so no box is edited by hand. It is the kill switch: `false` hides every image row
+pins it from the `TRACE_IMAGE_MODELS_ENABLED` Actions variable (`true` when unset) and provisions TEED
+and the web runtime itself, so no box is edited by hand. NAFNet is not fetched: the owner switched the
+learned denoiser back off on 2026-12-12 (`trace-work/BENCH_REAL.md`). It is the kill switch: `false` hides every image row
 from the listing and answers 404 on an image artifact's routes exactly as an unknown id does, so no
 client offers them. Tests: `backend/tests/test_model_artifact_download.py` and
 `backend/tests/test_provision_model_artifacts.py`.

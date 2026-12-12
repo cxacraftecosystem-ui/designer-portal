@@ -17,6 +17,7 @@ __all__ = [
     "HEADROOM_BYTES",
     "PINNED_STORE_KEY",
     "STORE_KEYS",
+    "WITHHELD_ROLES",
     "PlannedFile",
     "ProvisioningRefused",
     "env_values",
@@ -35,6 +36,7 @@ __all__ = [
 DEFAULT_STORE_ROOT = Path("/home/ubuntu/app/model-artifacts")
 STORE_KEYS = ("MODEL_ARTIFACT_DIR", "ASR_MODEL_DIR")
 PINNED_STORE_KEY = "MODEL_ARTIFACT_DIR"
+WITHHELD_ROLES = frozenset({"denoise"})
 KEY_PREFIX = "model-artifacts"
 HEADROOM_BYTES = 1 << 30
 CHUNK_BYTES = 1 << 20
@@ -68,6 +70,7 @@ def planned_files(artifacts: Iterable = IMAGE_MODEL_ARTIFACTS) -> tuple[PlannedF
     return tuple(
         PlannedFile(artifact.artifact_id, entry.file_name, entry.sha256, entry.bytes)
         for artifact in artifacts
+        if artifact.role not in WITHHELD_ROLES
         for entry in artifact.files
     )
 

@@ -49,21 +49,22 @@ def _provision(root: Path, store: Store, *, free: int = PLENTY) -> list[str]:
     return provision(root, PLAN, URLS, fetch=store.fetch, free_bytes=lambda _: free)
 
 
-def test_the_plan_is_every_pinned_image_file_in_the_catalogue():
+def test_the_plan_is_every_pinned_image_file_except_the_withheld_denoiser():
     plan = planned_files()
     pinned = [
         (a.artifact_id, f.file_name, f.sha256, f.bytes)
         for a in IMAGE_MODEL_ARTIFACTS
+        if a.role != "denoise"
         for f in a.files
     ]
     assert [(p.artifact_id, p.file_name, p.sha256, p.bytes) for p in plan] == pinned
     assert [p.key for p in plan] == [
         "model-artifacts/teed-biped-5-opset17/model.fp32.onnx",
-        "model-artifacts/nafnet-sidd-width32-opset17/model.fp16.onnx",
         "model-artifacts/onnxruntime-web-1.31.1/ort-wasm-simd-threaded.wasm",
         "model-artifacts/onnxruntime-web-1.31.1/ort-wasm-simd-threaded.asyncify.wasm",
     ]
-    assert sum(p.bytes for p in plan) == 102_703_661
+    assert sum(p.bytes for p in plan) == 43_851_175
+    assert any(a.role == "denoise" for a in IMAGE_MODEL_ARTIFACTS)
 
 
 def test_the_store_root_follows_the_api_and_a_missing_one_is_pinned(tmp_path: Path):
