@@ -1,0 +1,41 @@
+{
+  "format": "trace-conformance-exports-expected@1",
+  "sha256": {
+    "line-art-unscaled": {
+      "SVG": "c9d2880f596381408de1210b9fe1e91ddd258f10bf3ddf8a2f537d9b62440ee9",
+      "DXF": "e541dba4d79ef18d2d7d499e0587f83e8c0fb87d29b7e87ee348b3a5f8329d8e",
+      "PDF": "f69585e9440a1a85f337a4da54ba56a023aa09bf7e8658341d31b00791d22f99",
+      "EPS": "f50d2ede9b498d836cf4fe39b1584c5741250513f8db07a1da70c852b446c8d0"
+    },
+    "line-art-quarter-mm": {
+      "SVG": "f27c82b708fb26029465cec3831de85c26882d92f71a97da9989629c2de717b6",
+      "DXF": "c26518e107eaf31142a63129430cd96f1777028279020227eeda9438292de981",
+      "PDF": "cb5082b4d82a22847ed93af6262cf3831336057f9c0e1df3921bc0e00b3da264",
+      "EPS": "2225b073a2239923ea4b66ec9ffb61e08ef1c64dc07b054faa3c5dc09e037b67"
+    },
+    "line-art-96-dpi": {
+      "SVG": "0a46b36aeef1c5a9c2eea0cee25b2502e54de6bf047b708078aec9688bfc2f16",
+      "DXF": "17fb32355e13e1c40636c75b58d12e037e2c45ee392c76f3dbcf810cc44b0659",
+      "PDF": "192293e0f3aec9ea5ea54e769bc31090d5b569cc2602b90ade2bdda73f8ee2ae",
+      "EPS": "1ed54948f46993b39493353f2599a65599925e14ac6856852f3cd705d320f2e6"
+    },
+    "colour-regions-unscaled": {
+      "SVG": "5440f09353cf957eb8af4d26f5a70e1cff57a5cf65491133cab0d5de6e622736",
+      "DXF": "d54189dab0e06ffc2bec5ca0bc1e3e65d177f1a062218fb12627f3e18f2e5c97",
+      "PDF": "2bfd7021ddf7d7d1f45c9ad0f21e98edde06997e83946cfa2c00a1dc97b6d6b6",
+      "EPS": "593013991f6b07db581bb0f53f875d2f0970f8f431fd07cc35cbb1cb3e3e8f9b"
+    },
+    "colour-regions-tenth-mm": {
+      "SVG": "bc2c13d5d4da933e9142c6f0b7a1cfb0076c941f38f3e3f9fc6640f917a4f17a",
+      "DXF": "788da31bfc27dadd0da66e35db627513c33e7d7e41abe188d873ae77cb8e5b92",
+      "PDF": "d8b5569fea9ad59876b390d82cf5376cedb4bb8c29e56b8cab5f05372227a1a4",
+      "EPS": "770bd0beb808a4073c63f395fd5aef1e14affa2c96eed9253b8492b8c77b665e"
+    },
+    "colour-regions-1312-5-mm": {
+      "SVG": "68ee444e99fabf32fb2efa73e2598120c553bd8baf1dd9c7e98b913e84c4386f",
+      "DXF": "5dd9de4f7f43d0ac52851b95e0f0d8db54b91c55b4ed367dc6c63745a3bb32cd",
+      "PDF": "4d54e5138a830e7c6ed03e420f97f931eb3df1478d84f77b640f1704091073a4",
+      "EPS": "6089130b7fb40815f58f516d7dede0151c05d5a5c30f432e312bad759af5016a"
+    }
+  }
+}

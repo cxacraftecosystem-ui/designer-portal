@@ -1,313 +1,192 @@
 package com.offlinetracer.export
 
 import com.offlinetracer.vector.FillRule
-import com.offlinetracer.vector.LineCap
 import com.offlinetracer.vector.LineJoin
 import com.offlinetracer.vector.VecDocument
-import com.offlinetracer.vector.VecPath
-import com.offlinetracer.vector.VecSeg
+import com.offlinetracer.vector.VecShape
 import java.io.ByteArrayOutputStream
-import kotlin.math.roundToInt
 
 object PdfWriter {
 
-    private const val OBJ_CATALOG = 1
-    private const val OBJ_PAGES = 2
-    private const val OBJ_PAGE = 3
-    private const val OBJ_RESOURCES = 4
-    private const val OBJ_CONTENT = 5
-    private const val OBJ_FIRST_GS = 6
+    private const val OPAQUE_KEY = "1.0000,1.0000"
 
-    private class Content(val text: String, val gs: List<FloatArray>)
+    fun export(doc: VecDocument, o: ExportOptions): ByteArray =
+        write(VectorExport.prepare(doc, o), o.trueScaleMmPerPx, o.includeMetadata)
 
-    fun export(doc: VecDocument, o: ExportOptions): ByteArray {
-        val docW = if (doc.width.isFinite() && doc.width > 0f) doc.width else 1f
-        val docH = if (doc.height.isFinite() && doc.height > 0f) doc.height else 1f
-        val s = ExportGeom.scaleXY(o, docW, docH)
-        val unit = ExportGeom.POINTS_PER_INCH / o.effectiveDpi.toFloat()
-        val kx = s[0] * unit
-        val ky = s[1] * unit
-        val pageW = docW * kx
-        val pageH = docH * ky
+    fun write(
+        doc: VecDocument,
+        mmPerPx: Double?,
+        includeMetadata: Boolean,
+        title: String = VectorExport.TITLE,
+    ): ByteArray {
+        val width = maxOf(1.0, doc.width.toDouble())
+        val height = maxOf(1.0, doc.height.toDouble())
+        val mm = if (TrueScale.isScale(mmPerPx)) mmPerPx else null
+        val ptPerPx = if (mm == null) null else TrueScale.pointsFromMm(mm)
+        val pageWidth = if (mm == null) width else TrueScale.pointsFromMm(width * mm)
+        val pageHeight = if (mm == null) height else TrueScale.pointsFromMm(height * mm)
 
-        val content = buildContent(doc, o, kx, ky, pageW, pageH, docW, docH)
-        val bodyBytes = content.text.toByteArray(Charsets.ISO_8859_1)
-        val gsCount = content.gs.size
-        val infoNum = if (o.includeMetadata) OBJ_FIRST_GS + gsCount else 0
-        val maxObj = OBJ_CONTENT + gsCount + (if (o.includeMetadata) 1 else 0)
-
-        val out = ByteArrayOutputStream(bodyBytes.size + 2048)
-        val offsets = IntArray(maxObj + 1)
-
-        fun w(text: String) {
-            out.write(text.toByteArray(Charsets.ISO_8859_1))
-        }
-
-        fun obj(n: Int, body: String) {
-            offsets[n] = out.size()
-            w("$n 0 obj\n")
-            w(body)
-            w("\nendobj\n")
-        }
-
-        w("%PDF-1.4\n")
-        out.write(
-            byteArrayOf(
-                '%'.code.toByte(), 0xE2.toByte(), 0xE3.toByte(), 0xCF.toByte(), 0xD3.toByte(),
-                '\n'.code.toByte(),
-            )
-        )
-
-        obj(OBJ_CATALOG, "<< /Type /Catalog /Pages $OBJ_PAGES 0 R >>")
-        obj(OBJ_PAGES, "<< /Type /Pages /Kids [$OBJ_PAGE 0 R] /Count 1 >>")
-        obj(
-            OBJ_PAGE,
-            "<< /Type /Page /Parent $OBJ_PAGES 0 R" +
-                " /MediaBox [0 0 ${ExportGeom.num(pageW, 3)} ${ExportGeom.num(pageH, 3)}]" +
-                " /Resources $OBJ_RESOURCES 0 R /Contents $OBJ_CONTENT 0 R >>",
-        )
-
-        val res = StringBuilder(96)
-        res.append("<< /ProcSet [/PDF]")
-        if (gsCount > 0) {
-            res.append(" /ExtGState <<")
-            var i = 0
-            while (i < gsCount) {
-                res.append(" /GS").append(i).append(' ').append(OBJ_FIRST_GS + i).append(" 0 R")
-                i++
+        val gsNames = LinkedHashMap<String, String>()
+        for (layer in doc.layers) {
+            if (!layer.visible) continue
+            for (shape in layer.shapes) {
+                val key = alphaKey(shape, shape.style.opacity.toDouble() * layer.opacity.toDouble())
+                if (key != OPAQUE_KEY && !gsNames.containsKey(key)) gsNames[key] = "GS${gsNames.size}"
             }
-            res.append(" >>")
         }
-        res.append(" >>")
-        obj(OBJ_RESOURCES, res.toString())
+        val content = buildContent(doc, height, gsNames, ptPerPx, pageHeight)
+        val contentBytes = content.toByteArray(Charsets.UTF_8)
 
-        offsets[OBJ_CONTENT] = out.size()
-        w("$OBJ_CONTENT 0 obj\n<< /Length ${bodyBytes.size} >>\nstream\n")
-        out.write(bodyBytes)
-        w("\nendstream\nendobj\n")
-
-        var i = 0
-        while (i < gsCount) {
-            val v = content.gs[i]
-            obj(
-                OBJ_FIRST_GS + i,
-                "<< /Type /ExtGState /ca ${ExportGeom.num(v[0], 4)} /CA ${ExportGeom.num(v[1], 4)} >>",
-            )
-            i++
+        val objects = ArrayList<ByteArray>()
+        fun push(body: String) {
+            objects.add(body.toByteArray(Charsets.UTF_8))
         }
 
-        if (infoNum > 0) {
-            obj(
-                infoNum,
-                "<< /Producer (Offline Tracer) /Creator (Offline Tracer)" +
-                    " /Title (${pdfString("Offline Tracer export")}) >>",
-            )
+        val catalogNum = 1
+        val pagesNum = 2
+        val pageNum = 3
+        val contentNum = 4
+        val firstGsNum = 5
+        val infoNum = firstGsNum + gsNames.size
+
+        val gsEntries = ArrayList<String>(gsNames.size)
+        for (key in gsNames.keys) {
+            val comma = key.indexOf(',')
+            gsEntries.add("<< /Type /ExtGState /ca ${key.substring(0, comma)} /CA ${key.substring(comma + 1)} >>")
         }
 
+        val resources = if (gsNames.isNotEmpty()) {
+            val refs = ArrayList<String>(gsNames.size)
+            var n = firstGsNum
+            for (name in gsNames.values) refs.add("/$name ${n++} 0 R")
+            "<< /ExtGState << ${refs.joinToString(" ")} >> >>"
+        } else {
+            "<< >>"
+        }
+
+        push("<< /Type /Catalog /Pages $pagesNum 0 R >>")
+        push("<< /Type /Pages /Kids [$pageNum 0 R] /Count 1 >>")
+        push(
+            "<< /Type /Page /Parent $pagesNum 0 R /MediaBox [0 0 ${VectorExport.num(pageWidth)} " +
+                "${VectorExport.num(pageHeight)}] /Resources $resources /Contents $contentNum 0 R >>"
+        )
+        push("<< /Length ${contentBytes.size} >>\nstream\n$content\nendstream")
+        for (entry in gsEntries) push(entry)
+        if (includeMetadata) {
+            push("<< /Title (${pdfString(title)}) /Producer (Offline Tracer) /Creator (Offline Tracer) >>")
+        }
+
+        val header = "%PDF-1.4\n"
+        val out = ByteArrayOutputStream(contentBytes.size + 1024)
+        out.write(header.toByteArray(Charsets.UTF_8))
+        val offsets = IntArray(objects.size)
+        for (i in objects.indices) {
+            offsets[i] = out.size()
+            out.write("${i + 1} 0 obj\n".toByteArray(Charsets.UTF_8))
+            out.write(objects[i])
+            out.write("\nendobj\n".toByteArray(Charsets.UTF_8))
+        }
         val xrefOffset = out.size()
-        w("xref\n0 ${maxObj + 1}\n")
-        w("0000000000 65535 f\r\n")
-        var n = 1
-        while (n <= maxObj) {
-            w(pad10(offsets[n]))
-            w(" 00000 n\r\n")
-            n++
-        }
-        w("trailer\n<< /Size ${maxObj + 1} /Root $OBJ_CATALOG 0 R")
-        if (infoNum > 0) w(" /Info $infoNum 0 R")
-        w(" >>\n")
-        w("startxref\n$xrefOffset\n%%EOF\n")
-
+        val xref = StringBuilder()
+        xref.append("xref\n0 ${objects.size + 1}\n")
+        xref.append("0000000000 65535 f \n")
+        for (off in offsets) xref.append(off.toString().padStart(10, '0')).append(" 00000 n \n")
+        val trailerInfo = if (includeMetadata) " /Info $infoNum 0 R" else ""
+        xref.append("trailer\n<< /Size ${objects.size + 1} /Root $catalogNum 0 R$trailerInfo >>\n")
+        xref.append("startxref\n$xrefOffset\n%%EOF\n")
+        out.write(xref.toString().toByteArray(Charsets.UTF_8))
         return out.toByteArray()
+    }
+
+    private fun comp(v: Int): String = VectorExport.num(v.toDouble() / 255.0)
+
+    private fun rgb(argb: Int): String =
+        "${comp((argb ushr 16) and 0xFF)} ${comp((argb ushr 8) and 0xFF)} ${comp(argb and 0xFF)}"
+
+    private fun pdfString(s: String): String {
+        val out = StringBuilder(s.length)
+        for (c in s) {
+            if (c == '(' || c == ')' || c == '\\') {
+                out.append('\\').append(c)
+            } else if (c in ' '..'~') {
+                out.append(c)
+            }
+        }
+        return out.toString()
+    }
+
+    private fun alphaKey(shape: VecShape, opacity: Double): String {
+        val fill = shape.style.fill
+        val stroke = shape.style.stroke
+        val fa = if (fill == null) 1.0 else ((fill ushr 24) and 0xFF) / 255.0
+        val sa = if (stroke == null) 1.0 else ((stroke ushr 24) and 0xFF) / 255.0
+        return "${JsFormat.toFixed(fa * opacity, 4)},${JsFormat.toFixed(sa * opacity, 4)}"
+    }
+
+    private fun paintOperator(shape: VecShape): String {
+        val style = shape.style
+        val hasFill = style.fill != null
+        val hasStroke = style.stroke != null && style.strokeWidth > 0f
+        val eo = if (style.fillRule == FillRule.EVENODD) "*" else ""
+        val closed = shape.path.closed
+        return when {
+            hasFill && hasStroke -> if (closed) "b$eo" else "B$eo"
+            hasFill -> "f$eo"
+            hasStroke -> if (closed) "s" else "S"
+            else -> "n"
+        }
     }
 
     private fun buildContent(
         doc: VecDocument,
-        o: ExportOptions,
-        kx: Float,
-        ky: Float,
-        pageW: Float,
-        pageH: Float,
-        docW: Float,
-        docH: Float,
-    ): Content {
-        val p = if (o.precision < 1) 1 else if (o.precision > 6) 6 else o.precision
-        val sb = StringBuilder(4096)
-        val gsList = ArrayList<FloatArray>()
-        val gsIndex = HashMap<Long, Int>()
-
-        fun gsName(fillAlpha: Float, strokeAlpha: Float): String? {
-            if (fillAlpha >= 0.999f && strokeAlpha >= 0.999f) return null
-            val key = ((fillAlpha * 1000f).roundToInt().toLong() shl 32) or
-                ((strokeAlpha * 1000f).roundToInt().toLong() and 0xFFFFFFFFL)
-            var idx = gsIndex[key]
-            if (idx == null) {
-                idx = gsList.size
-                gsList.add(floatArrayOf(fillAlpha, strokeAlpha))
-                gsIndex[key] = idx
+        height: Double,
+        gsNames: Map<String, String>,
+        ptPerPx: Double?,
+        pageHeight: Double,
+    ): String {
+        val parts = ArrayList<String>()
+        parts.add("q")
+        parts.add(
+            if (ptPerPx == null) {
+                "1 0 0 -1 0 ${VectorExport.num(height)} cm"
+            } else {
+                "${VectorExport.matrixNum(ptPerPx)} 0 0 ${VectorExport.matrixNum(-ptPerPx)} 0 " +
+                    "${VectorExport.num(pageHeight)} cm"
             }
-            return "GS$idx"
+        )
+        val background = doc.background
+        if (background != null) {
+            parts.add("${rgb(background)} rg")
+            parts.add("0 0 ${VectorExport.num(doc.width)} ${VectorExport.num(doc.height)} re f")
         }
-
-        sb.append("q\n")
-        sb.append("0 0 ").append(ExportGeom.num(pageW, 3)).append(' ')
-            .append(ExportGeom.num(pageH, 3)).append(" re W n\n")
-        sb.append(ExportGeom.num(kx, 6)).append(" 0 0 ").append(ExportGeom.num(-ky, 6))
-            .append(" 0 ").append(ExportGeom.num(pageH, 3)).append(" cm\n")
-
-        val bg = o.background ?: doc.background
-        if (bg != null && ((bg ushr 24) and 0xFF) != 0) {
-            val bgAlpha = ExportGeom.alpha(bg)
-            sb.append("q\n")
-            val name = gsName(bgAlpha, 1f)
-            if (name != null) sb.append('/').append(name).append(" gs\n")
-            appendColour(sb, bg, false)
-            sb.append("0 0 ").append(ExportGeom.num(docW, p)).append(' ')
-                .append(ExportGeom.num(docH, p)).append(" re f\n")
-            sb.append("Q\n")
-        }
-
         for (layer in doc.layers) {
             if (!layer.visible) continue
-            val layerOpacity = clamp01(layer.opacity)
-            if (layerOpacity <= 0f) continue
-            for (shape in layer.shapes) {
-                val path = shape.path
-                if (path.isEmpty()) continue
-                val style = shape.style
-                val opacity = layerOpacity * clamp01(style.opacity)
-                if (opacity <= 0f) continue
-
-                val fillColour = style.fill
-                val strokeColour = style.stroke
-                val fillAlpha = if (fillColour == null) 0f else opacity * ExportGeom.alpha(fillColour)
-                val strokeAlpha =
-                    if (strokeColour == null || style.strokeWidth <= 0f) 0f
-                    else opacity * ExportGeom.alpha(strokeColour)
-                val doFill = fillColour != null && fillAlpha > 0.002f
-                val doStroke = strokeColour != null && strokeAlpha > 0.002f
-                if (!doFill && !doStroke) continue
-
-                sb.append("q\n")
-                val name = gsName(if (doFill) fillAlpha else 1f, if (doStroke) strokeAlpha else 1f)
-                if (name != null) sb.append('/').append(name).append(" gs\n")
-                if (doFill) appendColour(sb, fillColour, false)
-                if (doStroke) {
-                    appendColour(sb, strokeColour, true)
-                    sb.append(ExportGeom.num(style.strokeWidth, p)).append(" w\n")
-                    sb.append(capCode(style.cap)).append(" J\n")
-                    sb.append(joinCode(style.join)).append(" j\n")
-                    val miter = if (style.miterLimit >= 1f) style.miterLimit else 1f
-                    sb.append(ExportGeom.num(miter, p)).append(" M\n")
-                }
-                appendPath(sb, path, p)
-                val evenOdd = style.fillRule == FillRule.EVENODD
-                val op = if (doFill && doStroke) {
-                    if (evenOdd) "B*" else "B"
-                } else if (doFill) {
-                    if (evenOdd) "f*" else "f"
-                } else {
-                    "S"
-                }
-                sb.append(op).append('\n')
-                sb.append("Q\n")
-            }
+            for (shape in layer.shapes) parts.add(shapeOps(shape, layer.opacity.toDouble(), gsNames))
         }
-
-        sb.append("Q\n")
-        return Content(sb.toString(), gsList)
+        parts.add("Q")
+        return parts.joinToString("\n")
     }
 
-    private fun appendPath(sb: StringBuilder, path: VecPath, p: Int) {
-        var cx = path.start.x
-        var cy = path.start.y
-        sb.append(ExportGeom.num(cx, p)).append(' ').append(ExportGeom.num(cy, p)).append(" m\n")
-        for (seg in path.segments) {
-            when (seg) {
-                is VecSeg.Line -> {
-                    sb.append(ExportGeom.num(seg.to.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.y, p)).append(" l\n")
-                    cx = seg.to.x
-                    cy = seg.to.y
-                }
-
-                is VecSeg.Cubic -> {
-                    sb.append(ExportGeom.num(seg.c1.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.c1.y, p)).append(' ')
-                        .append(ExportGeom.num(seg.c2.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.c2.y, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.y, p)).append(" c\n")
-                    cx = seg.to.x
-                    cy = seg.to.y
-                }
-
-                is VecSeg.Quad -> {
-                    val c1x = cx + 2f / 3f * (seg.c.x - cx)
-                    val c1y = cy + 2f / 3f * (seg.c.y - cy)
-                    val c2x = seg.to.x + 2f / 3f * (seg.c.x - seg.to.x)
-                    val c2y = seg.to.y + 2f / 3f * (seg.c.y - seg.to.y)
-                    sb.append(ExportGeom.num(c1x, p)).append(' ').append(ExportGeom.num(c1y, p))
-                        .append(' ').append(ExportGeom.num(c2x, p)).append(' ')
-                        .append(ExportGeom.num(c2y, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.x, p)).append(' ')
-                        .append(ExportGeom.num(seg.to.y, p)).append(" c\n")
-                    cx = seg.to.x
-                    cy = seg.to.y
-                }
-            }
+    private fun shapeOps(shape: VecShape, layerOpacity: Double, gsNames: Map<String, String>): String {
+        val style = shape.style
+        val opacity = style.opacity.toDouble() * layerOpacity
+        val parts = ArrayList<String>()
+        parts.add("q")
+        val gs = gsNames[alphaKey(shape, opacity)]
+        if (gs != null) parts.add("/$gs gs")
+        val fill = style.fill
+        if (fill != null) parts.add("${rgb(fill)} rg")
+        val stroke = style.stroke
+        if (stroke != null) {
+            parts.add("${rgb(stroke)} RG")
+            parts.add("${VectorExport.num(style.strokeWidth)} w")
+            parts.add("${VectorExport.capCode(style.cap)} J")
+            parts.add("${VectorExport.joinCode(style.join)} j")
+            if (style.join == LineJoin.MITER) parts.add("${VectorExport.num(style.miterLimit)} M")
         }
-        if (path.closed) sb.append("h\n")
-    }
-
-    private fun appendColour(sb: StringBuilder, argb: Int, stroke: Boolean) {
-        sb.append(ExportGeom.num(ExportGeom.red(argb), 4)).append(' ')
-            .append(ExportGeom.num(ExportGeom.green(argb), 4)).append(' ')
-            .append(ExportGeom.num(ExportGeom.blue(argb), 4))
-            .append(if (stroke) " RG\n" else " rg\n")
-    }
-
-    private fun capCode(cap: LineCap): Int = when (cap) {
-        LineCap.BUTT -> 0
-        LineCap.ROUND -> 1
-        LineCap.SQUARE -> 2
-    }
-
-    private fun joinCode(join: LineJoin): Int = when (join) {
-        LineJoin.MITER -> 0
-        LineJoin.ROUND -> 1
-        LineJoin.BEVEL -> 2
-    }
-
-    private fun clamp01(v: Float): Float =
-        if (!v.isFinite()) 0f else if (v < 0f) 0f else if (v > 1f) 1f else v
-
-    private fun pdfString(s: String): String {
-        val sb = StringBuilder(s.length + 8)
-        for (ch in s) {
-            when (ch) {
-                '(', ')', '\\' -> {
-                    sb.append('\\')
-                    sb.append(ch)
-                }
-
-                '\n', '\r' -> sb.append(' ')
-                else -> if (ch.code in 32..126) sb.append(ch) else sb.append('?')
-            }
-        }
-        return sb.toString()
-    }
-
-    private fun pad10(v: Int): String {
-        val s = v.toString()
-        if (s.length >= 10) return s
-        val sb = StringBuilder(10)
-        var i = s.length
-        while (i < 10) {
-            sb.append('0')
-            i++
-        }
-        sb.append(s)
-        return sb.toString()
+        parts.add(VectorExport.pathParts(shape.path, "m", "l", "c", "h").joinToString("\n"))
+        parts.add(paintOperator(shape))
+        parts.add("Q")
+        return parts.joinToString("\n")
     }
 }

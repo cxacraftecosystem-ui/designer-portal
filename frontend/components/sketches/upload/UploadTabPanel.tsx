@@ -8,6 +8,7 @@ import { PrototypeModelField } from "./PrototypeModelField";
 import { SharedPhotoField } from "./SharedPhotoField";
 import { SketchTraceField } from "./SketchTraceField";
 import type { DecodedPixels } from "./decodeToPixels";
+import type { PhotoScale } from "@/lib/photoScale";
 
 export interface ChosenPhotograph {
   readonly id: number;
@@ -34,6 +35,7 @@ export interface UploadTabPanelProps {
   sketchRowName?: string | null;
   sketchPhotoFiled?: boolean;
   onChooseSketchPhoto?: (file: File | null) => void;
+  sketchPhotoScale?: PhotoScale | null;
 }
 
 export type AttachAnswer = void | boolean | Promise<void | boolean>;
@@ -56,7 +58,8 @@ export function UploadTabPanel({
   sketchImageLabel,
   sketchRowName,
   sketchPhotoFiled,
-  onChooseSketchPhoto
+  onChooseSketchPhoto,
+  sketchPhotoScale
 }: UploadTabPanelProps) {
   const [section, setSection] = useState<Section>("sketch");
   const photoOwnedAbove = onChooseSketchPhoto !== undefined;
@@ -122,6 +125,7 @@ export function UploadTabPanel({
             onAttachSource={onAttachSketchSource}
             photograph={photoOwnedAbove ? (sketchPhotograph ?? null) : undefined}
             photographFiled={photoOwnedAbove ? sketchPhotoFiled : undefined}
+            photographScale={photoOwnedAbove ? sketchPhotoScale : undefined}
           />
           {sketchMeasure ? <div className="mt-3">{sketchMeasure}</div> : null}
         </div>

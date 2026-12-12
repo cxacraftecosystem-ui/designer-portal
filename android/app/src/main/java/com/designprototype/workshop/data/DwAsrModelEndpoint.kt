@@ -4,14 +4,14 @@ import kotlinx.serialization.Serializable
 
 private const val DW_ASR_ENDPOINT_PREFIX = "asr-models"
 
-private fun dwAsrIsBarePathSegment(value: String): Boolean =
+internal fun dwAsrIsBarePathSegment(value: String): Boolean =
     value.isNotBlank() &&
         '/' !in value &&
         '\\' !in value &&
         ".." !in value &&
         value != "."
 
-private fun requireBare(value: String, what: String): String {
+internal fun requireBare(value: String, what: String): String {
     require(dwAsrIsBarePathSegment(value)) {
         "“$value” is not a bare $what. These strings are joined onto a URL this app fetches from " +
             "and onto a file inside this app's own internal storage, so a separator, a `..` or a " +

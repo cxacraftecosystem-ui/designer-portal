@@ -1,0 +1,187 @@
+{
+  "format": "trace-models-tiles@1",
+  "writer": "frontend/e2e/trace-models-conformance-unit.spec.ts",
+  "plans": [
+    {
+      "width": 128,
+      "height": 96,
+      "tile": 64,
+      "overlap": 16,
+      "multiple": 8,
+      "count": 6,
+      "x": {
+        "origins": [
+          0,
+          48,
+          64
+        ],
+        "size": 64,
+        "padded": 64
+      },
+      "y": {
+        "origins": [
+          0,
+          32
+        ],
+        "size": 64,
+        "padded": 64
+      },
+      "weightsSha256": "d589ed9a763900eb71b1519ccf1e711a5acc1c4e92e1861801005e1fd37b2b7c"
+    },
+    {
+      "width": 128,
+      "height": 96,
+      "tile": 64,
+      "overlap": 16,
+      "multiple": 16,
+      "count": 6,
+      "x": {
+        "origins": [
+          0,
+          48,
+          64
+        ],
+        "size": 64,
+        "padded": 64
+      },
+      "y": {
+        "origins": [
+          0,
+          32
+        ],
+        "size": 64,
+        "padded": 64
+      },
+      "weightsSha256": "d589ed9a763900eb71b1519ccf1e711a5acc1c4e92e1861801005e1fd37b2b7c"
+    },
+    {
+      "width": 256,
+      "height": 192,
+      "tile": 512,
+      "overlap": 32,
+      "multiple": 8,
+      "count": 1,
+      "x": {
+        "origins": [
+          0
+        ],
+        "size": 256,
+        "padded": 256
+      },
+      "y": {
+        "origins": [
+          0
+        ],
+        "size": 192,
+        "padded": 192
+      },
+      "weightsSha256": "3442916fc1e1211d434dad76af14ab7d44b37f241b6903aa28fe34bea54104ee"
+    },
+    {
+      "width": 256,
+      "height": 192,
+      "tile": 256,
+      "overlap": 32,
+      "multiple": 16,
+      "count": 1,
+      "x": {
+        "origins": [
+          0
+        ],
+        "size": 256,
+        "padded": 256
+      },
+      "y": {
+        "origins": [
+          0
+        ],
+        "size": 192,
+        "padded": 192
+      },
+      "weightsSha256": "3442916fc1e1211d434dad76af14ab7d44b37f241b6903aa28fe34bea54104ee"
+    },
+    {
+      "width": 1000,
+      "height": 700,
+      "tile": 256,
+      "overlap": 32,
+      "multiple": 16,
+      "count": 15,
+      "x": {
+        "origins": [
+          0,
+          224,
+          448,
+          672,
+          744
+        ],
+        "size": 256,
+        "padded": 256
+      },
+      "y": {
+        "origins": [
+          0,
+          224,
+          444
+        ],
+        "size": 256,
+        "padded": 256
+      },
+      "weightsSha256": "2675876a224f0201aa1c43fedb5b171157773104efd3d88f830182fadf3e2a2e"
+    },
+    {
+      "width": 4200,
+      "height": 240,
+      "tile": 512,
+      "overlap": 32,
+      "multiple": 8,
+      "count": 9,
+      "x": {
+        "origins": [
+          0,
+          480,
+          960,
+          1440,
+          1920,
+          2400,
+          2880,
+          3360,
+          3688
+        ],
+        "size": 512,
+        "padded": 512
+      },
+      "y": {
+        "origins": [
+          0
+        ],
+        "size": 240,
+        "padded": 240
+      },
+      "weightsSha256": "3568c2aeca2f6bdf85c8391e7071b55fcbb7c157f9e3aa3e1f8fa8eab5c6fb36"
+    },
+    {
+      "width": 37,
+      "height": 53,
+      "tile": 512,
+      "overlap": 32,
+      "multiple": 8,
+      "count": 1,
+      "x": {
+        "origins": [
+          0
+        ],
+        "size": 37,
+        "padded": 40
+      },
+      "y": {
+        "origins": [
+          0
+        ],
+        "size": 53,
+        "padded": 56
+      },
+      "weightsSha256": "16002976218684d976e1b8eee87de6988b4f7d8b43a54f730b0f2d67544cda6e"
+    }
+  ]
+}

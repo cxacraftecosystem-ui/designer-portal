@@ -8,3 +8,5 @@
 
 .vercel
 .env*
+
+public/ort/

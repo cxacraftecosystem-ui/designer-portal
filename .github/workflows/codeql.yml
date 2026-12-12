@@ -61,6 +61,15 @@ jobs:
           "$sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
           "$GITHUB_WORKSPACE/scripts/ci/fetch_sherpa_aar.sh" app/libs > /dev/null
 
+      - name: Fetch the reduced ONNX Runtime AAR and the trace test model
+        working-directory: android
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+          BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+        run: '"$GITHUB_WORKSPACE/scripts/ci/fetch_trace_runtime.sh" app/libs app/src/androidTest/assets/trace-models'
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:

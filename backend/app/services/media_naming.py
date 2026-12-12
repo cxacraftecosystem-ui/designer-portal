@@ -352,6 +352,8 @@ def _what(media: Any, index: int, step_number: int | None) -> tuple[str, str]:
     caption = _text(_attr(media, "caption"))
     filename = _text(_attr(media, "originalFilename"))
     kind = _kind_word(media)
+    if _attr(media, "derivedFromId"):
+        kind = f"Cleaned-{kind}"
 
     tag = _text(_attr(media, "linkedRecordType")).lower()
     if tag == "processstep" or step_number is not None or _FILE_STEP.search(filename):

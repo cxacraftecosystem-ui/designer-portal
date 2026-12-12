@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
@@ -81,41 +82,62 @@ fun rememberMediaImageLoader(): ImageLoader {
 }
 
 @Composable
-fun MediaViewerDialog(uri: Uri, mediaType: String, onSave: (() -> Unit)? = null, onDismiss: () -> Unit, expand: AudioExpand? = null) {
+fun MediaViewerDialog(uri: Uri, mediaType: String, onSave: (() -> Unit)? = null, onDismiss: () -> Unit, expand: AudioExpand? = null, onClean: (() -> Unit)? = null) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xCC000000))
-                .padding(16.dp)
-        ) {
-            when (mediaType.uppercase()) {
-                "IMAGE" -> AsyncImage(
-                    model = uri,
-                    contentDescription = "Image preview",
-                    modifier = Modifier.fillMaxSize()
-                )
-                "VIDEO" -> VideoPlayer(uri = uri, modifier = Modifier.align(Alignment.Center).fillMaxWidth())
-                "AUDIO" -> Box(modifier = Modifier.align(Alignment.Center).fillMaxWidth()) { AudioPlayer(uri = uri, expand = expand) }
-                else -> Text(
-                    "This file type opens in an external app.",
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.Center)
+        MediaViewerContent(uri = uri, mediaType = mediaType, onSave = onSave, onDismiss = onDismiss, expand = expand, onClean = onClean)
+    }
+}
+
+@Composable
+fun MediaViewerContent(
+    uri: Uri,
+    mediaType: String,
+    onSave: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    expand: AudioExpand? = null,
+    onClean: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xCC000000))
+            .padding(16.dp)
+    ) {
+        when (mediaType.uppercase()) {
+            "IMAGE" -> AsyncImage(
+                model = uri,
+                contentDescription = "Image preview",
+                modifier = Modifier.fillMaxSize()
+            )
+            "VIDEO" -> VideoPlayer(uri = uri, modifier = Modifier.align(Alignment.Center).fillMaxWidth())
+            "AUDIO" -> Box(modifier = Modifier.align(Alignment.Center).fillMaxWidth()) { AudioPlayer(uri = uri, expand = expand) }
+            else -> Text(
+                "This file type opens in an external app.",
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+        Row(modifier = Modifier.align(Alignment.TopEnd)) {
+            if (onClean != null && mediaType.equals("IMAGE", ignoreCase = true)) {
+                MediaActionButton(
+                    label = com.designprototype.workshop.data.CleanPhotoCopy.ACTION,
+                    icon = Icons.Filled.AutoFixHigh,
+                    onClick = onClean,
+                    modifier = Modifier.padding(top = 4.dp, end = 4.dp),
                 )
             }
-            Row(modifier = Modifier.align(Alignment.TopEnd)) {
-                if (onSave != null) {
-                    MediaActionButton(
-                        label = "Download",
-                        icon = Icons.Filled.Download,
-                        onClick = onSave,
-                        accessibleLabel = "Download to this device",
-                        modifier = Modifier.padding(top = 4.dp, end = 4.dp),
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
-                }
+            if (onSave != null) {
+                MediaActionButton(
+                    label = "Download",
+                    icon = Icons.Filled.Download,
+                    onClick = onSave,
+                    accessibleLabel = "Download to this device",
+                    modifier = Modifier.padding(top = 4.dp, end = 4.dp),
+                )
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
             }
         }
     }

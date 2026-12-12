@@ -3705,6 +3705,8 @@ class WorkshopRepository(
         overrideBaseName: String? = null,
         designWorkshopId: String? = null,
         extraMetadata: JsonObject? = null,
+        derivedFromId: String? = null,
+        derivation: JsonObject? = null,
         onProgress: ((sent: Long, total: Long) -> Unit)? = null
     ): MediaFileDto {
         val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
@@ -3728,8 +3730,14 @@ class WorkshopRepository(
             overrideBaseName = overrideBaseName,
             extraMetadata = extraMetadata,
             designWorkshopId = designWorkshopId,
+            derivedFromId = derivedFromId,
+            derivation = derivation,
             onProgress = onProgress
         )
+    }
+
+    suspend fun fetchMediaInto(url: String, target: File) = withContext(Dispatchers.IO) {
+        FileOutputStream(target).use { sink -> writeObject(url, sink) }
     }
 
     private suspend fun uploadResolved(
@@ -3750,6 +3758,8 @@ class WorkshopRepository(
         overrideBaseName: String? = null,
         extraMetadata: JsonObject? = null,
         designWorkshopId: String? = null,
+        derivedFromId: String? = null,
+        derivation: JsonObject? = null,
         onProgress: ((sent: Long, total: Long) -> Unit)?
     ): MediaFileDto {
         val resolvedProcessing = processingRequests
@@ -3795,7 +3805,9 @@ class WorkshopRepository(
                             recordedAt = Instant.now().toString(),
                             location = location,
                             processingRequests = resolvedProcessing,
-                            extraMetadata = SpokenLanguages.metadata(extraMetadata, SpokenLanguageChoices.forKey(uri.toString()), mediaType)
+                            extraMetadata = SpokenLanguages.metadata(extraMetadata, SpokenLanguageChoices.forKey(uri.toString()), mediaType),
+                            derivedFromId = derivedFromId.blankToNull(),
+                            derivation = derivation
                         ),
                         target.checksum
                     )
@@ -4399,7 +4411,12 @@ class WorkshopRepository(
                     linkedType = spec.linkedType,
                     stepIndex = spec.stepIndex,
                     purpose = spec.purpose
-                ).copy(designWorkshopId = spec.designWorkshopId, location = spec.location)
+                ).copy(
+                    designWorkshopId = spec.designWorkshopId,
+                    location = spec.location,
+                    derivedFromId = spec.derivedFromId,
+                    derivation = spec.derivation,
+                )
             }
             staged.getOrNull()?.let { media.add(it) }
                 ?: unreadable.add(spec.uri.lastPathSegment ?: "file ${position + 1}")
@@ -5375,6 +5392,8 @@ internal fun pendingMediaCompleteRequest(
     extraMetadata = SpokenLanguages.metadata(mediaPurposeMetadata(pm.purpose), pm.spokenLanguage, pm.mediaType),
     designWorkshopId = pm.designWorkshopId.blankToNull(),
     location = pm.location,
+    derivedFromId = pm.derivedFromId.blankToNull(),
+    derivation = pm.derivation,
 )
 
 private fun List<String>?.toQueryCsv(): String? =
@@ -5388,7 +5407,7 @@ private val NAME_KIND_WORD = mapOf(
     "DOCUMENT" to "Document"
 )
 
-private val NAME_RECORD_TYPE_WORD = mapOf(
+internal val NAME_RECORD_TYPE_WORD = mapOf(
     "artisan" to "Artisan",
     "product" to "Product",
     "tool" to "Tool",

@@ -1,0 +1,81 @@
+name: Trace ORT web runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/trace-models
+    paths:
+      - .github/workflows/trace-ort-web.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-ort-web
+  cancel-in-progress: false
+
+env:
+  ORT_WEB_VERSION: "1.31.1"
+  ARTIFACT_ID: onnxruntime-web-1.31.1
+  CPU_FILE: ort-wasm-simd-threaded.wasm
+  CPU_BYTES: "14848852"
+  CPU_SHA256: 4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d
+  GPU_FILE: ort-wasm-simd-threaded.asyncify.wasm
+  GPU_BYTES: "28747738"
+  GPU_SHA256: ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec
+
+jobs:
+  publish:
+    name: Publish the onnxruntime-web WASM binaries as model artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_PUBLISH_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_PUBLISH_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+      BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Take the binaries from the npm package and check their pins
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/ort-web"
+          mkdir -p "$work/out/${ARTIFACT_ID}"
+          cd "$work"
+          npm pack "onnxruntime-web@${ORT_WEB_VERSION}" --silent > pack-name.txt
+          tar -xzf "$(cat pack-name.txt)"
+          verify() { [ "$(stat -c%s "$1")" = "$2" ] && echo "$3  $1" | sha256sum -c --quiet -; }
+          verify "package/dist/${CPU_FILE}" "$CPU_BYTES" "$CPU_SHA256"
+          verify "package/dist/${GPU_FILE}" "$GPU_BYTES" "$GPU_SHA256"
+          cp "package/dist/${CPU_FILE}" "package/dist/${GPU_FILE}" "out/${ARTIFACT_ID}/"
+          jq -n --arg version "$ORT_WEB_VERSION" --arg id "$ARTIFACT_ID" \
+            --arg cpu "$CPU_FILE" --argjson cpuBytes "$CPU_BYTES" --arg cpuSha "$CPU_SHA256" \
+            --arg gpu "$GPU_FILE" --argjson gpuBytes "$GPU_BYTES" --arg gpuSha "$GPU_SHA256" \
+            --arg integrity "$(npm view "onnxruntime-web@${ORT_WEB_VERSION}" dist.integrity)" \
+            '{schema: 1, artifactId: $id, package: "onnxruntime-web", version: $version, npmIntegrity: $integrity,
+              files: [{fileName: $cpu, bytes: $cpuBytes, sha256: $cpuSha, backend: "wasm"},
+                      {fileName: $gpu, bytes: $gpuBytes, sha256: $gpuSha, backend: "webgpu"}]}' \
+            > "out/${ARTIFACT_ID}/manifest.json"
+          cat "out/${ARTIFACT_ID}/manifest.json"
+
+      - name: Publish
+        run: |
+          set -euo pipefail
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${BUCKET:-}" ]; then
+            echo "::error::MODEL_ARTIFACTS_PUBLISH_AWS_* or the MODEL_ARTIFACTS_BUCKET variable is not set"
+            exit 1
+          fi
+          out="$RUNNER_TEMP/ort-web/out/${ARTIFACT_ID}"
+          for f in "$CPU_FILE" "$GPU_FILE" manifest.json; do
+            bash scripts/trace_models/publish.sh "$out/$f" "model-artifacts/${ARTIFACT_ID}/$f" false
+          done
+          {
+            echo "## onnxruntime-web ${ORT_WEB_VERSION} published"
+            echo
+            echo "| key | bytes | sha256 |"
+            echo "|---|---|---|"
+            echo "| model-artifacts/${ARTIFACT_ID}/${CPU_FILE} | ${CPU_BYTES} | \`${CPU_SHA256}\` |"
+            echo "| model-artifacts/${ARTIFACT_ID}/${GPU_FILE} | ${GPU_BYTES} | \`${GPU_SHA256}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -50,6 +50,15 @@ jobs:
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
 
+      - name: Fetch the reduced ONNX Runtime AAR and the trace test model
+        working-directory: android
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+          BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+        run: '"$GITHUB_WORKSPACE/scripts/ci/fetch_trace_runtime.sh" app/libs app/src/androidTest/assets/trace-models'
+
       - name: Ensure the required Android SDK packages are installed
         run: |
           set -euo pipefail
@@ -95,7 +104,7 @@ jobs:
             echo "::warning::No app/src/test sources exist; :app:testDebugUnitTest is a placeholder (NO-SOURCE) and asserts nothing."
           fi
           ./gradlew :app:testDebugUnitTest \
-            :core-imaging:test :core-vector:test :core-pipeline:test :core-export:test \
+            :core-imaging:test :core-vector:test :core-pipeline:test :core-export:test :core-models:test \
             --console=plain
 
       - name: Android Lint (debug)

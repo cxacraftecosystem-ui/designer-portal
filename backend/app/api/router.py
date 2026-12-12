@@ -52,6 +52,7 @@ from app.api.routes import (
     ministry_dashboard,
     ministry_exports,
     ministry_stage_data_exports,
+    model_artifacts,
     notifications,
     preferences,
     processes,
@@ -152,6 +153,7 @@ api_router.include_router(transcript_data.router)
 api_router.include_router(app_release.router)
 api_router.include_router(app_versions.router)
 api_router.include_router(asr_models.router)
+api_router.include_router(model_artifacts.router)
 api_router.include_router(feedback.router)
 api_router.include_router(idempotency_keys.router)
 api_router.include_router(notifications.router)

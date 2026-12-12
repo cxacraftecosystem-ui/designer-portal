@@ -67,6 +67,7 @@ export interface TraceResult {
   readonly cropY: number;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
+  readonly rectified: boolean;
   readonly profile: SourceProfile | null;
   readonly appliedParams: TraceParams;
   readonly autoSubjectId: string;
@@ -105,7 +106,7 @@ export interface EdgeModel {
   readonly id: string;
   readonly displayName: string;
   readonly isAvailable: boolean;
-  infer(src: GrayF): GrayF;
+  infer(src: GrayF): GrayF | Promise<GrayF>;
 }
 
 const registeredModels = new Map<string, EdgeModel>();
@@ -571,6 +572,7 @@ export async function run(
     cropY,
     sourceWidth,
     sourceHeight,
+    rectified: frame !== src,
     profile: sourceProfile,
     appliedParams: p,
     autoSubjectId: decision.applied ? decision.subject?.id ?? '' : '',
@@ -641,7 +643,7 @@ async function traceLines(
   placeEdges: boolean,
 ): Promise<TracedShapes> {
   await ctx.begin(STAGE_EDGE);
-  const edge = runEdgeStage(processedGray, p, ctx);
+  const edge = await runEdgeStage(processedGray, p, ctx);
   ctx.end(STAGE_EDGE, edge.mask ?? edge.response, String(p.edge.engine));
 
   await ctx.begin(STAGE_BINARISE);
@@ -842,7 +844,7 @@ function direct(mask: Mask): EdgeOutcome {
   return { response: mask.toGray(), mask, threshold: 0.5, invert: false };
 }
 
-function runEdgeStage(grey: GrayF, p: TraceParams, ctx: RunContext): EdgeOutcome {
+async function runEdgeStage(grey: GrayF, p: TraceParams, ctx: RunContext): Promise<EdgeOutcome> {
   const e = p.edge;
   let engine = e.engine;
   if (engine === EdgeEngine.MODEL) {
@@ -863,7 +865,7 @@ function runEdgeStage(grey: GrayF, p: TraceParams, ctx: RunContext): EdgeOutcome
       );
     } else {
       try {
-        prob = model.infer(grey);
+        prob = await model.infer(grey);
       } catch (err) {
         ctx.note(
           `The edge model "${model.displayName}" failed while running (${describeError(err)}), so ` +

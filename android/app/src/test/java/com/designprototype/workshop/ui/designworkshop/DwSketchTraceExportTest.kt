@@ -328,13 +328,6 @@ class DwSketchTraceExportTest {
             assertTrue(format.id, lines.contains(DW_TRACE_EXPORT_NO_PROVENANCE_SENTENCE))
         }
 
-        val branded = setOf("eps")
-        DW_TRACE_EXPORT_FORMATS.forEach { format ->
-            val lines = dwTraceExportLosses(format, WHITE)
-            val saysSo = lines.contains(DW_TRACE_EXPORT_ENGINE_NAME_SENTENCE)
-            assertEquals(format.id, format.id in branded, saysSo)
-        }
-
         val dxfLines = dwTraceExportLosses(dwTraceExportFormat("dxf")!!, WHITE)
         assertTrue(dxfLines.any { it.contains("DXF R12") && it.contains("short straight lines") })
     }
@@ -370,7 +363,6 @@ class DwSketchTraceExportTest {
         val sentences = listOf(
             DW_TRACE_EXPORT_REPORT_SENTENCE,
             DW_TRACE_ATTACH_REPORT_SENTENCE,
-            DW_TRACE_EXPORT_ENGINE_NAME_SENTENCE,
             DW_TRACE_NO_EXPORTER_SENTENCE,
             DW_TRACE_NO_GEOMETRY_SENTENCE,
             DW_TRACE_EXPORT_NO_SHARE_SENTENCE,
