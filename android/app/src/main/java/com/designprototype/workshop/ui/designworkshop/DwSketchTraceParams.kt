@@ -179,18 +179,11 @@ val DW_TRACE_RESOLUTION: List<DwTraceNumberOption> = listOf(
 )
 
 private val DW_TRACE_HANDSET_NOTES: Map<String, String> = mapOf(
-    "cleanup.minBlobArea" to "This is the courtyard-grit control: a sheet photographed on a table traces the " +
-        "table's texture as dust unless something drops it.",
-    "preprocess.perspectiveCorrect" to "This is the engine's own automatic search for the sheet. If you have already " +
-        "straightened this photograph with “$DW_RECTIFY_CARD_TITLE”, leave " +
-        "this off — that plate is square to the page already.",
-    "output.background" to "The comparison above always shows the drawing on white so the wipe means " +
-        "something. This decides the file only.",
-    "edge.engine" to "Flow is the engine's default and by far the slowest on a phone — the spike " +
-        "measured it at about six times the others at the same size. The panel says what a change " +
-        "here will cost before you run it.",
-    "matte.mode" to "The engine's default is None and stays there: a wrong matte deleting half of " +
-        "somebody's artwork is the worst failure this can have.",
+    "cleanup.minBlobArea" to "Raise it when a table's texture traces as dust.",
+    "preprocess.perspectiveCorrect" to "Leave it off if you straightened the photo with “$DW_RECTIFY_CARD_TITLE”.",
+    "output.background" to "The comparison always shows white. This sets the file only.",
+    "edge.engine" to "Flow is the slowest on a phone. The panel shows the cost before you run it.",
+    "matte.mode" to "None is safest: a wrong matte can erase part of the drawing.",
 )
 
 private const val DW_TRACE_RESOLUTION_KEY = "preprocess.workingLongEdge"
