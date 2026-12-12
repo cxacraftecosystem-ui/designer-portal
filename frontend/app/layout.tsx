@@ -13,7 +13,8 @@ const inter = localFont({
   src: "../fonts/inter-latin-var.woff2",
   display: "swap",
   variable: "--font-inter",
-  weight: "100 900"
+  weight: "100 900",
+  preload: false
 });
 
 const jakarta = localFont({

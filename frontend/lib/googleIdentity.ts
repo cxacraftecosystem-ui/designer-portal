@@ -18,6 +18,25 @@ export function googleClientId(): string | null {
   return id ? id : null;
 }
 
+const INTENT_EVENTS = ["pointerdown", "pointermove", "touchstart", "keydown", "focusin", "wheel"] as const;
+
+let intent: Promise<void> | null = null;
+
+export function afterFirstIntent(): Promise<void> {
+  if (typeof window === "undefined") return Promise.reject(new Error("no window"));
+  if (window.google) return Promise.resolve();
+  if (!intent) {
+    intent = new Promise((resolve) => {
+      const go = () => {
+        INTENT_EVENTS.forEach((name) => window.removeEventListener(name, go, true));
+        resolve();
+      };
+      INTENT_EVENTS.forEach((name) => window.addEventListener(name, go, { capture: true, passive: true }));
+    });
+  }
+  return intent;
+}
+
 export function loadGoogleIdentity(): Promise<void> {
   if (typeof window === "undefined") return Promise.reject(new Error("no window"));
   if (window.google) return Promise.resolve();
