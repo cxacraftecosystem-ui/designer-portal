@@ -22,7 +22,6 @@ import {
 } from "@/lib/twoFactor";
 import { leavingSetupDiscards, twoStepSwitchView, type TwoStepPhase } from "@/lib/twoStepSwitch";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { exportFilename } from "@/lib/naming";
 
 type Step =
   | { kind: "idle" }
@@ -130,7 +129,8 @@ export function TwoStepVerificationCard() {
     }
   }
 
-  function download(codes: string[]) {
+  async function download(codes: string[]) {
+    const { exportFilename } = await import("@/lib/naming");
     const blob = new Blob([recoveryCodesFileText(codes, user?.email ?? "")], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -361,7 +361,7 @@ export function TwoStepVerificationCard() {
               <Copy className="h-4 w-4" aria-hidden />
               Copy
             </button>
-            <button type="button" className="field-button-secondary" onClick={() => download(step.codes)}>
+            <button type="button" className="field-button-secondary" onClick={() => void download(step.codes)}>
               <Download className="h-4 w-4" aria-hidden />
               Download
             </button>

@@ -42,7 +42,6 @@ import type {
   User,
   Workshop
 } from "@/lib/types";
-import { exportFilename } from "@/lib/naming";
 
 const TIER_LABEL: Record<DataAccessTier, string> = {
   DOWNLOAD: "Download (minimum)",
@@ -717,6 +716,7 @@ export default function SharingPage() {
         );
       }
       const blob = await zip.generateAsync({ type: "blob" });
+      const { exportFilename } = await import("@/lib/naming");
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
