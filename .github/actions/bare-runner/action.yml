@@ -49,7 +49,6 @@ runs:
         set -euo pipefail
         slot="$HOME/.iit-runner/${RUNNER_NAME:-default}"
         mkdir -p "$slot/android-sdk" "$slot/android-user/avd"
-        rm -rf "${slot:?}/android-sdk/cmdline-tools"
         {
           echo "ANDROID_SDK_ROOT=$slot/android-sdk"
           echo "ANDROID_HOME=$slot/android-sdk"
@@ -64,8 +63,34 @@ runs:
         distribution: temurin
         java-version: "25"
 
-    - name: Install the Android SDK
+    - name: Reuse the Android SDK already in this slot and install only what it lacks
+      id: sdk
       if: inputs.android == 'true' || inputs.emulator == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        sdk="$ANDROID_HOME"
+        sm="$sdk/cmdline-tools/latest/bin/sdkmanager"
+        if [ ! -x "$sm" ]; then
+          echo "No cmdline-tools in $sdk yet, so setup-android installs the SDK"
+          echo "fresh=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        echo "$sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+        echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+        missing=()
+        [ -x "$sdk/platform-tools/adb" ] || missing+=("platform-tools")
+        [ -f "$sdk/platforms/android-37.2/android.jar" ] || missing+=("platforms;android-37.2")
+        [ -x "$sdk/build-tools/37.0.0/aapt2" ] || missing+=("build-tools;37.0.0")
+        if [ "${#missing[@]}" -gt 0 ]; then
+          yes | "$sm" --licenses > /dev/null 2>&1 || true
+          "$sm" "${missing[@]}" > /dev/null
+        fi
+        echo "Reusing $sdk with cmdline-tools $(sed -n 's/^Pkg.Revision=//p' "$sdk/cmdline-tools/latest/source.properties"); installed: ${missing[*]:-nothing}"
+        ls "$sdk/system-images"/*/* -d 2> /dev/null || true
+
+    - name: Install the Android SDK
+      if: (inputs.android == 'true' || inputs.emulator == 'true') && steps.sdk.outputs.fresh == 'true'
       uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
       with:
         cmdline-tools-version: "15859902"

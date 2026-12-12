@@ -130,6 +130,11 @@ jobs:
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          current="$(sed -n 's/^Pkg.Revision=//p' "$sdk/cmdline-tools/latest/source.properties" 2> /dev/null || true)"
+          if [ -n "$current" ] && [ "${current%%.*}" -ge 23 ]; then
+            echo "cmdline-tools $current is already 23.0 or newer"
+            exit 0
+          fi
           yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$sdk/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;23.0" > /dev/null
           rm -rf "$sdk/cmdline-tools/latest"
@@ -263,6 +268,11 @@ jobs:
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          current="$(sed -n 's/^Pkg.Revision=//p' "$sdk/cmdline-tools/latest/source.properties" 2> /dev/null || true)"
+          if [ -n "$current" ] && [ "${current%%.*}" -ge 23 ]; then
+            echo "cmdline-tools $current is already 23.0 or newer"
+            exit 0
+          fi
           yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$sdk/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;23.0" > /dev/null
           rm -rf "$sdk/cmdline-tools/latest"
