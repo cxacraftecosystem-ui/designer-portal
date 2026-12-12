@@ -802,7 +802,7 @@ object Spec {
             max = null,
             control = "choice",
             label = "Edge engine",
-            help = "Which detector runs. They fail differently, which is why all of them exist.",
+            help = "Which detector finds the edges.",
             uiGroup = "Edges",
             tier = "advanced",
             uiMin = null,

@@ -427,6 +427,9 @@ workflow refuses to overwrite one with different bytes unless dispatched with `r
 
 ### 5.2 The operator step
 
+The release deploy does this step itself (`backend/app/scripts/provision_model_artifacts.py`, see
+`docs/TRACE_ENGINE.md`, Model files at deploy). The commands below are the manual equivalent.
+
 The store root is `MODEL_ARTIFACT_DIR`, falling back to `ASR_MODEL_DIR`, so one directory can hold both
 kinds. Copy each artifact in and publish by rename, as in §3:
 
@@ -445,13 +448,16 @@ The boxes have no AWS CLI, so run the copy where the CLI is and move the files o
 the reader key (`designrepo-model-artifacts-reader`, keys in SSM under
 `/iit/designer-portal/model-artifacts-reader-*`).
 
-### 5.3 The switch: `TRACE_IMAGE_MODELS_ENABLED`, default off
+### 5.3 The switch: `TRACE_IMAGE_MODELS_ENABLED`, default on
 
-Unset or false: no listing shows an image row, and an image artifact's routes answer 404 exactly as an
-unknown id does. No client offers what the listing does not return, so nothing appears on any screen.
-Turn it on only after the owner confirms the weight licences, risks R2 (TEED's BIPED checkpoint
-exception) and R3 (NAFNet's weights) in `trace-work/PHASE3_MODELS.md`. It is entry D44 in
-`C:/dev/IIT/docs/DEFERRED_FOR_LAUNCH.md`. Tests: `backend/tests/test_model_artifact_download.py`.
+On by default since 2026-12-12: the owner turned the learned models on without the authors' licence
+confirmations, risks R2 (TEED's BIPED checkpoint exception) and R3 (NAFNet's weights) in
+`trace-work/PHASE3_MODELS.md`, entry D44 in `C:/dev/IIT/docs/DEFERRED_FOR_LAUNCH.md`. The release deploy
+pins it from the `TRACE_IMAGE_MODELS_ENABLED` Actions variable (`true` when unset) and provisions the
+files of §5.2 itself, so no box is edited by hand. It is the kill switch: `false` hides every image row
+from the listing and answers 404 on an image artifact's routes exactly as an unknown id does, so no
+client offers them. Tests: `backend/tests/test_model_artifact_download.py` and
+`backend/tests/test_provision_model_artifacts.py`.
 
 ---
 

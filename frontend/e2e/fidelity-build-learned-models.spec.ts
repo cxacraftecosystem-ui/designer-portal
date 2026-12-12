@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { LearnedCleanProgressBar } from "@/components/media/LearnedDenoiseOption";
 import { LearnedModelDownload } from "@/components/sketches/upload/LearnedModelDownload";
-import { learnedOffer, type LearnedOffer } from "@/components/sketches/upload/learnedModels";
+import { learnedLabel, learnedOffer, type LearnedOffer } from "@/components/sketches/upload/learnedModels";
 import { ControlGroups } from "@/components/sketches/upload/SketchTraceField";
 import type { LearnedModelState } from "@/components/sketches/upload/useLearnedModel";
 import { Toggle } from "@/components/ui/Toggle";
@@ -34,7 +34,7 @@ const LISTING = parseModelListing({
 });
 const PROBE = { wasm: true, webGpu: true, deviceMemoryGb: 8, crossOriginIsolated: false, hardwareConcurrency: 8 };
 const EDGE = learnedOffer("edge", LISTING, PROBE)!;
-const DENOISE = learnedOffer("denoise", LISTING, PROBE, true)!;
+const DENOISE = learnedOffer("denoise", LISTING, PROBE)!;
 
 function state(offer: LearnedOffer | null, ready: boolean, fraction: number | null, failed = false): LearnedModelState {
   return {
@@ -87,20 +87,17 @@ const SETTINGS = html([
   edges("Downloaded", state(EDGE, true, null), true)
 ]);
 
-const DENOISE_ON = createElement(Toggle, {
-  label: LEARNED.denoise.label,
-  description: "About 12 s on this device",
-  checked: true,
-  onChange: () => undefined
-});
+function denoiseToggle(checked: boolean): ReactNode {
+  return createElement(Toggle, { label: learnedLabel("denoise"), description: "About 12 s on this device", checked, onChange: () => undefined });
+}
 
 const CLEAN = html([
   cleanPhoto("Offered", createElement(LearnedModelDownload, { state: state(DENOISE, false, null) })),
   cleanPhoto("Downloading", createElement(LearnedModelDownload, { state: state(DENOISE, false, 0.63) })),
-  cleanPhoto("Within budget", DENOISE_ON),
+  cleanPhoto("Within budget", denoiseToggle(false)),
   cleanPhoto(
     "Cleaning",
-    createElement(Fragment, null, DENOISE_ON, createElement(LearnedCleanProgressBar, { progress: { done: 7, total: 12 } }))
+    createElement(Fragment, null, denoiseToggle(true), createElement(LearnedCleanProgressBar, { progress: { done: 7, total: 12 } }))
   )
 ]);
 
@@ -180,7 +177,8 @@ for (const width of WIDTHS) {
     if (width !== 768) await shoot("trace-settings", SETTINGS, width, "dark");
   });
   test(`impl LearnedModels clean photo at ${width}`, async () => {
-    expect(CLEAN).toContain("Learned denoise");
+    expect(CLEAN).toContain("Learned denoise (camera noise)");
+    expect(CLEAN).toContain("83.5 MB download");
     await shoot("clean-photo", CLEAN, width, "light");
     if (width !== 768) await shoot("clean-photo", CLEAN, width, "dark");
   });

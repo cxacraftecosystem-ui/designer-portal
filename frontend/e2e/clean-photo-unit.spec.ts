@@ -174,15 +174,16 @@ test("the page bundle never imports the engine: the seam is the one door, and it
   }
 });
 
-test("Learned denoise is mounted beside Even out lighting and draws nothing while the spec does not offer it", () => {
-  expect(learnedDenoiseMounted()).toBe(false);
-  expect(learnedDenoiseMounted(true)).toBe(true);
+test("Learned denoise is mounted beside Even out lighting, off until chosen, and draws nothing when the spec withdraws it", () => {
+  expect(learnedDenoiseMounted()).toBe(true);
+  expect(learnedDenoiseMounted(false)).toBe(false);
   const panel = read("components", "media", "CleanPhotoPanel.tsx");
   const lighting = panel.indexOf('testId="clean-photo-flatten"');
   const option = panel.indexOf("<LearnedDenoiseOption");
   expect(lighting).toBeGreaterThan(-1);
   expect(option).toBeGreaterThan(lighting);
   expect(panel).toContain("const learnedMounted = learnedDenoiseMounted();");
+  expect(panel).toContain("const [learned, setLearned] = useState(false);");
   expect(panel).toMatch(/\{learnedMounted \? \(\s*<LearnedDenoiseOption/);
   expect(panel).toContain("if (!eligible || !learnedMounted || !media.url) return;");
   expect(panel).toContain("const runLearned = learnedMounted && learned && learnedOffered;");

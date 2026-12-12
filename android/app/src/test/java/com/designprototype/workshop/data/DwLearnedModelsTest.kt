@@ -178,16 +178,18 @@ class DwLearnedModelsTest {
     }
 
     @Test
-    fun learnedDenoiseIsMountedBesideEvenOutLightingAndDrawsNothingUntilOffered() {
-        assertFalse(LearnedSpec.DENOISE_OFFERED)
-        assertFalse(CleanPhotoCopy.offersLearnedDenoise())
-        assertTrue(CleanPhotoCopy.offersLearnedDenoise(beneficial = true))
+    fun learnedDenoiseIsOfferedBesideEvenOutLightingAndStaysOffUntilChosen() {
+        assertTrue(LearnedSpec.DENOISE_OFFERED)
+        assertEquals("Learned denoise (camera noise)", LearnedSpec.DENOISE_LABEL)
+        assertTrue(CleanPhotoCopy.offersLearnedDenoise())
+        assertFalse(CleanPhotoCopy.offersLearnedDenoise(beneficial = false))
         assertNull(dwLearnedDenoiseStep(offered = true, installed = true, downloading = false, probe = null))
         val source = java.io.File("src/main/java/com/designprototype/workshop/ui/designworkshop/DwCleanPhoto.kt").readText()
         val toggle = source.indexOf("label = CleanPhotoCopy.EVEN_OUT_LIGHTING")
         val slot = source.indexOf("learnedDenoise?.invoke()")
         assertTrue(toggle >= 0 && slot > toggle)
         assertTrue(source.contains("val learnedMounted = CleanPhotoCopy.offersLearnedDenoise()"))
+        assertTrue(source.contains("var learned by remember(original.id) { mutableStateOf(false) }"))
         assertTrue(source.contains("learnedDenoise = if (learnedMounted) {"))
         assertTrue(source.contains("DwLearnedDenoiseOption("))
     }

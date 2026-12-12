@@ -1284,6 +1284,55 @@ jobs:
           echo "prisma client verified in this release: $client_dir"
           REMOTE
 
+      - name: Pin the learned trace models switch
+        env:
+          SHA: ${{ env.REL_ID }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          TRACE_IMAGE_MODELS_ENABLED: ${{ vars.TRACE_IMAGE_MODELS_ENABLED }}
+        run: |
+          flag="$(printf '%s' "$TRACE_IMAGE_MODELS_ENABLED" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          case "$flag" in
+            "") flag=true ;;
+            true|false) ;;
+            *) echo "::error::TRACE_IMAGE_MODELS_ENABLED must be true or false; nothing was deployed."; exit 1 ;;
+          esac
+          echo "TRACE_IMAGE_MODELS_FLAG=$flag" >> "$GITHUB_ENV"
+          {
+            printf 'ENVFILE=%q\n' "/home/ubuntu/app/releases/$SHA/backend/.env"
+            printf 'FLAG=%q\n' "$flag"
+            cat <<'REMOTE'
+          set -euo pipefail
+          [ -s "$ENVFILE" ] && [ -n "$(tail -c1 "$ENVFILE")" ] && printf '\n' >> "$ENVFILE"
+          sed -i '/^TRACE_IMAGE_MODELS_ENABLED=/d' "$ENVFILE"
+          printf 'TRACE_IMAGE_MODELS_ENABLED=%s\n' "$FLAG" >> "$ENVFILE"
+          grep -qxF "TRACE_IMAGE_MODELS_ENABLED=$FLAG" "$ENVFILE" || { echo "the learned models switch did not land on its own line"; exit 1; }
+          echo "Learned trace models switch pinned: $FLAG"
+          REMOTE
+          } | ssh "ubuntu@$EC2_HOST" 'bash -s'
+
+      - name: Provision the learned model files
+        if: env.TRACE_IMAGE_MODELS_FLAG == 'true'
+        env:
+          SHA: ${{ env.REL_ID }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+          BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ] || [ -z "$AWS_DEFAULT_REGION" ] || [ -z "$BUCKET" ]; then
+            echo "::error::The model-artifacts reader key or the MODEL_ARTIFACTS_BUCKET/REGION variables are unset, so the learned model files cannot be provisioned. Set them, or set the TRACE_IMAGE_MODELS_ENABLED variable to false to deploy with the models off."
+            exit 1
+          fi
+          provision="cd /home/ubuntu/app/releases/$SHA/backend && ./.venv/bin/python -m app.scripts.provision_model_artifacts"
+          wanted="$(ssh "ubuntu@$EC2_HOST" "$provision plan --env-file .env")"
+          echo "model files to fetch: $(printf '%s' "$wanted" | grep -c . || true)"
+          for key in $wanted; do
+            printf '%s' "$key" | grep -Eqx 'model-artifacts/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+' || { echo "::error::the box asked for '$key', which is not a model-artifacts key"; exit 1; }
+            printf '%s %s\n' "$key" "$(aws s3 presign "s3://$BUCKET/$key" --expires-in 1800)"
+          done | ssh "ubuntu@$EC2_HOST" "$provision install --env-file .env"
+
       - name: Migrate, start the new release beside the live one, switch when healthy
         env:
           SHA: ${{ env.REL_ID }}

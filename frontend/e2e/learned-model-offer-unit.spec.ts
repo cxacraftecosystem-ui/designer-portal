@@ -88,11 +88,18 @@ test("a device the gate refuses is offered nothing", () => {
   expect(learnedOffer("denoise", SWITCH_ON, { ...HIGH_TIER, deviceMemoryGb: null }, true)).not.toBeNull();
 });
 
-test("the learned denoiser stays hidden until a benchmark marks it as beneficial", () => {
-  expect(LEARNED.denoise.offered).toBe(false);
-  expect(learnedOffer("denoise", SWITCH_ON, HIGH_TIER)).toBeNull();
-  expect(learnedOffer("denoise", SWITCH_ON, HIGH_TIER, true)).not.toBeNull();
+test("both learned models are offered by default, and the spec can still withdraw the denoiser", () => {
+  expect(LEARNED.denoise.offered).toBe(true);
+  expect(learnedOffer("denoise", SWITCH_ON, HIGH_TIER)).not.toBeNull();
+  expect(learnedOffer("denoise", SWITCH_ON, HIGH_TIER, false)).toBeNull();
   expect(learnedOffer("edge", SWITCH_ON, LAPTOP)).not.toBeNull();
+});
+
+test("the server switch is the kill switch: a listing without the image rows offers nothing", () => {
+  const switchedOff = listing();
+  expect(learnedOffer("edge", switchedOff, LAPTOP)).toBeNull();
+  expect(learnedOffer("denoise", switchedOff, HIGH_TIER)).toBeNull();
+  expect(learnedOffer("denoise", listing(row([TEED]), row(RUNTIME)), HIGH_TIER)).toBeNull();
 });
 
 test("an offered model shows its label and the whole download size, and becomes a choice once stored", () => {
@@ -117,13 +124,13 @@ test("an offered model shows its label and the whole download size, and becomes 
   expect(edgeEngineValue(chosen, edge, true)).toBe("MODEL");
   expect(edgeEngineValue(chosen, null, false)).toBe("FDOG");
 
-  const denoise = learnedOffer("denoise", SWITCH_ON, HIGH_TIER, true)!;
-  expect(denoise.label).toBe("Learned denoise");
+  const denoise = learnedOffer("denoise", SWITCH_ON, HIGH_TIER)!;
+  expect(denoise.label).toBe("Learned denoise (camera noise)");
   expect(denoise.bytes).toBe(NAFNET.bytes + ORT_RUNTIME_BINARIES.webgpu.bytes);
 });
 
 test("Learned denoise is offered only once stored and only when the time-budget probe passes", () => {
-  const denoise = learnedOffer("denoise", SWITCH_ON, HIGH_TIER, true)!;
+  const denoise = learnedOffer("denoise", SWITCH_ON, HIGH_TIER)!;
   const within = { tiles: 12, firstTileMs: 800, estimateMs: 9600, budgetMs: LEARNED.denoise.budgetWebMs, withinBudget: true };
   const over = { ...within, estimateMs: 31_000, withinBudget: false };
   expect(denoiseOffered(denoise, true, within)).toBe(true);
@@ -152,7 +159,7 @@ test("the provenance names the learned model and its digest, and only when it ra
     backend: "webgpu"
   });
   expect(learnedDenoiseProvenance(report)).toBe(
-    `Learned denoise: NAFNET_SIDD_WIDTH32, nafnet-sidd-width32-opset17, SHA-256 ${LEARNED.denoise.sha256}.`
+    `Learned denoise (camera noise): NAFNET_SIDD_WIDTH32, nafnet-sidd-width32-opset17, SHA-256 ${LEARNED.denoise.sha256}.`
   );
   expect(learnedDenoiseRecord({ learnedDenoise: null })).toBeNull();
   expect(learnedDenoiseProvenance({})).toBe("");
