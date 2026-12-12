@@ -153,6 +153,7 @@ internal fun dwTraceCardSummary(
 @Immutable
 class DwTraceExportSlot(
     val result: DwTraceResult,
+    val photoId: String = "",
     val documentBackground: Int?,
     val sourceName: String,
     val busy: Boolean,
@@ -546,8 +547,16 @@ private fun DwSketchTraceOpen(
         attaching = true
         scope.launch {
             val file = media.newCaptureFile("-$DW_TRACE_ATTACH_SUFFIX.svg")
+            val attachedSvg = dwTraceScaledSvg(
+                svg = traced.svg,
+                geometry = traced.geometry,
+                width = traced.width,
+                height = traced.height,
+                background = params?.number("output.background")?.toLong()?.toInt(),
+                mmPerPx = dwTraceResultMmPerPx(source.item.id, traced),
+            )
             val written = withContext(Dispatchers.IO) {
-                runCatching { file.writeText(traced.svg, Charsets.UTF_8) }.isSuccess
+                runCatching { file.writeText(attachedSvg, Charsets.UTF_8) }.isSuccess
             }
             attaching = false
             if (!written) {
@@ -854,6 +863,7 @@ private fun DwSketchTraceOpen(
             exportCard(
                 DwTraceExportSlot(
                     result = traced,
+                    photoId = source.item.id,
                     documentBackground = current.number("output.background")?.toLong()?.toInt(),
                     sourceName = source.item.displayName,
                     busy = running != null || attaching,

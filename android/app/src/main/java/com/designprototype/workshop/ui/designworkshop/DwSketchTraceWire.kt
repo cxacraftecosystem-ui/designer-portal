@@ -214,6 +214,7 @@ class DwTraceDecoded(
     val appliedParams: DwTraceValues,
     val autoSubjectId: String,
     val suggestedStyleId: String,
+    val rectified: Boolean = false,
 )
 
 fun dwTraceArgbRowToRgba(pixels: IntArray, width: Int, out: ByteArray, rowStart: Int) {

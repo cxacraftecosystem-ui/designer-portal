@@ -165,6 +165,7 @@ class DwTraceKotlinExporter : DwTraceExporter {
                         precision = 2,
                         includeMetadata = false,
                         flattenLayers = false,
+                        mmPerPx = request.mmPerPx,
                     ),
                 )
             } catch (unsupported: UnsupportedOperationException) {

@@ -48,9 +48,16 @@ export function escapeXml(s: string): string {
   return out;
 }
 
-export function coordinatePrecision(options: SvgOptions): number {
+const TRUE_SCALE_SIZE_DECIMALS = 2;
+
+function trueScale(options: SvgOptions): number | null {
   const mm = options.mmPerPx;
-  if (mm !== null && mm > 0 && Number.isFinite(mm)) {
+  return mm !== null && mm > 0 && Number.isFinite(mm) ? mm : null;
+}
+
+export function coordinatePrecision(options: SvgOptions): number {
+  const mm = trueScale(options);
+  if (mm !== null) {
     let p = 0;
     let step = 1;
     while (p < MAX_PRECISION && step * mm > TRUE_SCALE_STEP_MM + 1e-12) {
@@ -210,10 +217,13 @@ export function write(doc: VecDocument, options: SvgOptions = DEFAULT_SVG_OPTION
   const unit = escapeXml(options.widthUnit);
   const w = svgNumber(docW, p);
   const h = svgNumber(docH, p);
+  const mm = trueScale(options);
+  const outerW = mm === null ? `${w}${unit}` : `${svgNumber(docW * mm, TRUE_SCALE_SIZE_DECIMALS)}mm`;
+  const outerH = mm === null ? `${h}${unit}` : `${svgNumber(docH * mm, TRUE_SCALE_SIZE_DECIMALS)}mm`;
   const lines: string[] = [];
   lines.push('<?xml version="1.0" encoding="UTF-8" standalone="no"?>');
   lines.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${w}${unit}" height="${h}${unit}" ` +
+    `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${outerW}" height="${outerH}" ` +
       `viewBox="0 0 ${w} ${h}">`,
   );
   if (options.includeMetadata) {

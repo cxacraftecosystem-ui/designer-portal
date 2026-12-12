@@ -1003,6 +1003,40 @@ Runs more than 0.05 below 1.5.0: 4 -> 1.
 
 Mean signed distance from the traced edges to the drawn edges on the `motif-edges` fixture (its clean-line style with each subject), in px, 1.7.0 -> 1.7.1: default 0.033 -> 0.033, painting 0.039 -> 0.039, pottery -0.019 -> -0.019, textile -0.111 -> -0.111, jewellery 0.077 -> 0.077, sculpture -0.067 -> -0.067, architecture 0.049 -> -0.002, sketch 0.019 -> 0.019, photo 0.033 -> 0.033, wood carving -0.074 -> -0.074, stone carving 0.027 -> 0.027, metalwork 0.066 -> 0.066; logo traces no paths in either. Corners on the fixtures are unchanged: `corners-curves` 1, `gentle-curves` 0, `tight-turns` 12, `pen-hooks` 30, `brush-stroke` 62; self-crossing pen outlines 0. Only `motif-edges` under architecture keeps more of its shapes' corners, 8 instead of 5.
 
+## True-scale export (2.4, 2026-12-12)
+
+A trace can be written at its real size when the photo it came from was measured. `trueScale.ts` and `TrueScale.kt` hold the rule; the writers take one number, `mmPerPx`, in millimetres per working pixel.
+
+### The scale and the plane it was measured in
+
+- A measurement gives `PhotoScale { mmPerPx, plane }`. `PHOTO` means millimetres per pixel of the photo as measured; `RECTIFIED` means millimetres per pixel of a perspective-rectified frame.
+- The way from the measured photo to the working pixels is a list of `FrameStep`s in order: `crop` (crops and quarter turns move pixels without resizing them), `resize(factor)` (output pixels per input pixel, for example the app's decode cap), and `rectify` (a perspective warp, in the app or the engine's own PERSPECTIVE stage).
+- `workingScale(scale, steps)` walks the list. A `resize` divides the scale by its factor. A `rectify` refuses a `PHOTO` scale, because a homography stretches each part of the photo by a different amount, so one number measured on the photo is wrong almost everywhere on the rectified frame. A `RECTIFIED` scale is valid only in the plane made by the last `rectify` step: the steps before it are skipped, and without such a step it is refused. A refused scale is `null` and the export is not to scale.
+- `engineSteps(result.rectified)` appends the engine's own part. `TraceResult.rectified` is true when PERSPECTIVE changed the frame. The engine's DOWNSCALE needs no step: ASSEMBLE scales the paths back to the frame, so the document is already in the pixels the scale refers to.
+- With no valid scale, `mmPerPx` is `null` and the writers keep the working pixels: the SVG has no `mm` size, PDF and EPS draw 1 px as 1 pt, and the DXF has no `$INSUNITS`.
+
+### What each writer does with it
+
+- SVG: `width` and `height` are `svgNumber(px · mmPerPx, 2)` followed by `mm`; the viewBox stays in working pixels; coordinates go through the 2.5 hook, so their step is at most 0.01 mm.
+- DXF: `$INSUNITS` is 4 (millimetres), `$EXTMAX` and every vertex are multiplied by `mmPerPx`, and filled shapes (colour regions) are flattened at 0.1 mm, that is `0.1 / mmPerPx` working pixels. Strokes keep the pixel tolerance.
+- PDF and EPS: the page is `pointsFromMm(px · mmPerPx)` with 1 mm = 72/25.4 pt, and the drawing is scaled into it by `k = pointsFromMm(mmPerPx)`, written to 6 decimals so the drawing fills the page to well under 0.01 mm. The EPS `%%BoundingBox` is the page rounded to 3 decimals and then up.
+- `ExportOptions.mmPerPx` carries it. Under a scale, `ExportOptions.scale` does not apply to vector exports, because the scale already fixes the physical size; `width` and `height` size raster exports only, in both engines.
+
+### Export fixes (2026-12-12)
+
+- **PDF colours.** The web PDF writer did not mask each channel to a byte, so opaque black was written as `256 65536 16777216 RG` and readers clamped it to white: black line art was invisible on a white page. This dated from 2026-08-23. Every channel is now masked, scaled or not.
+- **EPS matrix.** The unscaled EPS wrote `1 0 0 -1 0 h concat`; `concat` takes an array, so a strict interpreter stopped there. It now writes `[1 0 0 -1 0 h] concat`, as the scaled path does.
+- **DXF linetype.** Every layer names the `CONTINUOUS` linetype, and the TABLES section had no LTYPE table to define it. The LTYPE table now comes before the LAYER table, as R12 lists them.
+- **Kotlin writers.** The unscaled Kotlin PDF, EPS and DXF writers were separate implementations: the page was sized at `ExportOptions.dpi` (300 by default, so 1 px was 0.24 pt), and the DXF converted pixels to millimetres at that dpi and declared `$INSUNITS` 4, a size nobody had measured. `PdfWriter`, `EpsWriter` and `DxfWriter` are now the ports of the web writers for both paths (`VectorExport.prepare` applies `scale` and `background` as `prepareVectorDoc` does), so an unscaled export is the same file on the web and on Android.
+
+### Conformance
+
+- `trace-engine/conformance/exports.json` holds two documents in the project format (line art with lines, cubics and a quad; colour regions with a compound path), six export cases, and three traced cases that compose a scale through the steps above. The physical sizes are written by hand: for example 160 × 120 px at 1.3125 mm/px must give `width="210mm"`, MediaBox `0 0 595.276 446.457`, BoundingBox `0 0 596 447` and `$EXTMAX` 210.000000, 157.500000.
+- `expected/exports.json` records the sha256 of every format for every case. Both runners (`e2e/trace-exports-unit.spec.ts` and `ExportConformanceTest`) check all of them, scaled and unscaled, and the physical sizes, so the two engines write the same bytes for every vector format.
+- `e2e/trace-exports-unit.spec.ts` and `PdfWriterTest`, `EpsWriterTest` and `DxfWriterTest` also check the structure of every file: each PDF xref entry is 20 bytes and points at its object, `startxref` points at the table and the stream `/Length` counts the content; the EPS DSC header comes first and closes, the `%%BoundingBox` is the `%%HiResBoundingBox` rounded up, the matrix is an array and `gsave` and `grestore` balance; the DXF is code and value pairs, its sections, tables and polylines close, and every linetype a layer names is defined. Every colour channel in PDF and EPS lies between 0 and 1.
+- Fixture coordinates are dyadic, so Float and double hold the same values, and the true-scale arithmetic is done in double in the same order in both languages.
+- `regenerate.py` runs both runners.
+
 ## Changing engine behaviour safely
 
 1. Change both engines in the same pull request.

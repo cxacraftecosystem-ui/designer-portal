@@ -191,7 +191,7 @@ class DwTraceKotlinSvg(
     val truncationNote: String?,
 )
 
-fun dwTraceKotlinSvgOf(doc: VecDocument): DwTraceKotlinSvg {
+fun dwTraceKotlinSvgOf(doc: VecDocument, mmPerPx: Double? = null): DwTraceKotlinSvg {
     val shapeCount = doc.shapeCount()
     val written = if (shapeCount > DW_TRACE_KOTLIN_MAX_SHAPES) DW_TRACE_KOTLIN_MAX_SHAPES else shapeCount
     val target = if (written == shapeCount) doc else dwTraceKotlinTrimmed(doc, written)
@@ -202,6 +202,7 @@ fun dwTraceKotlinSvgOf(doc: VecDocument): DwTraceKotlinSvg {
             precision = 2,
             includeMetadata = false,
             flattenLayers = true,
+            mmPerPx = mmPerPx,
         ),
     )
     return DwTraceKotlinSvg(
@@ -339,6 +340,7 @@ fun dwTraceKotlinDecodedOf(result: TraceResult): DwTraceDecoded {
         appliedParams = dwTraceValuesOfParams(result.appliedParams),
         autoSubjectId = result.autoSubjectId,
         suggestedStyleId = result.profile?.suggestion.orEmpty(),
+        rectified = result.rectified,
     )
 }
 
@@ -400,6 +402,9 @@ class DwTraceKotlinRuntime internal constructor(
         val preview = !request.kind.isFullResolution
 
         val source = dwTraceDecodeForTrace(request.photographPath)
+        val (photoWidth, photoHeight) = withContext(Dispatchers.IO) { dwTraceStoredSize(request.photographPath) }
+        val sourceDecodedWidth = source.width
+        val sourceDecodedHeight = source.height
 
         val prepared = withContext(Dispatchers.Default) {
             val rgba = DwSketchTracePlates.readRgba(source)
@@ -456,6 +461,10 @@ class DwTraceKotlinRuntime internal constructor(
                 sourceHeight = prepared.height,
                 frameNote = prepared.frameNote,
                 request = request,
+                photoWidth = photoWidth,
+                photoHeight = photoHeight,
+                decodedWidth = sourceDecodedWidth,
+                decodedHeight = sourceDecodedHeight,
             )
         }
     }

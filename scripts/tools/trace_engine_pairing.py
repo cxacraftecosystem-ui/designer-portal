@@ -17,6 +17,11 @@ GOLDEN_RUNNERS = {
     "web presets golden spec": ROOT / "frontend" / "e2e" / "trace-engine-presets-unit.spec.ts",
     "Kotlin presets golden test": ROOT / "android" / "core-pipeline" / "src" / "test" / "java" / "com" / "offlinetracer" / "pipeline" / "PresetsGoldenTest.kt",
 }
+EXPORT_RUNNERS = {
+    "web export runner": ROOT / "frontend" / "e2e" / "trace-exports-unit.spec.ts",
+    "Kotlin export runner": ROOT / "android" / "core-pipeline" / "src" / "test" / "java" / "com" / "offlinetracer" / "pipeline" / "ExportConformanceTest.kt",
+}
+EXPORT_CASES = "exports"
 SKIP_MARKERS = ("test.skip", "test.fixme", "describe.skip", "@Ignore", "@Disabled")
 CONTRACT_PATHS = ("trace-engine/conformance/", "trace-engine/presets.golden.json")
 
@@ -105,7 +110,11 @@ def main():
             problems.append(f"{fixture['id']}: the expectation was written for other stages; regenerate it")
         if [s["id"] for s in record.get("stages", [])] != web_ids:
             problems.append(f"{fixture['id']}: the expectation does not summarise every stage")
-    for extra in sorted(set(p.stem for p in expected_dir.glob("*.json")) - set(ids)):
+    for label, path in EXPORT_RUNNERS.items():
+        check_runner(label, path, ["exports.json"], problems)
+    if not (CONFORMANCE / f"{EXPORT_CASES}.json").is_file() or not (expected_dir / f"{EXPORT_CASES}.json").is_file():
+        problems.append(f"{EXPORT_CASES}.json and expected/{EXPORT_CASES}.json must both exist")
+    for extra in sorted(set(p.stem for p in expected_dir.glob("*.json")) - set(ids) - {EXPORT_CASES}):
         problems.append(f"expected/{extra}.json has no fixture")
 
     tolerances = json.loads((CONFORMANCE / "TOLERANCES.json").read_text(encoding="utf-8"))

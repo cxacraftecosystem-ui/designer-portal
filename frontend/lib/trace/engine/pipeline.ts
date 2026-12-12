@@ -67,6 +67,7 @@ export interface TraceResult {
   readonly cropY: number;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
+  readonly rectified: boolean;
   readonly profile: SourceProfile | null;
   readonly appliedParams: TraceParams;
   readonly autoSubjectId: string;
@@ -571,6 +572,7 @@ export async function run(
     cropY,
     sourceWidth,
     sourceHeight,
+    rectified: frame !== src,
     profile: sourceProfile,
     appliedParams: p,
     autoSubjectId: decision.applied ? decision.subject?.id ?? '' : '',

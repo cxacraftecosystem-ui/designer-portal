@@ -310,6 +310,7 @@ function serialize(result: TraceResult): SerializedTraceResult {
     notes: result.notes.slice(),
     profile: result.profile === null ? null : { ...result.profile },
     appliedParams: result.appliedParams,
+    rectified: result.rectified,
     autoSubjectId: result.autoSubjectId,
   };
 }

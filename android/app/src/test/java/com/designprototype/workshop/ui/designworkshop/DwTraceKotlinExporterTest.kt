@@ -113,28 +113,16 @@ class DwTraceKotlinExporterTest {
     }
 
     @Test
-    fun `the PDF and the DXF carry no branding and the EPS carries exactly one line of it`() = runBlocking {
+    fun `no vector file carries the engine vendor's name`() = runBlocking {
         val exporter = DwTraceKotlinExporter()
 
-        for (id in listOf("pdf", "dxf")) {
+        for (id in listOf("pdf", "dxf", "eps")) {
             val bytes = (exporter.export(requestFor(id)) as DwTraceExportOutcome.Done).bytes
             assertFalse(
                 "$id must not carry the engine vendor's name",
                 String(bytes, Charsets.ISO_8859_1).contains("Offline Tracer"),
             )
         }
-
-        val eps = String(
-            (exporter.export(requestFor("eps")) as DwTraceExportOutcome.Done).bytes,
-            Charsets.ISO_8859_1,
-        )
-        assertFalse("%%Title is under includeMetadata and is off", eps.contains("%%Title"))
-        assertEquals(
-            "exactly one unavoidable mention, in %%Creator — see this test's docblock",
-            1,
-            Regex("Offline Tracer").findAll(eps).count(),
-        )
-        assertTrue(eps.contains("%%Creator: Offline Tracer"))
     }
 
     @Test

@@ -10,6 +10,7 @@ class DwTraceExportRequest(
     val format: DwTraceExportFormat,
     val background: Int?,
     val provenanceNote: String,
+    val mmPerPx: Double? = null,
 )
 
 sealed class DwTraceExportOutcome {

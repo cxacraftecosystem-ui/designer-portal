@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
   Crop,
-  Download,
   Image as ImageIcon,
   Loader2,
   Sliders,
@@ -52,18 +51,21 @@ import { saveBlobToDisk } from "@/lib/designWorkshops";
 
 import {
   ATTACHABLE_FORMATS,
-  EXPORT_FORMATS,
   PNG_MAX_EDGE_PX,
   RENDER_SUFFIX,
   TRACE_SUFFIX,
   exportPngFile,
-  exportSvgFile,
+  exportTraceSvgFile,
   exportVectorFile,
   isExported,
   paintGeometry,
   type AttachFormatId,
   type ExportFormatId
 } from "./traceExport";
+import { TraceDownloadCard } from "./TraceDownloadCard";
+import { traceWorkingScale } from "./traceScale";
+import { PhotoMeasureField } from "@/components/designworkshop/PhotoMeasureField";
+import { exportSizeLabel, type PhotoScale } from "@/lib/photoScale";
 import {
   COMPARISON_DIFFERENCE_ALT,
   COMPARISON_DIFFERENCE_BADGE,
@@ -112,7 +114,10 @@ export interface SketchTraceFieldProps {
   onAttachSource?: (file: File) => AttachAnswer;
   photograph?: ChosenPhotograph | null;
   photographFiled?: boolean;
+  photographScale?: PhotoScale | null;
 }
+
+const NO_ROW = {};
 
 type Phase =
   | { status: "idle" }
@@ -143,7 +148,8 @@ export function SketchTraceField({
   onAttach,
   onAttachSource,
   photograph,
-  photographFiled
+  photographFiled,
+  photographScale
 }: SketchTraceFieldProps) {
   const panelId = useId();
   const fedFromOutside = photograph !== undefined;
@@ -160,6 +166,8 @@ export function SketchTraceField({
   const [file, setFile] = useState<File | null>(null);
   const [pixels, setPixels] = useState<DecodedPixels | null>(null);
   const [edited, setEdited] = useState<EditedFrame | null>(null);
+  const [ownScale, setOwnScale] = useState<PhotoScale | null>(null);
+  const [scaleOpen, setScaleOpen] = useState(false);
 
   const [params, setParams] = useState<TraceParams | null>(null);
   const [presetParams, setPresetParams] = useState<TraceParams | null>(null);
@@ -293,6 +301,8 @@ export function SketchTraceField({
     setFile(chosen);
     setPixels(null);
     setEdited(null);
+    setOwnScale(null);
+    setScaleOpen(false);
     sourceFiledRef.current = null;
     return pickRef.current;
   }, []);
@@ -407,6 +417,18 @@ export function SketchTraceField({
       if (retraceTimerRef.current === timer) retraceTimerRef.current = null;
     };
   }, [runtime, traceSource, params, runTrace]);
+
+  const offersOwnScale = photographScale === undefined;
+  const photoScale = offersOwnScale ? ownScale : photographScale;
+  const shownMmPerPx = traceWorkingScale(photoScale, pixels, edited, result);
+  const scaleUrl = useMemo(
+    () => (offersOwnScale && scaleOpen && file !== null ? URL.createObjectURL(file) : null),
+    [offersOwnScale, scaleOpen, file]
+  );
+  useEffect(() => {
+    if (scaleUrl === null) return;
+    return () => URL.revokeObjectURL(scaleUrl);
+  }, [scaleUrl]);
 
   const svgInput: SvgInput | null = useMemo(() => {
     if (result === null) return null;
@@ -652,9 +674,10 @@ export function SketchTraceField({
       }
       const input = inputFrom(latest);
       const note = provenanceFor(latest, file.name);
+      const mmPerPx = traceWorkingScale(photoScale, pixels, edited, latest);
       const outcome =
         format === "svg"
-          ? exportSvgFile(input, file.name, note)
+          ? await exportTraceSvgFile(input, file.name, note, {}, mmPerPx)
           : await exportPngFile(input, file.name);
       if (pick !== pickRef.current || goneRef.current) return;
       if (!isExported(outcome)) {
@@ -698,14 +721,20 @@ export function SketchTraceField({
         return;
       }
       const input = inputFrom(latest);
+      const mmPerPx = traceWorkingScale(photoScale, pixels, edited, latest);
       const outcome =
         what === "svg"
-          ? exportSvgFile(input, file.name, provenanceFor(latest, file.name), { suffix: TRACE_SUFFIX })
+          ? await exportTraceSvgFile(input, file.name, provenanceFor(latest, file.name), { suffix: TRACE_SUFFIX }, mmPerPx)
           : what === "png"
             ? await exportPngFile(input, file.name, PNG_MAX_EDGE_PX, { suffix: RENDER_SUFFIX })
-            : await exportVectorFile(what, input, file.name, provenanceFor(latest, file.name), {
-                suffix: TRACE_SUFFIX
-              });
+            : await exportVectorFile(
+                what,
+                input,
+                file.name,
+                provenanceFor(latest, file.name),
+                { suffix: TRACE_SUFFIX },
+                mmPerPx
+              );
       if (pick !== pickRef.current || goneRef.current) return;
       if (!isExported(outcome)) {
         setProblem(outcome.reason);
@@ -795,57 +824,35 @@ export function SketchTraceField({
     </section>
   );
 
+  const scalePhotoUrl = offersOwnScale ? scaleUrl : null;
   const downloads = (
-  <div className="mt-4 border-t border-line-200 pt-3">
-    <span className="field-label">Download a copy to this device</span>
-    <div className="mt-1 flex flex-wrap gap-2">
-      {EXPORT_FORMATS.map((entry) => (
-        <button
-          key={entry.id}
-          type="button"
-          className="field-button-secondary"
-          onClick={() => void downloadDerived(entry.id)}
-          disabled={disabled || busy || result === null || file === null}
-        >
-          {running === `download-${entry.id}` ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <Download className="h-4 w-4" aria-hidden />
-          )}
-          {entry.download}
-        </button>
-      ))}
-    </div>
-    <ul className="mt-2 grid gap-1 text-xs leading-5 text-ink-500">
-      {EXPORT_FORMATS.map((entry) => (
-        <li key={entry.id}>
-          <span className="font-medium text-ink-700">{entry.label}</span> — {entry.hint}
-        </li>
-      ))}
-    </ul>
-    <p className="mt-2 max-w-prose text-xs leading-5 text-ink-500">
-      Full-resolution copies for you. They aren&apos;t filed or uploaded — use “Add the line art” to attach.
-    </p>
-    <p className="mt-1 max-w-prose text-xs leading-5 text-ink-500">
-      The trace is lost when you close this panel.
-    </p>
-    <p className="mt-1 max-w-prose text-xs leading-5 text-ink-500">
-      PDF and EPS files name Offline Tracer as their creator.
-    </p>
-    {edited !== null ? (
-      <p className="mt-2 max-w-prose text-xs leading-5 text-amber-800 dark:text-amber-100">
-        SVG, PDF and EPS record your crop and sharpening; PNG and DXF don&apos;t.
-      </p>
-    ) : null}
-    <p aria-live="polite" aria-atomic="true" className="mt-1 text-xs leading-5 text-ink-500">
-      {saved ? (
-        <span className="flex items-start gap-2">
-          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success-600 dark:text-emerald-400" aria-hidden />
-          <span>{saved}</span>
-        </span>
-      ) : null}
-    </p>
-  </div>
+    <TraceDownloadCard
+      sizeLabel={result === null ? exportSizeLabel(0, 0, null) : exportSizeLabel(result.width, result.height, shownMmPerPx)}
+      scaled={result !== null && shownMmPerPx !== null}
+      disabled={Boolean(disabled) || busy || result === null || file === null}
+      running={running !== null && running.startsWith("download-") ? (running.slice("download-".length) as ExportFormatId) : null}
+      edited={edited !== null}
+      saved={saved}
+      onDownload={(what) => void downloadDerived(what)}
+      onSetScale={offersOwnScale && file !== null && !scaleOpen ? () => setScaleOpen(true) : undefined}
+      scalePanel={
+        scaleOpen && scalePhotoUrl !== null && file !== null ? (
+          <PhotoMeasureField
+            photos={[{ key: `trace:${file.name}`, name: file.name, url: scalePhotoUrl }]}
+            targets={[]}
+            row={NO_ROW}
+            onPropose={() => undefined}
+            onScale={(_key, scale) => setOwnScale(scale)}
+            referenceOnly
+            disabled={disabled}
+            open
+            onOpenChange={(next) => {
+              if (!next) setScaleOpen(false);
+            }}
+          />
+        ) : null
+      }
+    />
   );
 
   const panel = (
