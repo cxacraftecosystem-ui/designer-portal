@@ -28,7 +28,7 @@ concurrency:
 jobs:
   bench:
     name: Both engines on the private corpus
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 180
     steps:
       - name: Check out
@@ -43,12 +43,12 @@ jobs:
           } >> "${GITHUB_ENV}"
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
       - name: Set up Java
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
@@ -56,7 +56,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
 
       - name: Install the web dependencies
         working-directory: frontend
@@ -88,7 +88,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m venv "${RUNNER_TEMP}/bench-venv"
-          "${RUNNER_TEMP}/bench-venv/bin/pip" install --quiet --disable-pip-version-check pillow==12.0.0
+          "${RUNNER_TEMP}/bench-venv/bin/pip" install --quiet --disable-pip-version-check pillow==13.0.0
           "${RUNNER_TEMP}/bench-venv/bin/python" trace-engine/bench/prepare_corpus.py "${CORPUS_RAW}" "${TRACE_BENCH_CORPUS}"
           rm -rf "${CORPUS_RAW}"
 

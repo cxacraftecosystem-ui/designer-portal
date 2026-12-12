@@ -28,7 +28,7 @@ env:
 jobs:
   publish:
     name: Publish the onnxruntime-web WASM binaries as model artifacts
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_PUBLISH_AWS_ACCESS_KEY_ID }}

@@ -178,7 +178,7 @@ class SharedStringSheet(Worksheet):
             return -1
         if self.constant_memory and row > self.previous_row:
             self._write_single_row(row)
-        index = self.str_table._get_shared_string_index(xml)
+        index = self.str_table._get_rich_string_index(xml)
         self.table[row][col] = CellRichStringTuple(index, cell_format, raw)
         return 0
 
@@ -187,7 +187,12 @@ class SharedStringSheet(Worksheet):
             return
         cell = self.table[row].get(col) if row in self.table else None
         if cell is not None and isinstance(getattr(cell, "string", None), str):
-            self.table[row][col] = cell._replace(string=self.str_table._get_shared_string_index(cell.string))
+            share = (
+                self.str_table._get_rich_string_index
+                if isinstance(cell, CellRichStringTuple)
+                else self.str_table._get_shared_string_index
+            )
+            self.table[row][col] = cell._replace(string=share(cell.string))
 
     def _write_string(self, row: int, col: int, string: str, cell_format: Any = None) -> Any:
         if string == "":
@@ -957,10 +962,9 @@ class _SheetState:
                 if local.year >= 1900:
                     ws.write_datetime(self.row, col, local if kind == "datetime" else local.date(), fmt)
                     return
-            elif isinstance(moment, date):
-                if moment.year >= 1900:
-                    ws.write_datetime(self.row, col, moment, fmt)
-                    return
+            elif isinstance(moment, date) and moment.year >= 1900:
+                ws.write_datetime(self.row, col, moment, fmt)
+                return
             self._text(col, value, fmt, row_kind)
             return
         if kind == "duration_ms":

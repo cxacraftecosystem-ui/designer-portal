@@ -5,6 +5,8 @@ from app.ai_features.providers.base import VectorisationProvider
 from app.ai_features.runtime import Deadline, overrun_note
 from app.ai_features.types import Capability, ImagePayload, VectorResult
 
+_CLUSTERING = {"color": "color-cluster", "binary": "bw"}
+
 
 class VtracerLocalProvider(VectorisationProvider):
     provider_id = "vtracer_local"
@@ -21,12 +23,14 @@ class VtracerLocalProvider(VectorisationProvider):
             output_path = Path(workspace) / "output.svg"
             source_path.write_bytes(image.data)
             try:
-                vtracer.convert_image_to_svg_py(
+                vtracer.convert_file(
                     str(source_path),
                     str(output_path),
-                    colormode=settings.vector_colormode,
-                    filter_speckle=settings.vector_filter_speckle,
-                    color_precision=settings.vector_color_precision,
+                    vtracer.Config(
+                        clustering=_CLUSTERING[settings.vector_colormode],
+                        filter_speckle=settings.vector_filter_speckle,
+                        color_precision=settings.vector_color_precision,
+                    ),
                 )
             except Exception as exc:
                 raise self._fail(

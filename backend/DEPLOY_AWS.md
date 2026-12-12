@@ -2,7 +2,7 @@
 
 > **Where the box stands on 4 Nov 2026.** The API runs on a **t3.medium** (4 GiB, encrypted gp3) on
 > **Ubuntu 26.04.1**, instance `i-06c0f0069a6ee942f`, launched 10 Oct 2026. The interpreter is **upstream
-> CPython 3.15.2** from the pinned python-build-standalone build `20261026` (since 0.0.7), releases are
+> CPython 3.15.3** from the pinned python-build-standalone build `20261211` (3.15.2 from 0.0.7), releases are
 > **blue/green** on ports 8000 and 8001 behind nginx, and the release venv is built on the GitHub runner.
 > Measured that day: API 281 MB and worker 186 MB PSS, 46 MB of swap in use. Sections that describe the
 > 24.04 box, the t3.micro or t3.small, deadsnakes or Python 3.12 and 3.14 are the record of how it got here.
@@ -83,7 +83,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 sudo apt update
 sudo apt install -y git libatomic1 curl ca-certificates openssl
 
-# UPSTREAM CPYTHON 3.14.8 — what every release venv is built with, the same pinned python-build-standalone
+# UPSTREAM CPYTHON 3.15.3 — what every release venv is built with, the same pinned python-build-standalone
 # build the deploy installs (BOX_PYTHON_* in .github/workflows/deploy-backend.yml; take the four values
 # from there, never from memory). These are that step's own commands: a private root-owned staging
 # directory beside the target, the digest checked BEFORE anything is unpacked, the standard library
@@ -137,7 +137,7 @@ finds in `~/.cache/prisma-python/nodeenv`:
 
 ```bash
 cd /home/ubuntu/app/current/backend
-export PRISMA_NODEENV_CACHE_DIR="$HOME/.cache/prisma-python/nodeenv-26.11.1"   # = PRISMA_CLI_NODE_VERSION
+export PRISMA_NODEENV_CACHE_DIR="$HOME/.cache/prisma-python/nodeenv-26.15.0"   # = PRISMA_CLI_NODE_VERSION
 export PRISMA_USE_GLOBAL_NODE=false PRISMA_USE_NODEJS_BIN=false
 set -a; . ./.env; set +a
 ./.venv/bin/python -m prisma migrate status

@@ -6,7 +6,7 @@ HOME_DIR="${HOME_DIR:-/home/ubuntu}"
 SITE="${NGINX_SITE:-/etc/nginx/sites-available/fieldrepo}"
 NODE_CACHE="${NODE_CACHE:-$HOME_DIR/.cache/prisma-python}"
 CPYTHON_ROOT="${CPYTHON_ROOT:-/opt/cpython}"
-NODE_PIN="${NODE_PIN:-26.13.0}"
+NODE_PIN="${NODE_PIN:-26.15.0}"
 LOG="${LOG:-$HOME_DIR/ops-logs/clear-earlier-versions.log}"
 APPLY=no
 

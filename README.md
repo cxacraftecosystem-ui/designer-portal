@@ -321,7 +321,7 @@ stateDiagram-v2
 | Piece | Today (read 4 Nov 2026) |
 |---|---|
 | API box | `designrepo-api`, **t3.medium** (4 GB), Ubuntu 26.04.1, encrypted gp3 |
-| Runtime | CPython 3.15.2 from python-build-standalone 20261026; the venv is built on the GitHub runner |
+| Runtime | CPython 3.15.3 from python-build-standalone 20261211; the venv is built on the GitHub runner |
 | Processes | `fieldrepo-api@8000` / `@8001` (blue/green behind nginx), `fieldrepo-queue` worker |
 | Memory | API 281 MB + query engine 26 MB, worker 186 MB + 23 MB (PSS); 1.1 GB of 3.8 GB used |
 | Swap | 2 GB `/swapfile` plus a 4 GB release swap; 46 MB in use |

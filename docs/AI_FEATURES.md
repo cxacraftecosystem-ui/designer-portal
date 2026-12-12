@@ -459,6 +459,8 @@ session, **696 MB** after inference, 0.85 s per image.
 every input tried, including a 64×64 PNG, while the path-based `convert_image_to_svg_py` returned
 correct SVG for the same bytes. On CPython 3.12.10 both worked. A segfault cannot be caught, so the
 provider uses the path API and writes a temporary file — negligible next to the trace itself.
+vtracer 1.0.0 renamed the path API to `convert_file`, which takes a `Config`; its `clustering`
+is `color-cluster` for `AI_VECTOR_COLORMODE=color` and `bw` for `binary`.
 
 The hosted providers were **not** measured: that needs an account, and the calls cost credits. Their
 RAM and latency figures are labelled ESTIMATED and their pricing VENDOR-STATED for that reason.
