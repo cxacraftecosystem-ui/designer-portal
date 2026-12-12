@@ -23,6 +23,7 @@ import {
   type UsageConsentResult
 } from "@/lib/usage";
 import { ActionGroup } from "@/components/ui/ActionGroup";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 function AnswerChip({ state }: { state: string }) {
   const copy: Record<string, { label: string; className: string }> = {
@@ -268,7 +269,33 @@ export function UsageConsentCard() {
 
   if (!state) {
     return (
-      <section className="panel p-5 text-sm text-ink-500">Reading your recording answer…</section>
+      <section className="panel p-5" aria-busy="true">
+        <span className="sr-only">Reading your recording answer…</span>
+        <div className="flex items-start gap-2.5" aria-hidden>
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-purple-700 dark:text-purple-300" />
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-6 w-80 max-w-full" />
+            <Skeleton className="mt-1 h-6 w-full max-w-lg" />
+          </div>
+        </div>
+        <div className="mt-4 grid gap-2 text-sm sm:grid-cols-3" aria-hidden>
+          {["Answered", "Circumstance", "Notice you answered"].map((label) => (
+            <div key={label}>
+              <span className="field-label block">{label}</span>
+              <Skeleton className="mt-0.5 h-5 w-32" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="mt-4 h-11" />
+        <div className="mt-4 grid gap-2">
+          <Skeleton className="h-10 w-64 max-w-full" />
+          <Skeleton className="h-5 w-full max-w-md" />
+        </div>
+        <div className="mt-4 grid gap-3">
+          <MyTrail />
+          <Skeleton className="h-[110px]" />
+        </div>
+      </section>
     );
   }
 
