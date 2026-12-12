@@ -439,7 +439,7 @@ internal fun DataUnifiedSearch(
                         }
                         if (now.more) {
                             item("more") {
-                                LaunchedEffect(now.items.size, now.type, now.page) { if (now.type == type && now.page == page) page = now.page + 1 }
+                                if (type != null) LaunchedEffect(now.items.size, now.type, now.page) { if (now.type == type && now.page == page) page = now.page + 1 }
                                 OutlinedButton(
                                     onClick = { if (now.type == type && now.page == page) page = now.page + 1 },
                                     shape = RoundedCornerShape(12.dp),

@@ -267,11 +267,48 @@ class DataSearchReachUiTest {
         assertTrue(gone("data.search.more"))
     }
 
+    private fun tapThrough(list: String, more: String, line: String, done: String) {
+        compose.waitUntil(60_000) {
+            if (compose.onAllNodes(hasTestTag(line).and(hasText(done)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+                true
+            } else {
+                val _ = runCatching {
+                    compose.onNodeWithTag(list, useUnmergedTree = true).performScrollToNode(hasTestTag(more))
+                    compose.onNodeWithTag(more, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+                }
+                false
+            }
+        }
+    }
+
+    private fun settle() {
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theAllViewLoadsMoreOnlyWhenTapped() {
+        showUnified()
+        waitFor("data.search.shown", "8 of 34 shown")
+        scrollResultsTo("data.search.results", "data.search.more")
+        settle()
+        scrollResultsTo("data.search.results", "data.search.all.artisans")
+        settle()
+        waitFor("data.search.shown", "8 of 34 shown")
+        compose.onNodeWithText("Show all 31 artisans").assertExists()
+        assertTrue(asked.none { it.contains("search/unified") && it.contains("page=2") })
+        scrollResultsTo("data.search.results", "data.search.more")
+        compose.onNodeWithTag("data.search.more", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        requested("page=2")
+        waitFor("data.search.shown", "13 of 34 shown")
+    }
+
     @Test
     fun loadMoreInTheAllViewPagesEveryGroupToItsEnd() {
         showUnified()
         waitFor("data.search.shown", "8 of 34 shown")
-        reach("data.search.results", "data.search.more", "data.search.shown", "All 34 shown")
+        tapThrough("data.search.results", "data.search.more", "data.search.shown", "All 34 shown")
         waitFor("data.search.shown", "All 34 shown")
         scrollResultsTo("data.search.results", "data.search.item.artisans.a31")
         compose.onNodeWithTag("data.search.item.artisans.a31", useUnmergedTree = true).assertExists()
