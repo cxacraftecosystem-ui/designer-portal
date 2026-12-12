@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException, Request, status
 
 from app.core.db import db
+from app.services.concurrency import gather_reads
 
 LOCAL_ZONE = ZoneInfo("Asia/Kolkata")
 MEDIA_TYPES: tuple[str, ...] = ("IMAGE", "VIDEO", "AUDIO", "PDF", "DOCUMENT", "OTHER")
@@ -1035,12 +1036,37 @@ async def facets(
         for t in RECORD_TYPES
         if t != "designWorkshops" or (has_design_workshops() and getattr(scope, "design_workshops", False))
     ]
+    design = bool(has_design_workshops() and getattr(scope, "design_workshops", False))
+    reads: dict[str, Any] = {
+        "workshop_direct": counts("workshopId", "workshop"),
+        "by_artisan_for_workshop": counts("artisanId", "workshop", {"workshopId": None}),
+        "workshops": _records("workshop", records),
+        "artisan_rows": _records("artisan", records),
+        "craft_direct": counts("craftId", "craft"),
+        "by_artisan_for_craft": counts("artisanId", "craft", {"craftId": None}),
+        "crafts": _records("craft", {"mergedIntoId": None}),
+        "artisan": counts("artisanId", "artisan"),
+        "mediaType": counts("mediaType", "mediaType"),
+        "status": counts("status", "status"),
+        "recordedBy": counts("uploadedById", "recordedBy"),
+        "language": counts("transcriptLanguage", "language"),
+        **{f"recordType:{t}": counted("recordType", owner_clause(t)) for t in offered},
+        **{f"hasTranscript:{c}": counted("hasTranscript", transcript_clause(c)) for c in TRANSCRIPT_CHOICES},
+    }
+    if design:
+        tagged_where = {
+            "AND": [_base(scope, flt, "designWorkshop"), {"linkedRecordType": {"in": DESIGN_WORKSHOP_TAGS}}]
+        }
+        reads["design_direct"] = counts("designWorkshopId", "designWorkshop")
+        reads["design_tagged"] = _grouped("linkedRecordId", tagged_where)
+        reads["design_rows"] = _records("designworkshop", {"deletedAt": None})
+    done = dict(zip(reads, await gather_reads(*reads.values()), strict=True))
     typed_files = files("recordType")
     options = [
         _option(
             t,
             RECORD_TYPE_LABELS[t],
-            await counted("recordType", owner_clause(t)) + typed_files.get(t, 0),
+            done[f"recordType:{t}"] + typed_files.get(t, 0),
         )
         for t in offered
     ]
@@ -1056,10 +1082,10 @@ async def facets(
         }
     )
 
-    workshop_direct = await counts("workshopId", "workshop")
-    by_artisan_for_workshop = await counts("artisanId", "workshop", {"workshopId": None})
-    workshops = await _records("workshop", records)
-    artisan_rows = await _records("artisan", records)
+    workshop_direct = done["workshop_direct"]
+    by_artisan_for_workshop = done["by_artisan_for_workshop"]
+    workshops = done["workshops"]
+    artisan_rows = done["artisan_rows"]
     artisan_workshop = {
         str(a.id): str(a.workshopId) for a in artisan_rows if getattr(a, "workshopId", None)
     }
@@ -1090,12 +1116,10 @@ async def facets(
         }
     )
 
-    if has_design_workshops() and getattr(scope, "design_workshops", False):
-        direct = await counts("designWorkshopId", "designWorkshop")
-        tagged_where = _base(scope, flt, "designWorkshop")
-        tagged_where = {"AND": [tagged_where, {"linkedRecordType": {"in": DESIGN_WORKSHOP_TAGS}}]}
-        tagged = await _grouped("linkedRecordId", tagged_where)
-        rows = await _records("designworkshop", {"deletedAt": None})
+    if design:
+        direct = done["design_direct"]
+        tagged = done["design_tagged"]
+        rows = done["design_rows"]
         direct = _plus(direct, files("designWorkshop"))
         options = [
             _option(
@@ -1119,14 +1143,14 @@ async def facets(
                 }
             )
 
-    craft_direct = await counts("craftId", "craft")
-    by_artisan_for_craft = await counts("artisanId", "craft", {"craftId": None})
+    craft_direct = done["craft_direct"]
+    by_artisan_for_craft = done["by_artisan_for_craft"]
     craft_counts = _plus(craft_direct, files("craft"))
     for aid, count in by_artisan_for_craft.items():
         cid = artisan_craft.get(aid)
         if cid:
             craft_counts[cid] = craft_counts.get(cid, 0) + count
-    crafts = await _records("craft", {"mergedIntoId": None})
+    crafts = done["crafts"]
     options = [
         _option(
             str(c.id),
@@ -1148,7 +1172,7 @@ async def facets(
         }
     )
 
-    artisan_counts = _plus(await counts("artisanId", "artisan"), files("artisan"))
+    artisan_counts = _plus(done["artisan"], files("artisan"))
     options = [
         _option(
             str(a.id),
@@ -1170,7 +1194,7 @@ async def facets(
         }
     )
 
-    type_counts = _plus(await counts("mediaType", "mediaType"), files("mediaType"))
+    type_counts = _plus(done["mediaType"], files("mediaType"))
     options = [_option(t, MEDIA_TYPE_LABELS[t], type_counts.get(t, 0)) for t in MEDIA_TYPES]
     out.append(
         {
@@ -1183,7 +1207,7 @@ async def facets(
         }
     )
 
-    status_counts = _plus(await counts("status", "status"), files("status"))
+    status_counts = _plus(done["status"], files("status"))
     options = [_option(s, STATUS_LABELS[s], status_counts.get(s, 0)) for s in STATUSES]
     out.append(
         {
@@ -1196,7 +1220,7 @@ async def facets(
         }
     )
 
-    uploader_counts = await counts("uploadedById", "recordedBy")
+    uploader_counts = done["recordedBy"]
     uploader_ids = sorted(set(uploader_counts) | set(flt.recorded_by))
     names = await _names("user", uploader_ids, "name")
     options = [
@@ -1216,7 +1240,7 @@ async def facets(
         }
     )
 
-    language_counts = await counts("transcriptLanguage", "language")
+    language_counts = done["language"]
     codes = sorted(set(language_counts) | set(flt.languages))
     options = [
         _option(code, language_label(code), language_counts.get(code, 0)) for code in codes if code
@@ -1235,7 +1259,7 @@ async def facets(
         )
 
     options = [
-        _option(c, TRANSCRIPT_LABELS[c], await counted("hasTranscript", transcript_clause(c)))
+        _option(c, TRANSCRIPT_LABELS[c], done[f"hasTranscript:{c}"])
         for c in TRANSCRIPT_CHOICES
     ]
     out.append(
