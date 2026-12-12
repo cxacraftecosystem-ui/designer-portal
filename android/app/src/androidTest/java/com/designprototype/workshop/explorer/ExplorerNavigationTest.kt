@@ -281,7 +281,7 @@ class ExplorerNavigationTest {
         }
         compose.waitForIdle()
         assertTrue(abs(paneWidthDp() - 1200f * ExplorerPaneWidth.MAX_SHARE) < 2f)
-        compose.onNodeWithTag("explorer.pane.divider").performSemanticsAction(SemanticsActions.SetProgress) { it(400f) }
+        compose.onNodeWithTag("explorer.pane.divider").performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(400f)) }
         compose.waitForIdle()
         assertTrue(abs(paneWidthDp() - 400f) < 2f)
         assertTrue(abs((ExplorerPaneWidth.read(app) ?: 0f) - 400f) < 2f)

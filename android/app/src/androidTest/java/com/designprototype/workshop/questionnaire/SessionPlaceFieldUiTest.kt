@@ -66,19 +66,19 @@ class SessionPlaceFieldUiTest {
     }
 
     @Test fun theNewSessionPlaceSearchesTypesAndUnpins() {
-        var seen: SessionWhere? = null
-        field(SessionWhere("Bagru, Jaipur", pin), 390) { seen = it }
+        val seen = mutableListOf<SessionWhere>()
+        field(SessionWhere("Bagru, Jaipur", pin), 390) { seen += it }
         compose.onNodeWithText("Search a place").assertExists()
         compose.onNodeWithText("Pick on map").assertExists()
         compose.onNodeWithText("Pinned at 26.81050, 75.54660").assertExists()
         capture("phone")
         compose.onNodeWithTag("q-place-unpin").performClick()
         compose.waitForIdle()
-        assertNull(seen!!.location)
-        assertEquals("Bagru, Jaipur", seen!!.place)
+        assertNull(seen.last().location)
+        assertEquals("Bagru, Jaipur", seen.last().place)
         compose.onNodeWithTag("q-place-text").performTextReplacement("Sanganer")
         compose.waitForIdle()
-        assertEquals("Sanganer", seen!!.place)
+        assertEquals("Sanganer", seen.last().place)
     }
 
     @Test fun thePlaceFieldAtTabletWidth() {

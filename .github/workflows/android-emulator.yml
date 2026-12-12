@@ -118,7 +118,8 @@ jobs:
           arch: x86_64
           profile: pixel_7
           cores: 4
-          ram-size: 4096M
+          ram-size: 6144M
+          disk-size: 8G
           emulator-boot-timeout: 900
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -no-boot-anim
@@ -245,7 +246,7 @@ jobs:
             -no-snapshot-save -no-snapshot-load -camera-back none -camera-front none
           disable-animations: true
           disk-size: 8G
-          ram-size: 4096M
+          ram-size: 6144M
           working-directory: android
           script: |
             grep -Fx "target=android-$API_LEVEL" "$ANDROID_AVD_HOME/test.ini" || { echo "::error::The AVD was not created for API $API_LEVEL: $(grep '^target=' "$ANDROID_AVD_HOME/test.ini")"; exit 1; }
@@ -425,7 +426,7 @@ jobs:
           arch: x86_64
           profile: pixel_7
           cores: 4
-          ram-size: 4096M
+          ram-size: 6144M
           disk-size: 8G
           emulator-boot-timeout: 900
           emulator-options: >-

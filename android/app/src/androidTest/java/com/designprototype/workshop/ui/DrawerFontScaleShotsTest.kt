@@ -73,7 +73,7 @@ class DrawerFontScaleShotsTest {
 
     private fun nameLines(): Int {
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithTag("nav.appName").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertTrue(compose.onNodeWithTag("nav.appName").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true)
         return layouts.single().lineCount
     }
 
