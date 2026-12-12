@@ -231,6 +231,10 @@ export function titlePreviewInput(input: {
   };
 }
 
+function formForKey(workshopId: string, questionnaireId: string | null): string {
+  return `${workshopId && workshopId !== FIELD_VISIT ? workshopId : ""}|${questionnaireId ?? ""}`;
+}
+
 export function SessionStartSheet({
   initialArtisanIds = [],
   initialQuestionnaireId = null,
@@ -251,7 +255,7 @@ export function SessionStartSheet({
   const [resolved, setResolved] = useState<FormFor | null>(null);
   const [artisans, setArtisans] = useState<Artisan[]>([]);
   const [artisansSettled, setArtisansSettled] = useState(false);
-  const [resolving, setResolving] = useState(true);
+  const [resolvedKey, setResolvedKey] = useState<string | null>(null);
   const [coverageSettled, setCoverageSettled] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -283,6 +287,7 @@ export function SessionStartSheet({
   const [adding, setAdding] = useState<null | "artisan" | "guest">(null);
 
   const set = <K extends keyof StartSheetState>(key: K, value: StartSheetState[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const resolving = resolvedKey !== formForKey(form.workshopId, initialQuestionnaireId);
   const spoken = useSpokenLanguageChoice(form.artisanIds, { fallback: form.languageCode || null });
 
   useEffect(() => {
@@ -370,18 +375,18 @@ export function SessionStartSheet({
   useEffect(() => {
     let cancelled = false;
     const workshopId = form.workshopId && form.workshopId !== FIELD_VISIT ? form.workshopId : null;
-    setResolving(true);
+    const key = formForKey(form.workshopId, initialQuestionnaireId);
     void questionnaireApi
       .formFor({ ...workshopScope(workshopId), questionnaireId: initialQuestionnaireId })
       .then((r) => {
         if (cancelled) return;
-        setResolving(false);
+        setResolvedKey(key);
         setResolved(r);
         if (r.questionnaireId) setForm((f) => ({ ...f, questionnaireId: r.questionnaireId! }));
       })
       .catch(() => {
         if (cancelled) return;
-        setResolving(false);
+        setResolvedKey(key);
         setResolved(null);
       });
     return () => {
@@ -603,7 +608,7 @@ export function SessionStartSheet({
           </label>
           <SearchableSelect id={ids.workshop} value={form.workshopId} onChange={(v) => set("workshopId", v)} options={workshopOptions} searchable ariaLabel={WORKSHOP_LABEL} />
         </div>
-        <div className="grid content-start gap-1">
+        <div className="grid content-start gap-1" aria-busy={resolving} data-instrument-field>
           <label htmlFor={ids.instrument} className="field-label">
             {qs("fieldInstrument")}
           </label>

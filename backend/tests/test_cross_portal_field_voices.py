@@ -42,6 +42,11 @@ REQUESTED_BY = "kalavigyan-field-voices"
 API = "http://portal.test/api"
 PEER = "/cross-portal/peer/field-voices"
 NEVER_IN_ANY_ANSWER = ("9876501234", "ismail.private@example.net", "370001", "House 12", "PEH-")
+_TAG_LETTERS = str.maketrans("0123456789abcdef", "bcdfghjklmnpqrst")
+
+
+def _tag() -> str:
+    return uuid4().hex[:10].translate(_TAG_LETTERS)
 
 
 def _settings(**over: Any) -> SimpleNamespace:
@@ -230,7 +235,7 @@ async def _turns(world: SimpleNamespace, mid: str, *, artisan: str | None) -> No
 
 
 async def _seed(store: Store) -> SimpleNamespace:
-    world = SimpleNamespace(tag=uuid4().hex[:10], store=store, users=[], locations=[], artisans=[], media=[],
+    world = SimpleNamespace(tag=_tag(), store=store, users=[], locations=[], artisans=[], media=[],
                             recordings=[], crafts=[], extra=[])
     world.uploader = await _user(world, "up", "Uploader Person")
     world.researcher = await _user(world, "rs", "Nandini Rao")
@@ -689,7 +694,7 @@ def test_concurrent_writers_stamp_strictly_increasing_times() -> None:
     from app.services.field_voices import items, ledger
 
     async def body() -> None:
-        tag = uuid4().hex[:10]
+        tag = _tag()
         stream = f"test-{tag}"
         try:
             batches = [
@@ -805,7 +810,7 @@ def test_a_take_scrubs_its_session_participants_numbers_and_keeps_every_place_na
     async def body(world: SimpleNamespace) -> None:
         far = await _location(world, "pf", state="Gujarat", district="Kachchh", village="Khavda")
         participant = await _artisan(world, "pc", f"Participant {world.tag}", location=far)
-        card = "PEH-pc-" + "".join(chr(ord("a") + int(ch, 16)) for ch in world.tag)
+        card = f"PEH-pc-{world.tag}"
         await _x('UPDATE "Artisan" SET "pehchanCardNumber" = $1 WHERE "id" = $2', card, participant)
         await _x('INSERT INTO "QuestionnaireInterviewArtisan" ("interviewId", "artisanId") VALUES ($1, $2)',
                  world.session, participant)
@@ -894,7 +899,7 @@ def test_a_tombstone_written_while_a_batch_was_evaluated_stays_gone() -> None:
     from app.services.field_voices import items, ledger
 
     async def body() -> None:
-        tag = uuid4().hex[:10]
+        tag = _tag()
         stream = f"test-{tag}"
         item_id = f"race-{tag}"
         try:
