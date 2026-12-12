@@ -38,6 +38,15 @@ jobs:
           mkdir -p app/libs
           "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
           echo "$sha  $aar" | sha256sum -c -
+      - name: Fetch the reduced ONNX Runtime AAR and the trace test model
+        working-directory: android
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+          BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+        run: '"$GITHUB_WORKSPACE/scripts/ci/fetch_trace_runtime.sh" app/libs app/src/androidTest/assets/trace-models'
+
       - name: Compile the app, its unit tests and its device tests
         run: |
           set -euo pipefail

@@ -162,7 +162,7 @@ export const ENUM_OPTIONS: Readonly<Record<string, readonly SpecOption[]>> = {
     },
     {
       "value": "MODEL",
-      "label": "Learned model",
+      "label": "Learned (motifs; weaker on texture)",
       "selectable": false,
     },
   ],
@@ -1052,7 +1052,7 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "type": "string",
     "default": "",
     "control": "none",
-    "hiddenReason": "Names a learned model file the handset does not carry; the Model engine is not selectable.",
+    "hiddenReason": "Set by the Learned edges choice to the installed model; the choice appears only when the model is downloaded and the device passes the gate.",
   },
   {
     "key": "cleanup.minBlobArea",
@@ -2391,6 +2391,37 @@ export const COLOUR = {
   "minRegionReferenceEdge": 1024,
   "snapScale": 1048576,
   "flattenTolerance": 0.25,
+} as const;
+
+export const LEARNED = {
+  "edge": {
+    "option": "MODEL",
+    "label": "Learned edges",
+    "modelId": "teed-biped-5-opset17",
+    "fileName": "model.fp32.onnx",
+    "bytes": 254585,
+    "sha256": "040cd759d5a59d4718fd69a07bf555c6341e4a54ef39f449847d1526553777be",
+    "tile": 512,
+    "overlap": 32,
+    "multiple": 8,
+    "meanB": 104.007,
+    "meanG": 116.669,
+    "meanR": 122.679,
+  },
+  "denoise": {
+    "label": "Learned denoise",
+    "method": "NAFNET_SIDD_WIDTH32",
+    "modelId": "nafnet-sidd-width32-opset17",
+    "fileName": "model.fp16.onnx",
+    "bytes": 58852486,
+    "sha256": "2ebb2a0b6787aac210c26b7e4fa971bf4bfafa29623d076844b75c3f913f3246",
+    "tile": 256,
+    "overlap": 32,
+    "multiple": 16,
+    "budgetWebMs": 20000,
+    "budgetAndroidMs": 30000,
+    "offered": false,
+  },
 } as const;
 
 export const ENGINE_VERSION = "1.7.1";

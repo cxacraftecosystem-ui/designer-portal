@@ -11,7 +11,7 @@ import { LocalRefusalError, StorageError, triageFailure, underlyingError } from 
 import { byCount, bytes } from "@/lib/format";
 import { field, questionSequence, recordingFilename, sectionSequence, splitExtension } from "@/lib/naming";
 import { processingFor, withSpokenLanguage } from "@/lib/transcript/uploadChoice";
-import type { MediaFile, MediaType } from "@/lib/types";
+import type { MediaDerivationUpload, MediaFile, MediaType } from "@/lib/types";
 
 export function inferMediaType(file: File): MediaType {
   if (file.type.startsWith("image/")) return "IMAGE";
@@ -1042,6 +1042,8 @@ type CompleteParams = {
   recordedAt?: string;
   recordedTimezone?: string;
   processingRequests: string[];
+  derivedFromId?: string;
+  derivation?: MediaDerivationUpload;
 };
 
 function resolveProcessing(file: File, requested: string[] | undefined, always: boolean, flag?: boolean): string[] {
@@ -1075,7 +1077,9 @@ async function completeUpload(
         extraMetadata: withSpokenLanguage(file, params.extraMetadata),
         recordedAt: params.recordedAt,
         recordedTimezone: params.recordedTimezone,
-        processingRequests: params.processingRequests
+        processingRequests: params.processingRequests,
+        derivedFromId: params.derivedFromId,
+        derivation: params.derivation
       })
     },
     { redirectOn401 }
@@ -1148,7 +1152,9 @@ export async function uploadMediaFile({
   alwaysTranscribe = false,
   transcribe,
   processingRequests,
-  onProgress
+  onProgress,
+  derivedFromId,
+  derivation
 }: {
   file: File;
   linkedRecordType?: string | null;
@@ -1163,6 +1169,8 @@ export async function uploadMediaFile({
   transcribe?: boolean;
   processingRequests?: string[];
   onProgress?: (loaded: number, total: number) => void;
+  derivedFromId?: string;
+  derivation?: MediaDerivationUpload;
 }) {
   const [record] = takeStagedFor([file]);
   return linkOrUpload({
@@ -1178,7 +1186,9 @@ export async function uploadMediaFile({
       extraMetadata,
       recordedAt,
       recordedTimezone,
-      processingRequests: resolveProcessing(file, processingRequests, alwaysTranscribe, transcribe)
+      processingRequests: resolveProcessing(file, processingRequests, alwaysTranscribe, transcribe),
+      derivedFromId,
+      derivation
     }
   });
 }

@@ -139,6 +139,15 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            excludes += setOf(
+                "**/armeabi-v7a/libonnxruntime.so",
+                "**/armeabi-v7a/libonnxruntime4j_jni.so",
+            )
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -148,6 +157,15 @@ android {
         unitTests {
             isReturnDefaultValues = true
         }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            "**/x86_64/libonnxruntime.so",
+            "**/x86_64/libonnxruntime4j_jni.so",
+        )
     }
 }
 
@@ -201,6 +219,8 @@ dependencies {
 
     implementation(":sherpa-onnx-static-link-onnxruntime-1.13.8@aar")
 
+    implementation(":onnxruntime-android-reduced-1.32.0@aar")
+
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
 
     implementation("com.google.zxing:core:3.5.4")
@@ -223,6 +243,7 @@ dependencies {
     implementation(project(":core-vector"))
     implementation(project(":core-pipeline"))
     implementation(project(":core-export"))
+    implementation(project(":core-models"))
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

@@ -39,6 +39,7 @@ export * as Smooth from './smooth';
 export * as StrokeStyle from './strokeStyle';
 export * as SvgPathData from './svgPathData';
 export * as SvgWriter from './svgWriter';
+export * as TrueScale from './trueScale';
 export * as Vectorize from './vectorize';
 
 export {

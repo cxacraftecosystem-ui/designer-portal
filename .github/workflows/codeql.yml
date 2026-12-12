@@ -66,6 +66,15 @@ jobs:
           echo "$sha  $aar" | sha256sum -c -
           test "$(stat -c%s "$aar")" = "38691998"
 
+      - name: Fetch the reduced ONNX Runtime AAR and the trace test model
+        working-directory: android
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+          BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+        run: '"$GITHUB_WORKSPACE/scripts/ci/fetch_trace_runtime.sh" app/libs app/src/androidTest/assets/trace-models'
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:

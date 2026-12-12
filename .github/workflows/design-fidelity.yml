@@ -143,6 +143,15 @@ jobs:
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
 
+      - name: Fetch the reduced ONNX Runtime AAR and the trace test model
+        working-directory: android
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+          BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+        run: '"$GITHUB_WORKSPACE/scripts/ci/fetch_trace_runtime.sh" app/libs app/src/androidTest/assets/trace-models'
+
       - name: Ensure the required Android SDK packages are installed
         run: |
           set -euo pipefail
@@ -195,13 +204,26 @@ jobs:
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e package $APP_ID.explorer.shots $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/shots.txt" 2>&1; cat "$RUNNER_TEMP/shots.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e package $APP_ID.explorer.capture $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/capture.txt" 2>&1; cat "$RUNNER_TEMP/capture.txt"
+            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.LearnedModelsShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/learned.txt" 2>&1; cat "$RUNNER_TEMP/learned.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.SessionPlaceFieldUiTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/place.txt" 2>&1; cat "$RUNNER_TEMP/place.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.TakesInPlaceShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/takes.txt" 2>&1; cat "$RUNNER_TEMP/takes.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.UploadFeedbackShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/upload.txt" 2>&1; cat "$RUNNER_TEMP/upload.txt"
+            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.ui.designworkshop.CleanPhotoShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/clean.txt" 2>&1; cat "$RUNNER_TEMP/clean.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.FilterSheetSwipeUiTest,$APP_ID.questionnaire.HomeFabClearanceUiTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/bottom.txt" 2>&1; cat "$RUNNER_TEMP/bottom.txt"
+            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.ui.designworkshop.TraceScaleShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/tracescale.txt" 2>&1; cat "$RUNNER_TEMP/tracescale.txt"
             mkdir -p "$SHOTS" && "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" pull "/sdcard/Android/data/$APP_ID/files/design-fidelity/." "$SHOTS/"
             ls -R "$SHOTS"
+            test -s "$SHOTS/AndroidLearnedModels/impl-android-edges-phone.png"
+            test -s "$SHOTS/AndroidLearnedModels/impl-android-edges-downloading-phone.png"
+            test -s "$SHOTS/AndroidLearnedModels/impl-android-edges-ready-phone.png"
+            test -s "$SHOTS/AndroidLearnedModels/impl-android-edges-tablet.png"
+            test -s "$SHOTS/AndroidLearnedModels/impl-android-denoise-phone.png"
+            test -s "$SHOTS/AndroidLearnedModels/impl-android-denoise-tablet.png"
             test -s "$SHOTS/AndroidAudio/impl-android-expand.png"
+            test -s "$SHOTS/AndroidTraceScale/impl-android-scaled-phone.png"
+            test -s "$SHOTS/AndroidTraceScale/impl-android-unscaled-phone.png"
+            test -s "$SHOTS/AndroidTraceScale/impl-android-scaled-tablet.png"
+            test -s "$SHOTS/AndroidTraceScale/impl-android-unscaled-tablet.png"
             test -s "$SHOTS/AndroidAudio/impl-android-expand-tablet.png"
             test -s "$SHOTS/AndroidPreview/impl-android-tablet.png"
             test -s "$SHOTS/AndroidFilters/impl-android-folder.png"
@@ -260,8 +282,18 @@ jobs:
             test -s "$SHOTS/whole-AndroidChangeSections/impl-android-tablet.png"
             test -s "$SHOTS/whole-AndroidChangeSections/impl-android-dark.png"
             test -s "$SHOTS/whole-AndroidChangeSections/impl-android-tablet-dark.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-viewer.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-viewer-tablet.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-wipe.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-wipe-tablet.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-lighting.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-lighting-tablet.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-list.png"
+            test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-list-tablet.png"
             grep -q "^OK (" "$RUNNER_TEMP/upload.txt"
+            grep -q "^OK (" "$RUNNER_TEMP/clean.txt"
             grep -q "^OK (" "$RUNNER_TEMP/bottom.txt"
+            grep -q "^OK (" "$RUNNER_TEMP/tracescale.txt"
 
       - name: Keep the Android screens
         if: always()
@@ -458,6 +490,15 @@ jobs:
           mkdir -p app/libs
           "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
           echo "$sha  $aar" | sha256sum -c -
+
+      - name: Fetch the reduced ONNX Runtime AAR and the trace test model
+        working-directory: android
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+          BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+        run: '"$GITHUB_WORKSPACE/scripts/ci/fetch_trace_runtime.sh" app/libs app/src/androidTest/assets/trace-models'
 
       - name: Build the app against the runner's API, and the device tests
         working-directory: android

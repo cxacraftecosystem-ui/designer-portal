@@ -1,0 +1,135 @@
+name: Trace runtime APK size
+
+on:
+  pull_request:
+    paths:
+      - "android/app/build.gradle.kts"
+      - "android/app/proguard-rules.pro"
+      - "android/settings.gradle.kts"
+      - "scripts/ci/fetch_trace_runtime.sh"
+      - ".github/workflows/trace-runtime-apk-size.yml"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Branch or commit the release APK is measured against
+        default: feature/trace-engine
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-runtime-apk-size-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: Release APK before and after
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Ensure the required Android SDK packages are installed
+        run: |
+          set -euo pipefail
+          sdkmanager="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+
+      - name: Build the release APK at the base and at the head
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+          BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.event.pull_request.base.sha || inputs.base || 'feature/trace-engine' }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/apk-size"
+          mkdir -p "$out"
+          base="$(git rev-parse --verify -q "${BASE_REF}^{commit}" || git rev-parse --verify "origin/${BASE_REF}^{commit}")"
+          head="$(git rev-parse HEAD)"
+          echo "$base" > "$out/base.sha"
+          echo "$head" > "$out/head.sha"
+          build() {
+            local label="$1" sha="$2" tree="$RUNNER_TEMP/tree-$1"
+            git worktree add --detach "$tree" "$sha"
+            (
+              cd "$tree/android"
+              chmod +x gradlew
+              mkdir -p app/libs
+              "$tree/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar app/libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471 38691998 555212241
+              if [ -f "$tree/scripts/ci/fetch_trace_runtime.sh" ]; then
+                bash "$tree/scripts/ci/fetch_trace_runtime.sh" app/libs app/src/androidTest/assets/trace-models
+              fi
+              ./gradlew :app:assembleRelease --console=plain
+            )
+            local apk
+            apk="$(find "$tree/android/app/build/outputs/apk/release" -name '*.apk' | head -1)"
+            cp "$apk" "$out/$label.apk"
+            stat -c%s "$out/$label.apk" > "$out/$label.bytes"
+            unzip -Z -l "$out/$label.apk" | awk '$NF ~ /^lib\// {print $NF, $4, $6}' | sort > "$out/$label.libs"
+            ./android/gradlew --stop > /dev/null 2>&1 || true
+          }
+          build base "$base"
+          build head "$head"
+
+      - name: Report the sizes and refuse 32-bit ARM or x86_64 ONNX Runtime in the release APK
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/apk-size"
+          before="$(cat "$out/base.bytes")"
+          after="$(cat "$out/head.bytes")"
+          delta=$((after - before))
+          {
+            echo "## Release APK size"
+            echo
+            echo "| | Commit | Bytes |"
+            echo "|---|---|---|"
+            echo "| Before | \`$(cut -c1-8 "$out/base.sha")\` | $before |"
+            echo "| After | \`$(cut -c1-8 "$out/head.sha")\` | $after |"
+            echo "| Delta | | $delta |"
+            echo
+            echo "### Native libraries added or changed (path, uncompressed bytes, stored bytes)"
+            echo
+            echo '```'
+            comm -13 "$out/base.libs" "$out/head.libs" || true
+            echo '```'
+            echo
+            echo "### Native libraries removed"
+            echo
+            echo '```'
+            comm -23 "$out/base.libs" "$out/head.libs" || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          stray="$(awk '$1 ~ /^lib\/(armeabi-v7a|x86_64)\/libonnxruntime/ {print $1}' "$out/head.libs")"
+          if [ -n "$stray" ]; then
+            echo "::error::The release APK packs ONNX Runtime for an ABI the learned models never run on: $stray"
+            exit 1
+          fi
+          if ! grep -q '^lib/arm64-v8a/libonnxruntime.so ' "$out/head.libs"; then
+            echo "::error::The release APK has no arm64-v8a libonnxruntime.so"
+            exit 1
+          fi
+
+      - name: Upload the native library listings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-runtime-apk-size
+          path: |
+            ${{ runner.temp }}/apk-size/*.libs
+            ${{ runner.temp }}/apk-size/*.bytes
+            ${{ runner.temp }}/apk-size/*.sha
+          retention-days: 14

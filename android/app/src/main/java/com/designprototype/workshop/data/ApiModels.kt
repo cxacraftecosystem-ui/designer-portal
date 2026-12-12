@@ -276,6 +276,8 @@ data class MediaCompleteRequest(
     val location: LocationRequest? = null,
     val processingRequests: List<String> = emptyList(),
     val extraMetadata: JsonObject? = null,
+    val derivedFromId: String? = null,
+    val derivation: JsonObject? = null,
 )
 
 @Serializable
@@ -526,7 +528,10 @@ data class MediaFileDto(
     val linkedRecordId: String? = null,
     val questionnaireChips: com.designprototype.workshop.questionnaire.data.QChips? = null,
     val transcriptPreview: com.designprototype.workshop.transcript.data.TranscriptPreviewDto? = null,
-    val sizeBytes: kotlinx.serialization.json.JsonPrimitive? = null
+    val sizeBytes: kotlinx.serialization.json.JsonPrimitive? = null,
+    val derivedFromId: String? = null,
+    val derivation: JsonObject? = null,
+    val derivedCopyIds: List<String> = emptyList()
 ) {
     val byteSize: Long? get() = sizeBytes?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content?.toLongOrNull()?.takeIf { it > 0 }
 }

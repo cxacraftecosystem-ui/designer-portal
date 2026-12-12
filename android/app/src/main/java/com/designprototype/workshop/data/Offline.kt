@@ -45,6 +45,8 @@ data class PendingMedia(
     val designWorkshopId: String? = null,
     val location: LocationRequest? = null,
     val spokenLanguage: String? = null,
+    val derivedFromId: String? = null,
+    val derivation: JsonObject? = null,
 )
 
 @Serializable
@@ -136,6 +138,8 @@ data class OfflineMediaSpec(
     val purpose: String? = null,
     val designWorkshopId: String? = null,
     val location: LocationRequest? = null,
+    val derivedFromId: String? = null,
+    val derivation: JsonObject? = null,
 )
 
 data class OfflineQueueResult(

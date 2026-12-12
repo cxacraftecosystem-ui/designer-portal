@@ -150,6 +150,42 @@ export function exportSvgFile(
   };
 }
 
+export async function exportTraceSvgFile(
+  input: SvgInput,
+  sourceName: string,
+  provenanceNote?: string,
+  naming: ExportNaming = {},
+  mmPerPx: number | null = null
+): Promise<ExportResult> {
+  if (mmPerPx === null || !Number.isFinite(mmPerPx) || mmPerPx <= 0) {
+    return exportSvgFile(input, sourceName, provenanceNote, naming);
+  }
+  try {
+    const { documentFrom } = await import("./geometryToDocument");
+    const { svgOptions, write } = await import("@/lib/trace/engine/svgWriter");
+    const built = documentFrom(input);
+    const svg = write(
+      built.document,
+      svgOptions(provenanceNote ? { mmPerPx, title: provenanceNote } : { mmPerPx })
+    );
+    const name = derivedFileName(sourceName, "svg", naming.suffix ?? ATTACH_SUFFIX);
+    return {
+      file: new File([svg], name, { type: "image/svg+xml" }),
+      note: built.truncationNote
+    };
+  } catch (error) {
+    if (error instanceof Error && /import|module|chunk|fetch/i.test(error.message)) {
+      return { reason: SCALED_SVG_UNAVAILABLE };
+    }
+    return {
+      reason:
+        "Couldn't write the SVG" + (error instanceof Error && error.message ? `: ${error.message}.` : ".")
+    };
+  }
+}
+
+const SCALED_SVG_UNAVAILABLE = "Couldn't prepare the SVG. Reload the page.";
+
 const WRITER_UNAVAILABLE =
   "Couldn't prepare that format. Reload the page — SVG still works.";
 
@@ -158,7 +194,8 @@ export async function exportVectorFile(
   input: SvgInput,
   sourceName: string,
   provenanceNote?: string,
-  naming: ExportNaming = {}
+  naming: ExportNaming = {},
+  mmPerPx: number | null = null
 ): Promise<ExportResult> {
   const entry = EXPORT_FORMATS.find((candidate) => candidate.id === format);
   if (entry === undefined) return { reason: `Can't write ${String(format)}.` };
@@ -170,13 +207,13 @@ export async function exportVectorFile(
     let bytes: Uint8Array;
     if (format === "pdf") {
       const { writePdf } = await import("@/lib/trace/engine/pdfWriter");
-      bytes = writePdf(built.document, { includeMetadata: true, title: provenanceNote });
+      bytes = writePdf(built.document, { includeMetadata: true, title: provenanceNote, mmPerPx });
     } else if (format === "eps") {
       const { writeEps } = await import("@/lib/trace/engine/epsWriter");
-      bytes = writeEps(built.document, { includeMetadata: true, title: provenanceNote });
+      bytes = writeEps(built.document, { includeMetadata: true, title: provenanceNote, mmPerPx });
     } else {
       const { writeDxf } = await import("@/lib/trace/engine/dxfWriter");
-      bytes = writeDxf(built.document);
+      bytes = writeDxf(built.document, undefined, mmPerPx);
     }
 
     const name = derivedFileName(sourceName, entry.extension, naming.suffix ?? ATTACH_SUFFIX);

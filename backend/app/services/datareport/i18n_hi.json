@@ -1206,6 +1206,8 @@
   "text.Demand": "माँग",
   "text.Department": "विभाग",
   "text.Derived": "व्युत्पन्न",
+  "text.Derived from": "मूल फ़ोटो",
+  "text.Derived from ID": "मूल फ़ोटो आईडी",
   "text.Derived: number of files attached to this record.": "व्युत्पन्न: इस अभिलेख से संलग्न फ़ाइलों की संख्या।",
   "text.Derived: total size of the files attached to this record.": "व्युत्पन्न: इस अभिलेख से संलग्न फ़ाइलों का कुल आकार।",
   "text.Description": "विवरण",

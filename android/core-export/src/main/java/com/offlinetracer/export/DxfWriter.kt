@@ -6,258 +6,161 @@ import com.offlinetracer.vector.VecPoint
 
 object DxfWriter {
 
-    private const val EOL = "\r\n"
+    private const val DEFAULT_FLATTEN = 0.25f
 
-    private val ACI_RGB = intArrayOf(
-        0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF, 0xFFFFFF,
-    )
+    private const val INSUNITS_MILLIMETRES = "4"
 
-    private val ACI_CYCLE = intArrayOf(7, 1, 3, 5, 2, 4, 6)
+    fun export(source: VecDocument, o: ExportOptions): ByteArray =
+        write(VectorExport.prepare(source, o), o.trueScaleMmPerPx)
 
-    private fun hex6(argb: Int): String = String.format("%06X", argb and 0xFFFFFF)
+    fun write(doc: VecDocument, mmPerPx: Double?, flatten: Float = DEFAULT_FLATTEN): ByteArray {
+        val height = maxOf(1.0, doc.height.toDouble())
+        val mm = if (TrueScale.isScale(mmPerPx)) mmPerPx else null
+        val regionFlatten = if (mm == null) flatten else (TrueScale.FLATTEN_MM / mm).toFloat()
+        val out = ArrayList<String>(1024)
 
-    private fun splitByFill(doc: VecDocument): VecDocument {
-        val layers = ArrayList<VecLayer>()
-        for (layer in doc.layers) {
-            val fills = LinkedHashSet<Int>()
-            for (shape in layer.shapes) shape.style.fill?.let { fills.add(it) }
-            if (fills.size < 2) {
-                layers.add(layer)
-                continue
-            }
-            val unfilled = layer.shapes.filter { it.style.fill == null }
-            if (unfilled.isNotEmpty()) layers.add(layer.copy(shapes = unfilled))
-            val stem = layer.name.ifEmpty { layer.id }
-            for (fill in fills) {
-                layers.add(layer.copy(id = "${layer.id}_${hex6(fill)}", name = "${stem.take(24)}_${hex6(fill)}", shapes = layer.shapes.filter { it.style.fill == fill }))
+        val layerNames = ArrayList<String>()
+        val shapeLayers = ArrayList<List<String>>(doc.layers.size)
+        for (li in doc.layers.indices) {
+            val names = colourLayerNames(doc.layers[li], dxfName(doc.layers[li].name, li))
+            shapeLayers.add(names)
+            for (name in names) if (!layerNames.contains(name)) layerNames.add(name)
+        }
+
+        pair(out, 0, "SECTION")
+        pair(out, 2, "HEADER")
+        pair(out, 9, "\$ACADVER")
+        pair(out, 1, "AC1009")
+        if (mm != null) {
+            pair(out, 9, "\$INSUNITS")
+            pair(out, 70, INSUNITS_MILLIMETRES)
+        }
+        pair(out, 9, "\$INSBASE")
+        pair(out, 10, "0.0")
+        pair(out, 20, "0.0")
+        pair(out, 30, "0.0")
+        pair(out, 9, "\$EXTMIN")
+        pair(out, 10, "0.0")
+        pair(out, 20, "0.0")
+        pair(out, 30, "0.0")
+        pair(out, 9, "\$EXTMAX")
+        pair(out, 10, num(if (mm == null) doc.width.toDouble() else doc.width.toDouble() * mm))
+        pair(out, 20, num(if (mm == null) height else height * mm))
+        pair(out, 30, "0.0")
+        pair(out, 0, "ENDSEC")
+
+        pair(out, 0, "SECTION")
+        pair(out, 2, "TABLES")
+        pair(out, 0, "TABLE")
+        pair(out, 2, "LTYPE")
+        pair(out, 70, "1")
+        pair(out, 0, "LTYPE")
+        pair(out, 2, "CONTINUOUS")
+        pair(out, 70, "0")
+        pair(out, 3, "Solid line")
+        pair(out, 72, "65")
+        pair(out, 73, "0")
+        pair(out, 40, "0.0")
+        pair(out, 0, "ENDTAB")
+        pair(out, 0, "TABLE")
+        pair(out, 2, "LAYER")
+        pair(out, 70, maxOf(1, layerNames.size).toString())
+        if (layerNames.isEmpty()) {
+            writeLayerRecord(out, "0")
+        } else {
+            for (name in layerNames) writeLayerRecord(out, name)
+        }
+        pair(out, 0, "ENDTAB")
+        pair(out, 0, "ENDSEC")
+
+        pair(out, 0, "SECTION")
+        pair(out, 2, "ENTITIES")
+        for (li in doc.layers.indices) {
+            val layer = doc.layers[li]
+            if (!layer.visible) continue
+            val names = shapeLayers[li]
+            for (si in layer.shapes.indices) {
+                val shape = layer.shapes[si]
+                val pts = shape.path.flatten(if (shape.style.fill != null) regionFlatten else flatten)
+                if (pts.size < 2) continue
+                writePolyline(out, names[si], pts, shape.path.closed, height, mm)
             }
         }
-        return doc.copy(layers = layers)
+        pair(out, 0, "ENDSEC")
+        pair(out, 0, "EOF")
+        return (out.joinToString("\r\n") + "\r\n").toByteArray(Charsets.UTF_8)
     }
 
-    fun export(source: VecDocument, o: ExportOptions): ByteArray {
-        val doc = splitByFill(source)
-        val docW = if (doc.width.isFinite() && doc.width > 0f) doc.width else 1f
-        val docH = if (doc.height.isFinite() && doc.height > 0f) doc.height else 1f
-        val s = ExportGeom.scaleXY(o, docW, docH)
-        val mmPerUnit = ExportGeom.MM_PER_INCH / o.effectiveDpi.toFloat()
-        val mx = s[0] * mmPerUnit
-        val my = s[1] * mmPerUnit
-        val heightMm = docH * my
-
-        val flattenTolerance = clamp(0.05f / maxOf(mx, my, 1e-6f), 0.02f, 2f)
-
-        val layerNames = ArrayList<String>(doc.layers.size)
-        val layerColours = IntArray(doc.layers.size)
-        val used = HashSet<String>()
-        used.add("0")
-        for (i in doc.layers.indices) {
-            val layer = doc.layers[i]
-            layerNames.add(sanitizeLayerName(layer.name.ifEmpty { layer.id }, used))
-            val colour = representativeColour(layer)
-            layerColours[i] = if (colour != null) nearestAci(colour) else ACI_CYCLE[i % ACI_CYCLE.size]
-        }
-
-        val entities = StringBuilder(4096)
-        var minX = Float.POSITIVE_INFINITY
-        var minY = Float.POSITIVE_INFINITY
-        var maxX = Float.NEGATIVE_INFINITY
-        var maxY = Float.NEGATIVE_INFINITY
-        var any = false
-
-        for (i in doc.layers.indices) {
-            val layer = doc.layers[i]
-            val name = layerNames[i]
-            for (shape in layer.shapes) {
-                val path = shape.path
-                if (path.isEmpty()) continue
-                val pts = path.flatten(flattenTolerance)
-                var count = pts.size
-                if (count < 2) continue
-                if (path.closed && count > 2 && samePoint(pts[0], pts[count - 1])) count--
-                if (count < 2) continue
-
-                group(entities, 0, "LWPOLYLINE")
-                group(entities, 8, name)
-                group(entities, 90, count.toString())
-                group(entities, 70, if (path.closed) "1" else "0")
-                var k = 0
-                while (k < count) {
-                    val px = pts[k].x * mx
-                    val py = heightMm - pts[k].y * my
-                    group(entities, 10, dxfNum(px))
-                    group(entities, 20, dxfNum(py))
-                    if (px < minX) minX = px
-                    if (px > maxX) maxX = px
-                    if (py < minY) minY = py
-                    if (py > maxY) maxY = py
-                    any = true
-                    k++
-                }
-            }
-        }
-
-        if (!any) {
-            minX = 0f
-            minY = 0f
-            maxX = docW * mx
-            maxY = heightMm
-        }
-
-        val sb = StringBuilder(entities.length + 2048)
-
-        group(sb, 0, "SECTION")
-        group(sb, 2, "HEADER")
-        group(sb, 9, "\$ACADVER")
-        group(sb, 1, "AC1009")
-        group(sb, 9, "\$INSBASE")
-        group(sb, 10, "0.0")
-        group(sb, 20, "0.0")
-        group(sb, 30, "0.0")
-        group(sb, 9, "\$EXTMIN")
-        group(sb, 10, dxfNum(minX))
-        group(sb, 20, dxfNum(minY))
-        group(sb, 30, "0.0")
-        group(sb, 9, "\$EXTMAX")
-        group(sb, 10, dxfNum(maxX))
-        group(sb, 20, dxfNum(maxY))
-        group(sb, 30, "0.0")
-        group(sb, 9, "\$LIMMIN")
-        group(sb, 10, dxfNum(minX))
-        group(sb, 20, dxfNum(minY))
-        group(sb, 9, "\$LIMMAX")
-        group(sb, 10, dxfNum(maxX))
-        group(sb, 20, dxfNum(maxY))
-        group(sb, 9, "\$INSUNITS")
-        group(sb, 70, "4")
-        group(sb, 0, "ENDSEC")
-
-        group(sb, 0, "SECTION")
-        group(sb, 2, "TABLES")
-
-        group(sb, 0, "TABLE")
-        group(sb, 2, "LTYPE")
-        group(sb, 70, "1")
-        group(sb, 0, "LTYPE")
-        group(sb, 2, "CONTINUOUS")
-        group(sb, 70, "0")
-        group(sb, 3, "Solid line")
-        group(sb, 72, "65")
-        group(sb, 73, "0")
-        group(sb, 40, "0.0")
-        group(sb, 0, "ENDTAB")
-
-        group(sb, 0, "TABLE")
-        group(sb, 2, "LAYER")
-        group(sb, 70, (doc.layers.size + 1).toString())
-        group(sb, 0, "LAYER")
-        group(sb, 2, "0")
-        group(sb, 70, "0")
-        group(sb, 62, "7")
-        group(sb, 6, "CONTINUOUS")
-        for (i in doc.layers.indices) {
-            val layer = doc.layers[i]
-            group(sb, 0, "LAYER")
-            group(sb, 2, layerNames[i])
-            group(sb, 70, if (layer.locked) "4" else "0")
-            group(sb, 62, (if (layer.visible) layerColours[i] else -layerColours[i]).toString())
-            group(sb, 6, "CONTINUOUS")
-        }
-        group(sb, 0, "ENDTAB")
-        group(sb, 0, "ENDSEC")
-
-        group(sb, 0, "SECTION")
-        group(sb, 2, "ENTITIES")
-        sb.append(entities)
-        group(sb, 0, "ENDSEC")
-
-        group(sb, 0, "EOF")
-        return sb.toString().toByteArray(Charsets.US_ASCII)
+    private fun pair(out: MutableList<String>, code: Int, value: String) {
+        out.add(code.toString())
+        out.add(value)
     }
 
-    private fun group(sb: StringBuilder, code: Int, value: String) {
-        sb.append(code).append(EOL).append(value).append(EOL)
+    private fun num(v: Double): String = if (!v.isFinite()) "0.0" else JsFormat.toFixed(v, 6)
+
+    private fun writeLayerRecord(out: MutableList<String>, name: String) {
+        pair(out, 0, "LAYER")
+        pair(out, 2, name)
+        pair(out, 70, "0")
+        pair(out, 62, "7")
+        pair(out, 6, "CONTINUOUS")
     }
 
-    private fun sanitizeLayerName(raw: String, used: MutableSet<String>): String {
-        val sb = StringBuilder(32)
-        for (ch in raw) {
-            val c = ch.uppercaseChar()
-            if ((c in 'A'..'Z') || (c in '0'..'9') || c == '$' || c == '-' || c == '_') {
-                sb.append(c)
-            } else {
-                sb.append('_')
-            }
+    private fun writePolyline(
+        out: MutableList<String>,
+        layer: String,
+        pts: List<VecPoint>,
+        closed: Boolean,
+        height: Double,
+        mm: Double?,
+    ) {
+        pair(out, 0, "POLYLINE")
+        pair(out, 8, layer)
+        pair(out, 66, "1")
+        pair(out, 70, if (closed) "1" else "0")
+        pair(out, 10, "0.0")
+        pair(out, 20, "0.0")
+        pair(out, 30, "0.0")
+        for (p in pts) {
+            pair(out, 0, "VERTEX")
+            pair(out, 8, layer)
+            pair(out, 10, num(if (mm == null) p.x.toDouble() else p.x.toDouble() * mm))
+            pair(out, 20, num(if (mm == null) height - p.y.toDouble() else (height - p.y.toDouble()) * mm))
+            pair(out, 30, "0.0")
         }
-        var base = sb.toString()
-        if (base.length > 31) base = base.substring(0, 31)
-        if (base.isEmpty()) base = "LAYER"
-        var candidate = base
-        var n = 1
-        while (!used.add(candidate)) {
-            val suffix = "_$n"
-            val head = if (base.length + suffix.length > 31) {
-                base.substring(0, 31 - suffix.length)
-            } else {
-                base
-            }
-            candidate = head + suffix
-            n++
-            if (n > 10000) {
-                used.add(candidate)
-                break
-            }
-        }
-        return candidate
+        pair(out, 0, "SEQEND")
+        pair(out, 8, layer)
     }
 
-    private fun representativeColour(layer: VecLayer): Int? {
-        for (shape in layer.shapes) {
-            val stroke = shape.style.stroke
-            if (stroke != null && ((stroke ushr 24) and 0xFF) != 0) return stroke
-        }
+    private fun hex6(argb: Int): String = Integer.toHexString(argb and 0xFFFFFF).uppercase().padStart(6, '0')
+
+    private fun colourLayerNames(layer: VecLayer, base: String): List<String> {
+        val fills = ArrayList<Int>()
         for (shape in layer.shapes) {
             val fill = shape.style.fill
-            if (fill != null && ((fill ushr 24) and 0xFF) != 0) return fill
+            if (fill != null && !fills.contains(fill)) fills.add(fill)
         }
-        return null
+        val split = fills.size > 1
+        val stem = base.take(24)
+        return layer.shapes.map { shape ->
+            val fill = shape.style.fill
+            if (split && fill != null) "${stem}_${hex6(fill)}" else base
+        }
     }
 
-    private fun nearestAci(argb: Int): Int {
-        val r = (argb ushr 16) and 0xFF
-        val g = (argb ushr 8) and 0xFF
-        val b = argb and 0xFF
-        val hi = maxOf(r, g, b)
-        val lo = minOf(r, g, b)
-        if (hi - lo < 40) return 7
-        var best = 7
-        var bestDist = Int.MAX_VALUE
+    private fun dxfName(name: String, index: Int): String {
+        val out = StringBuilder(31)
+        val upper = name.uppercase()
         var i = 0
-        while (i < ACI_RGB.size) {
-            val cr = (ACI_RGB[i] ushr 16) and 0xFF
-            val cg = (ACI_RGB[i] ushr 8) and 0xFF
-            val cb = ACI_RGB[i] and 0xFF
-            val dr = r - cr
-            val dg = g - cg
-            val db = b - cb
-            val dist = dr * dr + dg * dg + db * db
-            if (dist < bestDist) {
-                bestDist = dist
-                best = i + 1
+        while (i < upper.length && out.length < 31) {
+            val c = upper[i]
+            if ((c in 'A'..'Z') || (c in '0'..'9') || c == '$' || c == '-' || c == '_') {
+                out.append(c)
+            } else if (c == ' ') {
+                out.append('_')
             }
             i++
         }
-        return best
+        return if (out.isNotEmpty()) out.toString() else "LAYER$index"
     }
-
-    private fun dxfNum(v: Float): String {
-        val s = ExportGeom.num(v, 4)
-        return if (s.indexOf('.') >= 0) s else "$s.0"
-    }
-
-    private fun samePoint(a: VecPoint, b: VecPoint): Boolean =
-        kotlin.math.abs(a.x - b.x) < 1e-4f && kotlin.math.abs(a.y - b.y) < 1e-4f
-
-    private fun clamp(v: Float, lo: Float, hi: Float): Float =
-        if (!v.isFinite()) lo else if (v < lo) lo else if (v > hi) hi else v
 }

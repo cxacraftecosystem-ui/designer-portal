@@ -115,6 +115,7 @@ android/core-imaging/build/
 android/core-vector/build/
 android/core-pipeline/build/
 android/core-export/build/
+android/core-models/build/
 local.properties
 
 # Local-only transcription implementation reference (do not commit)
@@ -147,6 +148,7 @@ TRANSCRIPTION_SERVICE.md
 # Scoped to the directory rather than to `*.aar` everywhere, so a future AAR that genuinely SHOULD be
 # vendored has to be an explicit decision rather than something this rule silently swallows.
 android/app/libs/
+android/app/src/androidTest/assets/trace-models/
 
 # Signing keys. These must never be committed — see android/app/build.gradle.kts.
 *.jks

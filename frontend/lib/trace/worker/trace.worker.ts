@@ -3,6 +3,7 @@ import type { TraceResult, VecShape, VecStyle } from '../engine';
 import { VERB_CUBIC, VERB_LINE, VERB_QUAD, transfersOfResult } from './protocol';
 import type { FromWorker, SerializedGeometry, SerializedTraceResult, ToWorker } from './protocol';
 import { installUnthrottledTimers } from './unthrottledTimers';
+import { learnedCleanPhoto, prepareLearnedEdges, probeLearnedDenoise } from '../models/learned';
 
 installUnthrottledTimers();
 
@@ -36,6 +37,11 @@ scope.addEventListener('message', (event: MessageEvent) => {
     return;
   }
 
+  if (msg.type === 'probe-denoise') {
+    void runProbe(msg);
+    return;
+  }
+
   if (msg.type === 'trace') {
     if (active !== null) active.token.cancel();
     pending = msg;
@@ -61,6 +67,8 @@ async function runOne(msg: Extract<ToWorker, { type: 'trace' }>): Promise<void> 
   active = { id: msg.requestId, token };
   try {
     const src = decode(msg.image.width, msg.image.height, msg.image.data);
+    await prepareLearnedEdges(msg.params, token);
+    if (token.isCancelled) return;
 
     const result = msg.preview
       ?
@@ -149,7 +157,11 @@ async function runClean(msg: Extract<ToWorker, { type: 'clean' }>): Promise<void
           ? decode(msg.image.width, msg.image.height, msg.image.data)
           : null;
     if (src === null) throw new Error('No photo was given, so there is nothing to clean.');
-    const { image, report } = cleanPhoto(src, msg.options);
+    const { image, report } = msg.learned
+      ? await learnedCleanPhoto(src, msg.options, new CancellationToken(), (done, total) =>
+          scope.postMessage({ type: 'clean-progress', requestId: msg.requestId, done, total }),
+        )
+      : cleanPhoto(src, msg.options);
     if (msg.encode) {
       const blob = await jpegOf(image);
       scope.postMessage({ type: 'cleaned', requestId: msg.requestId, image: null, blob, report });
@@ -168,6 +180,15 @@ async function runClean(msg: Extract<ToWorker, { type: 'clean' }>): Promise<void
     );
   } catch (err) {
     scope.postMessage({ type: 'error', requestId: msg.requestId, message: sentenceFor(err) });
+  }
+}
+
+async function runProbe(msg: Extract<ToWorker, { type: 'probe-denoise' }>): Promise<void> {
+  try {
+    const probe = await probeLearnedDenoise(msg.width, msg.height);
+    scope.postMessage({ type: 'denoise-probe', requestId: msg.requestId, probe });
+  } catch {
+    scope.postMessage({ type: 'denoise-probe', requestId: msg.requestId, probe: null });
   }
 }
 
@@ -289,6 +310,7 @@ function serialize(result: TraceResult): SerializedTraceResult {
     notes: result.notes.slice(),
     profile: result.profile === null ? null : { ...result.profile },
     appliedParams: result.appliedParams,
+    rectified: result.rectified,
     autoSubjectId: result.autoSubjectId,
   };
 }

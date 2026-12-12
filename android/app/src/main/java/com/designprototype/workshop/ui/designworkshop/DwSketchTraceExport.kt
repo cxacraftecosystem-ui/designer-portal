@@ -241,11 +241,6 @@ const val DW_TRACE_EXPORT_PREVIEW_SENTENCE: String =
         "size before saving it — a preview saved now would be a coarser drawing than the one on " +
         "screen, and nothing in the file would say so."
 
-const val DW_TRACE_EXPORT_ENGINE_NAME_SENTENCE: String =
-    "The file records that it was made by the Offline Tracer engine, which is the tracing library " +
-        "this app uses on the device. That is a note about the software — not about the drawing, " +
-        "and not about you."
-
 const val DW_TRACE_EXPORT_NO_PROVENANCE_SENTENCE: String =
     "This file records nothing about which photograph it was traced from. None of the five forms " +
         "this app writes has anywhere to put that note, so keep the photograph beside it if somebody " +
@@ -283,8 +278,7 @@ fun dwTraceExportLosses(
         }
         "eps" -> {
             out += "PostScript has no transparency. Anything part-see-through is flattened onto the " +
-                "background as the file is written, and the engine records in the file that it did so."
-            out += DW_TRACE_EXPORT_ENGINE_NAME_SENTENCE
+                "background as the file is written."
             out += DW_TRACE_EXPORT_NO_PROVENANCE_SENTENCE
         }
         "pdf" -> {

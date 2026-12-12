@@ -104,6 +104,11 @@ class DwTraceResult(
     val autoSubjectId: String,
     val suggestedStyleId: String,
     val frameNote: String = "",
+    val photoWidth: Int = 0,
+    val photoHeight: Int = 0,
+    val decodedWidth: Int = 0,
+    val decodedHeight: Int = 0,
+    val rectified: Boolean = false,
 ) {
     val isPreview: Boolean get() = workingWidth < width || workingHeight < height
 

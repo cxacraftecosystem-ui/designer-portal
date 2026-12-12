@@ -36,6 +36,7 @@ import { MeasureFromPhotoCard, type MeasurePhotos, type WorkingPhoto } from "./u
 import { decodeToPixels, isDecoded, type DecodedPixels } from "./upload/decodeToPixels";
 import { readStageRows, rowKeyOf, rowLabel, type StageRows } from "./stageRows";
 import { syncPassLanded, syncPassNote } from "./syncNote";
+import type { PhotoScale } from "@/lib/photoScale";
 
 const REFERENCE_KEY_SEPARATOR = String.fromCharCode(0);
 
@@ -233,6 +234,7 @@ export function UploadTabHost({
   const [sketchMeasurePick, setSketchMeasurePick] = useState<PhotoPick | null>(null);
   const [prototypeMeasurePick, setPrototypeMeasurePick] = useState<PhotoPick | null>(null);
   const [sketchPhotoFiled, setSketchPhotoFiled] = useState<{ id: number; rowKey: string } | null>(null);
+  const [sketchScale, setSketchScale] = useState<{ pick: number; scale: PhotoScale } | null>(null);
   const pickCount = useRef(0);
 
   const heldSketchPhoto = usePhotoUrl(sketchPick);
@@ -296,6 +298,20 @@ export function UploadTabHost({
     }
     return null;
   }, [heldMeasurePhoto, sketchPhotograph, sketchPhotoOnRow]);
+
+  const scaleSketchPhoto = useCallback(
+    (photoKey: string, scale: PhotoScale | null) => {
+      if (!sketchPhotograph || photoKey !== `dwpick:${sketchPhotograph.id}`) return;
+      setSketchScale(scale ? { pick: sketchPhotograph.id, scale } : null);
+    },
+    [sketchPhotograph]
+  );
+
+  const sketchPhotoScale = useMemo<PhotoScale | null | undefined>(() => {
+    if (!sketchPhotograph) return undefined;
+    if (sketchScale?.pick === sketchPhotograph.id) return sketchScale.scale;
+    return sketchWorking?.source === "shared" ? null : undefined;
+  }, [sketchPhotograph, sketchScale, sketchWorking]);
 
   const prototypeWorking = useMemo<WorkingPhoto | null>(() => {
     if (!heldPrototypeMeasurePhoto) return null;
@@ -679,6 +695,7 @@ export function UploadTabHost({
           sketchRowName={chosenSketch ? rowLabel(chosenSketch, chosenSketchIndex) : null}
           sketchPhotoFiled={sketchPhotoOnRow}
           onChooseSketchPhoto={chooseSketchPhoto}
+          sketchPhotoScale={sketchPhotoScale}
           onAttachSketch={async (file) => {
             if (!sketches?.stageKey || !sketchReady) {
               refuse("sketch");
@@ -766,6 +783,7 @@ export function UploadTabHost({
               disabled={frozen || !sketchReady}
               working={sketchWorking}
               onUseDifferentPhoto={chooseSketchMeasurePhoto}
+              onScale={scaleSketchPhoto}
               onPropose={(key, value) => {
                 const chosenTarget = sketchTargets.find((entry) => entry.field.key === key);
                 if (!sketches?.stageKey || !sketchReady || !chosenTarget) {

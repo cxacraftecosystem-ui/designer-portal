@@ -25,6 +25,10 @@ internal fun dwTracePlateResult(
     sourceHeight: Int,
     frameNote: String,
     request: DwTraceRequest,
+    photoWidth: Int = 0,
+    photoHeight: Int = 0,
+    decodedWidth: Int = 0,
+    decodedHeight: Int = 0,
 ): DwTraceResult {
     var tracePlate: Bitmap? = null
     var photographPlate: Bitmap? = null
@@ -85,7 +89,18 @@ internal fun dwTracePlateResult(
         autoSubjectId = decoded.autoSubjectId,
         suggestedStyleId = decoded.suggestedStyleId,
         frameNote = frameNote,
+        photoWidth = photoWidth,
+        photoHeight = photoHeight,
+        decodedWidth = decodedWidth,
+        decodedHeight = decodedHeight,
+        rectified = decoded.rectified,
     )
+}
+
+internal fun dwTraceStoredSize(path: String): Pair<Int, Int> {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    runCatching { BitmapFactory.decodeFile(path, bounds) }
+    return bounds.outWidth.coerceAtLeast(0) to bounds.outHeight.coerceAtLeast(0)
 }
 
 internal suspend fun dwTraceDecodeForTrace(path: String): Bitmap = withContext(Dispatchers.IO) {

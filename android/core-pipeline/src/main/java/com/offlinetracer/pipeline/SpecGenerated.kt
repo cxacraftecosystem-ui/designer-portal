@@ -408,7 +408,7 @@ object Spec {
         "AutoMode" to listOf(SpecOption("OFF", "Off", true), SpecOption("SUGGEST", "Suggest only", true), SpecOption("APPLY", "Apply automatically", true)),
         "DenoiseMode" to listOf(SpecOption("AUTO", "Auto", true), SpecOption("NONE", "None", true), SpecOption("BILATERAL", "Bilateral", true), SpecOption("MEDIAN", "Median", true), SpecOption("ANISOTROPIC", "Anisotropic", true)),
         "LightingMode" to listOf(SpecOption("AUTO", "Auto", true), SpecOption("ON", "On", true), SpecOption("OFF", "Off", true)),
-        "EdgeEngine" to listOf(SpecOption("CANNY", "Canny (straight geometric edges)", true), SpecOption("XDOG", "XDoG (drawn look, tunable hardness)", true), SpecOption("FDOG", "Flow (long coherent strokes)", true), SpecOption("ADAPTIVE", "Adaptive threshold (already line art)", true), SpecOption("LOG", "Laplacian (thinnest, most delicate)", true), SpecOption("MODEL", "Learned model", false)),
+        "EdgeEngine" to listOf(SpecOption("CANNY", "Canny (straight geometric edges)", true), SpecOption("XDOG", "XDoG (drawn look, tunable hardness)", true), SpecOption("FDOG", "Flow (long coherent strokes)", true), SpecOption("ADAPTIVE", "Adaptive threshold (already line art)", true), SpecOption("LOG", "Laplacian (thinnest, most delicate)", true), SpecOption("MODEL", "Learned (motifs; weaker on texture)", false)),
         "MatteMode" to listOf(SpecOption("NONE", "None", true), SpecOption("BORDER_FLOOD", "Flood from the border", true), SpecOption("SALIENCY", "Keep the salient subject", true), SpecOption("SUBJECT", "Separate the subject (set by a material)", false)),
         "ThinningMode" to listOf(SpecOption("ZHANG_SUEN", "Zhang–Suen", true), SpecOption("GUO_HALL", "Guo–Hall", true)),
         "VectorModeParam" to listOf(SpecOption("CENTERLINE", "Centreline (one stroke, one path)", true), SpecOption("OUTLINE", "Outline (one region, one closed path)", true), SpecOption("COLOUR_REGIONS", "Colour regions (flat fills with shared borders)", true)),
@@ -1206,7 +1206,7 @@ object Spec {
             step = null,
             scale = null,
             whenOn = null,
-            hiddenReason = "Names a learned model file the handset does not carry; the Model engine is not selectable.",
+            hiddenReason = "Set by the Learned edges choice to the installed model; the choice appears only when the model is downloaded and the device passes the gate.",
         ),
         SpecField(
             key = "cleanup.minBlobArea",

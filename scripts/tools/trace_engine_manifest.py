@@ -15,6 +15,7 @@ SOURCES = (
     ("trace-engine", "presets.golden.json"),
     ("trace-engine/conformance", "*.json"),
 )
+EXCLUDED = ("trace-engine/conformance/models/",)
 
 
 def digest(path: pathlib.Path) -> str:
@@ -26,7 +27,10 @@ def render() -> str:
     for base, pattern in SOURCES:
         paths = sorted((ROOT / base).rglob(pattern), key=lambda p: p.relative_to(ROOT).as_posix())
         for path in paths:
-            rows.append(f"{digest(path)}  {path.relative_to(ROOT).as_posix()}")
+            rel = path.relative_to(ROOT).as_posix()
+            if rel.startswith(EXCLUDED):
+                continue
+            rows.append(f"{digest(path)}  {rel}")
     return "\n".join(rows) + "\n"
 
 

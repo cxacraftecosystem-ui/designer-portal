@@ -1043,7 +1043,12 @@ test("every web call that adds to a workshop or edits it from elsewhere comes fr
     ].sort()
   );
   expect(callersOf(/\buploadMediaFile\(/, ["lib/media.ts"])).toEqual(
-    ["components/forms/ProcessForm.tsx", "components/forms/ProductForm.tsx", "components/forms/ToolForm.tsx"].sort()
+    [
+      "components/forms/ProcessForm.tsx",
+      "components/forms/ProductForm.tsx",
+      "components/forms/ToolForm.tsx",
+      "components/media/CleanPhotoPanel.tsx"
+    ].sort()
   );
 
   expect(callersOf(/\bretryMediaProcessingJob\(/, ["lib/media.ts"])).toEqual(["components/media/MediaJobsPanel.tsx"]);

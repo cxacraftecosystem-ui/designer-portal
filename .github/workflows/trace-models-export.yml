@@ -1,0 +1,149 @@
+name: Trace models export
+
+on:
+  workflow_dispatch:
+    inputs:
+      replace:
+        description: Supersede keys already published with a different digest
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - feature/trace-models
+    paths:
+      - .github/workflows/trace-models-export.yml
+      - scripts/trace_models/export.py
+      - scripts/trace_models/publish.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-models-export
+  cancel-in-progress: false
+
+env:
+  TEED_COMMIT: 40fa4b1391dc6424f88989d0ca75d5b592c8681d
+  TEED_SHA256: 0322caf70f588355aaaf59c2bf5872b21a4b7e9f679971a7a3bb1f69b56a01ba
+  TEED_BYTES: "249139"
+  NAFNET_COMMIT: 2b4af71ebe098a92a75910c233a3965a3e93ede4
+  NAFNET_DRIVE_ID: 1lsByk21Xw-6aW7epCwOQxvm6HYCQZPHZ
+  NAFNET_SHA256: 89c70e808d1783b6c07911306e106aaf0d4f7f3da8c61078b99ff7f8929a26f4
+  NAFNET_BYTES: "116861841"
+  TEED_SOURCE_KEY: model-artifacts/teed-biped-5-source/5_model.pth
+  NAFNET_SOURCE_KEY: model-artifacts/nafnet-sidd-width32-source/NAFNet-SIDD-width32.pth
+
+jobs:
+  export:
+    name: Export TEED and NAFNet to ONNX opset 17
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_PUBLISH_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_PUBLISH_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+      BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+      REPLACE: ${{ inputs.replace && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+
+      - name: Install the pinned export toolchain
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+          python -m pip install onnx==1.23.2 onnxruntime==1.32.0 onnxscript==0.7.2 numpy==2.5.5
+          python -m pip freeze | sort > "$RUNNER_TEMP/pip-freeze.txt"
+
+      - name: Fetch the model code at the pinned commits
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/upstream/teed" "$RUNNER_TEMP/upstream/nafnet"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/upstream/teed/ted.py" \
+            "https://raw.githubusercontent.com/xavysp/TEED/${TEED_COMMIT}/ted.py"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/upstream/nafnet/NAFNet_arch.py" \
+            "https://raw.githubusercontent.com/megvii-research/NAFNet/${NAFNET_COMMIT}/basicsr/models/archs/NAFNet_arch.py"
+          sha256sum "$RUNNER_TEMP"/upstream/*/*.py
+
+      - name: Fetch both checkpoints and verify their pinned SHA-256
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/weights"
+          mkdir -p "$w"
+          verify() { [ -f "$1" ] && [ "$(stat -c%s "$1")" = "$2" ] && echo "$3  $1" | sha256sum -c --quiet -; }
+          aws s3 cp "s3://${BUCKET}/${TEED_SOURCE_KEY}" "$w/5_model.pth" --only-show-errors 2>/dev/null || true
+          if ! verify "$w/5_model.pth" "$TEED_BYTES" "$TEED_SHA256"; then
+            curl -fsSL --retry 3 -o "$w/5_model.pth" \
+              "https://raw.githubusercontent.com/xavysp/TEED/${TEED_COMMIT}/checkpoints/BIPED/5/5_model.pth"
+          fi
+          verify "$w/5_model.pth" "$TEED_BYTES" "$TEED_SHA256"
+          aws s3 cp "s3://${BUCKET}/${NAFNET_SOURCE_KEY}" "$w/NAFNet-SIDD-width32.pth" --only-show-errors 2>/dev/null || true
+          if ! verify "$w/NAFNet-SIDD-width32.pth" "$NAFNET_BYTES" "$NAFNET_SHA256"; then
+            echo "The mirror does not hold the NAFNet checkpoint yet; fetching it from Google Drive"
+            curl -fsSL --retry 3 -o "$w/NAFNet-SIDD-width32.pth" \
+              "https://drive.usercontent.google.com/download?id=${NAFNET_DRIVE_ID}&export=download&confirm=t"
+          fi
+          verify "$w/NAFNet-SIDD-width32.pth" "$NAFNET_BYTES" "$NAFNET_SHA256"
+          sha256sum "$w"/*
+
+      - name: Export, check against PyTorch, quantise and write the manifest
+        run: |
+          set -euo pipefail
+          python -I scripts/trace_models/export.py \
+            --teed-src "$RUNNER_TEMP/upstream/teed" \
+            --teed-weights "$RUNNER_TEMP/weights/5_model.pth" \
+            --teed-sha256 "$TEED_SHA256" \
+            --nafnet-src "$RUNNER_TEMP/upstream/nafnet" \
+            --nafnet-weights "$RUNNER_TEMP/weights/NAFNet-SIDD-width32.pth" \
+            --nafnet-sha256 "$NAFNET_SHA256" \
+            --out "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP/pip-freeze.txt" "$RUNNER_TEMP/out/trace-models-opset17/pip-freeze.txt"
+
+      - name: Upload the exports as a run artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trace-models-opset17
+          path: ${{ runner.temp }}/out
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Publish the exports, the manifest and the source mirrors
+        run: |
+          set -euo pipefail
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${BUCKET:-}" ]; then
+            echo "::error::MODEL_ARTIFACTS_PUBLISH_AWS_* or the MODEL_ARTIFACTS_BUCKET variable is not set"
+            exit 1
+          fi
+          pub=scripts/trace_models/publish.sh
+          bash "$pub" "$RUNNER_TEMP/weights/5_model.pth" "$TEED_SOURCE_KEY" false
+          bash "$pub" "$RUNNER_TEMP/weights/NAFNet-SIDD-width32.pth" "$NAFNET_SOURCE_KEY" false
+          cd "$RUNNER_TEMP/out"
+          for f in teed-biped-5-opset17/*.onnx nafnet-sidd-width32-opset17/*.onnx trace-models-opset17/required-operators.config trace-models-opset17/manifest.json trace-models-opset17/pip-freeze.txt; do
+            bash "$GITHUB_WORKSPACE/$pub" "$f" "model-artifacts/$f" "$REPLACE"
+          done
+
+      - name: Summary
+        if: always()
+        run: |
+          set -euo pipefail
+          m="$RUNNER_TEMP/out/trace-models-opset17/manifest.json"
+          [ -f "$m" ] || exit 0
+          {
+            echo "## Trace model exports"
+            echo
+            echo "| key | bytes | sha256 | precision | check |"
+            echo "|---|---|---|---|---|"
+            jq -r '.artifacts[] | "| \(.key) | \(.bytes) | `\(.sha256)` | \(.precision) | \(.check | tostring | .[0:160]) |"' "$m"
+            echo
+            echo "NAFNet quality: $(jq -c .nafnetQuality "$m")"
+            echo
+            echo "INT8: $(jq -c .int8 "$m")"
+            echo
+            echo "Operators:"
+            jq -r '.opsConfig.lines[]' "$m" | sed 's/^/    /'
+          } >> "$GITHUB_STEP_SUMMARY"

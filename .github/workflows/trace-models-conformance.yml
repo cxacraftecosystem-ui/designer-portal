@@ -1,0 +1,151 @@
+name: Trace models conformance
+
+on:
+  pull_request:
+    paths:
+      - "frontend/lib/trace/**"
+      - "android/core-models/**"
+      - "trace-engine/**"
+      - "frontend/e2e/trace-models-conformance-unit.spec.ts"
+      - "frontend/e2e/trace-models-bench-unit.spec.ts"
+      - ".github/workflows/trace-models-conformance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-models-conformance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conformance:
+    name: TEED and NAFNet on the JVM and on onnxruntime-web against PyTorch, and the learned models bench
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+      BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+      TRACE_MODELS_REQUIRED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Paths for the models and the reports
+        run: |
+          {
+            echo "TRACE_MODELS_DIR=$RUNNER_TEMP/trace-models"
+            echo "TRACE_MODELS_OUT=$RUNNER_TEMP/trace-models-out"
+            echo "TRACE_MODELS_BENCH_OUT=$RUNNER_TEMP/trace-models-bench"
+          } >> "$GITHUB_ENV"
+
+      - name: Fetch TEED and NAFNet and verify their pinned size and SHA-256
+        run: |
+          set -euo pipefail
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${BUCKET:-}" ]; then
+            echo "::error::MODEL_ARTIFACTS_READ_AWS_* or the MODEL_ARTIFACTS_BUCKET variable is not set"
+            exit 1
+          fi
+          for role in edge denoise; do
+            id="$(jq -r ".learned.${role}.modelId" trace-engine/spec.json)"
+            file="$(jq -r ".learned.${role}.fileName" trace-engine/spec.json)"
+            bytes="$(jq -r ".learned.${role}.bytes" trace-engine/spec.json)"
+            sha="$(jq -r ".learned.${role}.sha256" trace-engine/spec.json)"
+            out="$TRACE_MODELS_DIR/$id/$file"
+            mkdir -p "$(dirname "$out")"
+            aws s3 cp "s3://${BUCKET}/model-artifacts/$id/$file" "$out" --only-show-errors --no-progress
+            if [ "$(stat -c%s "$out")" != "$bytes" ] || ! echo "$sha  $out" | sha256sum -c --quiet -; then
+              echo "::error::$id/$file did not match its pinned size $bytes and SHA-256 $sha"
+              exit 1
+            fi
+            echo "$id/$file: $bytes bytes, verified"
+          done
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Make the Gradle wrapper executable
+        working-directory: android
+        run: chmod +x gradlew
+
+      - name: Fetch the reduced ONNX Runtime AAR, which the app module names
+        working-directory: android
+        run: '"$GITHUB_WORKSPACE/scripts/ci/fetch_trace_runtime.sh" app/libs app/src/androidTest/assets/trace-models'
+
+      - name: Ensure the required Android SDK packages are installed
+        run: |
+          set -euo pipefail
+          sdkmanager="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+
+      - name: Kotlin on the JVM (core-models tests with ONNX Runtime 1.32.0)
+        working-directory: android
+        run: |
+          set -euo pipefail
+          mkdir -p "$TRACE_MODELS_OUT"
+          ./gradlew :core-models:test --console=plain 2>&1 | tee "$TRACE_MODELS_OUT/gradle-core-models.log"
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/package.json
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install npm 12
+        run: npm install --global npm@12 && npm --version
+
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+
+      - name: onnxruntime-web in Node against PyTorch and the JVM
+        working-directory: frontend
+        run: npx playwright test e2e/trace-models-conformance-unit.spec.ts --reporter=line
+
+      - name: Learned models bench
+        working-directory: frontend
+        run: npx playwright test e2e/trace-models-bench-unit.spec.ts --reporter=line
+
+      - name: Summary
+        if: always()
+        run: |
+          set -uo pipefail
+          {
+            echo "## Trace models conformance"
+            echo
+            echo "JVM (ONNX Runtime 1.32.0):"
+            echo
+            echo '```'
+            grep -h -E "JVM vs PyTorch|tiled|Post-EDGE|Tile plans" "$TRACE_MODELS_OUT/gradle-core-models.log" 2>/dev/null | sed 's/^ *//' || true
+            echo '```'
+            echo
+            echo "| Model | Input | web vs PyTorch max | mean | web vs JVM max | mean |"
+            echo "|---|---|---|---|---|---|"
+            for role in edge denoise; do
+              f="$TRACE_MODELS_OUT/web-${role}-conformance.json"
+              [ -f "$f" ] && jq -r --arg r "$role" '.rows[] | "| \($r) | \(.size) | \(.webVsPyTorch.maxAbs) | \(.webVsPyTorch.meanAbs) | \(.webVsJvm.maxAbs // "-") | \(.webVsJvm.meanAbs // "-") |"' "$f"
+            done
+            echo
+            [ -f "$TRACE_MODELS_OUT/web-tiling.json" ] && { echo "Tiling:"; echo; echo '```'; jq -c 'del(.tiling)' "$TRACE_MODELS_OUT/web-tiling.json"; echo '```'; echo; }
+            [ -f "$TRACE_MODELS_OUT/web-post-edge.json" ] && { echo "| Image | Stages after EDGE | Identical | Mismatches | Edge input identical | web TEED vs JVM max |"; echo "|---|---|---|---|---|---|"; jq -r '.rows[] | "| \(.id) | \(.stagesAfterEdge) | \(.identicalAfterEdge) | \(.mismatchesAfterEdge) | \(.edgeInputIdentical) | \(.webTeedVsJvmOnTheEdgeInput.maxAbs // "-") |"' "$TRACE_MODELS_OUT/web-post-edge.json"; echo; }
+            [ -f "$TRACE_MODELS_BENCH_OUT/summary.md" ] && cat "$TRACE_MODELS_BENCH_OUT/summary.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-models-conformance-${{ github.sha }}
+          path: |
+            ${{ env.TRACE_MODELS_OUT }}
+            ${{ env.TRACE_MODELS_BENCH_OUT }}
+          if-no-files-found: warn
+          retention-days: 30

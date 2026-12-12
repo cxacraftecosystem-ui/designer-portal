@@ -6,7 +6,7 @@ The report is built by `backend/app/services/datareport/` (byte-identical in bot
 
 ## Design Prototype Workshop
 
-146 models, 1804 fields. Generated from `backend/prisma/schema.prisma` by `python scripts/sync_data_report.py --audit`; `backend/tests/test_report_coverage.py` fails when this file or the mapping falls behind.
+146 models, 1806 fields. Generated from `backend/prisma/schema.prisma` by `python scripts/sync_data_report.py --audit`; `backend/tests/test_report_coverage.py` fails when this file or the mapping falls behind.
 
 ### Models and fields
 
@@ -540,6 +540,8 @@ The report is built by `backend/app/services/datareport/` (byte-identical in bot
   - `cleanedObjectKey`: excluded. Storage location inside the bucket; the report links to the file through a permission-checked portal link instead.
   - `cleanedMimeType`: Media › Cleaned mime type
   - `cleanedAt`: Media › Cleaned on
+  - `derivedFromId`: Media › Derived from; Media › Derived from ID
+  - `derivation`: excluded. How a cleaned copy was made: engine version, settings and noise readings. The copy is exported, linked to its original.
   - `transcribeRequested`: Media › Transcribe requested
   - `transcribeRequestSource`: Media › Transcribe request source
   - `transcribeRequestedAt`: Media › Transcribe requested on
@@ -1370,7 +1372,7 @@ The report is built by `backend/app/services/datareport/` (byte-identical in bot
 
 ## Field Repository
 
-103 models, 1250 fields. Generated from `backend/prisma/schema.prisma` by `python scripts/sync_data_report.py --audit`; `backend/tests/test_report_coverage.py` fails when this file or the mapping falls behind.
+103 models, 1252 fields. Generated from `backend/prisma/schema.prisma` by `python scripts/sync_data_report.py --audit`; `backend/tests/test_report_coverage.py` fails when this file or the mapping falls behind.
 
 ### Models and fields
 
@@ -1596,6 +1598,8 @@ The report is built by `backend/app/services/datareport/` (byte-identical in bot
   - `cleanedObjectKey`: excluded. Storage location inside the bucket; the report links to the file through a permission-checked portal link instead.
   - `cleanedMimeType`: Media › Cleaned mime type
   - `cleanedAt`: Media › Cleaned on
+  - `derivedFromId`: Media › Derived from; Media › Derived from ID
+  - `derivation`: excluded. How a cleaned copy was made: engine version, settings and noise readings. The copy is exported, linked to its original.
   - `transcribeRequested`: Media › Transcribe requested
   - `transcribeRequestSource`: Media › Transcribe request source
   - `transcribeRequestedAt`: Media › Transcribe requested on

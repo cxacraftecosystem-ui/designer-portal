@@ -1,0 +1,110 @@
+name: Trace models denoise check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/trace-models
+    paths:
+      - .github/workflows/trace-models-denoise-check.yml
+      - scripts/trace_models/denoise_check.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-models-denoise-check
+  cancel-in-progress: false
+
+env:
+  NAFNET_COMMIT: 2b4af71ebe098a92a75910c233a3965a3e93ede4
+  NAFNET_SHA256: 89c70e808d1783b6c07911306e106aaf0d4f7f3da8c61078b99ff7f8929a26f4
+  NAFNET_BYTES: "116861841"
+  NAFNET_SOURCE_KEY: model-artifacts/nafnet-sidd-width32-source/NAFNet-SIDD-width32.pth
+
+jobs:
+  check:
+    name: NAFNet in PyTorch and onnxruntime, untiled and tiled, on the bench and on natural photos
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+      BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+
+      - name: Install the pinned toolchain
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+          python -m pip install onnxruntime==1.32.0 numpy==2.5.5 pillow==13.0.0 scikit-image==0.26.0
+
+      - name: Fetch the upstream NAFNet code at the pinned commit
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/upstream/nafnet"
+          mkdir -p "$src"
+          for f in NAFNet_arch arch_util local_arch; do
+            curl -fsSL --retry 3 -o "$src/$f.py" \
+              "https://raw.githubusercontent.com/megvii-research/NAFNet/${NAFNET_COMMIT}/basicsr/models/archs/$f.py"
+          done
+
+      - name: Fetch the checkpoint and the shipped ONNX file and verify them
+        run: |
+          set -euo pipefail
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${BUCKET:-}" ]; then
+            echo "::error::MODEL_ARTIFACTS_READ_AWS_* or the MODEL_ARTIFACTS_BUCKET variable is not set"
+            exit 1
+          fi
+          verify() { [ -f "$1" ] && [ "$(stat -c%s "$1")" = "$2" ] && echo "$3  $1" | sha256sum -c --quiet -; }
+          w="$RUNNER_TEMP/weights"
+          m="$RUNNER_TEMP/models"
+          mkdir -p "$w"
+          aws s3 cp "s3://${BUCKET}/${NAFNET_SOURCE_KEY}" "$w/NAFNet-SIDD-width32.pth" --only-show-errors
+          verify "$w/NAFNet-SIDD-width32.pth" "$NAFNET_BYTES" "$NAFNET_SHA256"
+          id="$(jq -r '.learned.denoise.modelId' trace-engine/spec.json)"
+          file="$(jq -r '.learned.denoise.fileName' trace-engine/spec.json)"
+          bytes="$(jq -r '.learned.denoise.bytes' trace-engine/spec.json)"
+          sha="$(jq -r '.learned.denoise.sha256' trace-engine/spec.json)"
+          mkdir -p "$m/$id"
+          aws s3 cp "s3://${BUCKET}/model-artifacts/$id/$file" "$m/$id/$file" --only-show-errors
+          verify "$m/$id/$file" "$bytes" "$sha"
+
+      - name: Run the check
+        run: |
+          set -euo pipefail
+          python -I scripts/trace_models/denoise_check.py \
+            --nafnet-src "$RUNNER_TEMP/upstream/nafnet" \
+            --nafnet-weights "$RUNNER_TEMP/weights/NAFNet-SIDD-width32.pth" \
+            --models "$RUNNER_TEMP/models" \
+            --out "$RUNNER_TEMP/out/denoise-check.json"
+
+      - name: Upload the report and the panels
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trace-models-denoise-check
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          set -euo pipefail
+          r="$RUNNER_TEMP/out/denoise-check.json"
+          {
+            echo "## NAFNet denoise check"
+            echo
+            echo "| family | variant | noisy | torch untiled | ORT untiled | ORT tiled (spec) | torch BGR | torch vs ORT max levels |"
+            echo "|---|---|---|---|---|---|---|---|"
+            jq -r '.bench[] | "| \(.family) | \(.variant) | \(.noisy.psnr) / \(.noisy.ssim) | \(.torchUntiled.psnr) / \(.torchUntiled.ssim) | \(.ortUntiled.psnr) / \(.ortUntiled.ssim) | \(.ortTiledSpec.psnr) / \(.ortTiledSpec.ssim) | \(.torchBgrOrder.psnr) | \(.torchVsOrtUntiled.maxLevels) |"' "$r"
+            echo
+            echo "| photo | variant | noisy | torch global | torch TLC | ORT untiled | tiled 256/32 | 256/64 | 256/96 | 256/128 | 384/96 | 512/128 |"
+            echo "|---|---|---|---|---|---|---|---|---|---|---|---|"
+            jq -r '.photos[] | "| \(.photo) | \(.variant) | \(.noisy.psnr) | \(.torchUntiledGlobal.psnr) | \(.torchUntiledTlc.psnr) | \(.ortUntiledGlobal.psnr) | \(.tiled | map("\(.psnr) (\(.vsTlc.meanLevels))") | join(" | ")) |"' "$r"
+          } >> "$GITHUB_STEP_SUMMARY"

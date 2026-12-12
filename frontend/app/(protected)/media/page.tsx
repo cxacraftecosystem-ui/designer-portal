@@ -29,6 +29,7 @@ import { LocationFields } from "@/components/forms/LocationFields";
 import { MediaCaptureField } from "@/components/forms/MediaCaptureField";
 import { Markdown } from "@/components/Markdown";
 import { TranscriptPreview } from "@/components/transcript/TranscriptPreview";
+import { CleanedCopyChips } from "@/components/media/CleanedCopyChips";
 import { MediaJobsPanel } from "@/components/media/MediaJobsPanel";
 import { MediaLightbox, MediaPreviewTile, type PreviewMedia } from "@/components/media/MediaLightbox";
 import { UploadProgress } from "@/components/media/UploadProgress";
@@ -48,6 +49,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { ComboBox, Dropdown, type DropdownOption } from "@/components/ui/Dropdown";
 import { FieldBlock } from "@/components/tasks/TaskPrimitives";
 import { apiFetch, listResource } from "@/lib/api";
+import { besideOriginals } from "@/lib/cleanPhoto";
 import { listAllPages } from "@/lib/listAllPages";
 import { bytes, countNoun, formatDateTime } from "@/lib/format";
 import { locationFromForm, textValue } from "@/lib/forms";
@@ -652,7 +654,7 @@ function MediaPageBody() {
         ) : (
           <>
           <ul className="divide-y divide-line-200 md:hidden">
-            {data.items.map((item) => {
+            {besideOriginals(data.items).map((item) => {
               const hold = holdOf(item);
               return (
                 <li key={item.id}>
@@ -669,6 +671,7 @@ function MediaPageBody() {
                         <StatusBadge status={item.status} />
                       </div>
                       {item.caption ? <p className="truncate text-xs text-ink-500">{item.caption}</p> : null}
+                      <CleanedCopyChips media={item} className="mt-1" />
                       <RecordingChips chips={item.questionnaireChips} onChip={chipToggler(takeFilters, setTakeFilters)} filters={takeFilters} className="mt-1" />
                       <p className="mt-1 text-xs leading-5 text-ink-500">
                         {[
@@ -724,7 +727,7 @@ function MediaPageBody() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-200">
-                {data.items.map((item) => {
+                {besideOriginals(data.items).map((item) => {
                   const hold = holdOf(item);
                   return (
                     <Fragment key={item.id}>
@@ -737,6 +740,7 @@ function MediaPageBody() {
                             {item.originalFilename}
                           </OpenableRowLink>
                           {item.caption ? <div className="max-w-xs truncate text-xs text-ink-500">{item.caption}</div> : null}
+                          <CleanedCopyChips media={item} className="mt-1" />
                           <RecordingChips chips={item.questionnaireChips} onChip={chipToggler(takeFilters, setTakeFilters)} filters={takeFilters} className="mt-1 max-w-md" />
                         </td>
                         <td className="px-4 py-3 text-ink-700">{item.mediaType}</td>

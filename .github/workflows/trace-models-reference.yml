@@ -1,0 +1,116 @@
+name: Trace models reference
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/trace-models
+    paths:
+      - .github/workflows/trace-models-reference.yml
+      - scripts/trace_models/reference.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-models-reference
+  cancel-in-progress: false
+
+env:
+  TEED_COMMIT: 40fa4b1391dc6424f88989d0ca75d5b592c8681d
+  TEED_SHA256: 0322caf70f588355aaaf59c2bf5872b21a4b7e9f679971a7a3bb1f69b56a01ba
+  TEED_BYTES: "249139"
+  NAFNET_COMMIT: 2b4af71ebe098a92a75910c233a3965a3e93ede4
+  NAFNET_SHA256: 89c70e808d1783b6c07911306e106aaf0d4f7f3da8c61078b99ff7f8929a26f4
+  NAFNET_BYTES: "116861841"
+  TEED_SOURCE_KEY: model-artifacts/teed-biped-5-source/5_model.pth
+  NAFNET_SOURCE_KEY: model-artifacts/nafnet-sidd-width32-source/NAFNet-SIDD-width32.pth
+
+jobs:
+  reference:
+    name: PyTorch reference outputs for the conformance inputs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+      BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+
+      - name: Install the pinned export toolchain
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+          python -m pip install onnx==1.23.2 onnxruntime==1.32.0 onnxscript==0.7.2 numpy==2.5.5
+
+      - name: Fetch the model code at the pinned commits
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/upstream/teed" "$RUNNER_TEMP/upstream/nafnet"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/upstream/teed/ted.py" \
+            "https://raw.githubusercontent.com/xavysp/TEED/${TEED_COMMIT}/ted.py"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/upstream/nafnet/NAFNet_arch.py" \
+            "https://raw.githubusercontent.com/megvii-research/NAFNet/${NAFNET_COMMIT}/basicsr/models/archs/NAFNet_arch.py"
+
+      - name: Fetch the checkpoints and the shipped ONNX files and verify them
+        run: |
+          set -euo pipefail
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${BUCKET:-}" ]; then
+            echo "::error::MODEL_ARTIFACTS_READ_AWS_* or the MODEL_ARTIFACTS_BUCKET variable is not set"
+            exit 1
+          fi
+          verify() { [ -f "$1" ] && [ "$(stat -c%s "$1")" = "$2" ] && echo "$3  $1" | sha256sum -c --quiet -; }
+          w="$RUNNER_TEMP/weights"
+          m="$RUNNER_TEMP/models"
+          mkdir -p "$w"
+          aws s3 cp "s3://${BUCKET}/${TEED_SOURCE_KEY}" "$w/5_model.pth" --only-show-errors
+          verify "$w/5_model.pth" "$TEED_BYTES" "$TEED_SHA256"
+          aws s3 cp "s3://${BUCKET}/${NAFNET_SOURCE_KEY}" "$w/NAFNet-SIDD-width32.pth" --only-show-errors
+          verify "$w/NAFNet-SIDD-width32.pth" "$NAFNET_BYTES" "$NAFNET_SHA256"
+          for role in edge denoise; do
+            id="$(jq -r ".learned.${role}.modelId" trace-engine/spec.json)"
+            file="$(jq -r ".learned.${role}.fileName" trace-engine/spec.json)"
+            bytes="$(jq -r ".learned.${role}.bytes" trace-engine/spec.json)"
+            sha="$(jq -r ".learned.${role}.sha256" trace-engine/spec.json)"
+            mkdir -p "$m/$id"
+            aws s3 cp "s3://${BUCKET}/model-artifacts/$id/$file" "$m/$id/$file" --only-show-errors
+            verify "$m/$id/$file" "$bytes" "$sha"
+          done
+
+      - name: Run PyTorch and onnxruntime on the fixed inputs
+        run: |
+          set -euo pipefail
+          python -I scripts/trace_models/reference.py \
+            --teed-src "$RUNNER_TEMP/upstream/teed" \
+            --teed-weights "$RUNNER_TEMP/weights/5_model.pth" \
+            --teed-sha256 "$TEED_SHA256" \
+            --nafnet-src "$RUNNER_TEMP/upstream/nafnet" \
+            --nafnet-weights "$RUNNER_TEMP/weights/NAFNet-SIDD-width32.pth" \
+            --nafnet-sha256 "$NAFNET_SHA256" \
+            --models "$RUNNER_TEMP/models" \
+            --out "$RUNNER_TEMP/out/reference.json"
+
+      - name: Upload the reference as a run artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trace-models-reference
+          path: ${{ runner.temp }}/out/reference.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          set -euo pipefail
+          {
+            echo "## Trace models reference"
+            echo
+            echo "| model | input | input SHA-256 | Python ORT max abs | mean abs |"
+            echo "|---|---|---|---|---|"
+            jq -r '.cases[] | "| \(.model) | \(.height)x\(.width) | `\(.inputSha256[0:16])` | \(.pythonOrt.maxAbs) | \(.pythonOrt.meanAbs) |"' "$RUNNER_TEMP/out/reference.json"
+          } >> "$GITHUB_STEP_SUMMARY"
