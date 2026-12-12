@@ -5,7 +5,7 @@
   "inputSha256": "e54aa36cd6c1aedc6639a3714cb9328f8c8101380baf37eec56569078bf16125",
   "inputWidth": 400,
   "inputHeight": 300,
-  "engineManifestSha256": "369424a04f60135cc6c09d30600728ecd5d3dbcbe3abddfc3c4049395c38b2e4",
+  "engineManifestSha256": "83770aface2167062692edda48ab247dc84f0ee1a23baa1d3c228d929b4c6900",
   "preview": false,
   "docWidth": 400,
   "docHeight": 300,
@@ -905,7 +905,7 @@
   "styles": [
     {
       "stroke": 4278190080,
-      "strokeWidth": 1.6,
+      "strokeWidth": 1.600000023841858,
       "fill": null,
       "fillRule": "EVENODD",
       "cap": "ROUND",

@@ -1003,6 +1003,30 @@ Runs more than 0.05 below 1.5.0: 4 -> 1.
 
 Mean signed distance from the traced edges to the drawn edges on the `motif-edges` fixture (its clean-line style with each subject), in px, 1.7.0 -> 1.7.1: default 0.033 -> 0.033, painting 0.039 -> 0.039, pottery -0.019 -> -0.019, textile -0.111 -> -0.111, jewellery 0.077 -> 0.077, sculpture -0.067 -> -0.067, architecture 0.049 -> -0.002, sketch 0.019 -> 0.019, photo 0.033 -> 0.033, wood carving -0.074 -> -0.074, stone carving 0.027 -> 0.027, metalwork 0.066 -> 0.066; logo traces no paths in either. Corners on the fixtures are unchanged: `corners-curves` 1, `gentle-curves` 0, `tight-turns` 12, `pen-hooks` 30, `brush-stroke` 62; self-crossing pen outlines 0. Only `motif-edges` under architecture keeps more of its shapes' corners, 8 instead of 5.
 
+## Engine 1.7.3: byte-identical engines on real photos (2026-12-12)
+
+The 400 synthetic bench runs were byte-identical, but only 9 of the 80 real-photo runs (40 photos, default and suggested preset) were. Every synthetic image is below the 2048 px working size; almost every real photo is above it. A stage-by-stage dump of both engines on the same decoded pixels (the bench harness reads one Pillow decode in both) found the first difference in the `downscale` stage: 37 of 1.9 million pixels one level apart on a 1836 x 4080 photo, carried through every later stage.
+
+**Root causes, by the stage where each first diverged.**
+- `downscale` (`Resample`). Kotlin built the box and linear kernel weights in `Float` (`(1.0 / sum).toFloat()` times a `Float` weight, `1f - t`) and accumulated each row and column in `Float`. The web builds the weights and accumulates in double and stores each intermediate in 32 bits. A one-ulp difference moved a sum across a rounding half.
+- `assemble` (`Mat2D`). Kotlin mapped the working-size paths back to the source size in `Float` (`a * x + c * y + e`), with a `Float` scale `w / w'`; the web did it in double and kept double points and stroke widths. The SVG's 0.1 px quantiser rounds the two differently when a coordinate sits near a half step.
+- Transcendental functions. Kotlin called `kotlin.math`, which is `java.lang.Math`: JIT intrinsics whose last bit differs from V8 on 3 to 11 % of arguments for `exp`, `log`, `log10`, `sin`, `cos` and `tan` (measured on 400,000 arguments, JDK 21 and Node 24). `StrictMath` (fdlibm) matches V8 on all of them. V8's `Math.pow` and `Math.cbrt` are not fdlibm: they differ from `StrictMath` on 10 % and 8 % of arguments, and `Math.hypot` on 39 %.
+
+**Fixes, in both languages.**
+- Kotlin `Resample` follows the web: weights and sums in double, each stored in 32 bits, and the final round is `floor(v + 0.5)` in double.
+- `Mat2D` stores its six entries in 32 bits and computes `apply`, `times` and `meanScale` in double, storing each result in 32 bits (`Math.fround` on the web). The web rounds the stroke widths it scales to 32 bits, and `assemble`'s scale is `w / w'` in double, stored in 32 bits.
+- Every transcendental call in Kotlin's engine modules is `StrictMath`, with the float overloads written out (`StrictMath.atan2(b.toDouble(), a.toDouble()).toFloat()`). Matte's spectral residual now takes its magnitude, logarithm and phase in double, as the web does.
+- `DetMath` (`DetMath.kt` in core-imaging, `detMath.ts`) gives both engines the same `pow`, `cbrt` and `hypot`, built only from IEEE operations and the fdlibm `exp` and `log` both runtimes share: `pow(x, y) = exp(y log x)` with the special cases of x = 0 and 1 and y = 0; `cbrt` is `exp(log |x| / 3)` plus one Newton step; `hypot(x, y) = sqrt(x x + y y)`. Gamma, the sRGB transfer, CIELAB, the colour regions, geometry, page straightening and path lengths use them.
+
+**What holds it.**
+- `trace-engine/conformance/determinism.json` pins, by SHA-256, 4096 values of each of 19 functions (the `StrictMath` set and `DetMath`), five resizes of a procedural 517 x 389 image (box down to 256 and 300 px, linear up to 700 px, RGBA and grey) and 4096 points through two `Mat2D` maps. The web writes it (`TRACE_DETERMINISM_WRITE=1 npx playwright test e2e/trace-determinism-unit.spec.ts`); `trace-determinism-unit.spec.ts` and `DeterminismTest.kt` both check it. The 1.7.1 Kotlin resampler fails its `rgba 300x211` case and the 1.7.1 `Mat2D` its `working-to-source` case.
+- `EngineMathLintTest.kt` fails when an engine module (core-imaging, core-vector, core-pipeline, core-export, core-models) imports a `kotlin.math` transcendental, calls `Math.exp` and its kind, calls `StrictMath.pow`, `cbrt` or `hypot`, or uses `.pow`. ESLint forbids `Math.pow`, `Math.cbrt`, `Math.hypot` and `**` under `lib/trace/engine`.
+- Parity is defined on V8 (Chrome, Node) and the JVM and ART, whose `StrictMath` is fdlibm. Firefox also uses fdlibm; Safari uses the system library, whose last bit may differ.
+
+**The private bench.** Each corpus run now records a 16-hex hash of every stage's output (`stageHashes`), so a remaining difference names its stage without a pixel leaving the runner. Stability is measured at the resolution the trace ran at: both traces are rasterised at the working size (the source scaled by `min(1, workingLongEdge / long edge)`) before the 2 px F-score, so a photo is no longer marked down for being large.
+
+**Results.** On the synthetic set nothing moved: `update_baseline.py` rewrote `baseline.json` with identical values for all 400 runs, so every quality floor and the memory fit stand. (It then stops at its memory-model refit, because `spec.json` no longer ends with `resources`: the `learned` block follows it. With no peak moved there was nothing to refit.) `regenerate.py` rewrote the conformance expectations: the web's assembled points and stroke widths are now 32-bit, as Kotlin's always were, so total path lengths moved by at most 6.6e-5 px and boxes by 1.2e-6 px; no hash, count, path or node changed. On a 1836 x 4080 photo whose stages differed from `downscale` on, both presets are now bit-identical at all 23 stages and in the SVG. The private bench run 48986846335 measures all 40 photos.
+
 ## True-scale export (2.4, 2026-12-12)
 
 A trace can be written at its real size when the photo it came from was measured. `trueScale.ts` and `TrueScale.kt` hold the rule; the writers take one number, `mmPerPx`, in millimetres per working pixel.
@@ -1319,20 +1343,36 @@ What the bench found:
 
 ### Private corpus (designer-portal only)
 
-The designer-portal workflow `trace-bench-private.yml` runs only when dispatched. It takes three inputs: the
-bucket (required, and never written into the repository), the prefix (default `trace-bench/v1/`) and
-the region.
+The designer-portal workflow `trace-bench-private.yml` runs only when dispatched. Its inputs are the
+bucket, the prefix (default `trace-bench/v1/`) and the region.
 
-1. With `AWS_BACKUP_ACCESS_KEY_ID` and `AWS_BACKUP_SECRET_ACCESS_KEY`, it syncs the prefix into the
-   runner's temporary directory, outside the workspace.
-2. `prepare_corpus.py` uses Pillow in a throwaway virtual environment. It turns each photo into a
-   numbered file at 768 px and adds a twin with sigma 10 noise. The original names are dropped.
-3. Both runners measure the corpus. Without ground truth, they report stability and efficiency only.
-4. The corpus is deleted, and only the aggregate files (`web-corpus.json`, `kotlin-corpus.json`) are
-   uploaded, as the `trace-bench-private` artifact.
+1. With `AWS_BACKUP_ACCESS_KEY_ID` and `AWS_BACKUP_SECRET_ACCESS_KEY`, it first checks that the prefix
+   lists and that its `manifest.json` is readable, then syncs the prefix into the runner's temporary
+   directory, outside the workspace. Those keys belong to the backup writer, which until 2026-12-12
+   could only add and list database dumps (run 48968177217 was refused `s3:ListBucket`);
+   `infra/terraform/backups.tf` now also lets it list and read `trace-bench/*` and nothing else, which
+   takes effect when that policy is applied.
+2. `prepare_corpus.py` uses Pillow in a throwaway virtual environment. Each photo is named by the first
+   12 hex digits of the SHA-256 of its file and keeps its kind from `manifest.json`; the original names
+   are dropped. It writes the photo at full resolution, a perturbed twin (brightness x1.03, then a JPEG
+   re-encode at quality 90, 4:2:0) and a 512 px centre crop at native resolution.
+3. The Kotlin engine (`BenchTest`) and the web engine (`trace-bench-unit.spec.ts`, four shards) trace
+   every photo and its twin under the default style and every subject preset. Per image hash and preset
+   they record stability (edge F-score, 2 px at the working resolution, between the two traces), time
+   per stage, peak working set, nodes, paths, SVG bytes, the SHA-256 of the SVG, a hash of every stage's
+   output, and the classifier's kind and suggested subject. Failures are recorded per image hash, not thrown.
+4. The web shards also run Clean photo on each crop twice: the classical denoiser, and NAFNet (fp16,
+   tiles 256/32, onnxruntime-web) followed by Clean photo with its own denoiser off, as the learned
+   path ships. They record the engine's noise estimate before and after, edge retention (Sobel energy
+   kept on the strongest 10 % of structure) and the flat residual (Sobel energy left on the flattest
+   40 %).
+5. `corpus_report.py` scores the three crops with BRISQUE (OpenCV contrib quality module, Apache-2.0,
+   model files pinned by SHA-256), compares the two engines' rasters per run, and writes
+   `corpus-report.json` and `corpus-report.md` to the step summary.
+6. The corpus and every derived image are deleted, and only the numbers (per image hash, no pixels)
+   are uploaded, as the `trace-bench-private` artifact.
 
-No step prints a file name, the job uses no cache, and nothing is committed. The corpus itself is
-populated separately.
+No step prints a file name, and nothing is committed. The corpus itself is populated separately.
 
 ## Still open
 

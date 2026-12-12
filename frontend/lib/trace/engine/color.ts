@@ -1,4 +1,5 @@
 import { GrayF, RgbaImage, Px } from './buffers';
+import * as DetMath from './detMath';
 
 export enum Channel {
   RED = 'RED',
@@ -138,11 +139,11 @@ export function withAlpha(src: RgbaImage, alpha: GrayF): RgbaImage {
 }
 
 export function linearize(c: number): number {
-  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  return c <= 0.04045 ? c / 12.92 : DetMath.pow((c + 0.055) / 1.055, 2.4);
 }
 
 export function delinearize(l: number): number {
-  return l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(l, 1 / 2.4) - 0.055;
+  return l <= 0.0031308 ? 12.92 * l : 1.055 * DetMath.pow(l, 1 / 2.4) - 0.055;
 }
 
 const XN = 0.95047;
@@ -153,7 +154,7 @@ const LAB_T0 = LAB_DELTA * LAB_DELTA * LAB_DELTA;
 const LAB_M = 1 / (3 * LAB_DELTA * LAB_DELTA);
 
 function labF(t: number): number {
-  return t > LAB_T0 ? Math.cbrt(t) : LAB_M * t + 4 / 29;
+  return t > LAB_T0 ? DetMath.cbrt(t) : LAB_M * t + 4 / 29;
 }
 
 export function srgbToLab(r: number, g: number, b: number, out: Float32Array | number[]): void {

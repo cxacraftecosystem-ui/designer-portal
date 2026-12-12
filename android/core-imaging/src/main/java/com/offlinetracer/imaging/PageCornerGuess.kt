@@ -1,7 +1,6 @@
 package com.offlinetracer.imaging
 
 import kotlin.math.abs
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -121,7 +120,7 @@ object PageCornerGuess {
                 val y = from.y + (to.y - from.y) * t
                 val towardX = centreX - x
                 val towardY = centreY - y
-                val length = hypot(towardX, towardY)
+                val length = DetMath.hypot(towardX, towardY)
                 if (length < 1) continue
                 val px = PageRectify.jsRound(x + (towardX / length) * 2).toInt()
                 val py = PageRectify.jsRound(y + (towardY / length) * 2).toInt()

@@ -4,7 +4,6 @@ import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
 import com.offlinetracer.imaging.Px
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -165,7 +164,7 @@ object SkeletonTrace {
         var turn = params.maxTurnDegrees
         if (!turn.isFinite() || turn < 0f) turn = 0f
         if (turn > MAX_TURN_DEGREES) turn = MAX_TURN_DEGREES
-        val cosLimit = cos(turn.toDouble() * PI / 180.0)
+        val cosLimit = StrictMath.cos(turn.toDouble() * PI / 180.0)
         val maxDegree = if (params.maxNodeDegree < 2) 2 else params.maxNodeDegree
 
         val candDot = ArrayList<Double>()

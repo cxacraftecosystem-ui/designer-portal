@@ -2,6 +2,7 @@ import { GrayF, Px, RgbaImage } from './buffers';
 import { gaussianBlur, gradients } from './convolve';
 import { resizeGray } from './resample';
 import { median } from './threshold';
+import * as DetMath from './detMath';
 
 export function rotate90(src: RgbaImage, quarterTurns: number): RgbaImage {
   const t = ((quarterTurns % 4) + 4) % 4;
@@ -313,7 +314,7 @@ function refineQuad(quad: Float32Array, mag: GrayF, t: number): Float64Array {
         ((lines[c] - lines[p]) * lines[c + 3] - (lines[c + 1] - lines[p + 1]) * lines[c + 2]) / cross;
       const ix = lines[p] + s * lines[p + 2];
       const iy = lines[p + 1] + s * lines[p + 3];
-      if (Math.hypot(ix - x, iy - y) <= QUAD_CORNER_SHIFT) {
+      if (DetMath.hypot(ix - x, iy - y) <= QUAD_CORNER_SHIFT) {
         x = ix;
         y = iy;
       }
@@ -334,7 +335,7 @@ function fitSide(
   out: Float64Array,
   at: number,
 ): boolean {
-  const len = Math.hypot(bx - ax, by - ay);
+  const len = DetMath.hypot(bx - ax, by - ay);
   if (len < 1) return false;
   const ux = (bx - ax) / len;
   const uy = (by - ay) / len;

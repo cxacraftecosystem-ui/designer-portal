@@ -1,10 +1,8 @@
 package com.offlinetracer.vector
 
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.sin
 import kotlin.math.sqrt
+import com.offlinetracer.imaging.DetMath
 
 data class VecPoint(val x: Float, val y: Float)
 
@@ -361,18 +359,21 @@ data class Mat2D(
     val e: Float, val f: Float,
 ) {
 
-    fun apply(p: VecPoint): VecPoint = VecPoint(a * p.x + c * p.y + e, b * p.x + d * p.y + f)
-
-    operator fun times(o: Mat2D): Mat2D = Mat2D(
-        a = a * o.a + c * o.b,
-        b = b * o.a + d * o.b,
-        c = a * o.c + c * o.d,
-        d = b * o.c + d * o.d,
-        e = a * o.e + c * o.f + e,
-        f = b * o.e + d * o.f + f,
+    fun apply(p: VecPoint): VecPoint = VecPoint(
+        (a.toDouble() * p.x + c.toDouble() * p.y + e).toFloat(),
+        (b.toDouble() * p.x + d.toDouble() * p.y + f).toFloat(),
     )
 
-    fun meanScale(): Float = sqrt(abs(a * d - b * c))
+    operator fun times(o: Mat2D): Mat2D = Mat2D(
+        a = (a.toDouble() * o.a + c.toDouble() * o.b).toFloat(),
+        b = (b.toDouble() * o.a + d.toDouble() * o.b).toFloat(),
+        c = (a.toDouble() * o.c + c.toDouble() * o.d).toFloat(),
+        d = (b.toDouble() * o.c + d.toDouble() * o.d).toFloat(),
+        e = (a.toDouble() * o.e + c.toDouble() * o.f + e).toFloat(),
+        f = (b.toDouble() * o.e + d.toDouble() * o.f + f).toFloat(),
+    )
+
+    fun meanScale(): Float = sqrt(abs(a.toDouble() * d - b.toDouble() * c)).toFloat()
 
     companion object {
         val IDENTITY: Mat2D = Mat2D(1f, 0f, 0f, 1f, 0f, 0f)
@@ -382,8 +383,8 @@ data class Mat2D(
         fun scale(sx: Float, sy: Float): Mat2D = Mat2D(sx, 0f, 0f, sy, 0f, 0f)
 
         fun rotate(radians: Float): Mat2D {
-            val cs = cos(radians.toDouble()).toFloat()
-            val sn = sin(radians.toDouble()).toFloat()
+            val cs = StrictMath.cos(radians.toDouble()).toFloat()
+            val sn = StrictMath.sin(radians.toDouble()).toFloat()
             return Mat2D(cs, sn, -sn, cs, 0f, 0f)
         }
 
@@ -469,8 +470,8 @@ data class VecDocument(
     }
 
     fun transform(m: Mat2D): VecDocument {
-        val sx = hypot(m.a.toDouble(), m.b.toDouble()).toFloat()
-        val sy = hypot(m.c.toDouble(), m.d.toDouble()).toFloat()
+        val sx = DetMath.hypot(m.a.toDouble(), m.b.toDouble()).toFloat()
+        val sy = DetMath.hypot(m.c.toDouble(), m.d.toDouble()).toFloat()
         val out = ArrayList<VecLayer>(layers.size)
         for (layer in layers) {
             val shapes = ArrayList<VecShape>(layer.shapes.size)

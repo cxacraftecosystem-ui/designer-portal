@@ -1,6 +1,5 @@
 package com.offlinetracer.imaging
 
-import kotlin.math.pow
 import kotlin.math.sqrt
 
 enum class Channel { RED, GREEN, BLUE, ALPHA, LUMA, MAX, MIN, SATURATION, VALUE }
@@ -125,10 +124,10 @@ object Color {
     }
 
     fun linearize(c: Float): Float =
-        if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+        if (c <= 0.04045) (c / 12.92).toFloat() else DetMath.pow((c + 0.055) / 1.055, 2.4).toFloat()
 
     fun delinearize(c: Float): Float =
-        if (c <= 0.0031308f) 12.92f * c else 1.055f * c.pow(1f / 2.4f) - 0.055f
+        if (c <= 0.0031308) (12.92 * c).toFloat() else (1.055 * DetMath.pow(c.toDouble(), 1.0 / 2.4) - 0.055).toFloat()
 
     fun srgbToLab(r: Float, g: Float, b: Float, out: FloatArray) {
         require(out.size >= 3) { "srgbToLab(): out must hold 3 floats, got ${out.size}" }
@@ -186,5 +185,5 @@ object Color {
     }
 
     private fun labF(t: Float): Float =
-        if (t > LAB_EPS) Math.cbrt(t.toDouble()).toFloat() else LAB_K * t + LAB_OFF
+        if (t > LAB_EPS) DetMath.cbrt(t.toDouble()).toFloat() else LAB_K * t + LAB_OFF
 }

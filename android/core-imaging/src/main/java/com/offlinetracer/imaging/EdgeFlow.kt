@@ -1,7 +1,6 @@
 package com.offlinetracer.imaging
 
 import kotlin.math.ceil
-import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -247,8 +246,8 @@ object EdgeFlow {
             var sumS = 0.0
             for (i in -rc..rc) {
                 val fi = i.toDouble()
-                val a = exp(-(fi * fi) / dc)
-                val b = exp(-(fi * fi) / ds)
+                val a = StrictMath.exp(-(fi * fi) / dc)
+                val b = StrictMath.exp(-(fi * fi) / ds)
                 gc[i + rc] = a
                 gs[i + rc] = b
                 sumC += a
@@ -264,7 +263,7 @@ object EdgeFlow {
             val dm = 2.0 * sm * sm
             for (i in 0..rm) {
                 val fi = i.toDouble()
-                kernAlong[i] = exp(-(fi * fi) / dm)
+                kernAlong[i] = StrictMath.exp(-(fi * fi) / dm)
             }
         }
 

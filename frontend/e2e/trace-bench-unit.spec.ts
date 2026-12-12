@@ -1,20 +1,27 @@
 import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { inflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 
-import { GrayF, RgbaImage } from "@/lib/trace/engine/buffers";
+import { GrayF, Mask, RgbaImage } from "@/lib/trace/engine/buffers";
 import { withOverrides, type TraceParams, type TraceParamsInput } from "@/lib/trace/engine/params";
 import { FillRule, VecDocument, compoundRuns, type VecPath } from "@/lib/trace/engine/path";
 import { profile } from "@/lib/trace/engine/classify";
+import { cleanPhoto } from "@/lib/trace/engine/cleanPhoto";
+import { toGray } from "@/lib/trace/engine/color";
 import * as ColourRegions from "@/lib/trace/engine/colourRegions";
+import * as Noise from "@/lib/trace/engine/noise";
 import { fill as fillPaths } from "@/lib/trace/engine/raster";
 import { run, type StageOutput, type TraceResult } from "@/lib/trace/engine/pipeline";
 import { workingPixelsFor } from "@/lib/trace/engine/resources";
-import { EdgeEngine, VectorModeParam } from "@/lib/trace/engine/spec.generated";
+import { DenoiseMode, EdgeEngine, LEARNED, VectorModeParam } from "@/lib/trace/engine/spec.generated";
 import * as Styles from "@/lib/trace/engine/styles";
 import * as Subjects from "@/lib/trace/engine/subjects";
 import { write as writeSvg } from "@/lib/trace/engine/svgWriter";
+import { denoisePlan, nafnetDenoise } from "@/lib/trace/models/nafnet";
+import { tensorRunner } from "@/lib/trace/models/runtime";
+import type { TensorRunner } from "@/lib/trace/models/tiles";
 
 const ENGINE = "web";
 const OTHER = "kotlin";
@@ -145,9 +152,9 @@ function paths(doc: VecDocument): VecPath[] {
   return doc.layers.flatMap((layer) => layer.shapes.map((s) => s.path));
 }
 
-function rasterise(doc: VecDocument): Bits {
-  const width = Math.ceil(doc.width);
-  const height = Math.ceil(doc.height);
+function rasterise(doc: VecDocument, scale = 1): Bits {
+  const width = Math.ceil(doc.width * scale);
+  const height = Math.ceil(doc.height * scale);
   const bits = new Uint8Array(width * height);
   const mark = (x: number, y: number): void => {
     const px = Math.floor(x);
@@ -156,11 +163,12 @@ function rasterise(doc: VecDocument): Bits {
   };
   for (const p of paths(doc)) {
     const pts = samples(p);
+    if (scale !== 1) for (let k = 0; k < pts.length; k++) pts[k] *= scale;
     mark(pts[0], pts[1]);
     for (let i = 2; i < pts.length; i += 2) {
       const x0 = pts[i - 2];
       const y0 = pts[i - 1];
-      const steps = Math.max(1, Math.ceil(Math.hypot(pts[i] - x0, pts[i + 1] - y0) / RASTER_STEP));
+      const steps = Math.max(1, Math.ceil(Math.sqrt((pts[i] - x0) * (pts[i] - x0) + (pts[i + 1] - y0) * (pts[i + 1] - y0)) / RASTER_STEP));
       for (let k = 1; k <= steps; k++) mark(x0 + ((pts[i] - x0) * k) / steps, y0 + ((pts[i + 1] - y0) * k) / steps);
     }
   }
@@ -312,14 +320,81 @@ function round(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }
 
-async function traceOnce(image: RgbaImage, params: TraceParams): Promise<Traced> {
+async function traceOnce(image: RgbaImage, params: TraceParams, stages?: string[]): Promise<Traced> {
   let gray: GrayF | null = null;
   let denoised: GrayF | null = null;
   const result = await run(image, params, undefined, undefined, true, (id: string, output: StageOutput) => {
     if (id === "grayscale" && output instanceof GrayF) gray = output;
     if (id === "denoise" && output instanceof GrayF) denoised = output;
+    if (stages !== undefined) stages.push(`${id}:${stageHash(output)}`);
   });
   return { result, gray, denoised };
+}
+
+function stageHash(output: StageOutput): string {
+  const parts: Buffer[] = [];
+  const i32 = (v: number) => {
+    const b = Buffer.alloc(4);
+    b.writeInt32LE(v | 0);
+    parts.push(b);
+  };
+  const f32 = (v: number) => {
+    const b = Buffer.alloc(4);
+    b.writeFloatLE(v);
+    parts.push(b);
+  };
+  const shapes = (list: readonly { path: VecPath }[]) => {
+    i32(list.length);
+    for (const { path: p } of list) {
+      f32(p.start.x);
+      f32(p.start.y);
+      i32(p.segments.length);
+      i32(p.closed ? 1 : 0);
+      for (const s of p.segments) {
+        if (s.kind === "line") {
+          i32(1);
+        } else if (s.kind === "cubic") {
+          i32(3);
+          f32(s.c1.x);
+          f32(s.c1.y);
+          f32(s.c2.x);
+          f32(s.c2.y);
+        } else {
+          i32(2);
+          f32(s.c.x);
+          f32(s.c.y);
+        }
+        f32(s.to.x);
+        f32(s.to.y);
+      }
+      i32(p.strokeWidths === null ? -1 : p.strokeWidths.length);
+      if (p.strokeWidths !== null) for (const w of p.strokeWidths) f32(w);
+    }
+  };
+  if (output instanceof RgbaImage) {
+    i32(output.width);
+    i32(output.height);
+    const b = Buffer.alloc(output.pixels.length * 4);
+    for (let k = 0; k < output.pixels.length; k++) b.writeUInt32LE(output.pixels[k], 4 * k);
+    parts.push(b);
+  } else if (output instanceof GrayF) {
+    i32(output.width);
+    i32(output.height);
+    parts.push(Buffer.from(new Float32Array(output.data).buffer));
+  } else if (output instanceof Mask) {
+    i32(output.width);
+    i32(output.height);
+    const b = Buffer.alloc(output.data.length);
+    for (let k = 0; k < output.data.length; k++) b[k] = output.data[k] ? 1 : 0;
+    parts.push(b);
+  } else if (output instanceof VecDocument) {
+    shapes(output.layers.flatMap((l) => l.shapes));
+  } else if (Array.isArray(output)) {
+    shapes(output as readonly { path: VecPath }[]);
+  } else {
+    i32(-1);
+  }
+  return createHash("sha256").update(Buffer.concat(parts)).digest("hex").slice(0, 16);
 }
 
 function sameSize(a: GrayF | null, b: GrayF | null): boolean {
@@ -520,51 +595,288 @@ test("bench: memory sweep over the conformance fixtures", async () => {
   write(`${ENGINE}-memory.json`, { format: "trace-bench-memory@1", engine: ENGINE, rows: await memorySweep() });
 });
 
-function mean(values: number[]): number | null {
-  return values.length === 0 ? null : round(values.reduce((a, b) => a + b, 0) / values.length);
+interface CorpusEntry {
+  readonly id: string;
+  readonly kind: string;
+  readonly width: number;
+  readonly height: number;
+  readonly input: string;
+  readonly perturbed: string;
+  readonly crop: string;
 }
 
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor((sorted.length - 1) / 2)];
+type Ort = typeof import("onnxruntime-web");
+
+const PRIVATE = process.env.TRACE_BENCH_PRIVATE ?? "";
+const MODELS_DIR = process.env.TRACE_MODELS_DIR ?? "";
+const SHARDS = Math.max(1, Math.floor(Number(process.env.TRACE_BENCH_SHARDS ?? "1")) || 1);
+const DETAIL_SIGMA = 2;
+const DETAIL_BORDER = 8;
+const EDGE_QUANTILE = 0.9;
+const FLAT_QUANTILE = 0.4;
+
+function corpusEntries(): CorpusEntry[] {
+  if (CORPUS === "") return [];
+  return (JSON.parse(readFileSync(path.join(CORPUS, "corpus.json"), "utf8")) as { images: CorpusEntry[] }).images;
 }
 
-test("bench: private corpus aggregates", async () => {
-  test.skip(CORPUS === "", "no private corpus was given");
-  test.setTimeout(3_600_000);
-  const manifest = JSON.parse(readFileSync(path.join(CORPUS, "corpus.json"), "utf8")) as {
-    images: { input: string; noisy: string }[];
-  };
-  const byPreset: Record<string, Record<string, number[]>> = {};
-  const stageMillis: Record<string, number[]> = {};
-  for (const entry of manifest.images) {
-    const clean = readImage(path.join(CORPUS, entry.input));
-    const noisy = readImage(path.join(CORPUS, entry.noisy));
-    for (const preset of presets()) {
-      const a = await traceOnce(clean, preset.params);
-      const b = await traceOnce(noisy, preset.params);
-      const e = efficiency(a.result);
-      const bucket = (byPreset[preset.id] ??= { stability: [], nodes: [], paths: [], svgBytes: [], peakBytes: [], totalMillis: [] });
-      bucket.stability.push(fScore(rasterise(b.result.document), rasterise(a.result.document)));
-      for (const key of ["nodes", "paths", "svgBytes", "peakBytes"]) bucket[key].push(e[key] as number);
-      bucket.totalMillis.push(a.result.totalMillis);
-      for (const s of a.result.stages) (stageMillis[s.id] ??= []).push(s.millis);
+function failure(err: unknown): string {
+  return err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+}
+
+function presetFile(id: string, preset: string): string {
+  return `${id}~${preset.replace(/[^A-Za-z0-9-]/g, "-")}.bits.z`;
+}
+
+function header(magic: string, width: number, height: number): Buffer {
+  const head = Buffer.alloc(12);
+  head.write(magic, 0, "latin1");
+  head.writeUInt32LE(width, 4);
+  head.writeUInt32LE(height, 8);
+  return head;
+}
+
+function writeBits(dir: string, name: string, raster: Bits): void {
+  mkdirSync(dir, { recursive: true });
+  const body = Buffer.from(raster.bits.buffer, raster.bits.byteOffset, raster.bits.byteLength);
+  writeFileSync(path.join(dir, name), deflateSync(Buffer.concat([header("TRB1", raster.width, raster.height), body]), { level: 1 }));
+}
+
+function writeRgba(dir: string, name: string, image: RgbaImage): void {
+  mkdirSync(dir, { recursive: true });
+  const body = Buffer.alloc(4 * image.pixels.length);
+  for (let i = 0; i < image.pixels.length; i++) {
+    const v = image.pixels[i];
+    const o = 4 * i;
+    body[o] = (v >>> 16) & 255;
+    body[o + 1] = (v >>> 8) & 255;
+    body[o + 2] = v & 255;
+    body[o + 3] = v >>> 24;
+  }
+  writeFileSync(path.join(dir, name), deflateSync(Buffer.concat([header("TRC1", image.width, image.height), body]), { level: 1 }));
+}
+
+async function corpusTrace(entry: CorpusEntry): Promise<Run> {
+  const photo = readImage(path.join(CORPUS, entry.input));
+  const perturbed = readImage(path.join(CORPUS, entry.perturbed));
+  const base = Styles.defaultPreset().params;
+  const chosen: Preset[] = [{ id: "default", params: base }];
+  let classifier: Run;
+  try {
+    const p = profile(photo);
+    const suggested = Subjects.suggestFor(p);
+    classifier = {
+      kind: p.kind ?? null,
+      confidence: typeof p.confidence === "number" ? round(p.confidence) : null,
+      subject: suggested.id,
+    };
+    chosen.push({ id: "suggested", params: suggested.adjust(base) });
+  } catch (err) {
+    classifier = { error: failure(err) };
+  }
+  const runs: Record<string, Run> = {};
+  for (const preset of chosen) {
+    try {
+      const stages: string[] = [];
+      const a = await traceOnce(photo, preset.params, stages);
+      const raster = rasterise(a.result.document);
+      const traceScale = Math.min(1, preset.params.preprocess.workingLongEdge / Math.max(photo.width, photo.height));
+      let stability: number | null = null;
+      let perturbedError: string | null = null;
+      try {
+        const b = await traceOnce(perturbed, preset.params);
+        stability = fScore(rasterise(b.result.document, traceScale), rasterise(a.result.document, traceScale));
+      } catch (err) {
+        perturbedError = failure(err);
+      }
+      if (PRIVATE !== "") writeBits(path.join(PRIVATE, ENGINE), presetFile(entry.id, preset.id), raster);
+      runs[preset.id] = {
+        stability,
+        perturbedError,
+        svgSha256: createHash("sha256").update(writeSvg(a.result.document), "utf8").digest("hex"),
+        stageHashes: stages,
+        totalMillis: a.result.totalMillis,
+        notes: a.result.notes.length,
+        ...efficiency(a.result),
+      };
+    } catch (err) {
+      runs[preset.id] = { error: failure(err) };
     }
   }
-  const presetsOut: Record<string, Run> = {};
-  for (const [id, bucket] of Object.entries(byPreset)) {
-    presetsOut[id] = Object.fromEntries(
-      Object.entries(bucket).map(([k, v]) => [k, { mean: mean(v), median: median(v), max: v.length === 0 ? null : Math.max(...v) }]),
-    );
+  return { id: entry.id, kind: entry.kind, width: photo.width, height: photo.height, classifier, runs };
+}
+
+function gaussian(src: ArrayLike<number>, w: number, h: number, sigma: number): Float64Array {
+  const r = Math.ceil(3 * sigma);
+  const kernel = new Float64Array(2 * r + 1);
+  let sum = 0;
+  for (let i = 0; i <= 2 * r; i++) {
+    kernel[i] = Math.exp(-((i - r) * (i - r)) / (2 * sigma * sigma));
+    sum += kernel[i];
   }
-  const body = {
-    format: "trace-bench-corpus@1",
-    engine: ENGINE,
-    images: manifest.images.length,
-    presets: presetsOut,
-    stageMillisMean: Object.fromEntries(Object.entries(stageMillis).map(([k, v]) => [k, mean(v)])),
-  };
-  if (OUT !== "") write(`${ENGINE}-corpus.json`, body);
-  expect(manifest.images.length).toBeGreaterThan(0);
-});
+  for (let i = 0; i <= 2 * r; i++) kernel[i] /= sum;
+  const across = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let k = -r; k <= r; k++) {
+        const sx = x + k < 0 ? 0 : x + k >= w ? w - 1 : x + k;
+        acc += kernel[k + r] * src[y * w + sx];
+      }
+      across[y * w + x] = acc;
+    }
+  }
+  const out = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let k = -r; k <= r; k++) {
+        const sy = y + k < 0 ? 0 : y + k >= h ? h - 1 : y + k;
+        acc += kernel[k + r] * across[sy * w + x];
+      }
+      out[y * w + x] = acc;
+    }
+  }
+  return out;
+}
+
+function sobel(d: ArrayLike<number>, w: number, h: number): Float64Array {
+  const out = new Float64Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = d[i - w + 1] + 2 * d[i + 1] + d[i + w + 1] - d[i - w - 1] - 2 * d[i - 1] - d[i + w - 1];
+      const gy = d[i + w - 1] + 2 * d[i + w] + d[i + w + 1] - d[i - w - 1] - 2 * d[i - w] - d[i - w + 1];
+      out[i] = Math.sqrt(gx * gx + gy * gy);
+    }
+  }
+  return out;
+}
+
+function detailScores(original: GrayF, variants: Record<string, GrayF>): Record<string, Run> {
+  const w = original.width;
+  const h = original.height;
+  const structure = sobel(gaussian(original.data, w, h, DETAIL_SIGMA), w, h);
+  const inside: number[] = [];
+  for (let y = DETAIL_BORDER; y < h - DETAIL_BORDER; y++) for (let x = DETAIL_BORDER; x < w - DETAIL_BORDER; x++) inside.push(y * w + x);
+  const sorted = Float64Array.from(inside, (i) => structure[i]).sort();
+  const edgeCut = sorted[Math.floor(EDGE_QUANTILE * (sorted.length - 1))];
+  const flatCut = sorted[Math.floor(FLAT_QUANTILE * (sorted.length - 1))];
+  const base = sobel(original.data, w, h);
+  let edgeBase = 0;
+  let flatBase = 0;
+  for (const i of inside) {
+    if (structure[i] >= edgeCut) edgeBase += base[i];
+    if (structure[i] <= flatCut) flatBase += base[i] * base[i];
+  }
+  const out: Record<string, Run> = {};
+  for (const [name, variant] of Object.entries(variants)) {
+    const s = sobel(variant.data, w, h);
+    let edge = 0;
+    let flat = 0;
+    for (const i of inside) {
+      if (structure[i] >= edgeCut) edge += s[i];
+      if (structure[i] <= flatCut) flat += s[i] * s[i];
+    }
+    out[name] = {
+      edgeRetention: edgeBase > 0 ? round(edge / edgeBase) : null,
+      flatResidual: flatBase > 0 ? round(Math.sqrt(flat / flatBase)) : null,
+    };
+  }
+  return out;
+}
+
+function noiseOf(image: RgbaImage): Run {
+  const e = Noise.estimate(image);
+  return { sigmaY: round(e.sigmaY), sigmaCb: round(e.sigmaCb), sigmaCr: round(e.sigmaCr) };
+}
+
+let ortModule: Promise<Ort> | null = null;
+
+async function denoiseRunner(): Promise<TensorRunner> {
+  const entry = LEARNED.denoise;
+  const bytes = new Uint8Array(readFileSync(path.join(MODELS_DIR, entry.modelId, entry.fileName)));
+  expect(bytes.byteLength).toBe(entry.bytes);
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(entry.sha256);
+  ortModule ??= import("onnxruntime-web").then((m) => {
+    const ort = ((m as unknown as { default?: Ort }).default ?? m) as Ort;
+    ort.env.wasm.numThreads = 1;
+    return ort;
+  });
+  const ort = await ortModule;
+  const session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "basic" });
+  return tensorRunner(
+    ort.Tensor as unknown as Parameters<typeof tensorRunner>[0],
+    session as unknown as Parameters<typeof tensorRunner>[1],
+    "image_rgb",
+    "denoised_rgb",
+  );
+}
+
+async function corpusDenoise(entry: CorpusEntry, runner: TensorRunner): Promise<Run> {
+  const crop = readImage(path.join(CORPUS, entry.crop));
+  try {
+    const classicalStarted = performance.now();
+    const classical = cleanPhoto(crop);
+    const classicalMillis = performance.now() - classicalStarted;
+    const learnedStarted = performance.now();
+    const denoised = await nafnetDenoise(crop, runner);
+    const learned = cleanPhoto(denoised.image, { mode: DenoiseMode.NONE, deblock: false });
+    const learnedMillis = performance.now() - learnedStarted;
+    const full = denoisePlan(entry.width, entry.height);
+    if (PRIVATE !== "") {
+      const dir = path.join(PRIVATE, "denoise");
+      writeRgba(dir, `${entry.id}.original.rgba.z`, crop);
+      writeRgba(dir, `${entry.id}.classical.rgba.z`, classical.image);
+      writeRgba(dir, `${entry.id}.learned.rgba.z`, learned.image);
+    }
+    return {
+      id: entry.id,
+      kind: entry.kind,
+      cropWidth: crop.width,
+      cropHeight: crop.height,
+      noise: { original: noiseOf(crop), classical: noiseOf(classical.image), learned: noiseOf(learned.image) },
+      detail: detailScores(toGray(crop), { classical: toGray(classical.image), learned: toGray(learned.image) }),
+      classical: {
+        appliedMode: classical.report.params.appliedMode,
+        effectiveSigma: round(classical.report.params.effectiveSigma),
+        deblocked: classical.report.deblocked,
+        millis: Math.round(classicalMillis),
+      },
+      learned: {
+        tiles: denoised.tiles,
+        firstTileMs: Math.round(denoised.firstTileMs),
+        millis: Math.round(learnedMillis),
+        fullPhotoTiles: full.count,
+        fullPhotoEstimateMs: Math.round(denoised.firstTileMs * full.count),
+        overWebBudget: denoised.firstTileMs * full.count > LEARNED.denoise.budgetWebMs,
+        overAndroidBudget: denoised.firstTileMs * full.count > LEARNED.denoise.budgetAndroidMs,
+      },
+    };
+  } catch (err) {
+    return { id: entry.id, kind: entry.kind, error: failure(err) };
+  }
+}
+
+for (let shard = 0; shard < SHARDS; shard++) {
+  test(`bench: private corpus traces, shard ${shard + 1} of ${SHARDS}`, async () => {
+    test.skip(CORPUS === "", "no private corpus was given");
+    test.setTimeout(10_800_000);
+    const entries = corpusEntries().filter((_, i) => i % SHARDS === shard);
+    const rows: Run[] = [];
+    for (const entry of entries) rows.push(await corpusTrace(entry));
+    if (OUT !== "") write(`${ENGINE}-corpus-trace-${shard + 1}.json`, { format: "trace-bench-corpus-trace@1", engine: ENGINE, rows });
+    expect(rows.length).toBe(entries.length);
+  });
+
+  test(`bench: private corpus denoise, shard ${shard + 1} of ${SHARDS}`, async () => {
+    test.skip(CORPUS === "" || MODELS_DIR === "", "the denoise comparison needs the private corpus and the learned denoiser");
+    test.setTimeout(10_800_000);
+    const entries = corpusEntries().filter((_, i) => i % SHARDS === shard);
+    const runner = await denoiseRunner();
+    const rows: Run[] = [];
+    for (const entry of entries) rows.push(await corpusDenoise(entry, runner));
+    if (OUT !== "") write(`${ENGINE}-corpus-denoise-${shard + 1}.json`, { format: "trace-bench-corpus-denoise@1", engine: ENGINE, rows });
+    expect(rows.length).toBe(entries.length);
+  });
+}
