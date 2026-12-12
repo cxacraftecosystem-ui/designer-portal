@@ -742,6 +742,32 @@ Both engines agree on every run: nodes, paths, SVG bytes and peak bytes are iden
 
 Single runs still lose against 139fc8c1. The largest fidelity drops are on flat motifs under pottery and jewellery (`motif-jpeg-30` under pottery -0.103, `motif-light-gradient` under jewellery -0.088): there the traced contour sits 1.5 to 2 px inside the drawn shapes, and the old fits bulged 2 to 3 px outside their points, which happened to land on the true edge; the new fits stay on the contour. The largest stability drop is `texture-light-gradient` under Sketch (-0.057), from pen outlines at tight turns (see "Still open").
 
+## True-scale export (2.4, 2026-12-12)
+
+A trace can be written at its real size when the photo it came from was measured. `trueScale.ts` and `TrueScale.kt` hold the rule; the writers take one number, `mmPerPx`, in millimetres per working pixel.
+
+### The scale and the plane it was measured in
+
+- A measurement gives `PhotoScale { mmPerPx, plane }`. `PHOTO` means millimetres per pixel of the photo as measured; `RECTIFIED` means millimetres per pixel of a perspective-rectified frame.
+- The way from the measured photo to the working pixels is a list of `FrameStep`s in order: `crop` (crops and quarter turns move pixels without resizing them), `resize(factor)` (output pixels per input pixel, for example the app's decode cap), and `rectify` (a perspective warp, in the app or the engine's own PERSPECTIVE stage).
+- `workingScale(scale, steps)` walks the list. A `resize` divides the scale by its factor. A `rectify` refuses a `PHOTO` scale, because a homography stretches each part of the photo by a different amount, so one number measured on the photo is wrong almost everywhere on the rectified frame. A `RECTIFIED` scale is valid only in the plane made by the last `rectify` step: the steps before it are skipped, and without such a step it is refused. A refused scale is `null` and the export is not to scale.
+- `engineSteps(result.rectified)` appends the engine's own part. `TraceResult.rectified` is true when PERSPECTIVE changed the frame. The engine's DOWNSCALE needs no step: ASSEMBLE scales the paths back to the frame, so the document is already in the pixels the scale refers to.
+- With no valid scale, `mmPerPx` is `null` and every writer writes exactly the bytes it wrote before.
+
+### What each writer does with it
+
+- SVG: `width` and `height` are `svgNumber(px · mmPerPx, 2)` followed by `mm`; the viewBox stays in working pixels; coordinates go through the 2.5 hook, so their step is at most 0.01 mm.
+- DXF: `$INSUNITS` is 4 (millimetres), `$EXTMAX` and every vertex are multiplied by `mmPerPx`, and filled shapes (colour regions) are flattened at 0.1 mm, that is `0.1 / mmPerPx` working pixels. Strokes keep the pixel tolerance.
+- PDF and EPS: the page is `pointsFromMm(px · mmPerPx)` with 1 mm = 72/25.4 pt, and the drawing is scaled into it by `k = pointsFromMm(mmPerPx)`, written to 6 decimals so the drawing fills the page to well under 0.01 mm. The EPS `%%BoundingBox` is the page rounded to 3 decimals and then up.
+- `ExportOptions.mmPerPx` carries it. Under a scale, `ExportOptions.scale`, `width` and `height` do not apply to vector exports, because the scale already fixes the physical size.
+
+### Conformance
+
+- `trace-engine/conformance/exports.json` holds two documents in the project format (line art with lines, cubics and a quad; colour regions with a compound path), six export cases, and three traced cases that compose a scale through the steps above. The physical sizes are written by hand: for example 160 × 120 px at 1.3125 mm/px must give `width="210mm"`, MediaBox `0 0 595.276 446.457`, BoundingBox `0 0 596 447` and `$EXTMAX` 210.000000, 157.500000.
+- `expected/exports.json` records the sha256 of every format for every case. The web runner (`e2e/trace-exports-unit.spec.ts`) checks all of them, so the unscaled bytes cannot drift. The Kotlin runner (`ExportConformanceTest`) checks the scaled bytes, which both engines write identically, and the physical sizes. The Kotlin writers keep their own unscaled bytes, which differed from the web before this change.
+- Fixture coordinates are dyadic, so Float and double hold the same values, and the true-scale arithmetic is done in double in the same order in both languages.
+- `regenerate.py` runs both runners.
+
 ## Changing engine behaviour safely
 
 1. Change both engines in the same pull request.
@@ -1041,6 +1067,7 @@ populated separately.
 
 ## Still open
 
+- **Unscaled EPS matrix.** The web EPS writer writes `1 0 0 -1 0 h concat` without the brackets PostScript needs for a matrix. The scaled path writes `[k 0 0 -k 0 H] concat`. The unscaled line is kept because unscaled exports must keep their bytes; fix it in a release that may change them.
 - **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
 - **Stability against Phase 0.** Phase 0 smoothed every image, the clean reference included, with one fixed bilateral filter, so the clean and noisy traces were smoothed alike. Auto leaves a clean image alone and smooths only the noisy copies, so the two traces differ more. Lines are back within tolerance; motif and texture stability and texture fidelity are not (see the benchmark table in "Quality tuning"). Stronger anisotropic diffusion (kappa 3.5 or 5 per sigma), a multiplier capped at 1, and dropping the noise term from the despeckle area were each measured and each made it worse or moved it by less than 0.01.
 - **Pen outlines at tight turns.** Each side is offset by w/2 along the normal, so where a centre line turns tighter than w/2, typically a hooked end left by a blotchy binarisation, the inner side crosses itself and the outline shows a spike or a notch, and the round cap follows the hooked end's direction. `texture-light-gradient` under Sketch loses 0.057 stability to it. Removing the self-intersections of the offset is not done yet.
