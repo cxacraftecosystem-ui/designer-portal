@@ -158,12 +158,10 @@ class InterviewShotsTest {
     }
 
     private fun openSection(code: String, title: String) {
+        compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag("questionnaire.person"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(30_000) { compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        for (attempt in 1..3) {
-            node(title).performClick()
-            compose.waitForIdle()
-            if (runCatching { waitFor(t("closeSection"), 10_000) }.isSuccess) break
-        }
+        node(title).performClick()
+        compose.waitForIdle()
         waitFor(t("closeSection"))
         waitFor("${code}1")
     }

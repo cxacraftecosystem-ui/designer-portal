@@ -176,10 +176,10 @@ fun PeopleRow(
     ) {
         participants.forEach { p ->
             if (p.guest) FilterChip(
-                selected = true, onClick = { onOpenGuest(p.artisanId) },
+                selected = true, onClick = { onOpenGuest(p.artisanId) }, modifier = Modifier.testTag("questionnaire.person"),
                 label = { Text(QuestionnaireCopy.firstName(p.name).ifBlank { QuestionnaireCopy.s("guest.label") } + " · " + QuestionnaireCopy.s("guest.label")) }
             ) else FilterChip(
-                selected = p.present, enabled = !locked, onClick = { onTogglePresent(p.artisanId, !p.present) },
+                selected = p.present, enabled = !locked, onClick = { onTogglePresent(p.artisanId, !p.present) }, modifier = Modifier.testTag("questionnaire.person"),
                 label = { Text(QuestionnaireCopy.firstName(p.name) + if (p.present) "" else " · ${QuestionnaireCopy.s("workspace.away")}") }
             )
         }
