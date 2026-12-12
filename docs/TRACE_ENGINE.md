@@ -1324,7 +1324,10 @@ bucket, the prefix (default `trace-bench/v1/`) and the region.
 
 1. With `AWS_BACKUP_ACCESS_KEY_ID` and `AWS_BACKUP_SECRET_ACCESS_KEY`, it first checks that the prefix
    lists and that its `manifest.json` is readable, then syncs the prefix into the runner's temporary
-   directory, outside the workspace.
+   directory, outside the workspace. Those keys belong to the backup writer, which until 2026-12-12
+   could only add and list database dumps (run 48968177217 was refused `s3:ListBucket`);
+   `infra/terraform/backups.tf` now also lets it list and read `trace-bench/*` and nothing else, which
+   takes effect when that policy is applied.
 2. `prepare_corpus.py` uses Pillow in a throwaway virtual environment. Each photo is named by the first
    12 hex digits of the SHA-256 of its file and keeps its kind from `manifest.json`; the original names
    are dropped. It writes the photo at full resolution, a perturbed twin (brightness x1.03, then a JPEG
