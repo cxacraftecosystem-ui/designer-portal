@@ -393,6 +393,7 @@ export async function run(
       );
     }
     if (alpha !== null) {
+      alpha = Matte.holdEdge(alpha);
       let removed = 0;
       for (let i = 0; i < alpha.data.length; i++) if (alpha.data[i] < 0.5) removed++;
       const fraction = removed / alpha.data.length;
@@ -760,6 +761,7 @@ async function traceLines(
       fillRegions: p.output.fillClosed,
     }),
     dt,
+    outlineMode ? null : { gray: processedGray, band: preSkeletonMask },
   );
   const stats = Vectorize.lastRunStats();
   if (stats.dropped > 0) {

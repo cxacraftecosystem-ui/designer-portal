@@ -707,9 +707,10 @@ function fitEdge(corners: Int32Array, closed: boolean, params: ColourFitParams):
   let pts: VecPoint[] = new Array<VecPoint>(count);
   for (let i = 0; i < count; i++) pts[i] = { x: corners[2 * i], y: corners[2 * i + 1] };
   if (params.smoothIterations > 0 && pts.length >= 3) pts = chaikin(pts, params.smoothIterations, closed);
+  const dense = pts;
   pts = removeCollinear(pts, COLLINEAR_TOLERANCE);
   if (params.simplify > 0) pts = douglasPeucker(pts, params.simplify);
-  return fitPath(pts, params.fitError, closed && pts.length >= 3, params.corner);
+  return fitPath(pts, params.fitError, closed && pts.length >= 3, params.corner, null, true, true, dense);
 }
 
 function startOf(e: PlanarEdge, reversed: boolean): number {

@@ -330,29 +330,29 @@
       "id": "vectorise",
       "kind": "shapes",
       "paths": 1,
-      "nodes": 2,
-      "length": 3,
+      "nodes": 3,
+      "length": 4.787223509526904,
       "bbox": [
-        108,
-        123,
-        111,
-        123
+        107.89965057373047,
+        121.15757751464844,
+        112.10034942626953,
+        122.29930114746094
       ],
-      "peakBytes": 950464
+      "peakBytes": 950496
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 1,
-      "nodes": 2,
-      "length": 3,
+      "nodes": 3,
+      "length": 4.787223509526904,
       "bbox": [
-        108,
-        123,
-        111,
-        123
+        107.89965057373047,
+        121.15757751464844,
+        112.10034942626953,
+        122.29930114746094
       ],
-      "peakBytes": 686528
+      "peakBytes": 686592
     },
     {
       "id": "assemble",
@@ -360,28 +360,28 @@
       "width": 240,
       "height": 220,
       "paths": 1,
-      "nodes": 2,
-      "length": 3,
+      "nodes": 3,
+      "length": 4.787223509526904,
       "bbox": [
-        108,
-        123,
-        111,
-        123
+        107.89965057373047,
+        121.15757751464844,
+        112.10034942626953,
+        122.29930114746094
       ],
-      "peakBytes": 686528
+      "peakBytes": 686592
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrt0DENAAAMA6A6qH+39bBkH0ggAQAAgDdVAAAAdwPDhwAQ"
+    "bits": "eNrt0CEBAAAIxMBvgKYt0WmAw93ZuSUAAABwqrP2OAQAAE8WnEsAqQ=="
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
     "Auto-detection read this as flat graphic (76% sure) and applied \"Logo & flat graphic\", which changed background separation.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
     "Dropped 11562 paths shorter than 3 px, and kept 1 path.",
-    "Fitted 1 path with 2 nodes, 2.0 nodes per path."
+    "Fitted 1 path with 3 nodes, 3.0 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",
@@ -391,13 +391,13 @@
   "outline": {
     "kind": "outline",
     "paths": 1,
-    "nodes": 6,
-    "length": 10.525483399593888,
+    "nodes": 10,
+    "length": 15.64117185526551,
     "bbox": [
-      107.2,
-      122.2,
-      111.8,
-      123.8
+      107.21882483301351,
+      120.43798606960968,
+      112.81994087130829,
+      123.0188925924997
     ]
   }
 }

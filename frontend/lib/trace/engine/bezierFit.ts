@@ -194,6 +194,7 @@ export function fitPath(
   widthAt: WidthAt | null = null,
   floorFromError = true,
   widthWindows = true,
+  dense: readonly VecPoint[] | null = null,
 ): VecPath {
   const clean = dedupe(points, closed);
   if (clean.length === 0) return new VecPath({ x: 0, y: 0 }, [], closed);
@@ -211,8 +212,9 @@ export function fitPath(
     windows[i] = widthWindows ? Math.max(MIN_WINDOW, Math.floor(WINDOW_PER_WIDTH * widths[i] + 0.5)) : MIN_WINDOW;
   }
   const floor = floorFromError && error > 0 && Number.isFinite(error) ? Math.fround(error) : 0;
+  const candidates = detectCorners(clean, cornerThresholdDegrees, MIN_WINDOW, closed, windows);
   const corners = normaliseCorners(
-    detectCorners(clean, cornerThresholdDegrees, MIN_WINDOW, closed, windows),
+    dense === null ? candidates : confirmCorners(candidates, clean, dense, widths, closed, cornerThresholdDegrees),
     n,
     closed,
   );
@@ -788,6 +790,71 @@ function toPoly(points: readonly VecPoint[]): Poly {
     m++;
   }
   return { xs, ys, n: m };
+}
+
+function confirmCorners(
+  corners: Int32Array,
+  clean: readonly VecPoint[],
+  dense: readonly VecPoint[],
+  widths: Float64Array,
+  closed: boolean,
+  thresholdDegrees: number,
+): Int32Array {
+  const m = dense.length;
+  if (corners.length === 0 || m < 3) return corners;
+  const cosT = Math.cos((Math.fround(thresholdDegrees) * Math.PI) / 180);
+  const out: number[] = [];
+  let from = 0;
+  for (let k = 0; k < corners.length; k++) {
+    const c = corners[k];
+    const p = clean[c];
+    let at = -1;
+    for (let s = from; s < m; s++) {
+      if (dense[s].x === p.x && dense[s].y === p.y) {
+        at = s;
+        break;
+      }
+    }
+    if (at < 0) {
+      out.push(c);
+      continue;
+    }
+    from = at;
+    const arm = Math.max(MIN_WINDOW, Math.floor(WINDOW_PER_WIDTH * widths[c] + 0.5));
+    const a = armEnd(dense, at, -1, arm, closed);
+    const b = armEnd(dense, at, 1, arm, closed);
+    const ax = a[0] - p.x;
+    const ay = a[1] - p.y;
+    const bx = b[0] - p.x;
+    const by = b[1] - p.y;
+    const la = Math.sqrt(ax * ax + ay * ay);
+    const lb = Math.sqrt(bx * bx + by * by);
+    if (la < 1e-9 || lb < 1e-9 || (ax * bx + ay * by) / (la * lb) > cosT) out.push(c);
+  }
+  return Int32Array.from(out);
+}
+
+function armEnd(dense: readonly VecPoint[], at: number, dir: number, length: number, closed: boolean): number[] {
+  const m = dense.length;
+  let acc = 0;
+  let i = at;
+  for (let step = 0; step < m - 1; step++) {
+    let next = i + dir;
+    if (closed) next = (next + m) % m;
+    else if (next < 0 || next >= m) break;
+    const ax = dense[i].x;
+    const ay = dense[i].y;
+    const dx = dense[next].x - ax;
+    const dy = dense[next].y - ay;
+    const seg = Math.sqrt(dx * dx + dy * dy);
+    if (acc + seg >= length) {
+      const t = seg > 0 ? (length - acc) / seg : 0;
+      return [ax + dx * t, ay + dy * t];
+    }
+    acc += seg;
+    i = next;
+  }
+  return [dense[i].x, dense[i].y];
 }
 
 function dedupe(points: readonly VecPoint[], closed: boolean): VecPoint[] {

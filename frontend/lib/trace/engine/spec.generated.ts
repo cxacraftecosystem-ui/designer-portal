@@ -2297,7 +2297,7 @@ export const RESOURCES = {
     },
   },
   "memoryModel": {
-    "fittedOn": "30 conformance fixtures x 6 edge engines, upper envelope",
+    "fittedOn": "33 conformance fixtures x 6 edge engines, upper envelope",
     "perSourcePixel": 4,
     "perProxyPixel": 44,
     "perWorkingPixel": {

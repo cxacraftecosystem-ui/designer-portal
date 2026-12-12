@@ -1,7 +1,9 @@
 package com.offlinetracer.vector
 
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.sqrt
 
 object BezierFit {
@@ -48,6 +50,7 @@ object BezierFit {
         widthAt: ((Double, Double) -> Double)? = null,
         floorFromError: Boolean = true,
         widthWindows: Boolean = true,
+        dense: List<VecPoint>? = null,
     ): VecPath {
         val clean = dedupe(points, closed)
         if (clean.isEmpty()) return VecPath(VecPoint(0f, 0f), emptyList(), closed)
@@ -66,8 +69,9 @@ object BezierFit {
             windows[i] = if (widthWindows && k > MIN_WINDOW) k else MIN_WINDOW
         }
         val floorEps = if (floorFromError && error > 0f && error.isFinite()) error.toDouble() else 0.0
+        val candidates = Simplify.detectCorners(clean, cornerThresholdDegrees, MIN_WINDOW, closed, windows)
         val corners = normaliseCorners(
-            Simplify.detectCorners(clean, cornerThresholdDegrees, MIN_WINDOW, closed, windows),
+            if (dense == null) candidates else confirmCorners(candidates, clean, dense, widths, closed, cornerThresholdDegrees),
             n,
             closed,
         )
@@ -717,6 +721,73 @@ object BezierFit {
             m++
         }
         return Poly(xs, ys, m)
+    }
+
+    private fun confirmCorners(
+        corners: IntArray,
+        clean: List<VecPoint>,
+        dense: List<VecPoint>,
+        widths: DoubleArray,
+        closed: Boolean,
+        thresholdDegrees: Float,
+    ): IntArray {
+        val m = dense.size
+        if (corners.isEmpty() || m < 3) return corners
+        val cosT = StrictMath.cos(thresholdDegrees.toDouble() * PI / 180.0)
+        val out = ArrayList<Int>()
+        var from = 0
+        for (c in corners) {
+            val p = clean[c]
+            var at = -1
+            for (s in from until m) {
+                if (dense[s].x == p.x && dense[s].y == p.y) {
+                    at = s
+                    break
+                }
+            }
+            if (at < 0) {
+                out.add(c)
+                continue
+            }
+            from = at
+            val arm = max(MIN_WINDOW, floor(WINDOW_PER_WIDTH * widths[c] + 0.5).toInt()).toDouble()
+            val a = armEnd(dense, at, -1, arm, closed)
+            val b = armEnd(dense, at, 1, arm, closed)
+            val ax = a[0] - p.x
+            val ay = a[1] - p.y
+            val bx = b[0] - p.x
+            val by = b[1] - p.y
+            val la = sqrt(ax * ax + ay * ay)
+            val lb = sqrt(bx * bx + by * by)
+            if (la < 1e-9 || lb < 1e-9 || (ax * bx + ay * by) / (la * lb) > cosT) out.add(c)
+        }
+        return out.toIntArray()
+    }
+
+    private fun armEnd(dense: List<VecPoint>, at: Int, dir: Int, length: Double, closed: Boolean): DoubleArray {
+        val m = dense.size
+        var acc = 0.0
+        var i = at
+        for (step in 0 until m - 1) {
+            var next = i + dir
+            if (closed) {
+                next = (next + m) % m
+            } else if (next < 0 || next >= m) {
+                break
+            }
+            val ax = dense[i].x.toDouble()
+            val ay = dense[i].y.toDouble()
+            val dx = dense[next].x.toDouble() - ax
+            val dy = dense[next].y.toDouble() - ay
+            val seg = sqrt(dx * dx + dy * dy)
+            if (acc + seg >= length) {
+                val t = if (seg > 0.0) (length - acc) / seg else 0.0
+                return doubleArrayOf(ax + dx * t, ay + dy * t)
+            }
+            acc += seg
+            i = next
+        }
+        return doubleArrayOf(dense[i].x.toDouble(), dense[i].y.toDouble())
     }
 
     private fun dedupe(points: List<VecPoint>, closed: Boolean): List<VecPoint> {

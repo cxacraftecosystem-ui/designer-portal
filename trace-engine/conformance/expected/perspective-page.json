@@ -331,12 +331,12 @@
       "kind": "shapes",
       "paths": 109,
       "nodes": 220,
-      "length": 1214.1599983144488,
+      "length": 1214.1599983144492,
       "bbox": [
-        43,
-        36.318976402282715,
-        227,
-        166.04615093395114
+        43.5,
+        36.818976402282715,
+        227.5,
+        166.54615093395114
       ],
       "peakBytes": 1023116
     },
@@ -345,12 +345,12 @@
       "kind": "shapes",
       "paths": 109,
       "nodes": 220,
-      "length": 1214.1599983144488,
+      "length": 1214.1599983144492,
       "bbox": [
-        43,
-        36.318976402282715,
-        227,
-        166.04615093395114
+        43.5,
+        36.818976402282715,
+        227.5,
+        166.54615093395114
       ],
       "peakBytes": 776986
     },
@@ -361,12 +361,12 @@
       "height": 194,
       "paths": 109,
       "nodes": 220,
-      "length": 1214.1599983144488,
+      "length": 1214.1599983144492,
       "bbox": [
-        43,
-        36.318976402282715,
-        227,
-        166.04615093395114
+        43.5,
+        36.818976402282715,
+        227.5,
+        166.54615093395114
       ],
       "peakBytes": 776986
     }
@@ -374,7 +374,7 @@
   "raster": {
     "width": 261,
     "height": 194,
-    "bits": "eNrtVztyhDAMlUNBKpwyBQNXSLkFs5uj5AgUKVxkgmdyMW6QK/gILimYOLMBbMlyoMxmxir2g2XLEnrPzwDZsmXLdst2cXp3vIVi3Bsv9b6DMADFXojuuoj/Z9i49B9XOyUDBIeSB3j7+axYADGiAADN8lWHieu2CxM2SnMpl99q/bt897g4eOV1qGLJlSPOXoyxg7AkV0Wyq3yGm0MbvWCNnwjLXlfpPvH7meCJlZjMGL4yav63tfaAE2DfoQF4OeAEccgJI+7gBGS9g9BpTvBIZP26zt0cECecfJMj/ALaa0/IYJ35iJa2ZGbFOGEhGA/ZBk3CfOUhW0ekszoEyNaEITY4oidnzBDL7ix5co45A8BNEy6nPidpOdTTZdD8bxsO3uAMclcHdMmjlSIyrKA4Ig1CTQryCsMqwR4Nwd0JYsWwAqLkMsAARmTFdYYhe66AIdKQU7zGGwkOAZEdMERa8qTjJbLgZlLtS4zY+Q4z9MeBbCvtc276m7aDM7iYB3swX+w6vOMYpU4Ie9yFXHcv/awAOB4woBTER2BFdPfm0EendzjiekYJEogstoDlgHcI6dtwpON8Fal1R7OjIQ3E/CdJSDFfXMRJUpP6X+AhLqCzuctvx4SbdsflhO5RKUYdU7fPSLYp+P0e+kpkFQdcTXRXHV9DtyU7FmAF99auHZKZxGEi0k7FcIEz0X4NE9StJnd2HTvIEevs6JpZTINDWxqkM4ywMILkeJ97Nlu2P7BvkgmUNQ=="
+    "bits": "eNrtV7ttwzAQPYFA1Bhi68KQVkjpwrBXyQgpVRiwBskwnCAzMMgCLF0YZmB9yHckQZVxAl4Rhbxn3fHz3p2IihUrVuyZTdzy/tp0Q85faaqzgHeiOudviahxo7c4wQEBTTLA9JYxHZUMQLSbR3uf+QABiA7zemHp89OwX6oIsMNEIMCSrdsfEwSYAZVehtr9Ycn3hKvbRatr/WYpCo9jz2aEgnCTWYMzQtM23EF7xQO/5s+b6KILrf601dbk/Yr0iiZUq5rgAC9pTfCAONboc4Bd/AKNTBM+l9f5OZFdMuIi1yVTmyZ8s5OZNhKd+f+e5YaaIBTq1ZQJ04QR4Fe/ZwqxAGDmjArhdAlmzkRHvj3dHTTj4Y0oLS3OdFYVVvxr66zN+uXg2JJuIxQBYBsDDPANGUlIFEkxI5HyDrDxDuU0B6gK8rOQs2dcfo0Y2zLGIuUngKPIPuozxoFnZE8hI0efn+lZzV66qDshQA4B4PI9IKALVLG6s+FpRcKLPbtdVjT3SDJbhDu8kolyPN5nQ1FbzO6sAyRa+B4LJhTpDeu7F8AhbMgdoXQUoCXWFuuoC2hZjZ2AByZX0w4hgMuXZCr0ILDg292wkEJRZ6IeBUIKaz/CA/i6rxzxtdzyJzJrs+dR3VIsCfjg6pZIN7W+CCQqHLvUvgAJds0XABQgyXvXnj0AcGDEbUO6eIb0rN75hlshgPekD5/Q7Jv8GsrNyeAXgLyFHx12y07js1zJYsV+wX4AQtiPRQ=="
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
@@ -396,10 +396,10 @@
     "nodes": 1046,
     "length": 2943.0109786677967,
     "bbox": [
-      42.24105336155959,
-      35.51952078045645,
-      227.72494651199622,
-      166.84255744695238
+      42.74105336155959,
+      36.01952078045645,
+      228.22494651199622,
+      167.34255744695238
     ]
   }
 }

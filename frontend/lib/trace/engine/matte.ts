@@ -580,3 +580,28 @@ function ramp(v: number, lo: number, hi: number): number {
 function percent(v: number): number {
   return Math.round(Px.clamp01(v) * 100);
 }
+
+export function holdEdge(alpha: GrayF): GrayF {
+  const w = alpha.width;
+  const h = alpha.height;
+  const src = alpha.data;
+  const out = new GrayF(w, h);
+  const od = out.data;
+  for (let y = 0; y < h; y++) {
+    const y0 = y > 0 ? y - 1 : 0;
+    const y1 = y < h - 1 ? y + 1 : h - 1;
+    for (let x = 0; x < w; x++) {
+      const x0 = x > 0 ? x - 1 : 0;
+      const x1 = x < w - 1 ? x + 1 : w - 1;
+      let m = src[y * w + x];
+      for (let yy = y0; yy <= y1; yy++) {
+        for (let xx = x0; xx <= x1; xx++) {
+          const v = src[yy * w + xx];
+          if (v > m) m = v;
+        }
+      }
+      od[y * w + x] = m;
+    }
+  }
+  return out;
+}

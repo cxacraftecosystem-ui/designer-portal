@@ -231,6 +231,31 @@ object Matte {
         return soft
     }
 
+    fun holdEdge(alpha: GrayF): GrayF {
+        val w = alpha.width
+        val h = alpha.height
+        val src = alpha.data
+        val out = GrayF(w, h)
+        val od = out.data
+        for (y in 0 until h) {
+            val y0 = if (y > 0) y - 1 else 0
+            val y1 = if (y < h - 1) y + 1 else h - 1
+            for (x in 0 until w) {
+                val x0 = if (x > 0) x - 1 else 0
+                val x1 = if (x < w - 1) x + 1 else w - 1
+                var m = src[y * w + x]
+                for (yy in y0..y1) {
+                    for (xx in x0..x1) {
+                        val v = src[yy * w + xx]
+                        if (v > m) m = v
+                    }
+                }
+                od[y * w + x] = m
+            }
+        }
+        return out
+    }
+
     fun applyMatte(src: RgbaImage, alpha: GrayF, background: Int): RgbaImage {
         require(alpha.width == src.width && alpha.height == src.height) {
             "applyMatte(): alpha ${alpha.width}x${alpha.height} does not match " +

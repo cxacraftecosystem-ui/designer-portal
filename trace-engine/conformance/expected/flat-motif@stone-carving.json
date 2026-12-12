@@ -330,29 +330,29 @@
       "id": "vectorise",
       "kind": "shapes",
       "paths": 40,
-      "nodes": 92,
-      "length": 951.8861799797606,
+      "nodes": 90,
+      "length": 1019.1215983930549,
       "bbox": [
-        31.9405280938372,
-        27.271232157945633,
-        214.73297947645187,
-        192
+        31.500064554973505,
+        26.565332408528775,
+        217.85361003875732,
+        193.0173021554947
       ],
-      "peakBytes": 953344
+      "peakBytes": 953280
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 40,
-      "nodes": 92,
-      "length": 951.8861799797606,
+      "nodes": 90,
+      "length": 1019.1215983930549,
       "bbox": [
-        31.9405280938372,
-        27.271232157945633,
-        214.73297947645187,
-        192
+        31.500064554973505,
+        26.565332408528775,
+        217.85361003875732,
+        193.0173021554947
       ],
-      "peakBytes": 692288
+      "peakBytes": 692160
     },
     {
       "id": "assemble",
@@ -360,28 +360,28 @@
       "width": 240,
       "height": 220,
       "paths": 40,
-      "nodes": 92,
-      "length": 951.8861799797606,
+      "nodes": 90,
+      "length": 1019.1215983930549,
       "bbox": [
-        31.9405280938372,
-        27.271232157945633,
-        214.73297947645187,
-        192
+        31.500064554973505,
+        26.565332408528775,
+        217.85361003875732,
+        193.0173021554947
       ],
-      "peakBytes": 692288
+      "peakBytes": 692160
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrtmLGO2zAMhqkocDwISYYORhH08gjulq1+FD9C3qB6NE19jCKPcOMNBe7gWBIpk2Jz6VhzOBv6HIn6JZHUAay22moP2+FdoxdzU+gIJ4UG2Pnpad6jeQIndO96FxtMIHTq9jK9uNRyJrQHgP30cqQtOCyA9bSxQ2h8+mRMTQ6pzZ0NqWmLtMmdSdTlv0GgXe7BC3T21FTomD2X6JBnLVGfPxKo8VlbiaJzAt3E51GkDU5boOmtFanDp0BbbFFoI9Ij+v5p2uMWEegZNfs0HXE1BDrgSgo0qNQ/RoNKB4EancLzv4UHafiH+T5Bw0Nr9Beqrr6+r/Q9qe92+aR0D50jp57Q9omzv1GpHnPS1pFpWqRRi6K1OBkjsBwno5SbSnxu1dje5G8kanP/Ep0nfKnQeUpjjV5SUhXpPqVeKVvd8+cJKpkO4BXgWqff4BAK6ii1tz9lQm+LouGHz84vc3fpfHKEm5XqjdVW++/sRaXftdIexl6joVOg8U6htowWC9vl/CHZNgZM2RwpPbh1pPTg1pNIKF10MJpxu5HbhHQNgl6RitxiBKkqATBnFqdIhanYslDocu6Z4vUrkwqT7ZXd8XpSLwW2XCOGfhsvYqVUSaxmcedLQ/bZwXJ/GpIPOogZaJFI2+xgz6RKWWpgojr85u5Cy8SI/VuW61Lh4FNpI1HItOFSzftuS2ujZTkjUHJ1kygZnlNLJsZpQ0RpGHXkq02VbkTakfE57cnMuM4jUcXU6RCpE4S8f8bWF2NCHxeqE4ScWwOUh9UWJeCw+C/FvpBlhDJInEjEm8emu/1LUYl1UIYu3NvTAXKLU3YudGmoI6UP5/vYXykdikHs4pAN5VqG8vgOZUV8PUCFTnIc3kBcIpCSg1fpTaOH35gMfzF6Jdnk5zJEmkAHvgmhGdhda3nLWW211Z6xD+ABkL0="
+    "bits": "eNrtmE1u4zAMhenIcLIw2qwGBiZAcgQvsyhQH8VH8LKLAUZH01FyhC6zKNAZ/4iipGcixXQ3JpBE0OeIEiXxMSHabLPNpP2+KfDZvSr0jYr1LxtHdB0b+8/F3gWtlhe9+J4nQRsiKiwR9TyaoMP4Njp2vmd6drGp8xr1hdbcWf9tEKDGTw3Seh5hhTa+A9J2/ugwXVZ5wbTzQ0BqvXtEfQwOkBpeGKI73ilEK34K0Zo9CNr5xkGlDc8d0SP7QrTlQ4DohXtU2iPaqzQMgigf0xZR+xg9fjMN16NBlHsO/xnVo3H8Mn10j/7lbOinTj+xnUr1e2S/TtuHbnehZgacN2qUkZiWKJu5NNfVap7Uc+wV52fn84eW+Z2mGoXVFMeoalWpSreqg1PztEKDwkL6tqgzpqdxQW6N7pcXpmOxcVql9IvM+zpdKpnCopqBqyCH6o248EhrFbazr3PuW1G52XfZq9Vo32vUtQos7EGjXOHB2p4zJrIK356QY61Gwx3MrRGFWG6tEB8QKlEeQtoogQxFKwpkEB8UKlJCuRPigwJJSihrmcQ+QKg4lGdzQ/Tms9o1occgTYXNZj8Eadp7raBY0RqeYLKZXZCmRiZUQSuWvmu2CT5Y/aIklPywM/xgnKF/hmemtzjkP8L4RZ77XwLd5boxhFVXmeb4CLdcgNhsynO0y1h9BG04YF1yqnwoDxmtxGdOSyG2OW2Eh3U6zi6nbXZfJL2Ibc5pLxo5dcJFRsVPGU+dzGQZtXkgp1Bme1TJVpnufimvcRX7kinBLCfHgEBO1ZChJEm0suaZXJYoVET3eak1gZJ36r5RnNhctLgh8hUtbjd/r0ehmhaa3O5dfHaf4tGiHGLHofaEAjn/g+Kiy518l4YobewSet47wnOeNvYjFrm49EzqObFbJpOsIbipn9P0WrgQN3NvM0nQRb3eqp7NNlPsD1MulQw="
   },
   "notes": [
     "Auto-detection is set to suggest only, so nothing below was actually changed.",
     "Auto-detection read this as flat graphic (76% sure) and applied \"Logo & flat graphic\", which changed the noise filter (off), local contrast, now off, background separation, minimum blob area, the curve fitting tolerance, gap closing and centreline thinning.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
     "Dropped 112 paths shorter than 3 px, and kept 40 paths.",
-    "Fitted 40 paths with 92 nodes, 2.3 nodes per path."
+    "Fitted 40 paths with 90 nodes, 2.3 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",
@@ -391,13 +391,13 @@
   "outline": {
     "kind": "outline",
     "paths": 40,
-    "nodes": 692,
-    "length": 2121.09640137774,
+    "nodes": 720,
+    "length": 2322.942497112818,
     "bbox": [
-      31.242577930005737,
-      26.474461674457313,
-      215.53179281871977,
-      192.70566113018901
+      30.700203962936424,
+      25.767759002246105,
+      218.65105005097544,
+      193.80566036504754
     ]
   }
 }

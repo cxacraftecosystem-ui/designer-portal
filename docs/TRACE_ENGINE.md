@@ -800,6 +800,76 @@ Every family meets Phase 0 within 0.01 on stability and fidelity, and is above i
 
 On motifs they do not. With the old fitter the smoothing gave motif stability +0.036 for fidelity -0.050; with the new fitter it gives +0.005 (0.8468 to 0.8522) for fidelity -0.065 (0.5589 to 0.4943), so motif fidelity ends 0.011 under 1.3.0 (0.013 over all line-mode runs) and 40 motif runs lose more than 0.05 fidelity against 1.3.0. The loss follows the subjects whose presets smooth hardest: painting 0.7877 to 0.6339, stone carving 0.6764 to 0.5305, textile 0.7072 to 0.5769, wood carving 0.6979 to 0.5794, metalwork 0.4406 to 0.3416 (curves alone to 1.5.0); the smoothing merges flat shapes of close grey before the fitter sees them, and the new fitter, which no longer bulges past its points, no longer covers part of that loss. Single motif runs also lose stability against the curves alone, most on Poisson and sigma 20 noise under metalwork, sculpture and pottery (`motif-poisson` under metalwork -0.405). Two line runs under architecture lose stability against 1.3.0 (`lines-gauss-5` -0.126, `lines-gauss-20` -0.110), and `texture-light-gradient` under Sketch loses 0.097 (pen outlines at tight turns, see "Still open").
 
+## Edges on the true edge, corners on the dense line, simple pen outlines (2026-12-12)
+
+Three defects from "Still open", fixed in both languages with one formula each.
+
+### Where the inset came from
+
+Measured on the bench's flat motif as the mean signed distance from every traced sample (16 per segment) to the drawn shapes, negative inside. Before the fix the traced lines sat 2.0 px inside under the default style and 2.6 to 3.2 px inside under pottery, sculpture, metalwork, jewellery, wood carving and stone carving. Three causes, found stage by stage:
+
+- **The edge band.** FDoG, XDoG and Sauvola mark ink on the dark side of an edge, so the edge of a flat shape becomes a band three to five pixels wide lying inside the shape. The band starts at the edge, its pixels average 1.98 to 2.20 px inside, and the skeleton runs down its middle, 2.2 to 3.3 px inside. Morphology, the blob filter, bridging and the distance stage moved nothing measurable.
+- **The subject matte.** Its alpha is a per-pixel classification refined by a guided filter, so a partly covered edge pixel gets an alpha well under its coverage, and compositing it onto white lightens the edge. Under pottery that alone put the line a further 0.47 px inside.
+- **Pixel coordinates.** Centre lines and contours wrote pixel index i as coordinate i, half a pixel up and left of the pixel's centre, while colour regions trace crack edges where pixel i covers [i, i+1), which is how SVG and the bench's rasteriser read a coordinate.
+
+### The fix
+
+- **Edge placement** (`Vectorize.placeOnEdges`, centre lines only). Each skeleton point takes its normal from the chord over two samples either side (clamped at open ends, wrapped on rings). From the point, 0.5 px steps along each side find where the blob-stage mask ends, d+ and d-, at most 8 px. A band no wider than 2.5 px stays where it is: Canny and LoG edges are already on the edge. The processed grey is read bilinearly, in double, at d+ + 1 and d- + 1 beyond each side and at the point. Unless the lighter side is more than 0.04 above the point, nothing moves. The asymmetry |I+ - I-| / (max(I+, I-) - I0) ramps a weight from 0 at 0.5 to 1 at 0.9, so a stroke with paper on both sides keeps its centre and a one-sided band moves fully. The point moves toward the lighter side (toward +normal when I+ > I-, otherwise toward -normal; equal sides have asymmetry 0) by the weight times the distance to the mid grey between the dark side and the light level 3 px past the band, found by linear interpolation between the 0.5 px samples. If the mid grey is not reached within the band plus 3 px, the band's own border, d - 0.25, is used.
+- **Pixel centres.** Centre-line points are written at i + 0.5. Outline-mode contours sit on crack edges: i + 0.5 plus 0.5 px along the outward normal of the chord through the two neighbours. Outer contours run clockwise and holes anticlockwise, so the ink is always on the same side. Widths read the distance transform at floor(x), which is exactly the old round(x) of the unshifted point.
+- **The matte keeps the edge.** `Matte.holdEdge` takes the 3x3 maximum of the alpha, clamped at the frame, before compositing, so a partly covered edge pixel keeps its own colour and only pixels a full pixel clear of the subject turn white. The "matting removed N%" note counts the held alpha.
+
+Mean signed distance from the traced samples to the drawn motif, in px (negative inside), before (1.5.0, clean motif) and after:
+
+| Subject | Before, clean | After, clean | After, sigma 10 | After, light gradient |
+|---|---|---|---|---|
+| default | -2.00 | -0.09 | -0.23 | -0.22 |
+| painting | -2.28 | -0.32 | -0.14 | -0.26 |
+| pottery | -3.00 | 0.02 | -0.11 | 0.19 |
+| textile | -2.42 | -0.03 | -0.11 | -0.10 |
+| jewellery | -2.84 | 0.14 | -0.80 | 0.17 |
+| sculpture | -3.01 | -0.14 | -0.18 | 0.11 |
+| architecture | -2.27 | -0.23 | -0.11 | -0.03 |
+| logo | -1.19 | -0.23 | 0.78 | no paths |
+| sketch | -1.45 | -0.05 | -0.01 | -0.02 |
+| photo | -2.00 | -0.09 | -0.22 | -0.22 |
+| wood carving | -2.57 | -0.46 | -0.88 | -0.47 |
+| stone carving | -2.81 | -0.57 | -0.44 | -0.71 |
+| metalwork | -3.16 | -0.25 | -0.49 | -0.24 |
+
+Outline-mode contours with filled regions read 0.00 px on the clean motif. Colour regions already traced crack edges and are unchanged in convention; their corners are confirmed as below.
+
+### Corners confirmed on the dense line
+
+`detectCorners` still finds candidates on the Douglas-Peucker vertices with the 3-sample window. There, vertices about 20 degrees of arc apart made a circle turn 60 degrees across the window, so the disc preview had four kinks. `fitPath` now takes the dense polyline it was simplified from (after Chaikin, before collinear removal and simplification) and keeps a candidate only when the dense line also turns by more than the threshold across arms of max(3, floor(0.6 w + 0.5)) px of arc length on each side. That is the specification's window measured in pixels, as it was meant. Each arm ends at the point that far along the polyline, interpolated within a segment, clamped at an open end and wrapped on a ring. A candidate is found in the dense line by exact coordinates, scanning forward, since simplification keeps a subsequence. A candidate that cannot be found, or whose arm has zero length, is kept. The rule applies to centre lines, contours and colour-region edges; pen outlines are sampled every pixel already and keep their width windows.
+
+Corners (joins whose tangents differ by more than 2 degrees), 1.5.0 -> now: the 4x disc preview 4 -> 0, `corners-curves` 4 -> 0 (all four were 12 to 37 degree kinks on the ellipse and the wave; the star and the zigzag break into separate strokes at their sharp corners, 50 paths before and after), `tight-turns` 16 -> 10 (the eight meander hairpins stay; the kinks of 3 to 25 degrees on the smooth spiral go), and the new `gentle-curves` 0.
+
+### Simple pen outlines
+
+- **Cap direction.** Each round cap faces along the chord from the end sample to the first sample at least max(1, w) px away, not along the last 1 px step, so a hook shorter than the stroke is wide no longer turns the cap.
+- **Untangling.** Every outline ring is made simple before it is fitted. The first proper crossing in scan order (edge i ascending, then edge j) splits the ring into two loops. The loop with the smaller area is cut out and replaced by the crossing point (stored in 32 bits); on equal areas the loop that does not hold the ring's first point goes. The scan resumes at edge i. A crossing is proper when both pairs of orientations have strictly opposite signs; touching is not crossing.
+- **Strokes that cross themselves.** A loop larger than 4 w_max^2 is not a swallowtail but a stroke crossing itself, and cutting it would delete real ink. That stroke is split at its middle sample and each half is outlined on its own, recursively, down to 8 samples, below which any loop is cut. A closed stroke whose rings cannot be untangled that way is outlined as two open halves.
+- **Fitting.** The fitted ring is flattened at 16 points per segment, stored in 32 bits, and tested the same way. If the fit crosses itself (two sides closer than the fit tolerance), the ring is written as lines through the outline simplified at 0.25 px, and if that crosses too, through the untangled outline itself.
+
+Self-crossing pen outlines (flattened at 16 points per segment), 1.5.0 -> now: `brush-stroke` 1 of 33 rings -> 0, `texture-light-gradient` under Sketch 10 of 152 -> 0, `texture-clean` under Sketch 8 of 118 -> 0, `lines-clean` under Sketch 3 of 24 -> 0, and the new `pen-hooks` 0 of 20.
+
+### Fixtures
+
+`generate_inputs.py` adds three fixtures and an `expect` block that both conformance runners check: `motif-edges` (the flat motif as centre lines with the subject matte, traced edges within 0.5 px of the drawn edge, measured as above against the filled truth), `gentle-curves` (two discs and an ellipse as filled outlines, no corners) and `pen-hooks` (four strokes ending in hooks of radius 2.5 to 7 px and a wavering stroke with pen pressure, no self-crossing outline). `corners-curves` must fit its ellipse and wave with no corner (its star and zigzag break into separate strokes at their sharp corners, which the expectation's path count holds), `tight-turns` must keep at least eight corners (its hairpins) and `brush-stroke` must have no self-crossing outline. A corner here is a join whose tangents differ by more than 2 degrees. `regenerate.py` wrote 51 expectations, which both engines meet. Both unit suites also trace one hooked stroke and assert a simple outline whose cap stays within the stroke's width of the hook (`trace-engine-unit.spec.ts`, `VectorizeTest.kt`).
+
+### Results
+
+The benchmark, 400 runs per engine, means over every line-mode run of a family (130 each) and the 10 colour runs; before is engine 1.5.0 (56902124). Both engines agree on every run: nodes, paths, SVG bytes and peak bytes are identical on all 400.
+
+| Family | Nodes | Paths | SVG bytes | Fidelity | Stability |
+|---|---|---|---|---|---|
+| lines | 139.5 -> 140.3 | 52.1 -> 54.3 | 2,740 -> 2,780 | 0.8812 -> 0.8899 | 0.9566 -> 0.9576 |
+| motif | 123.9 -> 125.7 | 46.6 -> 47.5 | 2,447 -> 2,701 | 0.5078 -> 0.8283 | 0.8622 -> 0.8731 |
+| texture | 398.2 -> 410.2 | 157.5 -> 157.5 | 6,965 -> 7,827 | 0.5144 -> 0.5075 | 0.9044 -> 0.8918 |
+| colour | 198.5 -> 196.1 | 30.3 -> 30.3 | 5,656 -> 5,589 | IoU 0.9709 -> 0.9712 | dE00 1.058 -> 1.053 |
+
+Motif fidelity rises by 0.32: the traced edges now lie on the truth ring instead of 1.5 to 3 px inside it, which was at or past the benchmark's 2 px margin (`motif-jpeg-30` under metalwork +0.81, `motif-clean` under metalwork +0.77). Lines gain a little, mostly where wide strokes trace as two one-sided bands. Texture is the one family that loses: fidelity -0.007 and stability -0.013 (see "Still open"); its SVG grows 12% because pen outlines under Sketch now break at untangled cusps and some rings are written as lines. A first version moved every point independently and searched up to 3 px past the band: motif stability fell to 0.7918, because noisy bands sent single points several pixels out. Bounding the mid-grey crossing to between 1.5 px inside and 1 px outside the band's border, leaving bands that reach the 8 px search limit alone, and averaging the signed moves over five samples restored it. The largest single-run losses are `motif-gauss-5` under architecture (stability -0.104) and `lines-jpeg-70` under architecture (fidelity -0.058).
+
 ## Changing engine behaviour safely
 
 1. Change both engines in the same pull request.
@@ -1101,9 +1171,9 @@ populated separately.
 
 - **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
 - **SSIM against Phase 0 on two variants.** `lines-jpeg-30` is 0.9678 (Phase 0 0.9859) and `texture-gauss-20` 0.8858 (0.9018). Phase 0's fixed filter inside noise removal reached them and lost PSNR in 182 runs; the JPEG ringing on `lines-jpeg-30` sits beside the strokes, where the estimator skips pixels, and neither blockiness (1.17) nor a band beside the edges separates it from clean line art (see "Trace smoothing and the Phase 0 gate").
-- **Pen outlines at tight turns.** Each side is offset by w/2 along the normal, so where a centre line turns tighter than w/2, typically a hooked end left by a blotchy binarisation, the inner side crosses itself and the outline shows a spike or a notch, and the round cap follows the hooked end's direction. `texture-light-gradient` under Sketch loses 0.057 stability to it. Removing the self-intersections of the offset is not done yet.
 - **Motif fidelity under trace smoothing.** With the new fitter the 1.4.0 trace smoothing costs motif fidelity 0.065 for 0.005 stability, so 1.5.0 reads motif fidelity 0.4943 against 1.3.0's 0.5049, worst under painting, stone carving, textile, wood carving and metalwork (see "Engine 1.5.0"). A smaller range for flat art, or skipping the filter where the classifier reads a flat graphic, has not been measured.
-- **Corners on gentle curves.** With the 3-sample window on Douglas-Peucker vertices about 20 degrees of arc apart, a circle turns 60 degrees across the window, so the 45 degree threshold finds corners on it and the fit keeps a kink there (the disc preview has five).
+- **Texture stability under edge placement.** Moving one-sided bands to the mid grey reads the grey on both sides of every edge, and on the soft, periodic wood grain noise moves that crossing more than it moved the band's skeleton: texture stability is 0.8918 against 1.5.0's 0.9044 over all line-mode runs, worst under the matte presets with Poisson or sigma 10 noise (`texture-gauss-10` under jewellery -0.083). Texture fidelity is 0.5075 against 0.5144. A wider smoothing of the shifts on soft edges has not been measured.
+- **Edges under heavy smoothing.** Under wood carving and stone carving the traced motif edges still sit 0.46 and 0.57 px inside the drawn shapes on the clean motif (0.88 px under wood carving at sigma 10), and noisy motifs under jewellery, which has no denoise, 0.80 px; every other subject is within 0.32 px clean (see "Edges on the true edge").
 - **Browser decode.** `createImageBitmap` with a resize can still allocate the full image inside some
   browsers. The header cap bounds how large that allocation can be, but not every browser avoids it.
 ## How this document is kept true

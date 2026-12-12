@@ -650,7 +650,10 @@
       "truthSha256": "d885cc39e9b5ad03c081e8b068144b513eae8b425be134ed4a8117d48325c7b0",
       "style": "calligraphy",
       "subject": null,
-      "overrides": {}
+      "overrides": {},
+      "expect": {
+        "selfCrossings": 0
+      }
     },
     {
       "id": "corners-curves",
@@ -667,7 +670,79 @@
       "truthSha256": "c45fc7da2662316ee8964158dc1a677d7006db78cced30232903a885aa31f76a",
       "style": "clean-line",
       "subject": null,
-      "overrides": {}
+      "overrides": {},
+      "expect": {
+        "maxKinks": 0
+      }
+    },
+    {
+      "id": "motif-edges",
+      "description": "Flat-colour shapes on a beige ground traced as centre lines with the subject matte, so the traced edges must sit on the drawn edges.",
+      "covers": [
+        "edge placement",
+        "matte"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/motif-edges.rgba.z",
+      "truth": "inputs/motif-edges.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "11cf9125c26b53d2cddd8d5e14473c1e1b89104102cbb38871e86faa3c8083e1",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "matte": {
+          "mode": "SUBJECT"
+        }
+      },
+      "expect": {
+        "insetPx": 0.5
+      }
+    },
+    {
+      "id": "gentle-curves",
+      "description": "Two discs and an ellipse traced as filled outlines, whose smooth rims must fit with no corners.",
+      "covers": [
+        "curves",
+        "corners"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/gentle-curves.rgba.z",
+      "truth": "inputs/gentle-curves.truth.z",
+      "inputSha256": "4c6a1342d0a0254dc86cd98a168eab0ce23f3a37f09ce07c52f9a5dc8ebe5bd8",
+      "truthSha256": "0c7e3630580160c09381dde93f4aca76c7cd4b3919c4143d9882cd4a58fefc6d",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "OUTLINE",
+          "fillClosed": true
+        }
+      },
+      "expect": {
+        "maxKinks": 0
+      }
+    },
+    {
+      "id": "pen-hooks",
+      "description": "Four strokes that end in hooks of growing radius and a wavering stroke, traced with pen pressure, whose outlines must not cross themselves.",
+      "covers": [
+        "pen pressure",
+        "tight turns"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/pen-hooks.rgba.z",
+      "truth": "inputs/pen-hooks.truth.z",
+      "inputSha256": "50e6d94d5d60ef3165a43059cf58084d1f3c3ddb8943a6d44eaf115874a19fa2",
+      "truthSha256": "2ed5a41ebb803e18b216f0b7532bb7182538a04506ead851e980709955d75923",
+      "style": "calligraphy",
+      "subject": null,
+      "overrides": {},
+      "expect": {
+        "selfCrossings": 0
+      }
     },
     {
       "id": "tight-turns",
@@ -685,7 +760,10 @@
       "truthSha256": "e111cc3149b3ff525884465dce53030a7d936d344dd71773c08c780f077e7102",
       "style": "clean-line",
       "subject": null,
-      "overrides": {}
+      "overrides": {},
+      "expect": {
+        "minKinks": 8
+      }
     },
     {
       "id": "line-gauss-20@jewellery",

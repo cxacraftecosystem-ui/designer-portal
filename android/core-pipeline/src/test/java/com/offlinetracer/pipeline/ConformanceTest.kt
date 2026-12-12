@@ -42,6 +42,12 @@ import kotlinx.serialization.json.put
 
 class ConformanceTest {
 
+    private val KINK_COS = 0.9993908270190958
+
+    private val INSET_REACH = 4
+
+    private val INSET_BAND = 3.0
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -85,6 +91,7 @@ class ConformanceTest {
                 params(fixture),
                 observer = StageObserver { stageId, output -> stages.add(stageId to summarise(output)) },
             )
+            problems.addAll(fixtureChecks(fixture, result.document))
             val expectedStages = expected["stages"]!!.jsonArray.map { it.jsonObject }
             if (expectedStages.map { it["id"]!!.jsonPrimitive.content } != stages.map { it.first }) {
                 problems.add("$id: stage ids ${stages.map { it.first }} differ from ${expectedStages.map { it["id"] }}")
@@ -440,6 +447,111 @@ class ConformanceTest {
             if (a[i] || b[i]) union++
         }
         return if (union == 0) 1.0 else inter.toDouble() / union
+    }
+
+    private fun kinks(p: VecPath): Int {
+        val segs = p.segments
+        val n = segs.size
+        if (n == 0) return 0
+        val ins = DoubleArray(2 * n)
+        val outs = DoubleArray(2 * n)
+        var px = p.start.x.toDouble()
+        var py = p.start.y.toDouble()
+        for ((k, s) in segs.withIndex()) {
+            when (s) {
+                is VecSeg.Cubic -> {
+                    ins[2 * k] = s.c1.x - px
+                    ins[2 * k + 1] = s.c1.y - py
+                    outs[2 * k] = s.to.x.toDouble() - s.c2.x
+                    outs[2 * k + 1] = s.to.y.toDouble() - s.c2.y
+                }
+                is VecSeg.Quad -> {
+                    ins[2 * k] = s.c.x - px
+                    ins[2 * k + 1] = s.c.y - py
+                    outs[2 * k] = s.to.x.toDouble() - s.c.x
+                    outs[2 * k + 1] = s.to.y.toDouble() - s.c.y
+                }
+                is VecSeg.Line -> {
+                    ins[2 * k] = s.to.x - px
+                    ins[2 * k + 1] = s.to.y - py
+                    outs[2 * k] = s.to.x - px
+                    outs[2 * k + 1] = s.to.y - py
+                }
+            }
+            px = s.to.x.toDouble()
+            py = s.to.y.toDouble()
+        }
+        var count = 0
+        val joins = if (p.closed) n else n - 1
+        for (k in 0 until joins) {
+            val m = (k + 1) % n
+            val ax = outs[2 * k]
+            val ay = outs[2 * k + 1]
+            val bx = ins[2 * m]
+            val by = ins[2 * m + 1]
+            val la = sqrt(ax * ax + ay * ay)
+            val lb = sqrt(bx * bx + by * by)
+            if (la < 1e-9 || lb < 1e-9) continue
+            if ((ax * bx + ay * by) / (la * lb) < KINK_COS) count++
+        }
+        return count
+    }
+
+    private fun insetPx(doc: VecDocument, truth: ByteArray, w: Int, h: Int): Double {
+        fun at(x: Int, y: Int): Int = if (x < 0 || y < 0 || x >= w || y >= h) 0 else truth[y * w + x].toInt()
+        var sum = 0.0
+        var count = 0
+        for (layer in doc.layers) {
+            for (shape in layer.shapes) {
+                for (q in StrokeStyle.flattenRing(shape.path)) {
+                    val qx = q.x.toDouble()
+                    val qy = q.y.toDouble()
+                    val cx = floor(qx).toInt()
+                    val cy = floor(qy).toInt()
+                    val inside = at(cx, cy)
+                    var best = Double.POSITIVE_INFINITY
+                    for (y in cy - INSET_REACH..cy + INSET_REACH) {
+                        for (x in cx - INSET_REACH..cx + INSET_REACH) {
+                            if (at(x, y) == inside) continue
+                            val dx = max(max(x - qx, 0.0), qx - (x + 1))
+                            val dy = max(max(y - qy, 0.0), qy - (y + 1))
+                            val d = sqrt(dx * dx + dy * dy)
+                            if (d < best) best = d
+                        }
+                    }
+                    if (best > INSET_BAND) continue
+                    sum += if (inside != 0) -best else best
+                    count++
+                }
+            }
+        }
+        return if (count == 0) Double.NaN else sum / count
+    }
+
+    private fun fixtureChecks(fixture: JsonObject, doc: VecDocument): List<String> {
+        val want = fixture["expect"]?.jsonObject ?: return emptyList()
+        val id = fixture["id"]!!.jsonPrimitive.content
+        val problems = ArrayList<String>()
+        var k = 0
+        var crossing = 0
+        for (layer in doc.layers) {
+            for (shape in layer.shapes) {
+                k += kinks(shape.path)
+                if (shape.style.fill != null && shape.path.closed && StrokeStyle.firstCrossing(StrokeStyle.flattenRing(shape.path), 0) != null) crossing++
+            }
+        }
+        want["maxKinks"]?.jsonPrimitive?.int?.let { if (k > it) problems.add("$id: $k corners, expected at most $it") }
+        want["minKinks"]?.jsonPrimitive?.int?.let { if (k < it) problems.add("$id: $k corners, expected at least $it") }
+        want["selfCrossings"]?.jsonPrimitive?.int?.let { if (crossing != it) problems.add("$id: $crossing self-crossing outlines, expected $it") }
+        want["insetPx"]?.jsonPrimitive?.double?.let { limit ->
+            val raw = InflaterInputStream(File(root, fixture["truth"]!!.jsonPrimitive.content).inputStream()).use { it.readBytes() }
+            assertEquals("TRM1", String(raw, 0, 4, Charsets.ISO_8859_1), "$id truth is not a conformance mask")
+            val w = le32(raw, 4)
+            val h = le32(raw, 8)
+            val inset = insetPx(doc, raw.copyOfRange(12, 12 + w * h), w, h)
+            if (!(abs(inset) <= limit)) problems.add("$id: traced edges sit $inset px from the true edge, expected within $limit")
+        }
+        return problems
     }
 
     private fun decodeInput(file: File): RgbaImage {

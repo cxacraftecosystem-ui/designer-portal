@@ -28,13 +28,13 @@ class VectorizeTest {
         val armReach = floatArrayOf(0f, 0f, 0f, 0f)
         for (s in shapes) {
             for (p in s.path.flatten()) {
-                if (abs(p.y - 10f) < 0.51f) {
-                    if (p.x < 10f) armReach[0] = maxOf(armReach[0], 10f - p.x)
-                    if (p.x > 10f) armReach[1] = maxOf(armReach[1], p.x - 10f)
+                if (abs(p.y - 10.5f) < 0.51f) {
+                    if (p.x < 10.5f) armReach[0] = maxOf(armReach[0], 10.5f - p.x)
+                    if (p.x > 10.5f) armReach[1] = maxOf(armReach[1], p.x - 10.5f)
                 }
-                if (abs(p.x - 10f) < 0.51f) {
-                    if (p.y < 10f) armReach[2] = maxOf(armReach[2], 10f - p.y)
-                    if (p.y > 10f) armReach[3] = maxOf(armReach[3], p.y - 10f)
+                if (abs(p.x - 10.5f) < 0.51f) {
+                    if (p.y < 10.5f) armReach[2] = maxOf(armReach[2], 10.5f - p.y)
+                    if (p.y > 10.5f) armReach[3] = maxOf(armReach[3], p.y - 10.5f)
                 }
             }
         }
@@ -43,27 +43,27 @@ class VectorizeTest {
         }
 
         assertTrue(
-            distanceToShapes(shapes, 10f, 10f) < 0.01f,
-            "nothing passes through the junction: the centre is ${distanceToShapes(shapes, 10f, 10f)} away",
+            distanceToShapes(shapes, 10.5f, 10.5f) < 0.01f,
+            "nothing passes through the junction: the centre is ${distanceToShapes(shapes, 10.5f, 10.5f)} away",
         )
 
         var touching = 0
         for (s in shapes) {
-            if (distanceToShapes(listOf(s), 10f, 10f) < 0.01f) touching++
+            if (distanceToShapes(listOf(s), 10.5f, 10.5f) < 0.01f) touching++
         }
         assertTrue(touching >= 2, "only $touching path(s) cross the junction, so the join is a seam")
 
         for (t in 1..19) {
             assertTrue(
-                distanceToShapes(shapes, t.toFloat(), 10f) < 0.6f,
+                distanceToShapes(shapes, t.toFloat(), 10.5f) < 0.6f,
                 "the horizontal bar is not covered at x = $t",
             )
             assertTrue(
-                distanceToShapes(shapes, 10f, t.toFloat()) < 0.6f,
+                distanceToShapes(shapes, 10.5f, t.toFloat()) < 0.6f,
                 "the vertical bar is not covered at y = $t",
             )
         }
-        for (tip in listOf(VecPoint(1f, 10f), VecPoint(19f, 10f), VecPoint(10f, 1f), VecPoint(10f, 19f))) {
+        for (tip in listOf(VecPoint(1.5f, 10.5f), VecPoint(19.5f, 10.5f), VecPoint(10.5f, 1.5f), VecPoint(10.5f, 19.5f))) {
             assertTrue(distanceToShapes(shapes, tip.x, tip.y) < 0.05f, "tip (${tip.x}, ${tip.y}) is missing")
         }
     }
@@ -77,7 +77,7 @@ class VectorizeTest {
         val path = shapes[0].path
         assertTrue(!path.closed)
         assertEquals(18f, path.length(), 0.2f)
-        for (p in path.flatten()) assertEquals(2f, p.y, 0.05f)
+        for (p in path.flatten()) assertEquals(2.5f, p.y, 0.05f)
     }
 
     @Test
@@ -113,7 +113,7 @@ class VectorizeTest {
         val faithfulOuter = faithful
             .map { abs(Boolean2D.polygonArea(it.path.flatten())) }
             .maxOrNull() ?: 0f
-        assertEquals(196f, faithfulOuter, 0.5f, "an unsmoothed, tightly fitted square must be exact")
+        assertEquals(225f, faithfulOuter, 1.5f, "an unsmoothed, tightly fitted square must cover its 225 pixels")
 
         val defaultOuter = abs(Boolean2D.polygonArea(outer.flatten()))
         assertTrue(
@@ -355,5 +355,26 @@ class VectorizeTest {
         val qx = a.x + dx * t - p.x
         val qy = a.y + dy * t - p.y
         return sqrt(qx * qx + qy * qy)
+    }
+
+    @Test
+    fun penOutlineAroundAHookedEndIsOneSimpleRing() {
+        val path = VecPath(
+            VecPoint(10f, 50f),
+            listOf(
+                VecSeg.Line(VecPoint(60f, 50f)),
+                VecSeg.Cubic(VecPoint(66f, 50f), VecPoint(66f, 56f), VecPoint(60f, 56f)),
+            ),
+            false,
+            "hook",
+        )
+        val rings = StrokeStyle.penOutline(path, { _, _ -> 10.0 }, 1f, 0.4f, 12f, 135f)
+        assertTrue(rings.isNotEmpty())
+        for (ring in rings) {
+            assertTrue(ring.closed)
+            assertNull(StrokeStyle.firstCrossing(StrokeStyle.flattenRing(ring), 0))
+        }
+        val right = rings.flatMap { StrokeStyle.flattenRing(it) }.maxOf { it.x }
+        assertTrue(right > 65f && right < 73f, "right edge $right")
     }
 }

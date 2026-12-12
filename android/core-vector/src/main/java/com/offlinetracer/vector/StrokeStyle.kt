@@ -151,6 +151,18 @@ object StrokeStyle {
 
     private const val PEN_DUP_SQ = 1e-12
 
+    private const val PEN_LOOP_AREA = 4.0
+
+    private const val PEN_MIN_SPLIT = 8
+
+    private const val PEN_CAP_REACH = 1.0
+
+    private const val PEN_LINE_TOLERANCE = 0.25f
+
+    private const val PEN_FLAT_STEPS = 16
+
+    private const val PEN_FLAT_DUP = 1e-9
+
     fun smoothWidths(widths: FloatArray, closed: Boolean = false): FloatArray {
         val n = widths.size
         val out = FloatArray(n)
@@ -286,33 +298,209 @@ object StrokeStyle {
         }
 
         var sum = 0.0
-        for (i in 0 until n) sum += widths[i].toDouble()
+        var widest = 0.0
+        for (i in 0 until n) {
+            sum += widths[i].toDouble()
+            if (widths[i] > widest) widest = widths[i].toDouble()
+        }
         val mean = sum / n
         val meanAt: (Double, Double) -> Double = { _, _ -> mean }
-
-        val left = ArrayList<VecPoint>(n)
-        val right = ArrayList<VecPoint>(n)
-        for (i in 0 until n) {
-            val h = widths[i].toDouble() / 2.0
-            left.add(VecPoint((xs[i] + nx[i] * h).toFloat(), (ys[i] + ny[i] * h).toFloat()))
-            right.add(VecPoint((xs[i] - nx[i] * h).toFloat(), (ys[i] - ny[i] * h).toFloat()))
-        }
+        val limit = PEN_LOOP_AREA * widest * widest
 
         if (ring) {
+            val left = ArrayList<VecPoint>(n)
             val inner = ArrayList<VecPoint>(n)
-            for (i in n - 1 downTo 0) inner.add(right[i])
-            return listOf(
-                penRing(left, cornerThresholdDegrees, meanAt, path.id),
-                penRing(inner, cornerThresholdDegrees, meanAt, path.id),
-            )
+            for (i in 0 until n) left.add(penSide(xs, ys, nx, ny, widths, i, 1.0))
+            for (i in n - 1 downTo 0) inner.add(penSide(xs, ys, nx, ny, widths, i, -1.0))
+            val a = untangle(left, limit)
+            val b = untangle(inner, limit)
+            if (a != null && b != null) {
+                return listOf(
+                    penRing(a, cornerThresholdDegrees, meanAt, path.id),
+                    penRing(b, cornerThresholdDegrees, meanAt, path.id),
+                )
+            }
+            val ex = xs.copyOf(n + 1)
+            val ey = ys.copyOf(n + 1)
+            ex[n] = xs[0]
+            ey[n] = ys[0]
+            val wide = widths.copyOf(n + 1)
+            wide[n] = widths[0]
+            val enx = nx.copyOf(n + 1)
+            val eny = ny.copyOf(n + 1)
+            enx[n] = nx[0]
+            eny[n] = ny[0]
+            val half = n shr 1
+            val rings = ArrayList<List<VecPoint>>()
+            openOutlines(ex, ey, enx, eny, wide, 0, half, limit, rings)
+            openOutlines(ex, ey, enx, eny, wide, half, n, limit, rings)
+            return rings.map { penRing(it, cornerThresholdDegrees, meanAt, path.id) }
         }
 
-        val outline = ArrayList<VecPoint>(left)
-        val e = n - 1
-        penCap(outline, xs[e], ys[e], nx[e], ny[e], ny[e], -nx[e], widths[e].toDouble() / 2.0)
-        for (i in n - 1 downTo 0) outline.add(right[i])
-        penCap(outline, xs[0], ys[0], -nx[0], -ny[0], -ny[0], nx[0], widths[0].toDouble() / 2.0)
-        return listOf(penRing(outline, cornerThresholdDegrees, meanAt, path.id))
+        val rings = ArrayList<List<VecPoint>>()
+        openOutlines(xs, ys, nx, ny, widths, 0, n - 1, limit, rings)
+        return rings.map { penRing(it, cornerThresholdDegrees, meanAt, path.id) }
+    }
+
+    private fun penSide(
+        xs: DoubleArray,
+        ys: DoubleArray,
+        nx: DoubleArray,
+        ny: DoubleArray,
+        widths: FloatArray,
+        i: Int,
+        side: Double,
+    ): VecPoint {
+        val h = (side * widths[i]) / 2.0
+        return VecPoint((xs[i] + nx[i] * h).toFloat(), (ys[i] + ny[i] * h).toFloat())
+    }
+
+    private fun capNormal(xs: DoubleArray, ys: DoubleArray, end: Int, toward: Int, stop: Int, reach: Double): DoubleArray? {
+        val r2 = reach * reach
+        var j = end
+        while (j != stop) {
+            j += toward
+            val dx = xs[j] - xs[end]
+            val dy = ys[j] - ys[end]
+            if (dx * dx + dy * dy >= r2) break
+        }
+        val tx = (xs[end] - xs[j]) * -toward
+        val ty = (ys[end] - ys[j]) * -toward
+        val tl = sqrt(tx * tx + ty * ty)
+        if (tl < PEN_ARC_MIN) return null
+        return doubleArrayOf(-ty / tl, tx / tl)
+    }
+
+    private fun openRing(
+        xs: DoubleArray,
+        ys: DoubleArray,
+        nx: DoubleArray,
+        ny: DoubleArray,
+        widths: FloatArray,
+        lo: Int,
+        hi: Int,
+    ): ArrayList<VecPoint> {
+        val head = capNormal(xs, ys, lo, 1, hi, maxOf(PEN_CAP_REACH, widths[lo].toDouble()))
+        val tail = capNormal(xs, ys, hi, -1, lo, maxOf(PEN_CAP_REACH, widths[hi].toDouble()))
+        val hx = head?.get(0) ?: nx[lo]
+        val hy = head?.get(1) ?: ny[lo]
+        val tx = tail?.get(0) ?: nx[hi]
+        val ty = tail?.get(1) ?: ny[hi]
+        val out = ArrayList<VecPoint>()
+        for (i in lo..hi) {
+            val h = widths[i].toDouble() / 2.0
+            val ux = if (i == lo) hx else if (i == hi) tx else nx[i]
+            val uy = if (i == lo) hy else if (i == hi) ty else ny[i]
+            out.add(VecPoint((xs[i] + ux * h).toFloat(), (ys[i] + uy * h).toFloat()))
+        }
+        penCap(out, xs[hi], ys[hi], tx, ty, ty, -tx, widths[hi].toDouble() / 2.0)
+        for (i in hi downTo lo) {
+            val h = widths[i].toDouble() / 2.0
+            val ux = if (i == lo) hx else if (i == hi) tx else nx[i]
+            val uy = if (i == lo) hy else if (i == hi) ty else ny[i]
+            out.add(VecPoint((xs[i] - ux * h).toFloat(), (ys[i] - uy * h).toFloat()))
+        }
+        penCap(out, xs[lo], ys[lo], -hx, -hy, -hy, hx, widths[lo].toDouble() / 2.0)
+        return out
+    }
+
+    private fun openOutlines(
+        xs: DoubleArray,
+        ys: DoubleArray,
+        nx: DoubleArray,
+        ny: DoubleArray,
+        widths: FloatArray,
+        lo: Int,
+        hi: Int,
+        limit: Double,
+        out: MutableList<List<VecPoint>>,
+    ) {
+        val small = hi - lo < PEN_MIN_SPLIT
+        val simple = untangle(openRing(xs, ys, nx, ny, widths, lo, hi), if (small) Double.POSITIVE_INFINITY else limit)
+        if (simple != null) {
+            if (simple.size >= 3) out.add(simple)
+            return
+        }
+        val mid = (lo + hi) shr 1
+        openOutlines(xs, ys, nx, ny, widths, lo, mid, limit, out)
+        openOutlines(xs, ys, nx, ny, widths, mid, hi, limit, out)
+    }
+
+    private fun cross3(ax: Double, ay: Double, bx: Double, by: Double, cx: Double, cy: Double): Double =
+        (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+
+    fun firstCrossing(ring: List<VecPoint>, from: Int): DoubleArray? {
+        val m = ring.size
+        for (i in from until m) {
+            val a = ring[i]
+            val b = ring[(i + 1) % m]
+            val ax = a.x.toDouble()
+            val ay = a.y.toDouble()
+            val bx = b.x.toDouble()
+            val by = b.y.toDouble()
+            val minX = minOf(ax, bx)
+            val maxX = maxOf(ax, bx)
+            val minY = minOf(ay, by)
+            val maxY = maxOf(ay, by)
+            val last = if (i == 0) m - 2 else m - 1
+            for (j in i + 2..last) {
+                val c = ring[j]
+                val d = ring[(j + 1) % m]
+                val cx = c.x.toDouble()
+                val cy = c.y.toDouble()
+                val dx = d.x.toDouble()
+                val dy = d.y.toDouble()
+                if (maxOf(cx, dx) < minX || minOf(cx, dx) > maxX) continue
+                if (maxOf(cy, dy) < minY || minOf(cy, dy) > maxY) continue
+                val d1 = cross3(ax, ay, bx, by, cx, cy)
+                val d2 = cross3(ax, ay, bx, by, dx, dy)
+                if (!((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))) continue
+                val d3 = cross3(cx, cy, dx, dy, ax, ay)
+                val d4 = cross3(cx, cy, dx, dy, bx, by)
+                if (!((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) continue
+                val t = d3 / (d3 - d4)
+                return doubleArrayOf(i.toDouble(), j.toDouble(), ax + (bx - ax) * t, ay + (by - ay) * t)
+            }
+        }
+        return null
+    }
+
+    private fun loopArea(x: Double, y: Double, pts: List<VecPoint>): Double {
+        var s = 0.0
+        var px = x
+        var py = y
+        for (q in pts) {
+            s += px * q.y - q.x * py
+            px = q.x.toDouble()
+            py = q.y.toDouble()
+        }
+        s += px * y - x * py
+        return abs(s) / 2.0
+    }
+
+    fun untangle(points: List<VecPoint>, limit: Double): List<VecPoint>? {
+        var ring = points
+        var from = 0
+        while (true) {
+            if (ring.size < 4) return ring
+            val hit = firstCrossing(ring, from) ?: return ring
+            val i = hit[0].toInt()
+            val j = hit[1].toInt()
+            val cut = VecPoint(hit[2].toFloat(), hit[3].toFloat())
+            val inner = ring.subList(i + 1, j + 1)
+            val outer = ring.subList(j + 1, ring.size) + ring.subList(0, i + 1)
+            val areaIn = loopArea(cut.x.toDouble(), cut.y.toDouble(), inner)
+            val areaOut = loopArea(cut.x.toDouble(), cut.y.toDouble(), outer)
+            if (areaIn <= areaOut) {
+                if (areaIn > limit) return null
+                ring = ring.subList(0, i + 1) + listOf(cut) + ring.subList(j + 1, ring.size)
+                from = i
+            } else {
+                if (areaOut > limit) return null
+                ring = listOf(cut) + inner
+                from = 0
+            }
+        }
     }
 
     private fun penRing(
@@ -322,7 +510,52 @@ object StrokeStyle {
         id: String,
     ): VecPath {
         val fitted = BezierFit.fitPath(points, 0f, true, cornerThresholdDegrees, widthAt, false)
-        return VecPath(fitted.start, fitted.segments, true, id)
+        if (firstCrossing(flattenRing(fitted), 0) == null) return VecPath(fitted.start, fitted.segments, true, id)
+        var lines: List<VecPoint> = Simplify.douglasPeucker(points, PEN_LINE_TOLERANCE)
+        if (lines.size < 3 || firstCrossing(lines, 0) != null) lines = points
+        val segs = ArrayList<VecSeg>(lines.size)
+        for (i in 1 until lines.size) segs.add(VecSeg.Line(lines[i]))
+        segs.add(VecSeg.Line(lines[0]))
+        return VecPath(lines[0], segs, true, id)
+    }
+
+    fun flattenRing(path: VecPath): List<VecPoint> {
+        val out = ArrayList<VecPoint>()
+        out.add(path.start)
+        var cx = path.start.x.toDouble()
+        var cy = path.start.y.toDouble()
+        fun push(x: Double, y: Double) {
+            val last = out[out.size - 1]
+            val fx = x.toFloat()
+            val fy = y.toFloat()
+            if (abs(last.x.toDouble() - fx) <= PEN_FLAT_DUP && abs(last.y.toDouble() - fy) <= PEN_FLAT_DUP) return
+            out.add(VecPoint(fx, fy))
+        }
+        for (s in path.segments) {
+            for (k in 1..PEN_FLAT_STEPS) {
+                val t = k.toDouble() / PEN_FLAT_STEPS
+                val u = 1.0 - t
+                when (s) {
+                    is VecSeg.Line -> push(cx + (s.to.x - cx) * t, cy + (s.to.y - cy) * t)
+                    is VecSeg.Cubic -> push(
+                        u * u * u * cx + 3 * u * u * t * s.c1.x + 3 * u * t * t * s.c2.x + t * t * t * s.to.x,
+                        u * u * u * cy + 3 * u * u * t * s.c1.y + 3 * u * t * t * s.c2.y + t * t * t * s.to.y,
+                    )
+                    is VecSeg.Quad -> push(
+                        u * u * cx + 2 * u * t * s.c.x + t * t * s.to.x,
+                        u * u * cy + 2 * u * t * s.c.y + t * t * s.to.y,
+                    )
+                }
+            }
+            cx = s.to.x.toDouble()
+            cy = s.to.y.toDouble()
+        }
+        if (out.size > 1) {
+            val a = out[0]
+            val b = out[out.size - 1]
+            if (abs(a.x.toDouble() - b.x) <= PEN_FLAT_DUP && abs(a.y.toDouble() - b.y) <= PEN_FLAT_DUP) out.removeAt(out.size - 1)
+        }
+        return out
     }
 
     private fun penCap(
