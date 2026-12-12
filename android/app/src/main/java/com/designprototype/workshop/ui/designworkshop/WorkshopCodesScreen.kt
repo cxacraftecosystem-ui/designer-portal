@@ -1065,11 +1065,11 @@ private fun DwHoldScreenBright() {
     DisposableEffect(context) {
         val window = context.dwCodeHostActivity()?.window
         val _ = runCatching {
-            window.attributes = window.attributes?.apply { screenBrightness = 1f }
+            window?.attributes = window.attributes?.apply { screenBrightness = 1f }
         }
         onDispose {
             val _ = runCatching {
-                window.attributes = window.attributes?.apply { screenBrightness = -1f }
+                window?.attributes = window.attributes?.apply { screenBrightness = -1f }
             }
         }
     }
