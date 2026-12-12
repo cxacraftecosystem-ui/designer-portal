@@ -18,6 +18,8 @@ on:
         required: false
         default: ap-south-1
         type: string
+  push:
+    branches: [feature/trace-parity-real]
 
 permissions:
   contents: read
