@@ -17,7 +17,7 @@ python -m prisma migrate deploy
 if ! docker ps --format '{{.Names}}' | grep -qx interview-minio; then
   docker run -d --name interview-minio -p "${minio_port}:9000" \
     -e MINIO_ROOT_USER="${AWS_ACCESS_KEY_ID:?}" -e MINIO_ROOT_PASSWORD="${AWS_SECRET_ACCESS_KEY:?}" \
-    docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z server /data > /dev/null
+    docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z server /data > /dev/null
 fi
 for _ in $(seq 1 30); do
   if docker exec interview-minio mcli alias set local http://127.0.0.1:9000 "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" > /dev/null 2>&1; then break; fi

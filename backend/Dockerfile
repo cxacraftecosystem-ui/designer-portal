@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1
 
-ARG PYTHON_VERSION=3.15
+ARG PYTHON_VERSION=3.15.3
 
-ARG NODE_MAJOR=26
+ARG NODE_VERSION=26.15.0
 
 ARG INSTALL_FFMPEG=false
 
 
-FROM node:${NODE_MAJOR}-trixie-slim AS node
+FROM node:${NODE_VERSION}-trixie-slim AS node
 
 FROM python:${PYTHON_VERSION}-slim-trixie AS builder
 

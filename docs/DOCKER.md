@@ -141,8 +141,8 @@ a package manager's build toolchain, or the source of the stage that produced it
 
 ### Backend
 
-Three stages on `python:3.15-slim-trixie` (Debian 13, `PYTHON_VERSION=3.15`): `builder` (pip, a C toolchain), `prisma`
-(adds Node.js), `runtime` (neither). Node is copied from the official `node:26-trixie-slim` image — the
+Three stages on `python:3.15.3-slim-trixie` (Debian 13, `PYTHON_VERSION=3.15.3`): `builder` (pip, a C toolchain), `prisma`
+(adds Node.js), `runtime` (neither). Node is copied from the official `node:26.15.0-trixie-slim` image — the
 major the EC2 box's Prisma CLI runs on — together with `libatomic1`, which Node 26 links against and
 trixie-slim lacks; it used to be Debian's own `nodejs` package (18 on bookworm), long past end of
 life.
