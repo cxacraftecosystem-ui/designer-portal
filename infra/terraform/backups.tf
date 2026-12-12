@@ -342,6 +342,19 @@ resource "aws_iam_user_policy" "backup_writer" {
         Action    = "s3:ListBucket"
         Resource  = aws_s3_bucket.media.arn
         Condition = { StringLike = { "s3:prefix" = ["backups/designer-portal/*"] } }
+      },
+      {
+        Sid      = "ReadTraceBenchCorpus"
+        Effect   = "Allow"
+        Action   = "s3:GetObject"
+        Resource = "${aws_s3_bucket.media.arn}/trace-bench/*"
+      },
+      {
+        Sid       = "ListTraceBenchCorpus"
+        Effect    = "Allow"
+        Action    = "s3:ListBucket"
+        Resource  = aws_s3_bucket.media.arn
+        Condition = { StringLike = { "s3:prefix" = ["trace-bench/*"] } }
       }
     ]
   })

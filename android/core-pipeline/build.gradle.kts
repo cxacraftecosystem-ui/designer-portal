@@ -32,4 +32,5 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     testLogging { events("passed", "skipped", "failed") }
+    providers.environmentVariable("TRACE_BENCH_HEAP").orNull?.let { maxHeapSize = it }
 }
