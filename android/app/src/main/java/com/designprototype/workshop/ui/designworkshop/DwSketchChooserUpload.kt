@@ -602,6 +602,7 @@ private fun DwChooserUploadHalf(
                     DwSketchTraceExportCard(
                         repository = repository,
                         traceSvg = slot.result.svg,
+                        mmPerPx = dwTraceSlotMmPerPx(slot),
                         geometry = slot.result.geometry,
                         documentWidth = slot.result.width,
                         documentHeight = slot.result.height,

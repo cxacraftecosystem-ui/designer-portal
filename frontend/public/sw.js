@@ -4,7 +4,7 @@ const ASSET_CACHE = `dw-assets-${VERSION}`;
 const PAGE_CACHE = `dw-pages-${VERSION}`;
 const STATIC_LIMIT = 600;
 const PAGE_LIMIT = 80;
-const ASSET_PREFIXES = ["/report-fonts/", "/boundaries/", "/logos/"];
+const ASSET_PREFIXES = ["/report-fonts/", "/boundaries/", "/logos/", "/ort/"];
 
 globalThis.addEventListener("install", () => {
   globalThis.skipWaiting();

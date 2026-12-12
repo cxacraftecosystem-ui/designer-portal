@@ -28,6 +28,7 @@ import {
 } from "@/components/sketches/upload/traceExport";
 
 const PANEL_SOURCE = join(__dirname, "..", "components", "sketches", "upload", "SketchTraceField.tsx");
+const CARD_SOURCE = join(__dirname, "..", "components", "sketches", "upload", "TraceDownloadCard.tsx");
 
 const ENGINE_BY_NAME = new Map<string, ExportFormat>(
   Object.values(ExportFormat).map((format) => [String(format), format])
@@ -86,17 +87,21 @@ test("the table's extension and mime type are the engine's own answers, not a se
 
 test("every offered format has exactly one download control, and none is written out by hand", () => {
   const panel = readFileSync(PANEL_SOURCE, "utf8");
+  const card = readFileSync(CARD_SOURCE, "utf8");
 
-  expect(panel).toContain("EXPORT_FORMATS.map((entry) => (");
-  expect(panel).toContain("void downloadDerived(entry.id)");
-  expect(panel).toContain("{entry.download}");
-  expect(panel).toContain("{entry.hint}");
-  expect(panel).toContain("running === `download-${entry.id}`");
+  expect(card).toContain("EXPORT_FORMATS.map((entry) => (");
+  expect(card).toContain("onDownload(entry.id)");
+  expect(card).toContain("{entry.download}");
+  expect(card).toContain("{entry.hint}");
+  expect(card).toContain("running === entry.id");
+  expect(panel).toContain("void downloadDerived(what)");
+  expect(panel).toContain("<TraceDownloadCard");
 
   expect(panel).toContain("ATTACHABLE_FORMATS.map((entry) => (");
 
   for (const entry of EXPORT_FORMATS) {
     expect(panel, `${entry.id}'s label is hard-coded in the panel`).not.toContain(entry.download);
+    expect(card, `${entry.id}'s label is hard-coded in the card`).not.toContain(entry.download);
   }
 });
 

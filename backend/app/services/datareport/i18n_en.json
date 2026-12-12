@@ -1206,6 +1206,8 @@
   "text.Demand": "Demand",
   "text.Department": "Department",
   "text.Derived": "Derived",
+  "text.Derived from": "Derived from",
+  "text.Derived from ID": "Derived from ID",
   "text.Derived: number of files attached to this record.": "Derived: number of files attached to this record.",
   "text.Derived: total size of the files attached to this record.": "Derived: total size of the files attached to this record.",
   "text.Description": "Description",

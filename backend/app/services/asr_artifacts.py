@@ -17,7 +17,6 @@ _DIGEST_CHUNK_BYTES = 1024 * 1024
 _DIGEST_CACHE_MAX_ENTRIES = 64
 
 
-
 def _is_sha256(value: str) -> bool:
     return len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
@@ -85,11 +84,76 @@ class AsrArtifact:
                 raise ValueError(f"{self.artifact_id}: {field_name} is required and is blank")
 
     @property
+    def kind(self) -> str:
+        return "speech"
+
+    @property
     def total_bytes(self) -> int:
         return sum(f.bytes for f in self.files)
 
     def file(self, file_name: str) -> AsrArtifactFile | None:
         return next((f for f in self.files if f.file_name == file_name), None)
+
+
+IMAGE_MODEL_ROLES = ("edge", "denoise", "runtime")
+
+DEVICE_CLASSES = ("LOW_RAM", "SMALL_4GB", "MID_6_TO_8GB", "LARGE_12GB_PLUS")
+
+
+@dataclass(frozen=True)
+class ImageModelArtifact:
+    artifact_id: str
+    version: str
+    role: str
+    precision: str
+    min_device_class: str
+    required_abis: tuple[str, ...]
+    web_min_device_memory_gb: float
+    web_requires_webgpu: bool
+    licence: str
+    upstream_version: str
+    provenance: str
+    files: tuple[AsrArtifactFile, ...]
+
+    def __post_init__(self) -> None:
+        if not _is_bare_name(self.artifact_id):
+            raise ValueError(
+                f"an artifact id is also a directory name: {self.artifact_id!r} is not a bare name"
+            )
+        if not self.files:
+            raise ValueError(f"{self.artifact_id}: an artifact with no files is not an artifact")
+        names = [f.file_name for f in self.files]
+        if len(set(names)) != len(names):
+            raise ValueError(f"{self.artifact_id}: two files with one name — {sorted(names)}")
+        if self.role not in IMAGE_MODEL_ROLES:
+            raise ValueError(
+                f"{self.artifact_id}: role {self.role!r} is not one of {IMAGE_MODEL_ROLES}"
+            )
+        if self.min_device_class not in DEVICE_CLASSES:
+            raise ValueError(
+                f"{self.artifact_id}: minimum device class {self.min_device_class!r} is not one of "
+                f"{DEVICE_CLASSES}"
+            )
+        if self.web_min_device_memory_gb <= 0:
+            raise ValueError(f"{self.artifact_id}: the web memory floor must be positive")
+        required = ("version", "precision", "licence", "upstream_version", "provenance")
+        for field_name in required:
+            if not str(getattr(self, field_name)).strip():
+                raise ValueError(f"{self.artifact_id}: {field_name} is required and is blank")
+
+    @property
+    def kind(self) -> str:
+        return "image"
+
+    @property
+    def total_bytes(self) -> int:
+        return sum(f.bytes for f in self.files)
+
+    def file(self, file_name: str) -> AsrArtifactFile | None:
+        return next((f for f in self.files if f.file_name == file_name), None)
+
+
+ModelArtifact = AsrArtifact | ImageModelArtifact
 
 
 ASR_MODEL_ARTIFACTS: tuple[AsrArtifact, ...] = (
@@ -142,6 +206,138 @@ def artifact_by_id(artifact_id: str) -> AsrArtifact | None:
     return next((a for a in ASR_MODEL_ARTIFACTS if a.artifact_id == artifact_id), None)
 
 
+_EXPORT_MANIFEST = (
+    "s3://designrepo-media-626159998512/model-artifacts/trace-models-opset17/manifest.json"
+)
+
+IMAGE_MODEL_ARTIFACTS: tuple[ImageModelArtifact, ...] = (
+    ImageModelArtifact(
+        artifact_id="teed-biped-5-opset17",
+        version="2026-12-12",
+        role="edge",
+        precision="fp32",
+        min_device_class="SMALL_4GB",
+        required_abis=(),
+        web_min_device_memory_gb=2,
+        web_requires_webgpu=False,
+        licence=(
+            "TEED code MIT (xavysp/TEED). Weights checkpoints/BIPED/5/5_model.pth: MIT under the "
+            "BIPED licensor's written exception for released checkpoints (xavysp/MBIPED "
+            "DATASET_LICENSE.md at 90927a3c). Owner confirmation pending (risk R2)."
+        ),
+        upstream_version=(
+            "xavysp/TEED 40fa4b1391dc6424f88989d0ca75d5b592c8681d, checkpoints/BIPED/5/5_model.pth "
+            "(249,139 bytes, SHA-256 "
+            "0322caf70f588355aaaf59c2bf5872b21a4b7e9f679971a7a3bb1f69b56a01ba)"
+        ),
+        provenance=(
+            "Exported to ONNX opset 17 by .github/workflows/trace-models-export.yml (run "
+            "48865395904): fused output with sigmoid in the graph, input [1,3,H,W] BGR minus the "
+            "BIPED mean, H and W multiples of 8. Matches PyTorch within 1.9e-6. Manifest: "
+            f"{_EXPORT_MANIFEST}; checkpoint mirror model-artifacts/teed-biped-5-source/5_model.pth."
+        ),
+        files=(
+            AsrArtifactFile(
+                file_name="model.fp32.onnx",
+                sha256="040cd759d5a59d4718fd69a07bf555c6341e4a54ef39f449847d1526553777be",
+                bytes=254_585,
+            ),
+        ),
+    ),
+    ImageModelArtifact(
+        artifact_id="nafnet-sidd-width32-opset17",
+        version="2026-12-12",
+        role="denoise",
+        precision="fp16-stored weights, fp32 compute",
+        min_device_class="MID_6_TO_8GB",
+        required_abis=("arm64-v8a",),
+        web_min_device_memory_gb=8,
+        web_requires_webgpu=True,
+        licence=(
+            "NAFNet code MIT, BasicSR portions Apache-2.0 (megvii-research/NAFNet). Weights "
+            "NAFNet-SIDD-width32 carry no separate licence and are treated as MIT; trained from "
+            "scratch on SIDD (MIT). Owner confirmation pending (risk R3)."
+        ),
+        upstream_version=(
+            "megvii-research/NAFNet 2b4af71ebe098a92a75910c233a3965a3e93ede4, NAFNet-SIDD-width32 "
+            "(116,861,841 bytes, SHA-256 "
+            "89c70e808d1783b6c07911306e106aaf0d4f7f3da8c61078b99ff7f8929a26f4)"
+        ),
+        provenance=(
+            "Exported to ONNX opset 17 by .github/workflows/trace-models-export.yml (run "
+            "48865395904) with a scaled-reduction LayerNorm; weights stored as FP16 and cast to "
+            "FP32 at load. Matches PyTorch within 3.8e-4 on a 256x256 tile. Input [1,3,T,T] RGB "
+            f"0-1, T a multiple of 16. Manifest: {_EXPORT_MANIFEST}; checkpoint mirror "
+            "model-artifacts/nafnet-sidd-width32-source/NAFNet-SIDD-width32.pth."
+        ),
+        files=(
+            AsrArtifactFile(
+                file_name="model.fp16.onnx",
+                sha256="2ebb2a0b6787aac210c26b7e4fa971bf4bfafa29623d076844b75c3f913f3246",
+                bytes=58_852_486,
+            ),
+        ),
+    ),
+    ImageModelArtifact(
+        artifact_id="onnxruntime-web-1.31.1",
+        version="2026-12-12",
+        role="runtime",
+        precision="WebAssembly",
+        min_device_class="LOW_RAM",
+        required_abis=(),
+        web_min_device_memory_gb=2,
+        web_requires_webgpu=False,
+        licence="onnxruntime-web 1.31.1 (microsoft/onnxruntime), MIT.",
+        upstream_version=(
+            "npm onnxruntime-web 1.31.1: dist/ort-wasm-simd-threaded.wasm for the CPU build and "
+            "dist/ort-wasm-simd-threaded.asyncify.wasm for the WebGPU build"
+        ),
+        provenance=(
+            "Copied byte for byte from the npm package by .github/workflows/trace-ort-web.yml into "
+            "model-artifacts/onnxruntime-web-1.31.1/. The trace worker hands the file to ONNX Runtime "
+            "as wasmBinary after the digest check; only the small loader modules stay under /ort/ on "
+            "the web host."
+        ),
+        files=(
+            AsrArtifactFile(
+                file_name="ort-wasm-simd-threaded.wasm",
+                sha256="4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+                bytes=14_848_852,
+            ),
+            AsrArtifactFile(
+                file_name="ort-wasm-simd-threaded.asyncify.wasm",
+                sha256="ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec",
+                bytes=28_747_738,
+            ),
+        ),
+    ),
+)
+
+
+def image_models_enabled() -> bool:
+    return bool(getattr(get_settings(), "trace_image_models_enabled", False))
+
+
+def offered_artifacts() -> tuple[ModelArtifact, ...]:
+    images = IMAGE_MODEL_ARTIFACTS if image_models_enabled() else ()
+    return (*ASR_MODEL_ARTIFACTS, *images)
+
+
+def offered_artifact_by_id(artifact_id: str) -> ModelArtifact | None:
+    return next((a for a in offered_artifacts() if a.artifact_id == artifact_id), None)
+
+
+def _unavailable_detail(artifact: ModelArtifact) -> str:
+    if artifact.kind == "speech":
+        return "The offline speech model isn't available to download right now."
+    return "This model isn't available to download right now."
+
+
+def _try_later_detail(artifact: ModelArtifact) -> str:
+    if artifact.kind == "speech":
+        return "The offline speech model can't be downloaded right now. Try again later."
+    return "This model can't be downloaded right now. Try again later."
+
 
 class ArtifactRefusal(str, Enum):
     NO_STORE_CONFIGURED = "NO_STORE_CONFIGURED"
@@ -153,11 +349,14 @@ class ArtifactRefusal(str, Enum):
 
 
 def store_root() -> Path | None:
-    raw = (getattr(get_settings(), "asr_model_dir", None) or "").strip()
+    settings = get_settings()
+    raw = (getattr(settings, "model_artifact_dir", None) or "").strip()
+    if not raw:
+        raw = (getattr(settings, "asr_model_dir", None) or "").strip()
     return Path(raw) if raw else None
 
 
-def artifact_dir(artifact: AsrArtifact) -> Path | None:
+def artifact_dir(artifact: ModelArtifact) -> Path | None:
     root = store_root()
     return None if root is None else root / artifact.artifact_id
 
@@ -195,7 +394,7 @@ async def file_digest(path: Path, stat: os.stat_result) -> tuple[str, int]:
 
 @dataclass(frozen=True)
 class FileVerdict:
-    artifact: AsrArtifact
+    artifact: ModelArtifact
     spec: AsrArtifactFile
     path: Path | None = None
     stat: os.stat_result | None = None
@@ -210,7 +409,7 @@ class FileVerdict:
 
 @dataclass(frozen=True)
 class ArtifactVerdict:
-    artifact: AsrArtifact
+    artifact: ModelArtifact
     files: tuple[FileVerdict, ...]
 
     @property
@@ -228,14 +427,14 @@ class ArtifactVerdict:
         return sum(f.stat.st_size for f in self.files if f.stat is not None)
 
 
-async def verify_file(artifact: AsrArtifact, spec: AsrArtifactFile) -> FileVerdict:
+async def verify_file(artifact: ModelArtifact, spec: AsrArtifactFile) -> FileVerdict:
     root_dir = artifact_dir(artifact)
     if root_dir is None:
         return FileVerdict(
             artifact=artifact,
             spec=spec,
             refusal=ArtifactRefusal.NO_STORE_CONFIGURED,
-            detail="The offline speech model isn't available to download right now.",
+            detail=_unavailable_detail(artifact),
         )
 
     path = root_dir / spec.file_name
@@ -248,17 +447,17 @@ async def verify_file(artifact: AsrArtifact, spec: AsrArtifactFile) -> FileVerdi
                 spec=spec,
                 path=path,
                 refusal=ArtifactRefusal.NOT_ON_DISK,
-                detail="The offline speech model isn't available to download right now.",
+                detail=_unavailable_detail(artifact),
             )
         logger.warning(
-            "ASR artifact %s/%s could not be stat'ed", artifact.artifact_id, spec.file_name
+            "Model artifact %s/%s could not be stat'ed", artifact.artifact_id, spec.file_name
         )
         return FileVerdict(
             artifact=artifact,
             spec=spec,
             path=path,
             refusal=ArtifactRefusal.UNREADABLE,
-            detail="The offline speech model can't be downloaded right now. Try again later.",
+            detail=_try_later_detail(artifact),
         )
 
     if not stat_module.S_ISREG(stat.st_mode):
@@ -268,12 +467,12 @@ async def verify_file(artifact: AsrArtifact, spec: AsrArtifactFile) -> FileVerdi
             path=path,
             stat=stat,
             refusal=ArtifactRefusal.NOT_A_FILE,
-            detail="The offline speech model can't be downloaded right now. Try again later.",
+            detail=_try_later_detail(artifact),
         )
 
     if stat.st_size != spec.bytes:
         logger.error(
-            "ASR artifact %s/%s is %d bytes on disk, published as %d — refusing to serve it",
+            "Model artifact %s/%s is %d bytes on disk, published as %d — refusing to serve it",
             artifact.artifact_id,
             spec.file_name,
             stat.st_size,
@@ -285,25 +484,28 @@ async def verify_file(artifact: AsrArtifact, spec: AsrArtifactFile) -> FileVerdi
             path=path,
             stat=stat,
             refusal=ArtifactRefusal.WRONG_SIZE,
-            detail="The offline speech model can't be downloaded right now. Try again later.",
+            detail=_try_later_detail(artifact),
         )
 
     try:
         digest, read = await file_digest(path, stat)
     except OSError:
-        logger.warning("ASR artifact %s/%s could not be read", artifact.artifact_id, spec.file_name)
+        logger.warning(
+            "Model artifact %s/%s could not be read", artifact.artifact_id, spec.file_name
+        )
         return FileVerdict(
             artifact=artifact,
             spec=spec,
             path=path,
             stat=stat,
             refusal=ArtifactRefusal.UNREADABLE,
-            detail="The offline speech model can't be downloaded right now. Try again later.",
+            detail=_try_later_detail(artifact),
         )
 
     if read != stat.st_size or digest != spec.sha256:
         logger.error(
-            "ASR artifact %s/%s hashes to %s (%d bytes read), published as %s — refusing to serve it",
+            "Model artifact %s/%s hashes to %s (%d bytes read), published as %s — refusing to "
+            "serve it",
             artifact.artifact_id,
             spec.file_name,
             digest,
@@ -317,12 +519,12 @@ async def verify_file(artifact: AsrArtifact, spec: AsrArtifactFile) -> FileVerdi
             stat=stat,
             sha256=digest,
             refusal=ArtifactRefusal.WRONG_DIGEST,
-            detail="The offline speech model can't be downloaded right now. Try again later.",
+            detail=_try_later_detail(artifact),
         )
 
     return FileVerdict(artifact=artifact, spec=spec, path=path, stat=stat, sha256=digest)
 
 
-async def verify_artifact(artifact: AsrArtifact) -> ArtifactVerdict:
+async def verify_artifact(artifact: ModelArtifact) -> ArtifactVerdict:
     verdicts = [await verify_file(artifact, spec) for spec in artifact.files]
     return ArtifactVerdict(artifact=artifact, files=tuple(verdicts))

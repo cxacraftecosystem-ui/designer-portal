@@ -10,6 +10,7 @@ import {
 } from "@/components/designworkshop/PhotoMeasureField";
 import type { DwEntryData, DwValue } from "@/lib/designWorkshops";
 import type { MeasurementMarker } from "@/lib/photoMeasure";
+import type { PhotoScale } from "@/lib/photoScale";
 
 import { DropCard } from "./DropCard";
 import { TRACEABLE_ACCEPT, TRACEABLE_IMAGE_TYPES } from "./decodeToPixels";
@@ -41,6 +42,7 @@ export interface MeasureFromPhotoCardProps {
   onPropose: (key: string, value: DwValue, method: MeasurementMarker) => void;
   working?: WorkingPhoto | null;
   onUseDifferentPhoto?: (file: File | null) => void;
+  onScale?: (photoKey: string, scale: PhotoScale | null) => void;
 }
 
 function Note({ children }: { children: React.ReactNode }) {
@@ -57,7 +59,8 @@ export function MeasureFromPhotoCard({
   disabled,
   onPropose,
   working,
-  onUseDifferentPhoto
+  onUseDifferentPhoto,
+  onScale
 }: MeasureFromPhotoCardProps) {
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -144,6 +147,7 @@ export function MeasureFromPhotoCard({
             onCollapse={collapse}
             working={working ?? null}
             onUseDifferentPhoto={onUseDifferentPhoto}
+            onScale={onScale}
           />
 
           <div>
@@ -173,7 +177,8 @@ function Body({
   onPropose,
   onCollapse,
   working,
-  onUseDifferentPhoto
+  onUseDifferentPhoto,
+  onScale
 }: {
   what: "sketch" | "prototype";
   rowName: string | null;
@@ -186,6 +191,7 @@ function Body({
   onCollapse: () => void;
   working: WorkingPhoto | null;
   onUseDifferentPhoto?: (file: File | null) => void;
+  onScale?: (photoKey: string, scale: PhotoScale | null) => void;
 }) {
   const filed = photos.status === "ready" ? photos.photos : [];
   const usable = working ? [working.photo, ...filed] : filed;
@@ -285,6 +291,7 @@ function Body({
         row={row}
         disabled={disabled}
         onPropose={onPropose}
+        onScale={onScale}
         open
         onOpenChange={(next) => {
           if (!next) onCollapse();

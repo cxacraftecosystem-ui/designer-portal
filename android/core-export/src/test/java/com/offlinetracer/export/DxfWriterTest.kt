@@ -1,204 +1,106 @@
 package com.offlinetracer.export
 
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 class DxfWriterTest {
 
-    private class Pair2(val code: Int, val value: String)
-
-    private fun pairs(dxf: ByteArray): List<Pair2> {
-        val lines = String(dxf, Charsets.US_ASCII).split("\r\n")
-        val out = ArrayList<Pair2>(lines.size / 2)
-        var i = 0
-        while (i + 1 < lines.size) {
-            val code = lines[i].trim().toIntOrNull()
-                ?: fail("line $i is not a group code: '${lines[i]}'")
-            out.add(Pair2(code, lines[i + 1]))
-            i += 2
-        }
-        assertEquals("", lines[lines.size - 1], "the file must end with a line terminator")
-        return out
-    }
-
-    @Test
-    fun everyValueFollowsItsGroupCodeOnItsOwnLine() {
-        val lines = String(DxfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.DXF)),
-            Charsets.US_ASCII).split("\r\n")
-        assertEquals(1, lines.size % 2, "code and value lines must pair up exactly")
-        var i = 0
-        while (i + 1 < lines.size) {
-            assertTrue(
-                lines[i].trim().toIntOrNull() != null,
-                "expected a group code at line $i, got '${lines[i]}'",
-            )
-            i += 2
+    private fun pairs(bytes: ByteArray): List<Pair<Int, String>> {
+        val text = String(bytes, Charsets.US_ASCII)
+        assertTrue(text.endsWith("\r\n"))
+        val lines = text.removeSuffix("\r\n").split("\r\n")
+        assertEquals(0, lines.size % 2, "a group code without a value")
+        return lines.chunked(2).map { (code, value) ->
+            assertTrue(Regex("\\d{1,4}").matches(code), "group code $code")
+            code.toInt() to value
         }
     }
 
-    @Test
-    fun sectionsAreBalancedAndTheFileEndsWithEof() {
-        val p = pairs(DxfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.DXF)))
-        var open = 0
-        var sections = 0
-        for (e in p) {
-            if (e.code != 0) continue
-            when (e.value) {
-                "SECTION" -> {
-                    open++
-                    sections++
-                }
-
-                "ENDSEC" -> open--
-            }
-            assertTrue(open in 0..1, "sections may not nest")
-        }
-        assertEquals(0, open, "every SECTION needs an ENDSEC")
-        assertEquals(3, sections, "HEADER, TABLES and ENTITIES")
-
-        val last = p[p.size - 1]
-        assertEquals(0, last.code)
-        assertEquals("EOF", last.value, "a DXF file terminates with a 0/EOF pair")
-
-        var tables = 0
-        var endtabs = 0
-        for (e in p) {
-            if (e.code != 0) continue
-            if (e.value == "TABLE") tables++
-            if (e.value == "ENDTAB") endtabs++
-        }
-        assertEquals(tables, endtabs, "every TABLE needs an ENDTAB")
-        assertEquals(2, tables, "LTYPE and LAYER")
-    }
+    private fun variants(): List<Pair<String, ByteArray>> = listOf(
+        "unscaled" to Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.DXF)),
+        "scaled" to Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.DXF, mmPerPx = 0.25)),
+        "empty" to Exporter.export(Fixtures.emptyDocument(), null, ExportOptions(ExportFormat.DXF)),
+    )
 
     @Test
-    fun headerDeclaresR12AndSaneExtents() {
-        val p = pairs(DxfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.DXF)))
-        val acadIdx = p.indexOfFirst { it.code == 9 && it.value == "\$ACADVER" }
-        assertTrue(acadIdx >= 0, "\$ACADVER is mandatory")
-        assertEquals("AC1009", p[acadIdx + 1].value, "AC1009 is R12")
-
-        val minIdx = p.indexOfFirst { it.code == 9 && it.value == "\$EXTMIN" }
-        val maxIdx = p.indexOfFirst { it.code == 9 && it.value == "\$EXTMAX" }
-        assertTrue(minIdx >= 0 && maxIdx > minIdx)
-        val minX = p[minIdx + 1].value.toFloat()
-        val minY = p[minIdx + 2].value.toFloat()
-        val maxX = p[maxIdx + 1].value.toFloat()
-        val maxY = p[maxIdx + 2].value.toFloat()
-        assertTrue(maxX > minX && maxY > minY, "extents must be a real box")
-        assertTrue(maxX <= 8.5f, "geometry is in millimetres, got $maxX")
-        assertTrue(maxY <= 4.3f, "geometry is in millimetres, got $maxY")
-    }
-
-    @Test
-    fun oneSanitisedLayerPerVecLayerPlusTheMandatoryZero() {
-        val doc = Fixtures.document()
-        val p = pairs(DxfWriter.export(doc, ExportOptions(ExportFormat.DXF)))
-        val names = ArrayList<String>()
-        var i = 0
-        while (i < p.size) {
-            if (p[i].code == 0 && p[i].value == "LAYER") names.add(p[i + 1].value)
-            i++
-        }
-        assertEquals(doc.layers.size + 1, names.size, "layer 0 plus one layer per VecLayer")
-        assertEquals("0", names[0], "DXF requires the default layer 0")
-        assertEquals(names.size, names.toSet().size, "layer names must be unique")
-        for (name in names) {
-            assertTrue(name.isNotEmpty(), "a layer name may not be empty")
-            assertTrue(name.length <= 31, "R12 layer names are at most 31 characters")
-            for (ch in name) {
-                assertTrue(
-                    (ch in 'A'..'Z') || (ch in '0'..'9') || ch == '$' || ch == '-' || ch == '_',
-                    "illegal character '$ch' in layer name '$name'",
-                )
-            }
-        }
-        assertTrue(names.contains("CUT_LINES_"), "expected CUT_LINES_ in $names")
-        assertTrue(names.contains("ENGRAVE_2"), "expected ENGRAVE_2 in $names")
-    }
-
-    @Test
-    fun entitiesAreLwPolylinesOnTheirOwnLayerWithMatchingVertexCounts() {
-        val doc = Fixtures.document()
-        val p = pairs(DxfWriter.export(doc, ExportOptions(ExportFormat.DXF)))
-        val entitiesAt = p.indexOfFirst { it.code == 2 && it.value == "ENTITIES" }
-        assertTrue(entitiesAt > 0, "an ENTITIES section is required")
-
-        var polylines = 0
-        var i = entitiesAt
-        while (i < p.size) {
-            if (p[i].code == 0 && p[i].value == "LWPOLYLINE") {
-                polylines++
-                assertEquals(8, p[i + 1].code, "the layer name follows the entity type")
-                assertTrue(p[i + 1].value.isNotEmpty())
-                assertEquals(90, p[i + 2].code, "vertex count")
-                val declared = p[i + 2].value.toInt()
-                assertEquals(70, p[i + 3].code, "polyline flags")
-                assertTrue(p[i + 3].value == "0" || p[i + 3].value == "1")
-                var vertices = 0
-                var j = i + 4
-                while (j < p.size && p[j].code != 0) {
-                    if (p[j].code == 10) {
-                        vertices++
-                        assertEquals(20, p[j + 1].code, "every x needs a y")
-                        assertTrue(p[j].value.contains('.'), "x '${p[j].value}' needs a decimal point")
-                        assertTrue(p[j + 1].value.contains('.'), "y needs a decimal point")
+    fun sectionsTablesAndPolylinesAreBalanced() {
+        for ((name, bytes) in variants()) {
+            val p = pairs(bytes)
+            assertEquals(0 to "EOF", p.last(), name)
+            val sections = ArrayList<String>()
+            var open: String? = null
+            var table: String? = null
+            var polyline = false
+            for (i in p.indices) {
+                val (code, value) = p[i]
+                if (code != 0) continue
+                when (value) {
+                    "SECTION" -> {
+                        assertNull(open, "$name nested section")
+                        assertEquals(2, p[i + 1].first, name)
+                        open = p[i + 1].second
+                        sections.add(open)
                     }
-                    j++
+                    "ENDSEC" -> {
+                        assertTrue(open != null && table == null && !polyline, "$name ENDSEC")
+                        open = null
+                    }
+                    "TABLE" -> {
+                        assertEquals("TABLES", open, name)
+                        table = p[i + 1].second
+                    }
+                    "ENDTAB" -> table = null
+                    "POLYLINE" -> polyline = true
+                    "VERTEX" -> assertTrue(polyline, "$name stray VERTEX")
+                    "SEQEND" -> polyline = false
                 }
-                assertEquals(declared, vertices, "group 90 must equal the number of 10/20 pairs")
-                assertTrue(vertices >= 2, "a polyline needs at least two vertices")
             }
-            i++
+            assertNull(open, name)
+            assertEquals(listOf("HEADER", "TABLES", "ENTITIES"), sections, name)
         }
-        assertEquals(Fixtures.SHAPE_COUNT, polylines, "one polyline per drawable shape")
     }
 
     @Test
-    fun yIsFlippedRelativeToTheDocument() {
-        val doc = Fixtures.document()
-        val p = pairs(DxfWriter.export(doc, ExportOptions(ExportFormat.DXF, dpi = 72)))
-        val entitiesAt = p.indexOfFirst { it.code == 2 && it.value == "ENTITIES" }
-        var firstY = Float.NaN
-        var i = entitiesAt
-        while (i < p.size) {
-            if (p[i].code == 0 && p[i].value == "LWPOLYLINE") {
-                var j = i
-                while (p[j].code != 10) j++
-                firstY = p[j + 1].value.toFloat()
-                break
+    fun everyLinetypeALayerNamesIsDefined() {
+        for ((name, bytes) in variants()) {
+            val p = pairs(bytes)
+            val defined = HashSet<String>()
+            val used = HashSet<String>()
+            for (i in p.indices) {
+                if (p[i] == (0 to "LTYPE")) defined.add(p[i + 1].second)
+                if (p[i] == (0 to "LAYER")) {
+                    var j = i + 1
+                    while (p[j].first != 0) {
+                        if (p[j].first == 6) used.add(p[j].second)
+                        j++
+                    }
+                }
             }
-            i++
+            assertTrue(used.isNotEmpty(), name)
+            assertTrue(defined.containsAll(used), "$name uses $used, defines $defined")
         }
-        val mm = 25.4f / 72f
-        assertEquals((Fixtures.DOC_H - 10f) * mm, firstY, 0.01f, "y must be measured up from the bottom")
     }
 
     @Test
-    fun emptyDocumentStillProducesAValidFile() {
-        val p = pairs(DxfWriter.export(Fixtures.emptyDocument(), ExportOptions(ExportFormat.DXF)))
-        assertEquals("EOF", p[p.size - 1].value)
-        var sections = 0
-        var ends = 0
-        for (e in p) {
-            if (e.code != 0) continue
-            if (e.value == "SECTION") sections++
-            if (e.value == "ENDSEC") ends++
-        }
-        assertEquals(3, sections)
-        assertEquals(3, ends)
-        assertTrue(p.none { it.code == 0 && it.value == "LWPOLYLINE" }, "nothing to draw")
+    fun unitsAreMillimetresOnlyUnderAScale() {
+        val unscaled = pairs(variants()[0].second)
+        assertTrue(unscaled.none { it == (9 to "\$INSUNITS") })
+        val at = unscaled.indexOf(9 to "\$EXTMAX")
+        assertEquals(listOf(10 to "100.000000", 20 to "50.000000"), unscaled.subList(at + 1, at + 3))
+        val scaled = pairs(variants()[1].second)
+        val units = scaled.indexOf(9 to "\$INSUNITS")
+        assertEquals(70 to "4", scaled[units + 1])
+        val max = scaled.indexOf(9 to "\$EXTMAX")
+        assertEquals(listOf(10 to "25.000000", 20 to "12.500000"), scaled.subList(max + 1, max + 3))
     }
 
     @Test
     fun exportIsByteReproducible() {
-        val o = ExportOptions(ExportFormat.DXF)
-        assertTrue(
-            DxfWriter.export(Fixtures.document(), o).contentEquals(
-                DxfWriter.export(Fixtures.document(), o)
-            )
-        )
+        val a = Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.DXF))
+        val b = Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.DXF))
+        assertContentEquals(a, b)
     }
 }

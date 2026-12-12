@@ -116,3 +116,5 @@ class MediaCompleteRequest(APIModel):
     recordedTimezone: str | None = None
     location: LocationInput | None = None
     extraMetadata: dict[str, Any] | None = None
+    derivedFromId: str | None = Field(default=None, min_length=1, max_length=64)
+    derivation: dict[str, Any] | None = None

@@ -72,7 +72,7 @@ enum class ExportFormat(
         isVector = true,
         belongsInPhotoGallery = false,
         choiceLabel = "DXF — CAD",
-        consequence = "Millimetres, for CAD, laser cutters and CNC. Nothing on a phone will display it.",
+        consequence = "For CAD, laser cutters and CNC, in millimetres once the photo has a scale. Nothing on a phone will display it.",
     ),
     TIFF(
         extension = "tiff",
@@ -117,8 +117,11 @@ data class ExportOptions(
     val precision: Int = 1,
     val includeMetadata: Boolean = true,
     val flattenLayers: Boolean = false,
+    val mmPerPx: Double? = null,
 ) {
     val isVector: Boolean get() = format.isVector
+
+    val trueScaleMmPerPx: Double? get() = if (TrueScale.isScale(mmPerPx)) mmPerPx else null
 
     val extension: String get() = format.extension
 

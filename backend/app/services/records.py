@@ -13,6 +13,7 @@ from app.services.artisan_identity import mask_aadhaar
 from app.services.concurrency import gather_reads
 from app.services.dictation_consent import MEDIA_TAG
 from app.services.measurement_provenance import MARKER_BODY_KEY, method_stamps
+from app.services.media_derivation import derived_origin
 from app.services.rich_text import search_needles
 from app.services.text_format import title_case_fields
 from prisma import Json
@@ -394,12 +395,19 @@ def media_url_allows(
         return True
     read = node.get if isinstance(node, dict) else lambda key: getattr(node, key, None)
     uploader = read("uploadedById")
-    if uploader in media_urls:
+    origin = derived_origin(read("derivation"))
+    if uploader in media_urls or (origin is not None and origin in media_urls):
         return True
     if read("linkedRecordType") == MEDIA_TAG and read("linkedRecordId") in media_workshops:
         return True
-    covered = getattr(media_urls, "scoped", {}).get(uploader)
-    return bool(covered) and not media_scope_ids(node).isdisjoint(covered)
+    scoped = getattr(media_urls, "scoped", {})
+    owners = [owner for owner in (uploader, origin) if owner and scoped.get(owner)]
+    return any(not media_scope_ids(node).isdisjoint(scoped[owner]) for owner in owners)
+
+
+async def media_readable(viewer: Any, row: Any) -> bool:
+    media_urls, media_workshops = await media_url_scope(viewer)
+    return media_url_allows(media_urls, row, media_workshops)
 
 
 async def granted_scopes(grantee_id: str) -> tuple[set[str], dict[str, frozenset[str]]]:

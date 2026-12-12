@@ -1,4 +1,6 @@
 import type { CleanPhotoOptions, CleanPhotoReport } from '../engine/cleanPhoto';
+import type { LearnedCleanPhotoReport } from '../models/learned';
+import type { DenoiseProbe } from '../models/nafnet';
 import type { TraceParams } from '../engine/params';
 import type { VecStyle } from '../engine/path';
 
@@ -27,7 +29,9 @@ export type ToWorker =
       readonly image: TransferableImage | null;
       readonly options: CleanPhotoOptions;
       readonly encode: boolean;
+      readonly learned?: boolean;
     }
+  | { readonly type: 'probe-denoise'; readonly requestId: number; readonly width: number; readonly height: number }
   | { readonly type: 'cancel'; readonly requestId: number };
 
 export interface SerializedStage {
@@ -78,6 +82,7 @@ export interface SerializedTraceResult {
   readonly profile: SerializedProfile | null;
   readonly appliedParams: TraceParams;
   readonly autoSubjectId: string;
+  readonly rectified: boolean;
 }
 
 export function transfersOfResult(result: SerializedTraceResult): ArrayBuffer[] {
@@ -111,6 +116,8 @@ export type FromWorker =
       readonly requestId: number;
       readonly image: TransferableImage | null;
       readonly blob: Blob | null;
-      readonly report: CleanPhotoReport;
+      readonly report: CleanPhotoReport & Partial<Pick<LearnedCleanPhotoReport, 'learnedDenoise' | 'learnedDenoiseSkipped'>>;
     }
+  | { readonly type: 'clean-progress'; readonly requestId: number; readonly done: number; readonly total: number }
+  | { readonly type: 'denoise-probe'; readonly requestId: number; readonly probe: DenoiseProbe | null }
   | { readonly type: 'error'; readonly requestId: number; readonly message: string };

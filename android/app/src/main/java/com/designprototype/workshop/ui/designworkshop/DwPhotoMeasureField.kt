@@ -82,6 +82,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.designprototype.workshop.data.ExportScale
+import com.offlinetracer.export.PhotoScale
 import com.designprototype.workshop.data.DwDisplayImage
 import com.designprototype.workshop.data.DwFieldType
 import com.designprototype.workshop.data.DwImageDecode
@@ -674,6 +676,16 @@ private fun DwPhotoMeasureOpen(
             }
         }
     }
+
+    val photoScale: PhotoScale? = dwPhotoPlaneScale(
+        shown = image,
+        scaleMode = config.mode == DwMeasureMode.SCALE,
+        refA = marks[DwMarkId.REF_A],
+        refB = marks[DwMarkId.REF_B],
+        referenceLength = config.referenceLength,
+        referenceUnit = config.referenceUnit,
+    )
+    DwPhotoScaleEmitter(photo.id, photoScale)
 
     Column(
         modifier = Modifier
@@ -1573,3 +1585,22 @@ private fun DwUnitChips(selected: String, enabled: Boolean, onSelect: (String) -
 private fun dwTrimNumber(value: Double): String =
     if (value == value.roundToInt().toDouble()) value.roundToInt().toString()
     else String.format(Locale.ROOT, "%s", value)
+
+private fun dwPhotoPlaneScale(
+    shown: DwDisplayImage?,
+    scaleMode: Boolean,
+    refA: DwMark?,
+    refB: DwMark?,
+    referenceLength: String,
+    referenceUnit: String,
+): PhotoScale? {
+    if (shown == null || !scaleMode || refA?.placed != true || refB?.placed != true) return null
+    val length = referenceLength.trim().replace(",", "").toDoubleOrNull() ?: return null
+    val lengthMm = DwPhotoMeasure.convertLength(length, referenceUnit, "mm") ?: return null
+    val shownPixels = DwPhotoMeasure.distanceBetween(refA.point, refB.point)
+    if (shownPixels < DwPhotoMeasure.MIN_REFERENCE_PIXELS) return null
+    val shownEdge = maxOf(shown.bitmap.width, shown.bitmap.height)
+    val sourceEdge = maxOf(shown.sourceWidth, shown.sourceHeight)
+    if (shownEdge < 1 || sourceEdge < 1) return null
+    return ExportScale.scaleFromReference(shownPixels * sourceEdge / shownEdge, lengthMm)
+}

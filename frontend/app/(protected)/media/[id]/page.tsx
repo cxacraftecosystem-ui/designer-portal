@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { Images } from "lucide-react";
 
+import { CleanPhotoPanel } from "@/components/media/CleanPhotoPanel";
 import { ReadOnlyMediaGallery, RecordFieldList, RecordViewPage } from "@/components/records/RecordView";
 import { mediaFields } from "@/components/records/recordFields";
 import { RecordingChips } from "@/components/questionnaire/RecordingChips";
@@ -27,6 +28,7 @@ export default function MediaViewPage() {
             <RecordingChips chips={media.questionnaireChips} size="md" onChip={goChip} />
             <ReadOnlyMediaGallery title="File" items={[media]} />
           </section>
+          <CleanPhotoPanel media={media} />
           <RecordFieldList rows={mediaFields(media)} />
         </>
       )}

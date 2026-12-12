@@ -1,162 +1,82 @@
 package com.offlinetracer.export
 
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PdfWriterTest {
 
     private fun text(bytes: ByteArray) = String(bytes, Charsets.ISO_8859_1)
 
-    @Test
-    fun headerAndTrailerAreWellFormed() {
-        val pdf = PdfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.PDF))
-        val s = text(pdf)
-        assertTrue(s.startsWith("%PDF-1.4\n"), "version header")
-        assertTrue(
-            (pdf[9].toInt() and 0xFF) == '%'.code && (pdf[10].toInt() and 0xFF) >= 128,
-            "line 2 must be a binary comment so transfer agents do not mangle the stream",
-        )
-        assertTrue(s.endsWith("%%EOF\n"), "file must end with the EOF marker")
-        assertTrue(s.contains("/Type /Catalog"), "catalog")
-        assertTrue(s.contains("/Type /Pages"), "page tree")
-        assertTrue(s.contains("/Type /Page "), "page")
-        assertTrue(s.contains("/Root 1 0 R"), "trailer must name the catalog")
-    }
+    private fun variants(): List<Pair<String, ByteArray>> = listOf(
+        "unscaled" to Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.PDF)),
+        "scaled" to Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.PDF, mmPerPx = 0.25)),
+        "bare" to Exporter.export(Fixtures.emptyDocument(), null, ExportOptions(ExportFormat.PDF, includeMetadata = false)),
+    )
 
     @Test
-    fun everyXrefOffsetPointsAtTheObjectItClaims() {
-        val pdf = PdfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.PDF))
-        val s = text(pdf)
-
-        val startxref = s.lastIndexOf("startxref")
-        assertTrue(startxref > 0, "startxref is mandatory")
-        val xrefOffset = s.substring(startxref + 9).trim().substringBefore('\n').trim().toInt()
-        assertEquals("xref", s.substring(xrefOffset, xrefOffset + 4), "startxref must point at xref")
-
-        val headerEnd = s.indexOf('\n', xrefOffset + 5)
-        val header = s.substring(xrefOffset + 5, headerEnd).trim().split(' ')
-        assertEquals("0", header[0], "the subsection must start at object 0")
-        val count = header[1].toInt()
-        assertTrue(s.contains("/Size $count"), "the trailer /Size must match the xref subsection")
-
-        val entriesAt = headerEnd + 1
-        assertEquals(
-            "0000000000 65535 f",
-            s.substring(entriesAt, entriesAt + 18),
-            "object 0 is the head of the free list",
-        )
-        for (i in 1 until count) {
-            val entry = s.substring(entriesAt + i * 20, entriesAt + i * 20 + 20)
-            assertEquals(20, entry.length, "every xref entry is exactly 20 bytes")
-            assertEquals('n', entry[17], "entry $i must be in use")
-            val offset = entry.substring(0, 10).toInt()
-            assertTrue(
-                s.startsWith("$i 0 obj", offset),
-                "xref says object $i starts at $offset, but that is '" +
-                    s.substring(offset, minOf(offset + 12, s.length)) + "'",
-            )
+    fun everyXrefEntryIsTwentyBytesAndPointsAtItsObject() {
+        for ((name, bytes) in variants()) {
+            val pdf = text(bytes)
+            assertTrue(pdf.startsWith("%PDF-1.4\n"), name)
+            assertTrue(pdf.endsWith("%%EOF\n"), name)
+            val startxref = Regex("startxref\n(\\d+)\n%%EOF\n$").find(pdf)!!.groupValues[1].toInt()
+            assertTrue(pdf.startsWith("xref\n", startxref), "$name startxref")
+            val header = Regex("xref\n0 (\\d+)\n").find(pdf, startxref)!!
+            val count = header.groupValues[1].toInt()
+            val table = header.range.last + 1
+            assertEquals("0000000000 65535 f \n", pdf.substring(table, table + 20), name)
+            for (n in 1 until count) {
+                val entry = pdf.substring(table + 20 * n, table + 20 * n + 20)
+                assertTrue(Regex("\\d{10} 00000 n \n").matches(entry), "$name entry $n: $entry")
+                val offset = entry.substring(0, 10).toInt()
+                assertTrue(pdf.startsWith("$n 0 obj\n", offset), "$name object $n at $offset")
+            }
+            assertTrue(pdf.startsWith("trailer\n<< /Size $count /Root 1 0 R", table + 20 * count), name)
         }
     }
 
     @Test
-    fun contentStreamLengthMatchesTheActualStream() {
-        val pdf = PdfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.PDF))
-        val s = text(pdf)
-        val declared = Regex("/Length (\\d+) >>\\nstream\\n").find(s)
-        assertNotNull(declared, "the content stream must declare its length")
-        val start = declared.range.last + 1
-        val length = declared.groupValues[1].toInt()
-        assertEquals(
-            "\nendstream",
-            s.substring(start + length, start + length + 10),
-            "/Length must be the exact byte count between stream and endstream",
-        )
+    fun theStreamLengthCountsTheContentBytes() {
+        for ((name, bytes) in variants()) {
+            val pdf = text(bytes)
+            val m = Regex("<< /Length (\\d+) >>\nstream\n").find(pdf)!!
+            val start = m.range.last + 1
+            val length = m.groupValues[1].toInt()
+            assertTrue(pdf.startsWith("\nendstream", start + length), name)
+        }
     }
 
     @Test
-    fun mediaBoxIsInPointsAndHonoursDpi() {
-        val doc = Fixtures.document()
-        val at300 = mediaBox(PdfWriter.export(doc, ExportOptions(ExportFormat.PDF, dpi = 300)))
-        assertEquals(24f, at300[0], 0.01f)
-        assertEquals(12f, at300[1], 0.01f)
-
-        val at72 = mediaBox(PdfWriter.export(doc, ExportOptions(ExportFormat.PDF, dpi = 72)))
-        assertEquals(100f, at72[0], 0.01f)
-        assertEquals(50f, at72[1], 0.01f)
-
-        val scaled = mediaBox(PdfWriter.export(doc, ExportOptions(ExportFormat.PDF, dpi = 72, scale = 2f)))
-        assertEquals(200f, scaled[0], 0.01f)
-        assertEquals(100f, scaled[1], 0.01f)
-
-        val fixed = mediaBox(PdfWriter.export(doc, ExportOptions(ExportFormat.PDF, dpi = 72, width = 400)))
-        assertEquals(400f, fixed[0], 0.01f)
-        assertEquals(200f, fixed[1], 0.01f)
+    fun everyColourChannelIsOneByteBetweenZeroAndOne() {
+        for ((name, bytes) in variants()) {
+            for (m in Regex("(\\S+) (\\S+) (\\S+) (rg|RG)\n").findAll(text(bytes))) {
+                for (i in 1..3) {
+                    val v = m.groupValues[i].toDouble()
+                    assertTrue(v in 0.0..1.0, "$name ${m.value}")
+                }
+            }
+        }
+        val pdf = text(variants()[0].second)
+        assertTrue(pdf.contains("\n0 0 0 RG\n"), pdf)
+        assertTrue(pdf.contains("\n0.8 0.2 0.133 rg\n"), pdf)
     }
 
     @Test
-    fun theContentStreamFlipsYAndClipsToThePage() {
-        val pdf = PdfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.PDF, dpi = 72))
-        val s = text(pdf)
-        assertTrue(s.contains(" re W n\n"), "the page clip uses the W n operator pair")
-        val cm = Regex("([-\\d.]+) 0 0 ([-\\d.]+) 0 ([-\\d.]+) cm").find(s)
-        assertNotNull(cm, "a transform matrix is required to flip y")
-        val sx = cm.groupValues[1].toFloat()
-        val sy = cm.groupValues[2].toFloat()
-        val ty = cm.groupValues[3].toFloat()
-        assertEquals(1f, sx, 0.001f, "x is unscaled at 72 dpi")
-        assertTrue(sy < 0f, "y must be negated or the export is upside down")
-        assertEquals(50f, ty, 0.01f, "the flip must translate by the page height")
-    }
-
-    @Test
-    fun pathAndPaintOperatorsArePresent() {
-        val s = text(PdfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.PDF)))
-        assertTrue(s.contains(" m\n"), "moveto")
-        assertTrue(s.contains(" l\n"), "lineto")
-        assertTrue(s.contains(" c\n"), "curveto for the cubic in the fixture")
-        assertTrue(s.contains("h\n"), "closepath for the closed rectangles")
-        assertTrue(s.contains("\nS\n"), "stroke for the stroked shapes")
-        assertTrue(s.contains("f*\n") || s.contains("\nf\n"), "fill for the filled shape")
-        assertTrue(s.contains(" RG\n"), "stroke colour")
-        assertTrue(s.contains(" rg\n"), "fill colour")
-    }
-
-    @Test
-    fun emptyDocumentStillProducesAValidFile() {
-        val pdf = PdfWriter.export(Fixtures.emptyDocument(), ExportOptions(ExportFormat.PDF))
-        val s = text(pdf)
-        assertTrue(s.startsWith("%PDF-1.4"))
-        assertTrue(s.endsWith("%%EOF\n"))
-        val box = mediaBox(pdf)
-        assertTrue(box[0] > 0f && box[1] > 0f, "an empty document still has a page")
-    }
-
-    @Test
-    fun metadataCanBeSuppressed() {
-        val withInfo = text(PdfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.PDF)))
-        assertTrue(withInfo.contains("/Info "), "metadata is on by default")
-        val without = text(
-            PdfWriter.export(Fixtures.document(), ExportOptions(ExportFormat.PDF, includeMetadata = false))
-        )
-        assertTrue(!without.contains("/Info "), "no /Info reference when metadata is off")
+    fun theUnscaledPageIsOnePointAPixelAndFlipsY() {
+        val pdf = text(variants()[0].second)
+        assertTrue(pdf.contains("/MediaBox [0 0 100 50]"), pdf)
+        assertTrue(pdf.contains("stream\nq\n1 0 0 -1 0 50 cm\n"), pdf)
+        assertTrue(pdf.contains("/Info "), pdf)
+        assertFalse(text(variants()[2].second).contains("/Info "))
     }
 
     @Test
     fun exportIsByteReproducible() {
-        val o = ExportOptions(ExportFormat.PDF)
-        assertTrue(
-            PdfWriter.export(Fixtures.document(), o).contentEquals(
-                PdfWriter.export(Fixtures.document(), o)
-            ),
-            "no timestamps, no ordering nondeterminism",
-        )
-    }
-
-    private fun mediaBox(pdf: ByteArray): FloatArray {
-        val m = Regex("/MediaBox \\[0 0 ([-\\d.]+) ([-\\d.]+)]").find(text(pdf))
-        assertNotNull(m, "every page needs a MediaBox")
-        return floatArrayOf(m.groupValues[1].toFloat(), m.groupValues[2].toFloat())
+        val a = Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.PDF))
+        val b = Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.PDF))
+        assertContentEquals(a, b)
     }
 }

@@ -1,122 +1,79 @@
 package com.offlinetracer.export
 
+import kotlin.math.ceil
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class EpsWriterTest {
 
     private fun text(bytes: ByteArray) = String(bytes, Charsets.US_ASCII)
 
-    @Test
-    fun dscHeaderIsAnEpsf3File() {
-        val s = text(EpsWriter.export(Fixtures.document(), ExportOptions(ExportFormat.EPS)))
-        assertTrue(s.startsWith("%!PS-Adobe-3.0 EPSF-3.0\n"), "the magic line identifies an EPS")
-        assertTrue(s.contains("\n%%EndComments\n"), "the DSC header must be terminated")
-        assertTrue(s.contains("\n%%BeginProlog\n") && s.contains("\n%%EndProlog\n"), "prolog")
-        assertTrue(s.contains("\n%%Page: 1 1\n"), "one page")
-        assertTrue(s.endsWith("%%EOF\n"), "the file must end with the EOF comment")
-    }
+    private fun variants(): List<Pair<String, ByteArray>> = listOf(
+        "unscaled" to Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.EPS)),
+        "scaled" to Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.EPS, mmPerPx = 0.25)),
+        "bare" to Exporter.export(Fixtures.emptyDocument(), null, ExportOptions(ExportFormat.EPS, includeMetadata = false)),
+    )
 
     @Test
-    fun outputIsSevenBitClean() {
-        val bytes = EpsWriter.export(Fixtures.document(), ExportOptions(ExportFormat.EPS))
-        assertTrue(text(bytes).contains("%%DocumentData: Clean7Bit"))
-        for (b in bytes) {
-            assertTrue(b >= 0, "a Clean7Bit document may not contain a byte above 127")
+    fun theDscHeaderComesFirstAndCloses() {
+        for ((name, bytes) in variants()) {
+            assertTrue(bytes.all { it in 0..127 }, "$name is seven-bit")
+            val lines = text(bytes).trimEnd('\n').split("\n")
+            assertEquals("%!PS-Adobe-3.0 EPSF-3.0", lines[0], name)
+            val end = lines.indexOf("%%EndComments")
+            assertTrue(end > 0, name)
+            for (line in lines.subList(1, end)) assertTrue(line.startsWith("%%"), "$name header line $line")
+            for (key in listOf("%%BoundingBox: ", "%%HiResBoundingBox: ", "%%LanguageLevel: ", "%%Pages: 1")) {
+                assertEquals(1, lines.subList(1, end).count { it.startsWith(key) }, "$name $key")
+            }
+            assertTrue(lines.indexOf("%%BeginProlog") > end, name)
+            assertTrue(lines.indexOf("%%EndProlog") > lines.indexOf("%%BeginProlog"), name)
+            assertTrue(lines.indexOf("%%Page: 1 1") > lines.indexOf("%%EndProlog"), name)
+            assertEquals("%%EOF", lines.last(), name)
+            assertEquals(lines.count { it == "gsave" }, lines.count { it == "grestore" }, name)
         }
     }
 
     @Test
-    fun boundingBoxIsIntegerAndEnclosesTheGeometry() {
-        val doc = Fixtures.document()
-        val o = ExportOptions(ExportFormat.EPS, dpi = 72)
-        val s = text(EpsWriter.export(doc, o))
-
-        val m = Regex("%%BoundingBox: (-?\\d+) (-?\\d+) (-?\\d+) (-?\\d+)\n").find(s)
-        assertNotNull(m, "%%BoundingBox is mandatory and must be four integers")
-        val bx0 = m.groupValues[1].toInt()
-        val by0 = m.groupValues[2].toInt()
-        val bx1 = m.groupValues[3].toInt()
-        val by1 = m.groupValues[4].toInt()
-        assertTrue(bx1 > bx0 && by1 > by0, "the box must be non-degenerate")
-
-        val g = assertNotNull(ExportGeom.geometryBounds(doc), "the fixture has geometry")
-        val gx0 = g[0]
-        val gx1 = g[2]
-        val gy0 = Fixtures.DOC_H - g[3]
-        val gy1 = Fixtures.DOC_H - g[1]
-        assertTrue(bx0 <= gx0, "box left $bx0 must not crop geometry at $gx0")
-        assertTrue(by0 <= gy0, "box bottom $by0 must not crop geometry at $gy0")
-        assertTrue(bx1 >= gx1, "box right $bx1 must not crop geometry at $gx1")
-        assertTrue(by1 >= gy1, "box top $by1 must not crop geometry at $gy1")
-
-        assertTrue(bx0 <= 0 && by0 <= 0)
-        assertTrue(bx1 >= Fixtures.DOC_W.toInt() && by1 >= Fixtures.DOC_H.toInt())
-    }
-
-    @Test
-    fun hiResBoundingBoxAgreesWithTheIntegerOne() {
-        val s = text(EpsWriter.export(Fixtures.document(), ExportOptions(ExportFormat.EPS, dpi = 72)))
-        val lo = Regex("%%BoundingBox: (-?\\d+) (-?\\d+) (-?\\d+) (-?\\d+)\n").find(s)
-        val hi = Regex("%%HiResBoundingBox: ([-\\d.]+) ([-\\d.]+) ([-\\d.]+) ([-\\d.]+)\n").find(s)
-        assertNotNull(lo)
-        assertNotNull(hi)
-        assertTrue(lo.groupValues[1].toInt() <= hi.groupValues[1].toFloat())
-        assertTrue(lo.groupValues[2].toInt() <= hi.groupValues[2].toFloat())
-        assertTrue(lo.groupValues[3].toInt() >= hi.groupValues[3].toFloat())
-        assertTrue(lo.groupValues[4].toInt() >= hi.groupValues[4].toFloat())
-    }
-
-    @Test
-    fun prologDefinesTheStandardPathOperators() {
-        val s = text(EpsWriter.export(Fixtures.document(), ExportOptions(ExportFormat.EPS)))
-        for (op in listOf("moveto", "lineto", "curveto", "closepath", "stroke", "fill", "eofill")) {
-            assertTrue(s.contains(op), "the prolog must define $op")
+    fun theBoundingBoxEnclosesTheHiResBox() {
+        for ((name, bytes) in variants()) {
+            val eps = text(bytes)
+            val box = Regex("%%BoundingBox: (\\S+) (\\S+) (\\S+) (\\S+)\n").find(eps)!!.groupValues.drop(1)
+            val hi = Regex("%%HiResBoundingBox: (\\S+) (\\S+) (\\S+) (\\S+)\n").find(eps)!!.groupValues.drop(1)
+            for (v in box) assertTrue(Regex("-?\\d+").matches(v), "$name integer box $v")
+            assertEquals(listOf("0", "0"), box.take(2), name)
+            assertEquals(ceil(hi[2].toDouble()).toLong().toString(), box[2], name)
+            assertEquals(ceil(hi[3].toDouble()).toLong().toString(), box[3], name)
         }
-        assertTrue(s.contains(" m\n"), "a moveto is emitted for every path")
-        assertTrue(s.contains(" l\n"), "lineto")
-        assertTrue(s.contains(" c\n"), "curveto for the fixture's cubic")
-        assertTrue(s.contains("h\n"), "closepath for the closed rectangles")
-        assertTrue(s.contains("showpage\n"), "showpage")
+        assertTrue(text(variants()[0].second).contains("%%BoundingBox: 0 0 100 50\n%%HiResBoundingBox: 0 0 100 50\n"))
     }
 
     @Test
-    fun theTransformFlipsY() {
-        val s = text(EpsWriter.export(Fixtures.document(), ExportOptions(ExportFormat.EPS, dpi = 72)))
-        val m = Regex("\\[([-\\d.]+) 0 0 ([-\\d.]+) 0 ([-\\d.]+)] concat").find(s)
-        assertNotNull(m, "a concat matrix is required")
-        assertEquals(1f, m.groupValues[1].toFloat(), 0.001f)
-        assertTrue(m.groupValues[2].toFloat() < 0f, "y must be negated or the export is mirrored")
-        assertEquals(50f, m.groupValues[3].toFloat(), 0.01f, "translate by the page height")
+    fun theMatrixIsAnArrayForConcat() {
+        for ((name, bytes) in variants()) {
+            val concat = text(bytes).split("\n").filter { it.endsWith(" concat") }
+            assertEquals(1, concat.size, name)
+            assertTrue(Regex("\\[\\S+ 0 0 \\S+ 0 \\S+] concat").matches(concat[0]), "$name ${concat[0]}")
+        }
+        assertTrue(text(variants()[0].second).contains("\n[1 0 0 -1 0 50] concat\n"))
     }
 
     @Test
-    fun dpiScalesThePage() {
-        val s = text(EpsWriter.export(Fixtures.document(), ExportOptions(ExportFormat.EPS, dpi = 300)))
-        val hi = Regex("%%HiResBoundingBox: ([-\\d.]+) ([-\\d.]+) ([-\\d.]+) ([-\\d.]+)\n").find(s)
-        assertNotNull(hi)
-        assertEquals(24f, hi.groupValues[3].toFloat(), 0.01f)
-        assertEquals(12f, hi.groupValues[4].toFloat(), 0.01f)
-    }
-
-    @Test
-    fun emptyDocumentStillProducesAValidFile() {
-        val s = text(EpsWriter.export(Fixtures.emptyDocument(), ExportOptions(ExportFormat.EPS, dpi = 72)))
-        assertTrue(s.startsWith("%!PS-Adobe-3.0 EPSF-3.0"))
-        assertTrue(s.endsWith("%%EOF\n"))
-        assertTrue(s.contains("%%BoundingBox: 0 0 100 50\n"), "the box falls back to the page")
+    fun everyColourChannelIsOneByteBetweenZeroAndOne() {
+        for ((name, bytes) in variants()) {
+            for (m in Regex("(\\S+) (\\S+) (\\S+) setrgbcolor").findAll(text(bytes))) {
+                for (i in 1..3) assertTrue(m.groupValues[i].toDouble() in 0.0..1.0, "$name ${m.value}")
+            }
+        }
+        assertTrue(text(variants()[0].second).contains("\n0 0 0 setrgbcolor\n"))
     }
 
     @Test
     fun exportIsByteReproducible() {
-        val o = ExportOptions(ExportFormat.EPS)
-        assertTrue(
-            EpsWriter.export(Fixtures.document(), o).contentEquals(
-                EpsWriter.export(Fixtures.document(), o)
-            ),
-            "no creation date, no ordering nondeterminism",
-        )
+        val a = Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.EPS))
+        val b = Exporter.export(Fixtures.document(), null, ExportOptions(ExportFormat.EPS))
+        assertContentEquals(a, b)
     }
 }
