@@ -391,8 +391,9 @@ private fun RecordDictationButton(
             enabled = enabled && state != RecordDictationState.TRANSCRIBING_ON_THIS_PHONE,
             onClick = {
                 when (state) {
-                    RecordDictationState.LISTENING, RecordDictationState.WORKING ->
+                    RecordDictationState.LISTENING, RecordDictationState.WORKING -> {
                         val _ = runCatching { recognizer?.stopListening() }
+                    }
                     RecordDictationState.RECORDING_FOR_THIS_PHONE -> pcm.requestStop()
                     RecordDictationState.TRANSCRIBING_ON_THIS_PHONE -> Unit
                     RecordDictationState.IDLE -> {

@@ -626,8 +626,9 @@ internal fun DwDictationButton(
                     onLongClick = { if (state == DwDictationState.IDLE && enabled) showLanguages = true },
                     onClick = {
                         when (state) {
-                            DwDictationState.LISTENING, DwDictationState.WORKING ->
+                            DwDictationState.LISTENING, DwDictationState.WORKING -> {
                                 val _ = runCatching { recognizer?.stopListening() }
+                            }
                             DwDictationState.RECORDING -> finishRecording()
                             DwDictationState.RECORDING_FOR_THIS_PHONE -> pcm.requestStop()
                             DwDictationState.TRANSCRIBING_ON_THIS_PHONE -> Unit
