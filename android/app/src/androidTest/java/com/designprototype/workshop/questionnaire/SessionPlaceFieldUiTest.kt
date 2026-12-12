@@ -57,7 +57,7 @@ class SessionPlaceFieldUiTest {
             MaterialTheme {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     Box(Modifier.requiredWidth(widthDp.dp).background(MaterialTheme.colorScheme.background).padding(16.dp).testTag("place.frame")) {
-                        SessionPlaceField(value = value, onChange = { value = it; onValue(it) })
+                        SessionPlaceField(value = value, onChange = { update -> value = update(value); onValue(value) })
                     }
                 }
             }

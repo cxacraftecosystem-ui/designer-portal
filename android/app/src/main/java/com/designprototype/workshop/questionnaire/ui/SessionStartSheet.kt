@@ -485,7 +485,7 @@ fun SessionStartSheet(
                     SessionPlaceField(
                         value = SessionWhere(form.place, form.location),
                         label = QuestionnaireCopy.s("start.place"),
-                        onChange = { where -> form = form.copy(place = where.place, location = where.location) },
+                        onChange = { update -> val where = update(SessionWhere(form.place, form.location)); form = form.copy(place = where.place, location = where.location) },
                         trailingIcon = { PlaceFromDevice(onPlace = { if (!inert) form = form.copy(place = it) }, onError = onError) },
                         provenance = QuestionnaireCopy.t("fromThisWorkshop").takeIf { placeFromWorkshop(form, workshop) }
                     )

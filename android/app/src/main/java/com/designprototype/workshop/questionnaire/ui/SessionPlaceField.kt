@@ -75,7 +75,7 @@ internal fun pinnedAt(where: SessionWhere, lat: Double, lng: Double): SessionWhe
 @Composable
 fun SessionPlaceField(
     value: SessionWhere,
-    onChange: (SessionWhere) -> Unit,
+    onChange: ((SessionWhere) -> SessionWhere) -> Unit,
     modifier: Modifier = Modifier,
     label: String = QuestionnaireCopy.s("start.place"),
     trailingIcon: (@Composable () -> Unit)? = null,
@@ -84,18 +84,17 @@ fun SessionPlaceField(
 ) {
     val card = LocalSessionLocationCard.current
     if (card != null) {
-        val current by rememberUpdatedState(value)
         Column(modifier.fillMaxWidth().testTag("q-place"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = value.place,
-                onValueChange = { onChange(current.copy(place = it.take(SESSION_PLACE_MAX))) },
+                onValueChange = { text -> onChange { where -> where.copy(place = text.take(SESSION_PLACE_MAX)) } },
                 label = { Text(label) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("q-place-text"),
                 trailingIcon = trailingIcon
             )
             provenance?.let { ProvenanceTag(it) }
-            card(value.location, editing) { next -> onChange(current.copy(location = next)) }
+            card(value.location, editing) { next -> onChange { where -> where.copy(location = next) } }
         }
         return
     }
@@ -106,7 +105,7 @@ fun SessionPlaceField(
     Column(modifier.fillMaxWidth().testTag("q-place"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = value.place,
-            onValueChange = { onChange(current.copy(place = it.take(SESSION_PLACE_MAX))) },
+            onValueChange = { text -> onChange { where -> where.copy(place = text.take(SESSION_PLACE_MAX)) } },
             label = { Text(label) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("q-place-text"),
@@ -116,7 +115,7 @@ fun SessionPlaceField(
         PlaceSearchOverlay(
             apiKey = BuildConfig.MAPTILER_API_KEY,
             getProximity = { current.location?.let { it.longitude to it.latitude } },
-            onChoose = { hit -> onChange(SessionWhere(placeFromHit(hit.name, hit.context), locationFromHit(hit))) },
+            onChoose = { hit -> onChange { SessionWhere(placeFromHit(hit.name, hit.context), locationFromHit(hit)) } },
             label = QuestionnaireCopy.s("place.search"),
             hint = QuestionnaireCopy.s("place.searchHint"),
             elevated = false
@@ -131,7 +130,7 @@ fun SessionPlaceField(
         value.location?.let { location ->
             Row(Modifier.fillMaxWidth().testTag("q-place-pin"), verticalAlignment = Alignment.CenterVertically) {
                 Text(pinnedLine(location), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.field.muted, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onChange(current.copy(location = null)) }, modifier = Modifier.testTag("q-place-unpin")) {
+                TextButton(onClick = { onChange { where -> where.copy(location = null) } }, modifier = Modifier.testTag("q-place-unpin")) {
                     Text(QuestionnaireCopy.s("place.remove"))
                 }
             }
@@ -144,9 +143,9 @@ fun SessionPlaceField(
             onDismiss = { mapOpen = false }
         ) { lat, lng ->
             mapOpen = false
-            onChange(pinnedAt(current, lat, lng))
+            onChange { where -> pinnedAt(where, lat, lng) }
             if (current.place.isBlank()) scope.launch {
-                placeAt(context, lat, lng)?.let { words -> if (current.place.isBlank()) onChange(current.copy(place = words)) }
+                placeAt(context, lat, lng)?.let { words -> onChange { where -> if (where.place.isBlank()) where.copy(place = words) else where } }
             }
         }
     }
