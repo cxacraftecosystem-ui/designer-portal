@@ -189,7 +189,7 @@ and this one asserted an absence it had never looked for.
 |---|---|---|---|---|
 | `backend/app` | 501 | 166,099 | 501 | 166,099 |
 | `frontend/app` | 140 | 37,089 | 140 | 37,089 |
-| `frontend/components` | 525 | 116,492 | 525 | 116,492 |
+| `frontend/components` | 526 | 116,604 | 526 | 116,604 |
 | `frontend/lib` | 308 | 71,852 | 308 | 71,852 |
 | `android/app/src/main/java` | 553 | 186,131 | 553 | 186,131 |
 
