@@ -3,11 +3,6 @@ name: Design fidelity
 on:
   pull_request:
   workflow_dispatch:
-    inputs:
-      repeat:
-        description: "Repeat the flaky-test proofs this many times"
-        required: false
-        default: ""
 
 permissions:
   contents: read
@@ -403,7 +398,6 @@ jobs:
           done
           curl -fsS -o /dev/null http://localhost:3000/login || { cat "$RUNNER_TEMP/next.log"; exit 1; }
           npx playwright test e2e/fidelity-interview.spec.ts --workers=2
-          if [ -n "${{ inputs.repeat }}" ]; then npx playwright test e2e/fidelity-interview.spec.ts -g "interview-WebNew " --repeat-each="${{ inputs.repeat }}" --workers=2; fi
 
       - name: The API log
         if: ${{ failure() }}
