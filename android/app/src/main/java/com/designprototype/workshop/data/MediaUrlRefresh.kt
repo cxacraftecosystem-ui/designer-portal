@@ -20,6 +20,9 @@ object MediaUrlRefresh {
     private const val SIGNATURE_PARAM = "X-Amz-Signature"
     private const val DATE_PARAM = "X-Amz-Date"
     private const val EXPIRES_PARAM = "X-Amz-Expires"
+    private const val CDN_SIGNATURE_PARAM = "Signature"
+    private const val CDN_EXPIRES_PARAM = "Expires"
+    private const val CDN_KEY_PARAM = "Key-Pair-Id"
 
     private val EXPIRY_SLACK_MS = TimeUnit.SECONDS.toMillis(10)
 
@@ -29,24 +32,33 @@ object MediaUrlRefresh {
 
     private val attempts: MutableSet<String> = Collections.synchronizedSet(mutableSetOf<String>())
 
-    fun isPresigned(url: String?): Boolean =
-        url != null && url.contains("$SIGNATURE_PARAM=") && url.contains("$EXPIRES_PARAM=")
+    private fun queryOf(url: String): Map<String, String> {
+        val query = url.substringAfter('?', "").substringBefore('#')
+        if (query.isEmpty()) return emptyMap()
+        return query.split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+    }
+
+    private fun isCdnSigned(query: Map<String, String>): Boolean =
+        !query[CDN_SIGNATURE_PARAM].isNullOrEmpty() &&
+            !query[CDN_KEY_PARAM].isNullOrEmpty() &&
+            !query[CDN_EXPIRES_PARAM].isNullOrEmpty()
+
+    fun isPresigned(url: String?): Boolean {
+        if (url == null) return false
+        if (url.contains("$SIGNATURE_PARAM=") && url.contains("$EXPIRES_PARAM=")) return true
+        return isCdnSigned(queryOf(url))
+    }
 
     fun expiresAtMillis(url: String?): Long? {
         if (url.isNullOrBlank()) return null
-        val query = url.substringAfter('?', "").takeIf { it.isNotEmpty() } ?: return null
-        var stamp: String? = null
-        var lifetime: Long? = null
-        for (pair in query.split('&')) {
-            val key = pair.substringBefore('=')
-            val value = pair.substringAfter('=', "")
-            when (key) {
-                DATE_PARAM -> stamp = value
-                EXPIRES_PARAM -> lifetime = value.toLongOrNull()
-            }
+        val query = queryOf(url)
+        if (query.isEmpty()) return null
+        if (isCdnSigned(query)) {
+            val epochSeconds = query[CDN_EXPIRES_PARAM]?.toLongOrNull() ?: return null
+            return if (epochSeconds > 0L) epochSeconds * 1000L else null
         }
-        val signedAt = epochMillisOf(stamp ?: return null) ?: return null
-        val seconds = lifetime ?: return null
+        val signedAt = epochMillisOf(query[DATE_PARAM] ?: return null) ?: return null
+        val seconds = query[EXPIRES_PARAM]?.toLongOrNull() ?: return null
         if (seconds <= 0L) return null
         return signedAt + seconds * 1000L
     }

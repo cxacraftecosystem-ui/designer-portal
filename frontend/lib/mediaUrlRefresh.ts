@@ -19,23 +19,42 @@ export type RefreshVerdict =
 const SIGNATURE_PARAM = "X-Amz-Signature";
 const DATE_PARAM = "X-Amz-Date";
 const EXPIRES_PARAM = "X-Amz-Expires";
+const CDN_SIGNATURE_PARAM = "Signature";
+const CDN_EXPIRES_PARAM = "Expires";
+const CDN_KEY_PARAM = "Key-Pair-Id";
 
 const EXPIRY_SLACK_MS = 10_000;
 
 export const MEDIA_REFRESH_BUDGET = 2;
 
+function queryOf(url: string): URLSearchParams | null {
+  try {
+    return new URL(url, "https://placeholder.invalid").searchParams;
+  } catch {
+    return null;
+  }
+}
+
+function isCdnSigned(query: URLSearchParams): boolean {
+  return Boolean(
+    query.get(CDN_SIGNATURE_PARAM) && query.get(CDN_KEY_PARAM) && query.get(CDN_EXPIRES_PARAM)
+  );
+}
+
 export function isPresignedUrl(url: string | null | undefined): boolean {
   if (!url) return false;
-  return url.includes(`${SIGNATURE_PARAM}=`) && url.includes(`${EXPIRES_PARAM}=`);
+  if (url.includes(`${SIGNATURE_PARAM}=`) && url.includes(`${EXPIRES_PARAM}=`)) return true;
+  const query = queryOf(url);
+  return query !== null && isCdnSigned(query);
 }
 
 export function presignedExpiryAt(url: string | null | undefined): number | null {
   if (!url) return null;
-  let query: URLSearchParams;
-  try {
-    query = new URL(url, "https://placeholder.invalid").searchParams;
-  } catch {
-    return null;
+  const query = queryOf(url);
+  if (!query) return null;
+  if (isCdnSigned(query)) {
+    const epochSeconds = Number(query.get(CDN_EXPIRES_PARAM));
+    return Number.isFinite(epochSeconds) && epochSeconds > 0 ? epochSeconds * 1000 : null;
   }
   const stamp = query.get(DATE_PARAM);
   const lifetime = Number(query.get(EXPIRES_PARAM));

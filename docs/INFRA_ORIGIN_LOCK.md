@@ -135,6 +135,25 @@ Before re-deploying after a rollback, remove the "Require CloudFront's origin he
 from `deploy-backend.yml` too, or it puts the check straight back. Then set `FORWARDED_CLIENT_HOPS`
 back to 1, because without the lock the 2nd-from-right entry is caller-controlled.
 
+## Origin timeouts and standard logs
+
+Measured 2026-12-12: the origin had CloudFront's defaults, a 10 s connection timeout and 3 attempts, so one bad connect could hold a request for up to 30 s. 2 of 133 calls stalled for 16 to 19 s while nginx never took over 253 ms. The target is 3 s and 2 attempts. Everything else in the distribution stays as it is.
+
+The distribution is not in Terraform, because its origin carries the `X-Origin-Verify` secret. Change it with the operator profile, from a scratch directory, in Git Bash. The config file holds the secret: never print it, and delete it afterwards.
+
+```bash
+D=E2XKM13U9R3Q6
+aws cloudfront get-distribution-config --id "$D" --output json > "cf-$D.json"
+python -I -c 'import json,sys; p,t,a=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); d=json.load(open(p)); c=d["DistributionConfig"]; [o.update(ConnectionTimeout=t, ConnectionAttempts=a) for o in c["Origins"]["Items"]]; json.dump(c, open(p+".new","w")); open(p+".etag","w").write(d["ETag"])' "cf-$D.json" 3 2
+aws cloudfront update-distribution --id "$D" --if-match "$(cat "cf-$D.json.etag")" --distribution-config "file://cf-$D.json.new" --query Distribution.Status --output text
+aws cloudfront get-distribution-config --id "$D" --query "DistributionConfig.Origins.Items[].[Id,ConnectionTimeout,ConnectionAttempts]" --output text
+rm -f "cf-$D.json" "cf-$D.json.new" "cf-$D.json.etag"
+```
+
+The last read must print the origin with `3` and `2`. To roll back, run the same commands with `10 3` in place of `3 2`.
+
+Standard logs are managed in Terraform, in `infra/terraform/media_cdn.tf`: CloudFront standard logging (v2) delivers this distribution's access logs under `api/` in the `designrepo-cdn-logs-626159998512` bucket (us-east-1), which keeps them for 30 days. The distribution's own configuration does not change for this.
+
 ## How this document is kept true
 
 Everything above is live AWS state as of 2026-10-17, and each claim has a one-line check:

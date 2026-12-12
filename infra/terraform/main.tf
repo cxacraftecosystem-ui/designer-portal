@@ -277,6 +277,26 @@ resource "aws_s3_bucket_policy" "media" {
           "${aws_s3_bucket.media.arn}/backups/*",
           "${aws_s3_bucket.media.arn}/tfstate/*"
         ]
+      },
+      {
+        Sid       = "MediaCdnReadsThroughOriginAccessControl"
+        Effect    = "Allow"
+        Principal = { Service = "cloudfront.amazonaws.com" }
+        Action    = "s3:GetObject"
+        Resource  = "${aws_s3_bucket.media.arn}/*"
+        Condition = {
+          StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.media.arn }
+        }
+      },
+      {
+        Sid       = "MediaCdnNeverReadsBackupsOrState"
+        Effect    = "Deny"
+        Principal = { Service = "cloudfront.amazonaws.com" }
+        Action    = "s3:*"
+        Resource = [
+          "${aws_s3_bucket.media.arn}/backups/*",
+          "${aws_s3_bucket.media.arn}/tfstate/*"
+        ]
       }
     ]
   })

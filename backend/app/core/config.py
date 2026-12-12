@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     media_presigned_read_ttl_seconds: int = Field(
         default=900, alias="MEDIA_PRESIGNED_READ_TTL_SECONDS"
     )
+    media_cdn_enabled: bool = Field(default=False, alias="MEDIA_CDN_ENABLED")
+    media_cdn_domain: str | None = Field(default=None, alias="MEDIA_CDN_DOMAIN")
+    media_cdn_key_pair_id: str | None = Field(default=None, alias="MEDIA_CDN_KEY_PAIR_ID")
+    media_cdn_private_key: str | None = Field(default=None, alias="MEDIA_CDN_PRIVATE_KEY")
 
     asr_model_dir: str | None = Field(default=None, alias="ASR_MODEL_DIR")
     model_artifact_dir: str | None = Field(default=None, alias="MODEL_ARTIFACT_DIR")
