@@ -133,11 +133,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Make the Gradle wrapper executable
@@ -155,11 +155,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          aar="app/libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
-          sha="b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
-          mkdir -p app/libs
-          "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
-          echo "$sha  $aar" | sha256sum -c -
+          "$GITHUB_WORKSPACE/scripts/ci/fetch_sherpa_aar.sh" app/libs > /dev/null
 
       - name: Build the app and test APKs before the emulator boots
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain --stacktrace
@@ -179,8 +175,8 @@ jobs:
           SHOTS: ${{ github.workspace }}/design-fidelity
           APP_ID: com.designprototype.workshop
         with:
-          api-level: "37.0"
-          target: google_apis
+          api-level: "37.2"
+          target: google_apis_ps16k
           arch: x86_64
           profile: Nexus 6
           emulator-options: >-
@@ -440,11 +436,11 @@ jobs:
       - name: Prepare the sessions the screens open
         run: python scripts/ci/interview_sessions.py "$INTERVIEW_SEED" "$RUNNER_TEMP/interview-sessions.json"
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Fetch the vendored sherpa-onnx AAR
@@ -453,11 +449,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          aar="app/libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
-          sha="b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
-          mkdir -p app/libs
-          "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
-          echo "$sha  $aar" | sha256sum -c -
+          "$GITHUB_WORKSPACE/scripts/ci/fetch_sherpa_aar.sh" app/libs > /dev/null
 
       - name: Build the app against the runner's API, and the device tests
         working-directory: android
@@ -489,8 +481,8 @@ jobs:
           INTERVIEW_DEVICES: ${{ matrix.device }}
           APP_ID: com.designprototype.workshop
         with:
-          api-level: "37.0"
-          target: google_apis
+          api-level: "37.2"
+          target: google_apis_ps16k
           arch: x86_64
           profile: pixel_7
           cores: 4

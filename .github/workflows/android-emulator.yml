@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       api-level:
-        description: "Android API level to run the emulator at (e.g. 37.0)"
+        description: "Android API level to run the emulator at (e.g. 37.2)"
         type: string
-        default: "37.0"
+        default: "37.2"
       unit-tests:
         description: "Only these JVM test classes (space-separated --tests patterns); skips the smoke"
         type: string
@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   targeted:
-    name: Targeted tests on an API ${{ inputs.api-level || '37.0' }} emulator
+    name: Targeted tests on an API ${{ inputs.api-level || '37.2' }} emulator
     if: ${{ inputs.unit-tests != '' || inputs.device-tests != '' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -43,11 +43,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Make the Gradle wrapper executable
@@ -58,9 +58,9 @@ jobs:
           set -euo pipefail
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$sdk/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;23.0" > /dev/null
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;24.0" > /dev/null
           rm -rf "$sdk/cmdline-tools/latest"
-          mv "$sdk/cmdline-tools/23.0" "$sdk/cmdline-tools/latest"
+          mv "$sdk/cmdline-tools/24.0" "$sdk/cmdline-tools/latest"
           grep '^Pkg.Revision=' "$sdk/cmdline-tools/latest/source.properties"
 
       - name: Ensure the required Android SDK packages are installed
@@ -75,12 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          aar="app/libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
-          sha="b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
-          mkdir -p app/libs
-          "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
-          echo "$sha  $aar" | sha256sum -c -
-          test "$(stat -c%s "$aar")" = "38691998"
+          "$GITHUB_WORKSPACE/scripts/ci/fetch_sherpa_aar.sh" app/libs > /dev/null
 
       - name: Run the named JVM tests
         if: ${{ inputs.unit-tests != '' }}
@@ -109,8 +104,8 @@ jobs:
         env:
           DEVICE_TESTS: ${{ inputs.device-tests }}
         with:
-          api-level: ${{ inputs.api-level || '37.0' }}
-          target: google_apis
+          api-level: ${{ inputs.api-level || '37.2' }}
+          target: google_apis_ps16k
           arch: x86_64
           profile: pixel_7
           cores: 4
@@ -152,11 +147,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Make the Gradle wrapper executable
@@ -167,9 +162,9 @@ jobs:
           set -euo pipefail
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$sdk/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;23.0" > /dev/null
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;24.0" > /dev/null
           rm -rf "$sdk/cmdline-tools/latest"
-          mv "$sdk/cmdline-tools/23.0" "$sdk/cmdline-tools/latest"
+          mv "$sdk/cmdline-tools/24.0" "$sdk/cmdline-tools/latest"
           grep '^Pkg.Revision=' "$sdk/cmdline-tools/latest/source.properties"
 
       - name: Ensure the required Android SDK packages are installed
@@ -184,12 +179,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          aar="app/libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
-          sha="b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
-          mkdir -p app/libs
-          "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
-          echo "$sha  $aar" | sha256sum -c -
-          test "$(stat -c%s "$aar")" = "38691998"
+          "$GITHUB_WORKSPACE/scripts/ci/fetch_sherpa_aar.sh" app/libs > /dev/null
 
       - name: Stage the pinned speech model for the engine probe
         env:
@@ -225,11 +215,11 @@ jobs:
       - name: Run the instrumented tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
-          API_LEVEL: ${{ inputs.api-level || '37.0' }}
+          API_LEVEL: ${{ inputs.api-level || '37.2' }}
           SHARD: ${{ matrix.shard }}
         with:
-          api-level: ${{ inputs.api-level || '37.0' }}
-          target: google_apis
+          api-level: ${{ inputs.api-level || '37.2' }}
+          target: google_apis_ps16k
           arch: x86_64
           profile: Nexus 6
           emulator-options: >-
@@ -358,11 +348,11 @@ jobs:
       - name: Prepare the sessions the screens open
         run: python scripts/ci/interview_sessions.py "$INTERVIEW_SEED" "$RUNNER_TEMP/interview-sessions.json"
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Fetch the vendored sherpa-onnx AAR
@@ -371,11 +361,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          aar="app/libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
-          sha="b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
-          mkdir -p app/libs
-          "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
-          echo "$sha  $aar" | sha256sum -c -
+          "$GITHUB_WORKSPACE/scripts/ci/fetch_sherpa_aar.sh" app/libs > /dev/null
 
       - name: Build the app against the runner's API, and the device tests
         working-directory: android
@@ -407,8 +393,8 @@ jobs:
           INTERVIEW_DEVICES: ${{ matrix.device }}
           APP_ID: com.designprototype.workshop
         with:
-          api-level: ${{ inputs.api-level || '37.0' }}
-          target: google_apis
+          api-level: ${{ inputs.api-level || '37.2' }}
+          target: google_apis_ps16k
           arch: x86_64
           profile: pixel_7
           cores: 4
