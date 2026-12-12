@@ -3,6 +3,7 @@ package com.offlinetracer.pipeline
 import com.offlinetracer.export.ExportFormat
 import com.offlinetracer.export.ExportOptions
 import com.offlinetracer.export.SvgExport
+import com.offlinetracer.imaging.Classify
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.vector.ColourRegions
@@ -13,6 +14,9 @@ import com.offlinetracer.vector.compoundRuns
 import com.offlinetracer.vector.VecPath
 import com.offlinetracer.vector.VecSeg
 import java.io.File
+import java.security.MessageDigest
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
 import java.util.zip.InflaterInputStream
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -25,6 +29,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -49,6 +54,7 @@ class BenchTest {
     private val margin: Int = set["toleranceMarginPx"]!!.jsonPrimitive.int
     private val out: String = System.getenv("TRACE_BENCH_OUT")?.trim().orEmpty()
     private val corpus: String = System.getenv("TRACE_BENCH_CORPUS")?.trim().orEmpty()
+    private val privateDir: String = System.getenv("TRACE_BENCH_PRIVATE")?.trim().orEmpty()
     private val contract: JsonObject =
         json.parseToJsonElement(File(bench.parentFile, "conformance/TOLERANCES.json").readText()).jsonObject["bench"]!!.jsonObject
 
@@ -75,44 +81,95 @@ class BenchTest {
     }
 
     @Test
-    fun aPrivateCorpusReportsAggregatesOnly() {
+    fun aPrivateCorpusReportsNumbersPerImageHashOnly() {
         if (corpus.isEmpty()) return
         val manifest = json.parseToJsonElement(File(corpus, "corpus.json").readText()).jsonObject
         val entries = manifest["images"]!!.jsonArray.map { it.jsonObject }
-        val byPreset = LinkedHashMap<String, LinkedHashMap<String, ArrayList<Double>>>()
-        val stageMillis = LinkedHashMap<String, ArrayList<Double>>()
-        for (entry in entries) {
-            val clean = readImage(File(corpus, entry["input"]!!.jsonPrimitive.content))
-            val noisy = readImage(File(corpus, entry["noisy"]!!.jsonPrimitive.content))
-            for ((id, params) in presets()) {
-                val a = traceOnce(clean, params)
-                val b = traceOnce(noisy, params)
-                val bucket = byPreset.getOrPut(id) { LinkedHashMap() }
-                fun add(key: String, v: Double) = bucket.getOrPut(key) { ArrayList() }.add(v)
-                add("stability", fScore(rasterise(b.result.document), rasterise(a.result.document)))
-                val e = efficiency(a.result)
-                for (key in listOf("nodes", "paths", "svgBytes", "peakBytes")) add(key, e[key]!!.jsonPrimitive.doubleOrNull ?: 0.0)
-                add("totalMillis", a.result.totalMillis.toDouble())
-                for (s in a.result.stages) stageMillis.getOrPut(s.id) { ArrayList() }.add(s.millis.toDouble())
+        val rows = entries.map { corpusTrace(it) }
+        if (out.isNotEmpty()) write("$ENGINE-corpus-trace.json", buildJsonObject {
+            put("format", "trace-bench-corpus-trace@1")
+            put("engine", ENGINE)
+            put("rows", JsonArray(rows))
+        })
+        assertTrue(entries.isNotEmpty(), "the corpus manifest lists no images")
+    }
+
+    private fun corpusTrace(entry: JsonObject): JsonObject {
+        val id = entry["id"]!!.jsonPrimitive.content
+        val photo = readImage(File(corpus, entry["input"]!!.jsonPrimitive.content))
+        val perturbed = readImage(File(corpus, entry["perturbed"]!!.jsonPrimitive.content))
+        val base = Styles.default().params
+        val chosen = mutableListOf("default" to base)
+        val classifier = try {
+            val p = Classify.profile(photo)
+            val suggested = Subjects.suggestFor(p)
+            chosen.add("suggested" to suggested.adjust(base))
+            buildJsonObject {
+                put("kind", p.kind.name)
+                put("confidence", round(p.confidence.toDouble()))
+                put("subject", suggested.id)
+            }
+        } catch (e: Throwable) {
+            buildJsonObject { put("error", failure(e)) }
+        }
+        val runs = LinkedHashMap<String, JsonElement>()
+        for ((presetId, params) in chosen) {
+            runs[presetId] = try {
+                val a = traceOnce(photo, params)
+                val raster = rasterise(a.result.document)
+                var stability: JsonElement = JsonNull
+                var perturbedError: JsonElement = JsonNull
+                try {
+                    val b = traceOnce(perturbed, params)
+                    stability = JsonPrimitive(fScore(rasterise(b.result.document), raster))
+                } catch (e: Throwable) {
+                    perturbedError = JsonPrimitive(failure(e))
+                }
+                if (privateDir.isNotEmpty()) writeBits(File(privateDir, ENGINE), presetFile(id, presetId), raster)
+                val svg = SvgExport.export(a.result.document, ExportOptions(format = ExportFormat.SVG))
+                buildJsonObject {
+                    put("stability", stability)
+                    put("perturbedError", perturbedError)
+                    put("svgSha256", MessageDigest.getInstance("SHA-256").digest(svg).joinToString("") { "%02x".format(it) })
+                    put("totalMillis", a.result.totalMillis)
+                    put("notes", a.result.notes.size)
+                    for ((k, v) in efficiency(a.result)) put(k, v)
+                }
+            } catch (e: Throwable) {
+                buildJsonObject { put("error", failure(e)) }
             }
         }
-        val body = buildJsonObject {
-            put("format", "trace-bench-corpus@1")
-            put("engine", ENGINE)
-            put("images", entries.size)
-            put("presets", JsonObject(byPreset.mapValues { (_, bucket) ->
-                JsonObject(bucket.mapValues { (_, v) ->
-                    buildJsonObject {
-                        put("mean", mean(v))
-                        put("median", median(v))
-                        put("max", if (v.isEmpty()) JsonNull else JsonPrimitive(v.max()))
-                    }
-                })
-            }))
-            put("stageMillisMean", JsonObject(stageMillis.mapValues { (_, v) -> mean(v) }))
+        return buildJsonObject {
+            put("id", id)
+            put("kind", entry["kind"]!!.jsonPrimitive.content)
+            put("width", photo.width)
+            put("height", photo.height)
+            put("classifier", classifier)
+            put("runs", JsonObject(runs))
         }
-        if (out.isNotEmpty()) write("$ENGINE-corpus.json", body)
-        assertTrue(entries.isNotEmpty(), "the corpus manifest lists no images")
+    }
+
+    private fun failure(e: Throwable): String = "${e.javaClass.simpleName}: ${e.message}"
+
+    private fun presetFile(id: String, preset: String): String = "$id~${preset.replace(Regex("[^A-Za-z0-9-]"), "-")}.bits.z"
+
+    private fun writeBits(dir: File, name: String, raster: Bits) {
+        dir.mkdirs()
+        val head = ByteArray(12)
+        "TRB1".toByteArray(Charsets.ISO_8859_1).copyInto(head)
+        for (k in 0 until 4) {
+            head[4 + k] = (raster.width ushr (8 * k)).toByte()
+            head[8 + k] = (raster.height ushr (8 * k)).toByte()
+        }
+        val deflater = Deflater(1)
+        try {
+            DeflaterOutputStream(File(dir, name).outputStream(), deflater).use {
+                it.write(head)
+                it.write(raster.bits)
+            }
+        } finally {
+            deflater.end()
+        }
     }
 
     private fun benchFamily(images: List<JsonObject>): Map<String, JsonElement> {
@@ -342,12 +399,6 @@ class BenchTest {
     }
 
     private fun round(v: Double): Double = Math.round(v * 1e6) / 1e6
-
-    private fun mean(v: List<Double>): JsonElement =
-        if (v.isEmpty()) JsonNull else JsonPrimitive(round(v.sum() / v.size))
-
-    private fun median(v: List<Double>): JsonElement =
-        if (v.isEmpty()) JsonNull else JsonPrimitive(v.sorted()[(v.size - 1) / 2])
 
     private fun gate(runs: Map<String, JsonElement>, family: String): List<String> {
         val file = File(bench, "baseline.json")

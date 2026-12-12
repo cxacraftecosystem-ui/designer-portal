@@ -1319,20 +1319,33 @@ What the bench found:
 
 ### Private corpus (designer-portal only)
 
-The designer-portal workflow `trace-bench-private.yml` runs only when dispatched. It takes three inputs: the
-bucket (required, and never written into the repository), the prefix (default `trace-bench/v1/`) and
-the region.
+The designer-portal workflow `trace-bench-private.yml` runs only when dispatched. Its inputs are the
+bucket, the prefix (default `trace-bench/v1/`) and the region.
 
-1. With `AWS_BACKUP_ACCESS_KEY_ID` and `AWS_BACKUP_SECRET_ACCESS_KEY`, it syncs the prefix into the
-   runner's temporary directory, outside the workspace.
-2. `prepare_corpus.py` uses Pillow in a throwaway virtual environment. It turns each photo into a
-   numbered file at 768 px and adds a twin with sigma 10 noise. The original names are dropped.
-3. Both runners measure the corpus. Without ground truth, they report stability and efficiency only.
-4. The corpus is deleted, and only the aggregate files (`web-corpus.json`, `kotlin-corpus.json`) are
-   uploaded, as the `trace-bench-private` artifact.
+1. With `AWS_BACKUP_ACCESS_KEY_ID` and `AWS_BACKUP_SECRET_ACCESS_KEY`, it first checks that the prefix
+   lists and that its `manifest.json` is readable, then syncs the prefix into the runner's temporary
+   directory, outside the workspace.
+2. `prepare_corpus.py` uses Pillow in a throwaway virtual environment. Each photo is named by the first
+   12 hex digits of the SHA-256 of its file and keeps its kind from `manifest.json`; the original names
+   are dropped. It writes the photo at full resolution, a perturbed twin (brightness x1.03, then a JPEG
+   re-encode at quality 90, 4:2:0) and a 512 px centre crop at native resolution.
+3. The Kotlin engine (`BenchTest`) and the web engine (`trace-bench-unit.spec.ts`, four shards) trace
+   every photo and its twin under the default style and every subject preset. Per image hash and preset
+   they record stability (edge F-score, 2 px, between the two traces), time per stage, peak working
+   set, nodes, paths, SVG bytes and the SHA-256 of the SVG, and the classifier's kind and suggested
+   subject. Failures are recorded per image hash, not thrown.
+4. The web shards also run Clean photo on each crop twice: the classical denoiser, and NAFNet (fp16,
+   tiles 256/32, onnxruntime-web) followed by Clean photo with its own denoiser off, as the learned
+   path ships. They record the engine's noise estimate before and after, edge retention (Sobel energy
+   kept on the strongest 10 % of structure) and the flat residual (Sobel energy left on the flattest
+   40 %).
+5. `corpus_report.py` scores the three crops with BRISQUE (OpenCV contrib quality module, Apache-2.0,
+   model files pinned by SHA-256), compares the two engines' rasters per run, and writes
+   `corpus-report.json` and `corpus-report.md` to the step summary.
+6. The corpus and every derived image are deleted, and only the numbers (per image hash, no pixels)
+   are uploaded, as the `trace-bench-private` artifact.
 
-No step prints a file name, the job uses no cache, and nothing is committed. The corpus itself is
-populated separately.
+No step prints a file name, and nothing is committed. The corpus itself is populated separately.
 
 ## Still open
 
