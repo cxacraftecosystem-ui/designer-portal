@@ -5,6 +5,9 @@ import kotlin.math.exp
 
 object Smooth {
 
+    private fun chaikinCut(a: VecPoint, b: VecPoint, wa: Double, wb: Double): VecPoint =
+        VecPoint((a.x * wa + b.x * wb).toFloat(), (a.y * wa + b.y * wb).toFloat())
+
     fun chaikin(points: List<VecPoint>, iterations: Int, closed: Boolean): List<VecPoint> {
         if (points.size < 3 || iterations <= 0) return points
         val rounds = if (iterations > MAX_CHAIKIN_ITERATIONS) MAX_CHAIKIN_ITERATIONS else iterations
@@ -18,20 +21,16 @@ object Smooth {
                 for (i in 0 until n) {
                     val p = cur[i]
                     val q = cur[if (i + 1 == n) 0 else i + 1]
-                    val dx = q.x - p.x
-                    val dy = q.y - p.y
-                    out.add(VecPoint(p.x + 0.25f * dx, p.y + 0.25f * dy))
-                    out.add(VecPoint(p.x + 0.75f * dx, p.y + 0.75f * dy))
+                    out.add(chaikinCut(p, q, 0.75, 0.25))
+                    out.add(chaikinCut(p, q, 0.25, 0.75))
                 }
             } else {
                 out.add(cur[0])
                 for (i in 0 until n - 1) {
                     val p = cur[i]
                     val q = cur[i + 1]
-                    val dx = q.x - p.x
-                    val dy = q.y - p.y
-                    if (i > 0) out.add(VecPoint(p.x + 0.25f * dx, p.y + 0.25f * dy))
-                    if (i < n - 2) out.add(VecPoint(p.x + 0.75f * dx, p.y + 0.75f * dy))
+                    out.add(chaikinCut(p, q, 0.75, 0.25))
+                    out.add(chaikinCut(p, q, 0.25, 0.75))
                 }
                 out.add(cur[n - 1])
             }
@@ -174,8 +173,8 @@ object Smooth {
         closed: Boolean,
     ): VecPoint {
         val r = kernel.size / 2
-        var sx = 0f
-        var sy = 0f
+        var sx = 0.0
+        var sy = 0.0
         for (j in -r..r) {
             var idx = i + j
             if (closed) {
@@ -186,10 +185,10 @@ object Smooth {
             }
             val p = points[idx]
             val w = kernel[j + r]
-            sx += p.x * w
-            sy += p.y * w
+            sx += p.x.toDouble() * w
+            sy += p.y.toDouble() * w
         }
-        return VecPoint(sx, sy)
+        return VecPoint(sx.toFloat(), sy.toFloat())
     }
 
     private fun gaussianKernel(sigma: Float): FloatArray {

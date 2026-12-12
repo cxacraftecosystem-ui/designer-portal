@@ -59,7 +59,8 @@ export function loadFixtureManifest(): Map<string, { sha256: string; width: numb
 }
 
 export function engineManifestSha256(): string {
-  return sha256Hex(readFileSync(join(__dirname, "..", "..", "lib", "trace", "UPSTREAM-MANIFEST.txt")));
+  const text = readFileSync(join(__dirname, "..", "..", "..", "trace-engine", "MANIFEST.txt"), "utf8");
+  return sha256Hex(Buffer.from(text.replace(/\r\n/g, "\n"), "utf8"));
 }
 
 function stripProse(value: unknown): unknown {

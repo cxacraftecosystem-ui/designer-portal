@@ -1,5 +1,9 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -22,7 +26,7 @@ class DwSketchTraceStagesTest {
     }
 
     @Test
-    fun `the twelve stages are the engine's own, in the engine's own order`() {
+    fun `the twenty-three stages are the engine's own, in the engine's own order`() {
         val pipeline = vendored("engine/pipeline.ts")
         val declared = Regex("\\{ id: '([a-z]+)', label: '([^']+)' }")
             .findAll(pipeline)
@@ -30,10 +34,10 @@ class DwSketchTraceStagesTest {
             .toList()
 
         assertEquals(
-            "the vendored pipeline should declare twelve stages; it declares ${declared.size}. If a " +
+            "the vendored pipeline should declare twenty-three stages; it declares ${declared.size}. If a " +
                 "newer upstream copy added one, decide here what the progress bar does about it — the " +
                 "surface keys its rows on these ids (`pipeline.ts:210`).",
-            12,
+            23,
             declared.size,
         )
         assertEquals(
@@ -41,7 +45,7 @@ class DwSketchTraceStagesTest {
             declared,
             DW_TRACE_STAGES,
         )
-        assertEquals(12, DW_TRACE_STAGE_COUNT)
+        assertEquals(23, DW_TRACE_STAGE_COUNT)
         assertEquals(
             "the stage ids must be unique; the weights are keyed by them",
             DW_TRACE_STAGES.size,
@@ -55,7 +59,7 @@ class DwSketchTraceStagesTest {
     @Test
     fun `the progress sentence names the stage and its position`() {
         assertEquals(
-            "Detecting edges. Stage 7 of 12.",
+            "Detecting edges. Stage 13 of 23.",
             dwTraceProgressSentence(DwTraceProgress("edge", "Detecting edges", 0.5f)),
         )
         assertEquals(
@@ -70,31 +74,42 @@ class DwSketchTraceStagesTest {
     fun `the unweighted bar is the engine's own stage count`() {
         val weights = DwTraceProgressWeights.Unweighted
         assertFalse("nothing has been measured yet, and the panel says so", weights.measured)
-        assertEquals(0f, weights.fractionAt("prepare", 0f), 1e-6f)
-        assertEquals(6f / 12f, weights.fractionAt("edge", 0f), 1e-6f)
-        assertEquals(11f / 12f, weights.fractionAt("document", 0f), 1e-6f)
+        assertEquals(0f, weights.fractionAt("orient", 0f), 1e-6f)
+        assertEquals(12f / 23f, weights.fractionAt("edge", 0f), 1e-6f)
+        assertEquals(22f / 23f, weights.fractionAt("assemble", 0f), 1e-6f)
         assertTrue(
             "the engine's fraction never reaches 1.0 — the last event is 0.917 and then the result " +
                 "arrives, so the surface has to snap to complete rather than wait for a full bar",
-            weights.fractionAt("document", 0f) < 1f,
+            weights.fractionAt("assemble", 0f) < 1f,
         )
     }
 
     @Test
     fun `a measured bar puts the long stage where the work is`() {
         val timings = listOf(
-            DwTraceStageTiming("prepare", "Preparing image", 200L),
-            DwTraceStageTiming("matte", "Separating background", 0L),
+            DwTraceStageTiming("orient", "Reading orientation", 200L),
+            DwTraceStageTiming("perspective", "Correcting perspective", 0L),
+            DwTraceStageTiming("downscale", "Scaling to working size", 0L),
+            DwTraceStageTiming("noise", "Estimating noise", 0L),
+            DwTraceStageTiming("matte", "Separating the background", 0L),
             DwTraceStageTiming("crop", "Cropping to the subject", 0L),
-            DwTraceStageTiming("gray", "Converting to grey", 30L),
-            DwTraceStageTiming("denoise", "Reducing noise", 400L),
-            DwTraceStageTiming("contrast", "Enhancing contrast", 300L),
+            DwTraceStageTiming("chroma", "Removing colour noise", 0L),
+            DwTraceStageTiming("grayscale", "Converting to greyscale", 30L),
+            DwTraceStageTiming("deblock", "Softening JPEG blocks", 0L),
+            DwTraceStageTiming("denoise", "Removing noise", 400L),
+            DwTraceStageTiming("flatten", "Evening out the lighting", 0L),
+            DwTraceStageTiming("contrast", "Enhancing local contrast", 300L),
             DwTraceStageTiming("edge", "Detecting edges", 13037L),
-            DwTraceStageTiming("cleanup", "Cleaning up", 500L),
-            DwTraceStageTiming("skeleton", "Thinning strokes", 600L),
+            DwTraceStageTiming("binarise", "Binarising", 0L),
+            DwTraceStageTiming("morphology", "Cleaning up", 250L),
+            DwTraceStageTiming("blobs", "Filtering specks", 250L),
+            DwTraceStageTiming("skeleton", "Finding centrelines", 600L),
+            DwTraceStageTiming("prune", "Pruning spurs", 0L),
+            DwTraceStageTiming("bridge", "Bridging gaps", 0L),
             DwTraceStageTiming("distance", "Measuring stroke width", 0L),
-            DwTraceStageTiming("vectorize", "Tracing vectors", 1500L),
-            DwTraceStageTiming("document", "Assembling document", 88L),
+            DwTraceStageTiming("vectorise", "Tracing paths", 1500L),
+            DwTraceStageTiming("style", "Styling strokes", 0L),
+            DwTraceStageTiming("assemble", "Assembling the document", 88L),
         )
         val weights = DwTraceProgressWeights.from(timings)
         assertTrue("these weights came from a real run", weights.measured)
@@ -105,8 +120,8 @@ class DwSketchTraceStagesTest {
                 "weighted it must begin much earlier, because almost everything is still to come",
             edge < 0.09f,
         )
-        val vectorize = weights.fractionAt("vectorize", 0f)
-        assertTrue("`vectorize` begins after `edge` finishes", vectorize > 0.8f)
+        val vectorise = weights.fractionAt("vectorise", 0f)
+        assertTrue("`vectorise` begins after `edge` finishes", vectorise > 0.8f)
         var previous = -1f
         DW_TRACE_STAGES.forEach { stage ->
             val at = weights.fractionAt(stage.id, 0f)
@@ -120,7 +135,7 @@ class DwSketchTraceStagesTest {
         assertFalse(DwTraceProgressWeights.from(emptyList()).measured)
         assertFalse(
             DwTraceProgressWeights.from(
-                listOf(DwTraceStageTiming("prepare", "Preparing image", 0L)),
+                listOf(DwTraceStageTiming("orient", "Reading orientation", 0L)),
             ).measured,
         )
         assertEquals(
@@ -133,12 +148,9 @@ class DwSketchTraceStagesTest {
 
     @Test
     fun `the six protected knob names are the engine's own`() {
-        val params = vendored("engine/params.ts")
-        val block = params.substringAfter("export const Knobs = {").substringBefore("} as const;")
-        assertTrue("`params.ts` no longer declares a `Knobs` table", block.isNotBlank())
-
-        val declared = Regex("([A-Z_]+): '([^']+)',").findAll(block)
-            .associate { it.groupValues[1] to it.groupValues[2] }
+        val declared = Json.parseToJsonElement(File("../../trace-engine/spec.json").readText(Charsets.UTF_8))
+            .jsonObject.getValue("knobs").jsonArray
+            .associate { it.jsonObject.getValue("id").jsonPrimitive.content to it.jsonObject.getValue("name").jsonPrimitive.content }
         assertEquals(
             "the engine should protect six knobs; it protects ${declared.size}",
             6,
@@ -178,12 +190,12 @@ class DwSketchTraceStagesTest {
         assertTrue(
             "`pipeline.ts` no longer computes `skeletonize && !outlineMode`, so the outline-mode " +
                 "sentence may no longer be true",
-            pipeline.contains("p.cleanup.skeletonize && !outlineMode"),
+            pipeline.contains("q.cleanup.skeletonize && !outlineMode"),
         )
         assertTrue(
-            "the MEDIAN branch no longer reads `medianRadius`, so the sentence about the noise slider " +
-                "being inert may no longer be true",
-            pipeline.contains("Denoise.median(grey, p.preprocess.medianRadius)"),
+            "the denoise plan no longer reads `medianRadius`, so the sentence that only the Median " +
+                "filter reads it may no longer be true",
+            pipeline.contains("p.preprocess.medianRadius,"),
         )
 
         val outline = values(
@@ -201,11 +213,13 @@ class DwSketchTraceStagesTest {
             "preprocess.denoiseStrength" to DwTraceValue.Num(0.5),
         )
         val strength = DW_TRACE_SLIDERS.first { it.key == "preprocess.denoiseStrength" }
-        assertTrue(
-            "the `sketch` subject selects MEDIAN, and MEDIAN reads a radius rather than this slider — " +
-                "the panel must say so, because nothing on the portal does",
-            dwTraceInactiveReason(strength, median) != null,
+        assertEquals(
+            "a pinned median takes its follow-up bilateral from the measured noise times this strength",
+            null,
+            dwTraceInactiveReason(strength, median),
         )
+        val none = values("preprocess.denoise" to DwTraceValue.Choice("NONE"))
+        assertEquals("Noise removal is set to None.", dwTraceInactiveReason(strength, none))
 
         val bilateral = values(
             "preprocess.denoise" to DwTraceValue.Choice("BILATERAL"),
@@ -230,17 +244,11 @@ class DwSketchTraceStagesTest {
         DW_TRACE_CONTROLS.forEach { control ->
             assertEquals(
                 "`${control.key}` claimed to be inactive on a tree that says nothing at all. The " +
-                    "absence of a leaf means this build and the engine are a version apart, which is " +
-                    "what dwTraceMissingKeys reports — it is not evidence that a filter is off.",
+                    "absence of a leaf is not evidence that a filter is off.",
                 null,
                 dwTraceInactiveReason(control, empty),
             )
         }
-        assertEquals(
-            "every control this build draws is missing from an empty tree",
-            DW_TRACE_PARAM_COUNT,
-            dwTraceMissingKeys(empty).size,
-        )
     }
 
     @Test

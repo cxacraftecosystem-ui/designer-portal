@@ -1,6 +1,7 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import com.offlinetracer.pipeline.AutoMode
+import com.offlinetracer.pipeline.ColourCount
 import com.offlinetracer.pipeline.DenoiseMode
 import com.offlinetracer.pipeline.EdgeEngine
 import com.offlinetracer.pipeline.MatteMode
@@ -73,9 +74,9 @@ class DwTraceKotlinParamsTest {
     }
 
     @Test
-    fun `there are seventy-three dotted keys, being the tree's seventy-four leaves less the array`() {
-        assertEquals("the web engine's declarations no longer imply 73 flat keys", 73, webLeafKeys.size)
-        assertEquals("the vendored tree no longer flattens to 73 keys", 73, DW_TRACE_LEAF_KEYS.size)
+    fun `there are seventy-five dotted keys, being the tree's seventy-six leaves less the array`() {
+        assertEquals("the web engine's declarations no longer imply 76 flat keys", 76, webLeafKeys.size)
+        assertEquals("the vendored tree no longer flattens to 76 keys", 76, DW_TRACE_LEAF_KEYS.size)
         assertFalse(
             "`auto.handTuned` is a Set<String>; DwTraceValue has no list case and the JavaScript " +
                 "route's flattener skips arrays. Giving it a key here would hand the same panel two " +
@@ -98,7 +99,6 @@ class DwTraceKotlinParamsTest {
     fun `every control on the panel names a key this layer knows`() {
         val unknown = DW_TRACE_CONTROLS.map { it.key }.filterNot { dwTraceIsLeafKey(it) }
         assertEquals("controls keyed on leaves the engine does not have", emptyList<String>(), unknown)
-        assertEquals(emptyList<String>(), dwTraceUnknownLeafKeys(DW_TRACE_CUT.keys))
     }
 
     @Test
@@ -131,7 +131,7 @@ class DwTraceKotlinParamsTest {
     @Test
     fun `a tree with every leaf moved survives a flatten and a nest unchanged`() {
         val moved = movedLeaves()
-        assertEquals(73, moved.size)
+        assertEquals(76, moved.size)
         val nested = dwTraceNestLeaves(moved)
         assertEquals(moved, dwTraceFlattenParams(nested))
         val defaults = dwTraceFlattenParams(TraceParams())
@@ -361,7 +361,8 @@ class DwTraceKotlinParamsTest {
     private val enumNames: List<String> =
         (EdgeEngine.entries.map { it.name } + DenoiseMode.entries.map { it.name } +
             MatteMode.entries.map { it.name } + AutoMode.entries.map { it.name } +
-            ThinningMode.entries.map { it.name } + VectorModeParam.entries.map { it.name })
+            ThinningMode.entries.map { it.name } + VectorModeParam.entries.map { it.name } +
+            ColourCount.entries.map { it.name })
             .distinct()
 
     private fun candidatesFor(was: DwTraceValue): List<DwTraceValue> = when (was) {

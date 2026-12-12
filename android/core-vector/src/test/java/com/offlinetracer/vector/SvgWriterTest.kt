@@ -34,6 +34,14 @@ class SvgWriterTest {
     }
 
     @Test
+    fun aTrueScaleSizesTheRootInMillimetresAndKeepsTheViewBoxInPixels() {
+        val svg = SvgWriter.write(oneLayerDoc(), SvgWriter.SvgOptions(widthUnit = "px", mmPerPx = 0.26458333333333334))
+        assertTrue(svg.contains("width=\"211.67mm\" height=\"158.75mm\" viewBox=\"0 0 800 600\""), svg.take(200))
+        val invalid = SvgWriter.write(oneLayerDoc(), SvgWriter.SvgOptions(mmPerPx = 0.0))
+        assertEquals(SvgWriter.write(oneLayerDoc()), invalid)
+    }
+
+    @Test
     fun widthUnitIsHonoured() {
         val svg = SvgWriter.write(oneLayerDoc(), SvgWriter.SvgOptions(widthUnit = "mm"))
         assertTrue(svg.contains("width=\"800mm\""))
@@ -59,7 +67,7 @@ class SvgWriterTest {
     fun hiddenLayerIsMarkedDisplayNoneRatherThanDropped() {
         val d = doc(listOf(VecLayer("l1", "Hidden", listOf(VecShape(line(), VecStyle())), visible = false)))
         val svg = SvgWriter.write(d)
-        assertTrue(svg.contains("style=\"display:none\""))
+        assertTrue(svg.contains("display=\"none\""))
         assertTrue(svg.contains("<path"), "the geometry must still be in the file")
     }
 
@@ -80,7 +88,7 @@ class SvgWriterTest {
     fun backgroundIsEmittedAsARect() {
         val svg = SvgWriter.write(doc(listOf(VecLayer("l", "L", listOf(VecShape(line(), VecStyle())))), background = 0xFFFF0000.toInt()))
         assertTrue(svg.contains("<rect"))
-        assertTrue(svg.contains("fill=\"#FF0000\""))
+        assertTrue(svg.contains("fill=\"#ff0000\""))
     }
 
     @Test
@@ -100,7 +108,7 @@ class SvgWriterTest {
         assertTrue(svg.contains("stroke=\"#000000\""))
         assertTrue(svg.contains("stroke-width=\"2.5\""))
         assertTrue(svg.contains("stroke-linecap=\"square\""))
-        assertTrue(svg.contains("stroke-linejoin=\"miter\""))
+        assertTrue(!svg.contains("stroke-linejoin"), "miter is the SVG default and is left out")
         assertTrue(svg.contains("stroke-miterlimit=\"6\""))
     }
 

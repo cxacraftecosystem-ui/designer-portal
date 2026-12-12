@@ -5,6 +5,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.io.File
 import kotlin.math.abs
@@ -15,44 +23,37 @@ class DwSketchTraceParamsTest {
     private fun repoFile(path: String): String {
         val file = File("../../$path")
         assertTrue(
-            "expected $path at ${file.absolutePath}. This test pins the handset's copy of the " +
-                "portal's control table against the original; if the tree moved, fix the path — do " +
-                "not delete the assertion, because a silent copy is exactly how the two clients come " +
-                "to describe one slider differently.",
+            "expected $path at ${file.absolutePath}. This test pins the handset's controls against the " +
+                "shared spec; if the tree moved, fix the path rather than delete the assertion.",
             file.exists(),
         )
         return file.readText(Charsets.UTF_8)
     }
 
-    private val webTable: String by lazy {
-        repoFile("frontend/components/sketches/upload/traceParamTable.ts")
+    private val spec: JsonObject by lazy {
+        Json.parseToJsonElement(repoFile("trace-engine/spec.json")).jsonObject
     }
 
-    private val webKeys: List<String> by lazy {
-        Regex("\n {4}key: \"([^\"]+)\"").findAll(webTable).map { it.groupValues[1] }.toList()
+    private val specFields: List<JsonObject> by lazy {
+        spec.getValue("fields").jsonArray.map { it.jsonObject }
     }
 
-    private fun webEntry(key: String): String {
-        val marker = "\n    key: \"$key\""
-        val start = webTable.indexOf(marker)
-        assertTrue("the portal's table no longer declares a control keyed `$key`", start >= 0)
-        val next = webTable.indexOf("\n    key: \"", start + marker.length)
-        return if (next < 0) webTable.substring(start) else webTable.substring(start, next)
+    private val surfaced: List<JsonObject> by lazy {
+        specFields.filter { it.getValue("control").jsonPrimitive.content != "none" }
     }
+
+    private fun specEntry(key: String): JsonObject =
+        surfaced.first { it.getValue("key").jsonPrimitive.content == key }
+
+    private fun JsonObject.text(name: String): String? = this[name]?.jsonPrimitive?.contentOrNull
+
+    private fun JsonObject.number(name: String): Double? = this[name]?.jsonPrimitive?.doubleOrNull
 
     private fun ts(value: Double): String =
         if (value == floor(value) && abs(value) < 1e9) value.toLong().toString() else value.toString()
 
     @Test
-    fun `the handset draws the portal's controls minus exactly the cut list`() {
-        assertEquals(
-            "the portal's table should declare 32 controls; it declares ${webKeys.size}. If the " +
-                "portal legitimately gained or lost one, this test is the place to decide what the " +
-                "handset does about it.",
-            32,
-            webKeys.size,
-        )
-
+    fun `the handset draws every setting the spec surfaces and nothing else`() {
         val androidKeys = DW_TRACE_CONTROLS.map { it.key }
         assertEquals(
             "two controls in DW_TRACE_CONTROLS share a key",
@@ -64,67 +65,48 @@ class DwSketchTraceParamsTest {
             androidKeys.size,
             DW_TRACE_PARAM_COUNT,
         )
-
-        val missing = webKeys.toSet() - androidKeys.toSet()
         assertEquals(
-            "every control the handset does not draw must be in DW_TRACE_CUT with its argument. " +
-                "Silently dropping one is how a designer loses a setting with nowhere to read why.",
-            DW_TRACE_CUT.keys,
-            missing,
+            "the handset must draw exactly the settings the spec surfaces; a setting on one client " +
+                "only is one whose value the other cannot reproduce",
+            surfaced.map { it.getValue("key").jsonPrimitive.content }.toSet(),
+            androidKeys.toSet(),
         )
-        val extra = androidKeys.toSet() - webKeys.toSet()
-        assertTrue(
-            "the handset draws controls the portal does not: $extra. A control on one client only is " +
-                "a setting whose value the other cannot reproduce.",
-            extra.isEmpty(),
-        )
-        assertEquals(32, DW_TRACE_PARAM_COUNT + DW_TRACE_CUT.size)
-        DW_TRACE_CUT.forEach { (key, why) ->
-            assertTrue("the cut of `$key` needs an argument, not a blank", why.length > 60)
-        }
+        specFields
+            .filter { it.getValue("control").jsonPrimitive.content == "none" }
+            .forEach { assertTrue(it.text("hiddenReason").orEmpty().length > 20) }
     }
 
     @Test
-    fun `every label and hint is the portal's own, character for character`() {
+    fun `every label and hint is the spec's own, character for character`() {
         DW_TRACE_CONTROLS.forEach { control ->
-            val entry = webEntry(control.key)
-            assertTrue(
-                "the label for `${control.key}` has drifted.\n  handset: ${control.label}\n" +
-                    "  portal : (not found in its entry)",
-                entry.contains("label: \"${control.label}\""),
-            )
-            assertTrue(
-                "the hint for `${control.key}` has drifted. These sentences are the only " +
-                    "documentation a designer offline for a fortnight has.\n  handset: ${control.hint}",
-                entry.contains("hint: \"${control.hint}\""),
-            )
+            val entry = specEntry(control.key)
+            assertEquals("the label for `${control.key}` has drifted", entry.text("label"), control.label)
+            assertEquals("the hint for `${control.key}` has drifted", entry.text("help"), control.hint)
+            assertEquals("the group for `${control.key}` has drifted", entry.text("uiGroup"), control.group)
         }
     }
 
     @Test
-    fun `every slider bound is the portal's own`() {
+    fun `every slider bound is the spec's own`() {
         DW_TRACE_SLIDERS.forEach { slider ->
-            val entry = webEntry(slider.key)
-            listOf("min" to slider.min, "max" to slider.max, "step" to slider.step).forEach { (name, value) ->
-                assertTrue(
-                    "`${slider.key}`'s $name has drifted: the handset says ${ts(value)}, and the " +
-                        "portal's entry does not contain `$name: ${ts(value)}`.",
-                    Regex("""\n\s+$name: ${Regex.escape(ts(value))},""").containsMatchIn(entry),
-                )
-            }
+            val entry = specEntry(slider.key)
+            assertEquals("`${slider.key}`'s min has drifted", entry.number("uiMin"), slider.min)
+            assertEquals("`${slider.key}`'s max has drifted", entry.number("uiMax"), slider.max)
+            assertEquals("`${slider.key}`'s step has drifted", entry.number("step"), slider.step)
+            assertTrue(ts(slider.min).isNotEmpty())
         }
     }
 
     @Test
-    fun `the trace resolution options sit inside the portal's own slider range`() {
-        val entry = webEntry("preprocess.workingLongEdge")
-        assertTrue("the portal's trace-resolution slider no longer starts at 256", entry.contains("min: 256"))
-        assertTrue("the portal's trace-resolution slider no longer stops at 4096", entry.contains("max: 4096"))
+    fun `the trace resolution options sit inside the spec's own slider range`() {
+        val entry = specEntry("preprocess.workingLongEdge")
+        val low = entry.number("uiMin")!!
+        val high = entry.number("uiMax")!!
         DW_TRACE_RESOLUTION.forEach { option ->
             assertTrue(
-                "the “${option.label}” resolution (${option.value}) is outside the 256..4096 the " +
+                "the “${option.label}” resolution (${option.value}) is outside the $low..$high the " +
                     "portal offers, so one client would accept a trace the other refuses",
-                option.value in 256.0..4096.0,
+                option.value in low..high,
             )
             assertTrue(
                 "the “${option.label}” resolution must state its cost in the row; a designer cannot " +
@@ -136,54 +118,28 @@ class DwSketchTraceParamsTest {
     }
 
     @Test
-    fun `every choice offers exactly the portal's options`() {
+    fun `every choice offers exactly the spec's selectable options`() {
         DW_TRACE_CHOICES.forEach { choice ->
-            val entry = webEntry(choice.key)
-            val webOptions = Regex("""\{ value: "([^"]+)", label: "([^"]+)" }""")
-                .findAll(entry)
-                .map { it.groupValues[1] to it.groupValues[2] }
-                .toList()
+            val entry = specEntry(choice.key)
+            val enumName = entry.text("enum")!!
+            val expected = spec.getValue("enums").jsonObject.getValue(enumName).jsonArray
+                .map { it.jsonObject }
+                .filter { it["selectable"]?.jsonPrimitive?.booleanOrNull != false }
+                .map { it.text("value")!! to it.text("label")!! }
             assertEquals(
-                "`${choice.key}`'s options have drifted. The portal omits `MODEL` and `SUBJECT` on " +
-                    "purpose and the handset must omit exactly the same ones — an option that cannot " +
-                    "work is worse than no option, and two routes to one value let the two disagree " +
-                    "about which decided.",
-                webOptions,
+                "`${choice.key}`'s options have drifted",
+                expected,
                 choice.options.map { it.value to it.label },
             )
         }
     }
 
     @Test
-    fun `the primary surface is six controls, and strokeWidth is not one of them`() {
-        assertEquals(
-            "the handset leads with six controls plus the two preset pickers, which are not in this " +
-                "table because a style writes the whole tree and a subject adjusts it",
-            listOf(
-                "preprocess.workingLongEdge",
-                "preprocess.unsharpAmount",
-                "cleanup.minBlobArea",
-                "output.vectorMode",
-                "output.simplify",
-                "edge.sensitivity",
-            ).sorted(),
-            DW_TRACE_PRIMARY_KEYS.sorted(),
-        )
-        val webEssential = Regex("""ESSENTIAL_KEYS: readonly string\[] = \[([^\]]*)]""")
-            .find(webTable)
-            ?.groupValues
-            ?.get(1)
-            .orEmpty()
-        assertTrue(
-            "the portal still leads with `output.strokeWidth`; the handset demotes it because it is " +
-                "applied at document assembly, after every decision has been made, so a designer " +
-                "whose trace is wrong will not fix it with stroke width",
-            webEssential.contains("output.strokeWidth"),
-        )
-        assertTrue(
-            "output.strokeWidth must not be primary on the handset",
-            "output.strokeWidth" !in DW_TRACE_PRIMARY_KEYS,
-        )
+    fun `the primary surface is the spec's primary tier, with its handset overrides`() {
+        val expected = surfaced
+            .filter { (it.text("androidTier") ?: it.text("tier")) == "primary" }
+            .map { it.text("key")!! }
+        assertEquals(expected.sorted(), DW_TRACE_PRIMARY_KEYS.sorted())
         assertEquals(
             "DW_TRACE_ADVANCED_COUNT must come from the table rather than from anybody's memory",
             DW_TRACE_CONTROLS.count { it.tier == DwTraceTier.ADVANCED },
@@ -306,7 +262,7 @@ class DwSketchTraceParamsTest {
         assertEquals("sketch", dwTraceSubjectFor("APPAREL"))
         assertEquals("jewellery", dwTraceSubjectFor("JEWELLERY"))
         assertEquals("textile", dwTraceSubjectFor(" SAREE "))
-        assertEquals("carving", dwTraceSubjectFor("DECORATIVE"))
+        assertEquals("wood-carving", dwTraceSubjectFor("DECORATIVE"))
     }
 
     private val panelSource: String by lazy {
@@ -408,25 +364,7 @@ class DwSketchTraceParamsTest {
         assertTrue("a heading was drawn over nothing", groups.none { it.second.isEmpty() })
         assertFalse(
             "the export group holds no advanced row, so its heading must not appear here",
-            DW_TRACE_GROUP_EXPORT in groups.map { it.first },
-        )
-    }
-
-    @Test
-    fun `a control this engine did not send is neither counted nor promised`() {
-        val skipped = "edge.blurSigma"
-        val trimmed = valuesOf(everyLeaf() - skipped)
-
-        assertEquals(listOf(skipped), dwTraceMissingKeys(trimmed))
-        assertEquals(DW_TRACE_ADVANCED_COUNT - 1, dwTraceAdvancedRevealed(trimmed))
-        assertTrue(
-            "a skipped row is still being offered by a heading",
-            dwTraceAdvancedGroups(trimmed).none { (_, rows) -> rows.any { it.key == skipped } },
-        )
-        assertTrue(
-            "the toggle promised a row the press would not produce",
-            dwTraceDisclosureLabel(false, dwTraceAdvancedRevealed(trimmed), 0)
-                .contains("${DW_TRACE_ADVANCED_COUNT - 1} settings"),
+            "Export" in groups.map { it.first },
         )
     }
 

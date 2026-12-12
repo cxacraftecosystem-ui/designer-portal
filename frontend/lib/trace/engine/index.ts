@@ -3,6 +3,7 @@ export type { ImageDataLike, Range } from './buffers';
 
 export * as Classify from './classify';
 export * as Color from './color';
+export * as ColourRegions from './colourRegions';
 export * as Components from './components';
 export * as Contrast from './contrast';
 export * as Convolve from './convolve';
@@ -38,6 +39,7 @@ export * as Smooth from './smooth';
 export * as StrokeStyle from './strokeStyle';
 export * as SvgPathData from './svgPathData';
 export * as SvgWriter from './svgWriter';
+export * as TrueScale from './trueScale';
 export * as Vectorize from './vectorize';
 
 export {
@@ -88,8 +90,10 @@ export type { ExportOptionsInit } from './exportFormats';
 
 export {
   AUTO_THRESHOLD,
+  ColourCount,
   DenoiseMode,
   EdgeEngine,
+  LightingMode,
   Limits,
   MatteMode,
   ThinningMode,
@@ -144,3 +148,12 @@ export * as Params from './params';
 export * as Project from './project';
 export * as ExportFormats from './exportFormats';
 export * as Exporter from './exportFormats';
+
+export * as Noise from './noise';
+export * as Chroma from './chroma';
+export * as Flatten from './flatten';
+export type { Lighting } from './flatten';
+export type { DenoisePlan, NoiseEstimate, NoiseReport } from './noise';
+export { CLEAN_PHOTO_BYTES_PER_PIXEL, CLEAN_PHOTO_CAPABILITIES, CLEAN_PHOTO_JPEG_QUALITY, cleanPhoto } from './cleanPhoto';
+export type { CleanPhotoCapabilities, CleanPhotoOptions, CleanPhotoParams, CleanPhotoReport, CleanPhotoResult } from './cleanPhoto';
+export { Xorshift32 } from './random';

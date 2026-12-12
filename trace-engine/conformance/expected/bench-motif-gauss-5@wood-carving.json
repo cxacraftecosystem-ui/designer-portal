@@ -1,0 +1,404 @@
+{
+  "format": "trace-conformance-expected@1",
+  "id": "bench-motif-gauss-5@wood-carving",
+  "stageIds": [
+    "orient",
+    "perspective",
+    "downscale",
+    "noise",
+    "matte",
+    "crop",
+    "chroma",
+    "grayscale",
+    "deblock",
+    "denoise",
+    "flatten",
+    "contrast",
+    "edge",
+    "binarise",
+    "morphology",
+    "blobs",
+    "skeleton",
+    "prune",
+    "bridge",
+    "distance",
+    "vectorise",
+    "style",
+    "assemble"
+  ],
+  "stages": [
+    {
+      "id": "orient",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 2534400
+    },
+    {
+      "id": "perspective",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "downscale",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "noise",
+      "kind": "none",
+      "peakBytes": 211200
+    },
+    {
+      "id": "matte",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "crop",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176716676569732,
+      "std": 0.21225833375818992,
+      "q": [
+        0.257516339869281,
+        0.3437908496732026,
+        0.5869281045751634,
+        0.8483660130718954,
+        0.8588235294117647,
+        0.8718954248366013,
+        0.8797385620915033
+      ],
+      "peakBytes": 211200
+    },
+    {
+      "id": "chroma",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176381214101631,
+      "std": 0.21229823903563436,
+      "q": [
+        0.257516339869281,
+        0.338562091503268,
+        0.5908496732026144,
+        0.8457516339869281,
+        0.8588235294117647,
+        0.8745098039215686,
+        0.8849673202614379
+      ],
+      "peakBytes": 1161600
+    },
+    {
+      "id": "grayscale",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7329953125260319,
+      "std": 0.23538925256195334,
+      "q": [
+        0.2538784444332123,
+        0.2700117528438568,
+        0.7174196243286133,
+        0.867537260055542,
+        0.8793019652366638,
+        0.8949882388114929,
+        0.9032784104347229
+      ],
+      "peakBytes": 633600
+    },
+    {
+      "id": "deblock",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7329953125234919,
+      "std": 0.23533068250242822,
+      "q": [
+        0.2555411756038666,
+        0.270501971244812,
+        0.7184901833534241,
+        0.8678784370422363,
+        0.8793019652366638,
+        0.8927931189537048,
+        0.902384340763092
+      ],
+      "peakBytes": 633600
+    },
+    {
+      "id": "denoise",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7329996264675124,
+      "std": 0.2350515055820167,
+      "q": [
+        0.26938945055007935,
+        0.2717360556125641,
+        0.725164532661438,
+        0.8740637302398682,
+        0.87607741355896,
+        0.8782314658164978,
+        0.8797311782836914
+      ],
+      "peakBytes": 1267200
+    },
+    {
+      "id": "flatten",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7329996264675124,
+      "std": 0.2350515055820167,
+      "q": [
+        0.26938945055007935,
+        0.2717360556125641,
+        0.725164532661438,
+        0.8740637302398682,
+        0.87607741355896,
+        0.8782314658164978,
+        0.8797311782836914
+      ],
+      "peakBytes": 475200
+    },
+    {
+      "id": "contrast",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7391158343591925,
+      "std": 0.22780466242142022,
+      "q": [
+        0.2948960065841675,
+        0.3039572238922119,
+        0.7041366696357727,
+        0.8745098114013672,
+        0.878300666809082,
+        0.8894117474555969,
+        0.8963671922683716
+      ],
+      "peakBytes": 1056000
+    },
+    {
+      "id": "edge",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.9293108168709155,
+      "std": 0.25621549356460366,
+      "q": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 3168000
+    },
+    {
+      "id": "binarise",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 3733,
+      "components": 4,
+      "hash": "5167fd670f47a1b0",
+      "peakBytes": 686400
+    },
+    {
+      "id": "morphology",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 3753,
+      "components": 4,
+      "hash": "723c7eec47077f43",
+      "peakBytes": 633600
+    },
+    {
+      "id": "blobs",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 3753,
+      "components": 4,
+      "hash": "723c7eec47077f43",
+      "peakBytes": 792000
+    },
+    {
+      "id": "skeleton",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 934,
+      "components": 4,
+      "hash": "79d4c37c0c2e59a3",
+      "peakBytes": 792000
+    },
+    {
+      "id": "prune",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 934,
+      "components": 4,
+      "hash": "79d4c37c0c2e59a3",
+      "peakBytes": 844800
+    },
+    {
+      "id": "bridge",
+      "kind": "mask",
+      "width": 240,
+      "height": 220,
+      "count": 934,
+      "components": 4,
+      "hash": "79d4c37c0c2e59a3",
+      "peakBytes": 528000
+    },
+    {
+      "id": "distance",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.10679445394060828,
+      "std": 0.4111102179275844,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2
+      ],
+      "peakBytes": 1372800
+    },
+    {
+      "id": "vectorise",
+      "kind": "shapes",
+      "paths": 27,
+      "nodes": 72,
+      "length": 1131.5179132026383,
+      "bbox": [
+        31.565656900405884,
+        26.560707092285156,
+        217.96764988079667,
+        195.9220676422119
+      ],
+      "peakBytes": 952704
+    },
+    {
+      "id": "style",
+      "kind": "shapes",
+      "paths": 27,
+      "nodes": 72,
+      "length": 1131.5179132026383,
+      "bbox": [
+        31.565656900405884,
+        26.560707092285156,
+        217.96764988079667,
+        195.9220676422119
+      ],
+      "peakBytes": 691008
+    },
+    {
+      "id": "assemble",
+      "kind": "document",
+      "width": 240,
+      "height": 220,
+      "paths": 27,
+      "nodes": 72,
+      "length": 1131.5179132026383,
+      "bbox": [
+        31.565656900405884,
+        26.560707092285156,
+        217.96764988079667,
+        195.9220676422119
+      ],
+      "peakBytes": 691008
+    }
+  ],
+  "raster": {
+    "width": 240,
+    "height": 220,
+    "bits": "eNrtmEtu2zAQQIeiIQmo0GiphRHrCFq6QIHqKDqCl1kUMI/G3kRH8DKLIkz1ITXDGREpkFWrQWILeuJv/jLAIYccgsU9EvACF7NPH/PfLD+cc45AbQDO84VzIwAostBXACimi8rfeUH0Oj1vAaDxd54RHfzH4O8UiE7DoPtz0Yed0E0t27L+ltpo4bemtkMbsuX5GTRio2c/v0ivy1JWprfla5Tp6B+SqLJ+AZGuV41IvV4qkebhW6JVmEOiZVhfosGoIq2DISXa+Yteom1wEYkGd2kl2n+MdhINzlRL1HwGbZK0zDjdBhwU0yZJa4maFIVPoV2StlnK60Taf4z2WSpSRBqizGapCDVZIrqVSJtgjiyRVbRIfUbKRLplM/3XmTCdRdMZOJ29feZ/JKvGmKw4OzVlrVY79WipdF92almokiJd/O66R2+rA8n0vGpMpsX6r5juvaav1G6GNA1qJGFBaGEv1LUL0q3cH9R5n6V+J9z8LlHtfk/Tur2GqnDOvR795n8oT0n6zaboMCSgMk2C6q25FiQPOVGSCudJJiQTMulI1MbSoggVjotKExeL4peLQfErqAq1loKqUFvKJMPvKYIiIaHKU5KW9PWEqRklwJ6reUt2T85wNYcxN3hwNfs6ruxaSYRXqHlzBVekV1YOsak1qtQVxKbO0ecVYmNWiHYQG7NE8w/MXDXam2XmatG5DDPIsCl4nkBzZSxTqOh9cTt954cRdWhkxyyudWETZaA28hvqXT1TxkJOjNZofU47tHdOB3RuTi3qHxlVuH/kFG+AUY2dntEc+wijFVZaHmuywbMwK9R4B4y2+GzMvgPWC/MNix9UEIwMwjSRTypqLYvcIXLPhnl7TgMqipSK+l8UZSXNeVGE4oBT0Y8oNFiVmdpPLSpyHpXTrDLQaNR0LUsjWVnfU7OImjbxUpg92gAUr7BHS6GcJKiNEzWRHkDysVU9JBvf43KCW8/iF02gp7NGN3769wfvGSPcXRALl7ej9zrkH5R3pm2vYw=="
+  },
+  "notes": [
+    "Auto-detection is set to suggest only, so nothing below was actually changed.",
+    "Auto-detection read this as flat graphic (59% sure) and applied \"Logo & flat graphic\", which changed the noise filter (off), local contrast, now off, background separation, simplify, minimum blob area, the curve fitting tolerance, gap closing and centreline thinning.",
+    "Measured noise 3.3 on 0 to 255 (effective 5.0), so it was smoothed with an edge-keeping bilateral filter. JPEG block edges were softened first.",
+    "Colour speckle (about 3 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
+    "Dropped 119 paths shorter than 3 px, and kept 27 paths.",
+    "Fitted 27 paths with 72 nodes, 2.7 nodes per path."
+  ],
+  "classifier": {
+    "kind": "FLAT_GRAPHIC",
+    "confidence": 0.587,
+    "subject": "logo"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 27,
+    "nodes": 722,
+    "length": 2426.8817232669644,
+    "bbox": [
+      30.767633660715852,
+      25.76274423942147,
+      218.76608728687702,
+      196.72199283589723
+    ]
+  }
+}

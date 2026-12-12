@@ -250,7 +250,7 @@ grep -n "ENQUEUEABLE_PROCESSING_REQUESTS" backend/app/api/routes/media.py
 grep -rn "ai_features" backend/app/api/routes/
 
 # 4. The vendored engine has not drifted from the copy this describes: compare against
-#    frontend/lib/trace/UPSTREAM-MANIFEST.txt, following that README's own instructions.
+#    trace-engine/MANIFEST.txt, following that README's own instructions.
 
 # 5. The docs gate.
 node docs/tools/check-docs.mjs

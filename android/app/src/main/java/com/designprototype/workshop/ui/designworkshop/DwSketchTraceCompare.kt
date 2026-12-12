@@ -75,6 +75,48 @@ enum class DwTraceCompareMode {
 
 const val DW_TRACE_COMPARE_START: Float = 0f
 
+@androidx.compose.runtime.Immutable
+data class DwCompareLabels(
+    val before: String,
+    val after: String,
+    val beforeChip: String,
+    val afterChip: String,
+    val subject: String,
+    val wipeHint: String,
+    val stripDescription: String,
+    val start: Float,
+    val offerDifference: Boolean,
+    val paintedOnWhite: Boolean,
+) {
+    companion object {
+        val TRACE = DwCompareLabels(
+            before = "Photograph",
+            after = "Traced drawing",
+            beforeChip = "Photograph",
+            afterChip = "Drawing",
+            subject = "Trace over its photo.",
+            wipeHint = "Drag to compare. Press and hold to see the photo.",
+            stripDescription = "Compare photo and trace",
+            start = DW_TRACE_COMPARE_START,
+            offerDifference = true,
+            paintedOnWhite = true,
+        )
+
+        val CLEAN_PHOTO = DwCompareLabels(
+            before = "Original",
+            after = "Cleaned",
+            beforeChip = "Original",
+            afterChip = "Cleaned",
+            subject = "The cleaned photo over the original.",
+            wipeHint = "Drag to compare. Press and hold to see the original.",
+            stripDescription = "Compare original and cleaned photo",
+            start = 0.5f,
+            offerDifference = false,
+            paintedOnWhite = false,
+        )
+    }
+}
+
 private const val DW_TRACE_PEEK_HOLD_MS: Long = 220L
 
 private const val DW_TRACE_MAX_ZOOM: Float = 6f
@@ -93,6 +135,7 @@ fun DwSketchTraceCompare(
     differenceRefusal: String = "",
     onDifferenceWanted: () -> Unit = {},
     enabled: Boolean = true,
+    labels: DwCompareLabels = DwCompareLabels.TRACE,
 ) {
     val widthGap = abs(photograph.width - trace.width)
     val heightGap = abs(photograph.height - trace.height)
@@ -107,7 +150,7 @@ fun DwSketchTraceCompare(
     val stillness = LocalAppPreferences.current.reducedMotion
 
     var mode by remember { mutableStateOf(DwTraceCompareMode.WIPE) }
-    var seam by remember { mutableFloatStateOf(DW_TRACE_COMPARE_START) }
+    var seam by remember { mutableFloatStateOf(labels.start) }
     var peeking by remember { mutableStateOf(false) }
 
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -126,7 +169,7 @@ fun DwSketchTraceCompare(
     )
 
     val percent = (shown * 100f).roundToInt()
-    val speech = "$percent% Photograph, ${100 - percent}% Traced drawing"
+    val speech = "$percent% ${labels.before}, ${100 - percent}% ${labels.after}"
 
     val aspect = if (photograph.height > 0) {
         photograph.width.toFloat() / photograph.height.toFloat()
@@ -141,7 +184,7 @@ fun DwSketchTraceCompare(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             DwPanelChip(
-                label = "Drawing",
+                label = labels.afterChip,
                 selected = mode == DwTraceCompareMode.DRAWING,
                 enabled = enabled,
             ) { mode = DwTraceCompareMode.DRAWING }
@@ -151,17 +194,19 @@ fun DwSketchTraceCompare(
                 enabled = enabled,
             ) { mode = DwTraceCompareMode.WIPE }
             DwPanelChip(
-                label = "Photograph",
+                label = labels.beforeChip,
                 selected = mode == DwTraceCompareMode.PHOTOGRAPH,
                 enabled = enabled,
             ) { mode = DwTraceCompareMode.PHOTOGRAPH }
-            DwPanelChip(
-                label = DW_TRACE_DIFFERENCE_LABEL,
-                selected = mode == DwTraceCompareMode.DIFFERENCE,
-                enabled = enabled,
-            ) {
-                mode = DwTraceCompareMode.DIFFERENCE
-                if (difference == null) onDifferenceWanted()
+            if (labels.offerDifference) {
+                DwPanelChip(
+                    label = DW_TRACE_DIFFERENCE_LABEL,
+                    selected = mode == DwTraceCompareMode.DIFFERENCE,
+                    enabled = enabled,
+                ) {
+                    mode = DwTraceCompareMode.DIFFERENCE
+                    if (difference == null) onDifferenceWanted()
+                }
             }
         }
 
@@ -197,7 +242,7 @@ fun DwSketchTraceCompare(
                     contentDescription = if (mode == DwTraceCompareMode.DIFFERENCE) {
                         DW_TRACE_DIFFERENCE_DESCRIPTION
                     } else {
-                        "Trace over its photo. $speech."
+                        "${labels.subject} $speech."
                     }
                 },
         ) {
@@ -252,10 +297,10 @@ fun DwSketchTraceCompare(
                 DwCompareBadge(DW_TRACE_DIFFERENCE_LABEL, Modifier.align(Alignment.TopStart))
             } else {
                 if (shown > 0.18f) {
-                    DwCompareBadge("Photograph", Modifier.align(Alignment.TopStart))
+                    DwCompareBadge(labels.before, Modifier.align(Alignment.TopStart))
                 }
                 if (shown < 0.82f) {
-                    DwCompareBadge("Traced drawing", Modifier.align(Alignment.TopEnd))
+                    DwCompareBadge(labels.after, Modifier.align(Alignment.TopEnd))
                 }
             }
             if (zoom > 1.01f) {
@@ -271,10 +316,11 @@ fun DwSketchTraceCompare(
                 position = shown,
                 enabled = enabled && !peeking,
                 speech = speech,
+                description = labels.stripDescription,
                 onPosition = { seam = it.coerceIn(0f, 1f) },
             )
             Text(
-                "Drag to compare. Press and hold to see the photo.",
+                labels.wipeHint,
                 color = MaterialTheme.field.muted,
                 style = MaterialTheme.typography.bodySmall,
                 lineHeight = 16.sp,
@@ -303,12 +349,18 @@ fun DwSketchTraceCompare(
             tracedWidth = tracedWidth,
             tracedHeight = tracedHeight,
         )
-        Text(
-            if (reduction.isEmpty()) DW_TRACE_COMPARE_WHITE_NOTE else "$DW_TRACE_COMPARE_WHITE_NOTE $reduction",
-            color = MaterialTheme.field.muted,
-            style = MaterialTheme.typography.bodySmall,
-            lineHeight = 16.sp,
-        )
+        val footnote = listOfNotNull(
+            DW_TRACE_COMPARE_WHITE_NOTE.takeIf { labels.paintedOnWhite },
+            reduction.ifEmpty { null },
+        ).joinToString(" ")
+        if (footnote.isNotEmpty()) {
+            Text(
+                footnote,
+                color = MaterialTheme.field.muted,
+                style = MaterialTheme.typography.bodySmall,
+                lineHeight = 16.sp,
+            )
+        }
     }
 }
 
@@ -317,6 +369,7 @@ private fun DwTraceWipeStrip(
     position: Float,
     enabled: Boolean,
     speech: String,
+    description: String,
     onPosition: (Float) -> Unit,
 ) {
     var width by remember { mutableFloatStateOf(0f) }
@@ -343,7 +396,7 @@ private fun DwTraceWipeStrip(
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(position.coerceIn(0f, 1f), 0f..1f)
                 stateDescription = speech
-                contentDescription = "Compare photo and trace"
+                contentDescription = description
             },
         contentAlignment = Alignment.CenterStart,
     ) {

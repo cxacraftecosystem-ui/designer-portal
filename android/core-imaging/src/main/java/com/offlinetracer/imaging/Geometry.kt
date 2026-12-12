@@ -7,7 +7,6 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 object Geometry {
 
@@ -155,50 +154,38 @@ object Geometry {
     }
 
     fun detectDocumentQuad(src: GrayF): FloatArray? {
-        val w = src.width
-        val h = src.height
-        if (w < 8 || h < 8) return null
-
-        val blurred = Convolve.gaussianBlur(src, 1.4f)
-        val magnitude = Convolve.gradients(blurred).magnitude()
-        val range = magnitude.range()
-        if (range.second - range.first <= 1e-6f) return null
-        val t = Threshold.otsu(Contrast.stretch(magnitude))
-        val high = range.first + t * (range.second - range.first)
-        val edges = EdgeCanny.detect(src, 1.4f, high * 0.4f, high)
-
-        val joined = Morphology.close(edges, 2)
-        val labels = Components.label(joined, 8)
-        if (labels.count < 1) return null
-        var bestLabel = 0
-        var bestArea = 0
-        for (l in 1..labels.count) {
-            val a = labels.areaOf(l)
-            if (a > bestArea) {
-                bestArea = a
-                bestLabel = l
+        val longEdge = maxOf(src.width, src.height)
+        val scale = if (longEdge > QUAD_PROXY) QUAD_PROXY.toDouble() / longEdge else 1.0
+        val pw = maxOf(8, Math.round(src.width * scale).toInt())
+        val ph = maxOf(8, Math.round(src.height * scale).toInt())
+        val proxy = Resample.resize(src, pw, ph)
+        val mag = Convolve.gradients(Convolve.gaussianBlur(proxy, 1.2f)).magnitude()
+        val t = Threshold.medianDouble(mag) * 3.0 + 1e-4
+        val d = mag.data
+        var count = 0
+        for (v in d) if (v > t) count++
+        if (count < 4) return null
+        val points = LongArray(count)
+        var k = 0
+        for (y in 0 until ph) {
+            for (x in 0 until pw) {
+                if (d[y * pw + x] > t) points[k++] = (x.toLong() shl 32) or y.toLong()
             }
         }
-        if (bestLabel == 0) return null
-
-        val hull = convexHullOf(labels.maskOf(bestLabel)) ?: return null
-        val perimeter = polygonPerimeter(hull)
-        if (perimeter <= 0f) return null
-        val frameArea = w.toFloat() * h.toFloat()
-
-        var step = 0
-        while (step < 20) {
-            val eps = (0.010f + 0.005f * step) * perimeter
-            val approx = approxPolyClosed(hull, eps)
-            val vertices = approx.size / 2
-            if (vertices == 4) {
-                if (abs(polygonArea(approx)) > 0.15f * frameArea) return orderQuad(approx)
-                return null
-            }
-            if (vertices < 4) return null
-            step++
+        points.sort()
+        val hull = convexHull(points)
+        if (hull.size < 8) return null
+        val quad = reduceToQuad(hull) ?: return null
+        if (abs(shoelace(quad)) < QUAD_MIN_AREA_FRACTION * pw * ph) return null
+        val corners = refineQuad(quad, mag, t)
+        val sx = src.width.toDouble() / pw
+        val sy = src.height.toDouble() / ph
+        val full = FloatArray(8)
+        for (i in 0 until 4) {
+            full[i * 2] = ((corners[i * 2] + 0.5) * sx - 0.5).toFloat()
+            full[i * 2 + 1] = ((corners[i * 2 + 1] + 0.5) * sy - 0.5).toFloat()
         }
-        return null
+        return orderQuad(full)
     }
 
     fun orderQuad(quad: FloatArray): FloatArray {
@@ -352,208 +339,178 @@ object Geometry {
         )
     }
 
-    private fun convexHullOf(mask: Mask): FloatArray? {
-        val w = mask.width
-        val h = mask.height
-        val packed = LongArray(2 * h)
-        var np = 0
-        for (y in 0 until h) {
-            val row = y * w
-            var lo = -1
-            var hi = -1
-            for (x in 0 until w) {
-                if (mask.data[row + x]) {
-                    if (lo < 0) lo = x
-                    hi = x
-                }
-            }
-            if (lo >= 0) {
-                packed[np++] = (lo.toLong() shl 32) or y.toLong()
-                if (hi != lo) packed[np++] = (hi.toLong() shl 32) or y.toLong()
-            }
-        }
-        if (np < 3) return null
-        val pts = packed.copyOf(np)
-        java.util.Arrays.sort(pts)
-
-        val n = pts.size
-        val stack = IntArray(2 * n + 1)
-        var k = 0
+    private fun convexHull(points: LongArray): DoubleArray {
+        val n = points.size
+        val lower = IntArray(n)
+        var nl = 0
         for (i in 0 until n) {
-            while (k >= 2 && cross(pts[stack[k - 2]], pts[stack[k - 1]], pts[i]) <= 0L) k--
-            stack[k++] = i
+            while (nl >= 2 && cross(points[lower[nl - 2]], points[lower[nl - 1]], points[i]) <= 0L) nl--
+            lower[nl++] = i
         }
-        val lowerEnd = k + 1
-        for (i in n - 2 downTo 0) {
-            while (k >= lowerEnd && cross(pts[stack[k - 2]], pts[stack[k - 1]], pts[i]) <= 0L) k--
-            stack[k++] = i
+        val upper = IntArray(n)
+        var nu = 0
+        for (i in n - 1 downTo 0) {
+            while (nu >= 2 && cross(points[upper[nu - 2]], points[upper[nu - 1]], points[i]) <= 0L) nu--
+            upper[nu++] = i
         }
-        val count = k - 1
-        if (count < 3) return null
-        val out = FloatArray(count * 2)
-        for (i in 0 until count) {
-            val p = pts[stack[i]]
-            out[i * 2] = (p ushr 32).toInt().toFloat()
-            out[i * 2 + 1] = (p and 0xFFFFFFFFL).toInt().toFloat()
+        val total = nl - 1 + nu - 1
+        if (total < 3) return DoubleArray(0)
+        val hull = DoubleArray(total * 2)
+        var w = 0
+        for (j in 0 until nl - 1) {
+            hull[w++] = (points[lower[j]] ushr 32).toDouble()
+            hull[w++] = (points[lower[j]] and 0xFFFFFFFFL).toDouble()
         }
-        return out
+        for (j in 0 until nu - 1) {
+            hull[w++] = (points[upper[j]] ushr 32).toDouble()
+            hull[w++] = (points[upper[j]] and 0xFFFFFFFFL).toDouble()
+        }
+        return hull
     }
 
     private fun cross(o: Long, a: Long, b: Long): Long {
-        val ox = (o ushr 32).toInt().toLong()
-        val oy = (o and 0xFFFFFFFFL).toInt().toLong()
-        val ax = (a ushr 32).toInt().toLong()
-        val ay = (a and 0xFFFFFFFFL).toInt().toLong()
-        val bx = (b ushr 32).toInt().toLong()
-        val by = (b and 0xFFFFFFFFL).toInt().toLong()
-        return (ax - ox) * (by - oy) - (ay - oy) * (bx - ox)
+        val ox = o ushr 32
+        val oy = o and 0xFFFFFFFFL
+        return ((a ushr 32) - ox) * ((b and 0xFFFFFFFFL) - oy) - ((a and 0xFFFFFFFFL) - oy) * ((b ushr 32) - ox)
     }
 
-    private fun approxPolyClosed(poly: FloatArray, epsilon: Float): FloatArray {
-        val n = poly.size / 2
-        if (n <= 4) return poly.copyOf()
+    private fun shoelace(p: DoubleArray): Double {
+        var s = 0.0
+        val n = p.size / 2
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            s += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]
+        }
+        return s * 0.5
+    }
 
-        var start = 0
-        var best = -1f
-        val x0 = poly[0]
-        val y0 = poly[1]
-        for (i in 1 until n) {
-            val dx = poly[i * 2] - x0
-            val dy = poly[i * 2 + 1] - y0
-            val d = dx * dx + dy * dy
-            if (d > best) {
-                best = d
-                start = i
+    private fun reduceToQuad(hull: DoubleArray): DoubleArray? {
+        var pts = hull
+        var n = pts.size / 2
+        var guard = 0
+        while (n > 4 && guard++ < 4096) {
+            var bestIdx = -1
+            var bestCost = Double.POSITIVE_INFINITY
+            for (i in 0 until n) {
+                val p = ((i - 1 + n) % n) * 2
+                val c = i * 2
+                val q = ((i + 1) % n) * 2
+                val cost = abs(
+                    (pts[c] - pts[p]) * (pts[q + 1] - pts[p + 1]) -
+                        (pts[c + 1] - pts[p + 1]) * (pts[q] - pts[p]),
+                )
+                if (cost < bestCost) {
+                    bestCost = cost
+                    bestIdx = i
+                }
+            }
+            if (bestIdx < 0) break
+            val next = DoubleArray(pts.size - 2)
+            System.arraycopy(pts, 0, next, 0, bestIdx * 2)
+            System.arraycopy(pts, bestIdx * 2 + 2, next, bestIdx * 2, pts.size - bestIdx * 2 - 2)
+            pts = next
+            n--
+        }
+        if (n < 4) return null
+        return pts.copyOf(8)
+    }
+
+    private fun refineQuad(quad: DoubleArray, mag: GrayF, t: Double): DoubleArray {
+        val lines = DoubleArray(16)
+        for (k in 0 until 4) {
+            val ax = quad[k * 2]
+            val ay = quad[k * 2 + 1]
+            val bx = quad[((k + 1) % 4) * 2]
+            val by = quad[((k + 1) % 4) * 2 + 1]
+            if (!fitSide(ax, ay, bx, by, mag, t, lines, k * 4)) {
+                lines[k * 4] = ax
+                lines[k * 4 + 1] = ay
+                lines[k * 4 + 2] = bx - ax
+                lines[k * 4 + 3] = by - ay
             }
         }
-        var second = start
-        best = -1f
-        val xs = poly[start * 2]
-        val ys = poly[start * 2 + 1]
-        for (i in 0 until n) {
-            val dx = poly[i * 2] - xs
-            val dy = poly[i * 2 + 1] - ys
-            val d = dx * dx + dy * dy
-            if (d > best) {
-                best = d
-                second = i
+        val out = DoubleArray(8)
+        for (k in 0 until 4) {
+            val p = ((k + 3) % 4) * 4
+            val c = k * 4
+            val cross = lines[p + 2] * lines[c + 3] - lines[p + 3] * lines[c + 2]
+            var x = quad[k * 2]
+            var y = quad[k * 2 + 1]
+            if (abs(cross) > 1e-9) {
+                val s = ((lines[c] - lines[p]) * lines[c + 3] - (lines[c + 1] - lines[p + 1]) * lines[c + 2]) / cross
+                val ix = lines[p] + s * lines[p + 2]
+                val iy = lines[p + 1] + s * lines[p + 3]
+                if (Math.hypot(ix - x, iy - y) <= QUAD_CORNER_SHIFT) {
+                    x = ix
+                    y = iy
+                }
             }
-        }
-
-        val order = IntArray(n + 1)
-        for (i in 0..n) order[i] = (start + i) % n
-        var mid = (second - start + n) % n
-        if (mid == 0) mid = n / 2
-
-        val keep = BooleanArray(n + 1)
-        keep[0] = true
-        keep[mid] = true
-        keep[n] = true
-        dpRange(poly, order, 0, mid, epsilon, keep)
-        dpRange(poly, order, mid, n, epsilon, keep)
-
-        var kept = 0
-        for (i in 0 until n) if (keep[i]) kept++
-        val out = FloatArray(kept * 2)
-        var j = 0
-        for (i in 0 until n) {
-            if (!keep[i]) continue
-            val p = order[i]
-            out[j++] = poly[p * 2]
-            out[j++] = poly[p * 2 + 1]
+            out[k * 2] = x
+            out[k * 2 + 1] = y
         }
         return out
     }
 
-    private fun dpRange(
-        poly: FloatArray,
-        order: IntArray,
-        from: Int,
-        to: Int,
-        epsilon: Float,
-        keep: BooleanArray,
-    ) {
-        val span = to - from
-        if (span < 2) return
-        val stack = IntArray(2 * span + 4)
-        var sp = 0
-        stack[sp++] = from
-        stack[sp++] = to
-        while (sp > 0) {
-            val hi = stack[--sp]
-            val lo = stack[--sp]
-            if (hi - lo < 2) continue
-            val ax = poly[order[lo] * 2]
-            val ay = poly[order[lo] * 2 + 1]
-            val bx = poly[order[hi] * 2]
-            val by = poly[order[hi] * 2 + 1]
-            var maxD = -1f
-            var maxI = -1
-            for (i in lo + 1 until hi) {
-                val p = order[i]
-                val d = pointSegmentDistance(poly[p * 2], poly[p * 2 + 1], ax, ay, bx, by)
-                if (d > maxD) {
-                    maxD = d
-                    maxI = i
-                }
+    private fun fitSide(
+        ax: Double,
+        ay: Double,
+        bx: Double,
+        by: Double,
+        mag: GrayF,
+        t: Double,
+        out: DoubleArray,
+        at: Int,
+    ): Boolean {
+        val len = Math.hypot(bx - ax, by - ay)
+        if (len < 1.0) return false
+        val ux = (bx - ax) / len
+        val uy = (by - ay) / len
+        val w = mag.width
+        val x0 = maxOf(0, floor(minOf(ax, bx) - QUAD_SIDE_BAND).toInt())
+        val x1 = minOf(w - 1, ceil(maxOf(ax, bx) + QUAD_SIDE_BAND).toInt())
+        val y0 = maxOf(0, floor(minOf(ay, by) - QUAD_SIDE_BAND).toInt())
+        val y1 = minOf(mag.height - 1, ceil(maxOf(ay, by) + QUAD_SIDE_BAND).toInt())
+        val d = mag.data
+        var sw = 0.0
+        var sx = 0.0
+        var sy = 0.0
+        var sxx = 0.0
+        var sxy = 0.0
+        var syy = 0.0
+        var count = 0
+        for (y in y0..y1) {
+            for (x in x0..x1) {
+                val m = d[y * w + x].toDouble()
+                if (!(m > t)) continue
+                val rx = x - ax
+                val ry = y - ay
+                val along = (rx * ux + ry * uy) / len
+                if (along < QUAD_SIDE_MARGIN || along > 1 - QUAD_SIDE_MARGIN) continue
+                if (abs(ry * ux - rx * uy) > QUAD_SIDE_BAND) continue
+                sw += m
+                sx += m * x
+                sy += m * y
+                sxx += m * x * x
+                sxy += m * x * y
+                syy += m * y * y
+                count++
             }
-            if (maxI >= 0 && maxD > epsilon) {
-                keep[maxI] = true
-                stack[sp++] = lo
-                stack[sp++] = maxI
-                stack[sp++] = maxI
-                stack[sp++] = hi
-            }
         }
+        if (count < QUAD_SIDE_MIN_PIXELS || !(sw > 0.0)) return false
+        val mx = sx / sw
+        val my = sy / sw
+        val angle = 0.5 * atan2(2 * (sxy / sw - mx * my), sxx / sw - mx * mx - (syy / sw - my * my))
+        out[at] = mx
+        out[at + 1] = my
+        out[at + 2] = cos(angle)
+        out[at + 3] = sin(angle)
+        return true
     }
 
-    private fun pointSegmentDistance(
-        px: Float,
-        py: Float,
-        ax: Float,
-        ay: Float,
-        bx: Float,
-        by: Float,
-    ): Float {
-        val dx = bx - ax
-        val dy = by - ay
-        val lenSq = dx * dx + dy * dy
-        if (lenSq <= 1e-12f) {
-            val ex = px - ax
-            val ey = py - ay
-            return sqrt(ex * ex + ey * ey)
-        }
-        var t = ((px - ax) * dx + (py - ay) * dy) / lenSq
-        if (t < 0f) t = 0f else if (t > 1f) t = 1f
-        val cxp = px - (ax + t * dx)
-        val cyp = py - (ay + t * dy)
-        return sqrt(cxp * cxp + cyp * cyp)
-    }
-
-    private fun polygonPerimeter(poly: FloatArray): Float {
-        val n = poly.size / 2
-        if (n < 2) return 0f
-        var total = 0.0
-        var j = n - 1
-        for (i in 0 until n) {
-            val dx = (poly[i * 2] - poly[j * 2]).toDouble()
-            val dy = (poly[i * 2 + 1] - poly[j * 2 + 1]).toDouble()
-            total += sqrt(dx * dx + dy * dy)
-            j = i
-        }
-        return total.toFloat()
-    }
-
-    private fun polygonArea(poly: FloatArray): Float {
-        val n = poly.size / 2
-        if (n < 3) return 0f
-        var sum = 0.0
-        var j = n - 1
-        for (i in 0 until n) {
-            sum += (poly[j * 2].toDouble() + poly[i * 2]) *
-                (poly[j * 2 + 1].toDouble() - poly[i * 2 + 1])
-            j = i
-        }
-        return (sum * 0.5).toFloat()
-    }
+    private const val QUAD_PROXY = 256
+    private const val QUAD_MIN_AREA_FRACTION = 0.2
+    private const val QUAD_SIDE_BAND = 8.0
+    private const val QUAD_SIDE_MARGIN = 0.15
+    private const val QUAD_SIDE_MIN_PIXELS = 8
+    private const val QUAD_CORNER_SHIFT = 16.0
 }

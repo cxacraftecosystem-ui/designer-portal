@@ -8,6 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { CollabDialog } from "@/components/CollabDialog";
 import { ApiErrorState } from "@/components/DeadEnd";
 import { FieldVoicesPanel } from "@/components/fieldVoices/FieldVoicesPanel";
+import { CleanedCopyChips } from "@/components/media/CleanedCopyChips";
 import { MediaCardGrid } from "@/components/media/MediaCardGrid";
 import { MediaLightbox, MediaPreviewTile, type PreviewMedia } from "@/components/media/MediaLightbox";
 import { TranscriptBlock } from "@/components/media/TranscriptBlock";
@@ -18,6 +19,7 @@ import { RecordDangerZone } from "@/components/records/RecordDangerZone";
 import { RECORD_LIST_HREF } from "@/components/records/dangerZoneRules";
 import type { RecordFieldRow } from "@/components/records/recordFields";
 import { apiFetch } from "@/lib/api";
+import { besideOriginals } from "@/lib/cleanPhoto";
 import { fieldVoiceSubjectOf } from "@/lib/fieldVoices/withdrawals";
 import { formatDateTime } from "@/lib/format";
 import { downloadMediaUrl } from "@/lib/localMediaDownload";
@@ -168,7 +170,7 @@ export function ReadOnlyMediaGallery({ title, items, empty }: { title: string; i
   return (
     <>
       <MediaCardGrid label={title} maxColumns={items.length === 1 ? 1 : 2}>
-        {items.map((media) => {
+        {besideOriginals(items).map((media) => {
           const preview: PreviewMedia = {
             key: media.id,
             id: media.id,
@@ -196,6 +198,7 @@ export function ReadOnlyMediaGallery({ title, items, empty }: { title: string; i
                 <div className="text-xs text-ink-muted">
                   Uploaded by {media.uploadedBy?.name ?? "Unknown"} · {formatDateTime(media.createdAt)}
                 </div>
+                <CleanedCopyChips media={media} className="mt-1" />
                 <TranscriptBlock media={media} readOnly />
               </div>
             </div>

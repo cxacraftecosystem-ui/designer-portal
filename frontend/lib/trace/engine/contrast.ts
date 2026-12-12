@@ -33,7 +33,7 @@ export function clahe(src: GrayF, tilesX = 8, tilesY = 8, clipLimit = 2): GrayF 
           count++;
         }
       }
-      buildClaheLut(hist, count, occupied, clipLimit, luts, (tyi * tx + txi) * 256);
+      buildClaheLut(hist, count, occupied, Math.fround(clipLimit), luts, (tyi * tx + txi) * 256);
     }
   }
 
@@ -128,7 +128,7 @@ export function equalize(src: GrayF): GrayF {
 export function gamma(src: GrayF, gammaValue: number): GrayF {
   if (!(gammaValue > 0)) return src.copy();
   if (gammaValue === 1) return src.copy();
-  const inv = 1 / gammaValue;
+  const inv = 1 / Math.fround(gammaValue);
   const n = src.data.length;
   const out = new Float32Array(n);
   const d = src.data;
@@ -153,8 +153,8 @@ export function levels(src: GrayF, black: number, white: number, gammaValue: num
 }
 
 export function brightnessContrast(src: GrayF, brightness: number, contrast: number): GrayF {
-  const b = Px.clamp(brightness, -1, 1);
-  const c = Px.clamp(contrast, -0.999, 0.999);
+  const b = Px.clamp(Math.fround(brightness), -1, 1);
+  const c = Px.clamp(Math.fround(contrast), -0.999, 0.999);
   const slope = (1 + c) / (1 - c);
   const n = src.data.length;
   const out = new Float32Array(n);
@@ -170,10 +170,11 @@ export function unsharpMask(src: GrayF, sigma: number, amount: number, threshold
   const out = new Float32Array(n);
   const a = src.data;
   const b = blurred.data;
-  const t = Math.abs(threshold);
+  const t = Math.abs(Math.fround(threshold));
+  const k = Math.fround(amount);
   for (let i = 0; i < n; i++) {
     const diff = a[i] - b[i];
-    out[i] = Math.abs(diff) > t ? a[i] + amount * diff : a[i];
+    out[i] = Px.clamp01(Math.abs(diff) > t ? a[i] + k * diff : a[i]);
   }
   return new GrayF(src.width, src.height, out);
 }

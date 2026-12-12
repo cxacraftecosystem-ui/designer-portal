@@ -21,7 +21,7 @@ from fastapi import (
 from fastapi.responses import JSONResponse
 from pydantic import model_validator
 
-from app.services import craft_master
+from app.services import craft_master, media_derivation
 from app.services.text_format import by_count, count_noun
 from app.core.config import get_settings
 from app.core import odia_script
@@ -529,7 +529,7 @@ async def decide_identity_photograph(
 ) -> dict[str, Any]:
     _require_designer(current_user)
     choice = parse_retention(decision)
-    media = await db.mediafile.find_unique(where={"id": mediaId})
+    media = await db.mediafile.find_unique(where={"id": mediaId}, include=media_derivation.COPIES)
     if media is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -574,6 +574,7 @@ async def decide_identity_photograph(
             "retention": stamp,
         }
 
+    media_derivation.refuse_delete_with_copies(media)
     object_key = getattr(media, "objectKey", None)
     if object_key:
         shared = await db.mediafile.find_first(

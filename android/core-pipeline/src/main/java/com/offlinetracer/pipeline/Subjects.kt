@@ -12,323 +12,20 @@ data class SubjectPreset(
 
 object Subjects {
 
-    private fun scale(v: Float, factor: Float): Float = v * factor
-
-    private fun scale(v: Int, factor: Float): Int {
-        if (v <= 0) return v
-        val r = (v * factor).roundToInt()
-        return if (r < 1) 1 else r
-    }
-
-    private fun raise(v: Float, delta: Float): Float = v + delta
-
     private fun separateSubject(m: MatteParams): MatteParams =
         if (m.mode == MatteMode.NONE) m.copy(mode = MatteMode.SUBJECT) else m
 
-    private val PAINTING = SubjectPreset(
-        id = "painting",
-        name = "Painting",
-        hint = "Canvas weave and brush impasto both read as edges, so denoising and the blob floor " +
-            "rise and the flow smoothing lengthens to follow the brushwork instead of the texture.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = if (p.preprocess.denoise == DenoiseMode.NONE) {
-                        DenoiseMode.BILATERAL
-                    } else {
-                        p.preprocess.denoise
-                    },
-                    denoiseStrength = raise(p.preprocess.denoiseStrength, 0.25f),
-                    claheClip = scale(p.preprocess.claheClip, 0.9f),
-                ),
-                edge = p.edge.copy(
-                    sensitivity = raise(p.edge.sensitivity, -0.06f),
-                    flow = p.edge.flow.copy(sigmaM = scale(p.edge.flow.sigmaM, 1.3f)),
-                ),
-                cleanup = p.cleanup.copy(minBlobArea = scale(p.cleanup.minBlobArea, 2.5f)),
-                output = p.output.copy(simplify = scale(p.output.simplify, 1.2f)),
-            ).sanitized()
-        },
-    )
-
-    private val POTTERY = SubjectPreset(
-        id = "pottery",
-        name = "Pottery",
-        hint = "A glazed curved surface is nearly all specular highlight and has almost no true " +
-            "corners, so highlights are pulled down and the corner threshold drops — and a thrown " +
-            "pot stands on something, so the background behind it is separated away.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    brightness = raise(p.preprocess.brightness, -0.05f),
-                    contrast = raise(p.preprocess.contrast, 0.1f),
-                    gamma = scale(p.preprocess.gamma, 1.1f),
-                    denoiseStrength = raise(p.preprocess.denoiseStrength, 0.15f),
-                ),
-                matte = separateSubject(p.matte),
-                cleanup = p.cleanup.copy(minBlobArea = scale(p.cleanup.minBlobArea, 1.6f)),
-                output = p.output.copy(
-                    corner = scale(p.output.corner, 0.8f),
-                    smoothIterations = p.output.smoothIterations + 1,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val TEXTILE = SubjectPreset(
-        id = "textile",
-        name = "Textile",
-        hint = "A woven surface produces more edges than the pattern printed on it, so anisotropic " +
-            "diffusion flattens the weave — the only filter here that does so without flattening " +
-            "the pattern too.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.ANISOTROPIC,
-                    denoiseStrength = raise(p.preprocess.denoiseStrength, 0.3f),
-                ),
-                edge = p.edge.copy(
-                    sensitivity = raise(p.edge.sensitivity, -0.08f),
-                    flow = p.edge.flow.copy(sigmaM = scale(p.edge.flow.sigmaM, 1.4f)),
-                ),
-                cleanup = p.cleanup.copy(minBlobArea = scale(p.cleanup.minBlobArea, 3f)),
-                output = p.output.copy(simplify = scale(p.output.simplify, 1.3f)),
-            ).sanitized()
-        },
-    )
-
-    private val JEWELLERY = SubjectPreset(
-        id = "jewellery",
-        name = "Jewellery",
-        hint = "On filigree and settings the small components *are* the subject, so every blur " +
-            "shrinks, the blob floor drops, the working resolution rises and the cloth or tray it " +
-            "was photographed on is separated away.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    workingLongEdge = scale(p.preprocess.workingLongEdge, 1.25f),
-                    unsharpAmount = raise(p.preprocess.unsharpAmount, 0.5f),
-                ),
-                matte = separateSubject(p.matte),
-                edge = p.edge.copy(
-                    sensitivity = raise(p.edge.sensitivity, 0.1f),
-                    blurSigma = scale(p.edge.blurSigma, 0.75f),
-                    dogSigma = scale(p.edge.dogSigma, 0.7f),
-                    logSigma = scale(p.edge.logSigma, 0.75f),
-                    flow = p.edge.flow.copy(sigmaC = scale(p.edge.flow.sigmaC, 0.8f)),
-                ),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = scale(p.cleanup.minBlobArea, 0.3f),
-                    pruneSpurs = scale(p.cleanup.pruneSpurs, 0.5f),
-                ),
-                output = p.output.copy(
-                    simplify = scale(p.output.simplify, 0.5f),
-                    fitError = scale(p.output.fitError, 0.7f),
-                    minPathLength = scale(p.output.minPathLength, 0.5f),
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val SCULPTURE = SubjectPreset(
-        id = "sculpture",
-        name = "Sculpture",
-        hint = "A carved form is described by shading rather than by outline, so local contrast rises " +
-            "and the flow smoothing lengthens to find the form lines instead of the shadows, with " +
-            "the gallery wall behind the piece separated away.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    claheEnabled = true,
-                    claheClip = scale(p.preprocess.claheClip, 1.4f),
-                    denoiseStrength = raise(p.preprocess.denoiseStrength, 0.15f),
-                ),
-                matte = separateSubject(p.matte),
-                edge = p.edge.copy(
-                    sensitivity = raise(p.edge.sensitivity, -0.04f),
-                    flow = p.edge.flow.copy(sigmaM = scale(p.edge.flow.sigmaM, 1.5f)),
-                ),
-                cleanup = p.cleanup.copy(minBlobArea = scale(p.cleanup.minBlobArea, 1.8f)),
-                output = p.output.copy(corner = scale(p.output.corner, 0.9f)),
-            ).sanitized()
-        },
-    )
-
-    private val ARCHITECTURE = SubjectPreset(
-        id = "architecture",
-        name = "Architecture",
-        hint = "Buildings are photographed from below and made of straight lines, so the frame is " +
-            "rectified and the corner threshold and minimum path length both rise.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(perspectiveCorrect = true),
-                cleanup = p.cleanup.copy(minBlobArea = scale(p.cleanup.minBlobArea, 2f)),
-                output = p.output.copy(
-                    corner = scale(p.output.corner, 1.35f),
-                    minPathLength = scale(p.output.minPathLength, 1.6f),
-                    simplify = scale(p.output.simplify, 1.3f),
-                    smoothIterations = p.output.smoothIterations - 1,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val LOGO = SubjectPreset(
-        id = "logo",
-        name = "Logo or flat graphic",
-        hint = "Everything here is already a clean edge, so every filter that would soften one is " +
-            "switched off and the tolerances tighten.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.NONE,
-                    claheEnabled = false,
-                    unsharpAmount = 0f,
-                ),
-                edge = p.edge.copy(sensitivity = raise(p.edge.sensitivity, 0.05f)),
-                cleanup = p.cleanup.copy(minBlobArea = scale(p.cleanup.minBlobArea, 0.6f)),
-                output = p.output.copy(
-                    simplify = scale(p.output.simplify, 0.7f),
-                    fitError = scale(p.output.fitError, 0.6f),
-                    corner = scale(p.output.corner, 1.3f),
-                    smoothIterations = 0,
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val SKETCH = SubjectPreset(
-        id = "sketch",
-        name = "Sketch on paper",
-        hint = "A pencil or charcoal drawing is faint and dusty, so local contrast rises to lift the " +
-            "strokes, a median removes the dust, and the blob floor drops.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = DenoiseMode.MEDIAN,
-                    medianRadius = 1,
-                    claheEnabled = true,
-                    claheClip = scale(p.preprocess.claheClip, 1.5f),
-                    gamma = scale(p.preprocess.gamma, 0.9f),
-                ),
-                edge = p.edge.copy(sensitivity = raise(p.edge.sensitivity, 0.12f)),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = scale(p.cleanup.minBlobArea, 0.5f),
-                    pruneSpurs = scale(p.cleanup.pruneSpurs, 0.6f),
-                ),
-                output = p.output.copy(minPathLength = scale(p.output.minPathLength, 0.6f)),
-            ).sanitized()
-        },
-    )
-
-    private val PHOTO = SubjectPreset(
-        id = "photo",
-        name = "Photograph",
-        hint = "The general case, where nothing about the material is known: moderate denoising and " +
-            "local contrast are guaranteed to be on and nothing else is pushed.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoise = if (p.preprocess.denoise == DenoiseMode.NONE) {
-                        DenoiseMode.BILATERAL
-                    } else {
-                        p.preprocess.denoise
-                    },
-                    denoiseStrength = if (p.preprocess.denoiseStrength < 0.4f) {
-                        0.4f
-                    } else {
-                        p.preprocess.denoiseStrength
-                    },
-                    claheEnabled = true,
-                    unsharpAmount = raise(p.preprocess.unsharpAmount, 0.3f),
-                ),
-                cleanup = p.cleanup.copy(minBlobArea = scale(p.cleanup.minBlobArea, 1.4f)),
-            ).sanitized()
-        },
-    )
-
-    private val WOOD_CARVING = SubjectPreset(
-        id = "wood-carving",
-        name = "Wood carving",
-        hint = "Wood grain runs in one direction and reads as a bundle of parallel edges, so the flow " +
-            "field is refined harder and lengthened along the strokes that matter.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    denoiseStrength = raise(p.preprocess.denoiseStrength, 0.25f),
-                ),
-                edge = p.edge.copy(
-                    sensitivity = raise(p.edge.sensitivity, -0.07f),
-                    flow = p.edge.flow.copy(
-                        etfIterations = p.edge.flow.etfIterations + 2,
-                        sigmaM = scale(p.edge.flow.sigmaM, 1.45f),
-                    ),
-                ),
-                cleanup = p.cleanup.copy(minBlobArea = scale(p.cleanup.minBlobArea, 2.4f)),
-                output = p.output.copy(simplify = scale(p.output.simplify, 1.15f)),
-            ).sanitized()
-        },
-    )
-
-    private val STONE_CARVING = SubjectPreset(
-        id = "stone-carving",
-        name = "Stone carving",
-        hint = "Stone is low contrast with heavy surface texture, so local contrast rises hard, the " +
-            "blob floor rises hardest, and gaps are bridged further.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    claheEnabled = true,
-                    claheClip = scale(p.preprocess.claheClip, 1.5f),
-                    denoiseStrength = raise(p.preprocess.denoiseStrength, 0.3f),
-                ),
-                edge = p.edge.copy(sensitivity = raise(p.edge.sensitivity, -0.05f)),
-                cleanup = p.cleanup.copy(
-                    minBlobArea = scale(p.cleanup.minBlobArea, 3.5f),
-                    closeRadius = p.cleanup.closeRadius + 1,
-                    maxGap = scale(p.cleanup.maxGap, 1.5f),
-                    pruneSpurs = scale(p.cleanup.pruneSpurs, 1.5f),
-                ),
-            ).sanitized()
-        },
-    )
-
-    private val METALWORK = SubjectPreset(
-        id = "metalwork",
-        name = "Metalwork",
-        hint = "Polished or hammered metal turns every light source into a false edge, so highlights " +
-            "are pulled down before the edge engine sees them, and the surface the piece was set " +
-            "down on is separated away.",
-        adjust = { p ->
-            p.copy(
-                preprocess = p.preprocess.copy(
-                    brightness = raise(p.preprocess.brightness, -0.1f),
-                    gamma = scale(p.preprocess.gamma, 1.15f),
-                    claheClip = scale(p.preprocess.claheClip, 1.2f),
-                    denoiseStrength = raise(p.preprocess.denoiseStrength, 0.2f),
-                    unsharpAmount = raise(p.preprocess.unsharpAmount, 0.2f),
-                ),
-                matte = separateSubject(p.matte),
-                edge = p.edge.copy(sensitivity = raise(p.edge.sensitivity, -0.03f)),
-                cleanup = p.cleanup.copy(minBlobArea = scale(p.cleanup.minBlobArea, 2f)),
-            ).sanitized()
-        },
-    )
-
-    val ALL: List<SubjectPreset> = listOf(
-        PAINTING,
-        POTTERY,
-        TEXTILE,
-        JEWELLERY,
-        SCULPTURE,
-        ARCHITECTURE,
-        LOGO,
-        SKETCH,
-        PHOTO,
-        WOOD_CARVING,
-        STONE_CARVING,
-        METALWORK,
-    )
+    val ALL: List<SubjectPreset> = Spec.SUBJECTS.map { spec ->
+        SubjectPreset(
+            id = spec.id,
+            name = spec.name,
+            hint = spec.hint,
+            adjust = { p ->
+                val set = p.withLeaves(spec.overrides).copy(styleId = p.styleId)
+                (if (spec.separatesSubject) set.copy(matte = separateSubject(set.matte)) else set).sanitized()
+            },
+        )
+    }
 
     private val index: Map<String, SubjectPreset> =
         LinkedHashMap<String, SubjectPreset>(ALL.size * 2).apply {
@@ -337,18 +34,22 @@ object Subjects {
 
     fun byId(id: String): SubjectPreset? = index[id.trim()]
 
-    fun default(): SubjectPreset = index["photo"] ?: ALL[0]
+    fun default(): SubjectPreset = index[Spec.SUGGEST_PHOTOGRAPH] ?: ALL[0]
 
-    private const val TEXTURE_COLOUR_SPLIT = 0.12f
+    private fun pick(id: String): SubjectPreset = index[id] ?: ALL[0]
 
     fun suggestFor(profile: Classify.SourceProfile): SubjectPreset =
         when (Classify.kindOf(profile)) {
-            Classify.SourceKind.LINE_ART -> SKETCH
-            Classify.SourceKind.FLAT_GRAPHIC -> LOGO
+            Classify.SourceKind.LINE_ART -> pick(Spec.SUGGEST_LINE_ART)
+            Classify.SourceKind.FLAT_GRAPHIC -> pick(Spec.SUGGEST_FLAT_GRAPHIC)
             Classify.SourceKind.TEXTURED ->
-                if (profile.saturationSpread < TEXTURE_COLOUR_SPLIT) STONE_CARVING else TEXTILE
-            Classify.SourceKind.SMOOTH_OBJECT -> POTTERY
-            Classify.SourceKind.PHOTOGRAPH, Classify.SourceKind.UNKNOWN -> PHOTO
+                if (profile.saturationSpread < Spec.TEXTURE_COLOUR_SPLIT) {
+                    pick(Spec.SUGGEST_TEXTURED_GREY)
+                } else {
+                    pick(Spec.SUGGEST_TEXTURED_COLOUR)
+                }
+            Classify.SourceKind.SMOOTH_OBJECT -> pick(Spec.SUGGEST_SMOOTH_OBJECT)
+            Classify.SourceKind.PHOTOGRAPH, Classify.SourceKind.UNKNOWN -> pick(Spec.SUGGEST_PHOTOGRAPH)
         }
 }
 
@@ -484,6 +185,7 @@ object Auto {
                 if (after.preprocess.claheEnabled) "local contrast, now on" else "local contrast, now off"
             )
         }
+        if (before.preprocess.claheClip != after.preprocess.claheClip) out.add("the contrast limit")
         if (before.preprocess.workingLongEdge != after.preprocess.workingLongEdge) {
             out.add("the working resolution (${after.preprocess.workingLongEdge} px)")
         }
@@ -502,11 +204,13 @@ object Auto {
             out.add("gap closing")
         }
         if (before.cleanup.pruneSpurs != after.cleanup.pruneSpurs) out.add("spur pruning")
+        if (before.cleanup.skeletonize != after.cleanup.skeletonize) out.add("centreline thinning")
         if (before.edge.flow != after.edge.flow) out.add("the flow field")
         return out
     }
 
     private fun denoiseName(mode: DenoiseMode): String = when (mode) {
+        DenoiseMode.AUTO -> "automatic"
         DenoiseMode.NONE -> "off"
         DenoiseMode.BILATERAL -> "bilateral"
         DenoiseMode.MEDIAN -> "median"
@@ -522,7 +226,7 @@ object Auto {
 
     private fun percent(v: Float): Int {
         if (!v.isFinite()) return 0
-        val p = (v * 100f).roundToInt()
+        val p = (v.toDouble() * 100.0).roundToInt()
         return if (p < 0) 0 else if (p > 100) 100 else p
     }
 }

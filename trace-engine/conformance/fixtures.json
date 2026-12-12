@@ -1,0 +1,1028 @@
+{
+  "format": "trace-conformance-fixtures@1",
+  "generator": "trace-engine/conformance/generate_inputs.py",
+  "fixtures": [
+    {
+      "id": "line-clean",
+      "description": "A clean line drawing: open strokes, an ellipse, a spiral and a thick underline.",
+      "covers": [
+        "line drawing"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-clean.rgba.z",
+      "truth": "inputs/line-clean.truth.z",
+      "inputSha256": "c6ef1a37edf10ca76251e402b0f963ee71e1af33b25534b1a37869ec8160fd92",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-5",
+      "description": "The line drawing with Gaussian noise, sigma 5.",
+      "covers": [
+        "noise"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-5.rgba.z",
+      "truth": "inputs/line-gauss-5.truth.z",
+      "inputSha256": "3b9b77b1f18debef290a222a1abb57e18f4ea94cae8bd86ee36023ea60c03508",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-10",
+      "description": "The line drawing with Gaussian noise, sigma 10.",
+      "covers": [
+        "noise"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-10.rgba.z",
+      "truth": "inputs/line-gauss-10.truth.z",
+      "inputSha256": "3e00090c3d42c2a43031e4a0575f50cf5e361b1f301a3aea3e3d32ace7516990",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-20",
+      "description": "The line drawing with Gaussian noise, sigma 20, with the noise removal strength at 0.9 of the measured noise.",
+      "covers": [
+        "noise"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-20.rgba.z",
+      "truth": "inputs/line-gauss-20.truth.z",
+      "inputSha256": "cb895caa0e2dfe9294e24a7c1e9b8c5576cf04074fd71243671ea9d2dea65d04",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "denoiseStrength": 0.9
+        }
+      }
+    },
+    {
+      "id": "line-impulse",
+      "description": "The line drawing with 3% salt-and-pepper noise, under a median filter.",
+      "covers": [
+        "noise",
+        "median"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-impulse.rgba.z",
+      "truth": "inputs/line-impulse.truth.z",
+      "inputSha256": "fce7b1cd6f71de7b2f5faf0eafea358bd5107c8aef5b32a3993d33e6ff5937e9",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "denoise": "MEDIAN",
+          "medianRadius": 1
+        }
+      }
+    },
+    {
+      "id": "thin-strokes",
+      "description": "One-pixel grey strokes on near-white, smoothed by a pinned bilateral filter at twice the measured noise and traced with automatic Canny.",
+      "covers": [
+        "thin strokes",
+        "canny"
+      ],
+      "width": 200,
+      "height": 150,
+      "input": "inputs/thin-strokes.rgba.z",
+      "truth": "inputs/thin-strokes.truth.z",
+      "inputSha256": "a1a3a78a3978ef4d01050af499e19fc4f5468b4d996a3ad2817cb23dbc045f55",
+      "truthSha256": "8454fc7699080716b6da08a2b71cffae62a0c073c442a0a5275fd5c97793b4fe",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "edge": {
+          "engine": "CANNY"
+        },
+        "preprocess": {
+          "denoise": "BILATERAL",
+          "denoiseStrength": 2.0
+        }
+      }
+    },
+    {
+      "id": "flat-motif",
+      "description": "Flat-colour shapes on a beige ground, traced as filled outlines with Sauvola.",
+      "covers": [
+        "flat colour",
+        "outline",
+        "adaptive"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/flat-motif.rgba.z",
+      "truth": "inputs/flat-motif.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "edge": {
+          "engine": "ADAPTIVE",
+          "useSauvola": true,
+          "adaptiveRadius": 25
+        },
+        "output": {
+          "vectorMode": "OUTLINE",
+          "fillClosed": true
+        }
+      }
+    },
+    {
+      "id": "flat-motif-matte",
+      "description": "Flat-colour shapes on a card lying on green cloth, separated by border flood and cropped to the card.",
+      "covers": [
+        "flat colour",
+        "matte",
+        "crop"
+      ],
+      "width": 320,
+      "height": 240,
+      "input": "inputs/flat-motif-matte.rgba.z",
+      "truth": "inputs/flat-motif-matte.truth.z",
+      "inputSha256": "998f017895e1844f00a3779c3742dbc5ac8dbe082da21636cd33f8b9556afb68",
+      "truthSha256": "a23267f2768705d6705fab455efa6c4a58c42bc4d31194ff731c0b71a4ca0eab",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "matte": {
+          "mode": "BORDER_FLOOD",
+          "tolerance": 0.2
+        },
+        "auto": {
+          "mode": "APPLY",
+          "allowCrop": true,
+          "minConfidence": 0.99
+        }
+      }
+    },
+    {
+      "id": "object-on-backdrop",
+      "description": "A glazed pot on a graded studio backdrop, separated by the subject matte.",
+      "covers": [
+        "matte",
+        "gradient"
+      ],
+      "width": 300,
+      "height": 240,
+      "input": "inputs/object-on-backdrop.rgba.z",
+      "truth": "inputs/object-on-backdrop.truth.z",
+      "inputSha256": "3ad0d6168725352ffc37b58e455c81d2a82a8653859f290aed858c6f846aef06",
+      "truthSha256": "2c1a72a448818c5002e7f5e076b29bfdb79645b657476b8c7ced5099ec4bb1bc",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "matte": {
+          "mode": "SUBJECT",
+          "tolerance": 0.18,
+          "feather": 1.0
+        }
+      }
+    },
+    {
+      "id": "texture-wood",
+      "description": "A sketch drawn over warped wood grain with a knot, traced with XDoG.",
+      "covers": [
+        "texture",
+        "xdog"
+      ],
+      "width": 256,
+      "height": 256,
+      "input": "inputs/texture-wood.rgba.z",
+      "truth": "inputs/texture-wood.truth.z",
+      "inputSha256": "c6340fefef766c62925043000e2572ebd10348e1e2a23f0ec3aa362c308b51af",
+      "truthSha256": "c925e569d515e606e4b2a91669e84af471b39da2cc060ebe2f2849fe27cc73ab",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "edge": {
+          "engine": "XDOG"
+        },
+        "cleanup": {
+          "minBlobArea": 40
+        }
+      }
+    },
+    {
+      "id": "gradient-sketch",
+      "description": "The sketch over a left-to-right paper gradient, traced with Laplacian of Gaussian.",
+      "covers": [
+        "gradient",
+        "log"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/gradient-sketch.rgba.z",
+      "truth": "inputs/gradient-sketch.truth.z",
+      "inputSha256": "66357f19de135151db127e23be26906d88586c9a710f45ef684fbd621e607a72",
+      "truthSha256": "38e39c69850ab1e8ab98a27a6078702e1ea8e1849e0fcd006f7e87c6c2abb9e4",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "edge": {
+          "engine": "LOG"
+        }
+      }
+    },
+    {
+      "id": "jpeg-blocking",
+      "description": "The line drawing after 8x8 DCT quantisation, deblocked, then pinned to anisotropic diffusion at half the measured noise, with width-modulated strokes.",
+      "covers": [
+        "jpeg blocking",
+        "anisotropic",
+        "distance"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/jpeg-blocking.rgba.z",
+      "truth": "inputs/jpeg-blocking.truth.z",
+      "inputSha256": "b4101fb81f4db1b104e85339a812db979db684c791337765a10704cd8d7b90e9",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "denoise": "ANISOTROPIC",
+          "denoiseStrength": 0.5
+        },
+        "cleanup": {
+          "thinning": "GUO_HALL"
+        },
+        "output": {
+          "modulateWidth": true
+        }
+      }
+    },
+    {
+      "id": "uneven-light",
+      "description": "The line drawing under a vignette and side shading, traced with Sauvola as centrelines.",
+      "covers": [
+        "uneven illumination",
+        "adaptive"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/uneven-light.rgba.z",
+      "truth": "inputs/uneven-light.truth.z",
+      "inputSha256": "79268473917cd988c974d5f73044d081c0940cfcf3b2e8d17d06927587eecac2",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "edge": {
+          "engine": "ADAPTIVE",
+          "useSauvola": true
+        }
+      }
+    },
+    {
+      "id": "tiny",
+      "description": "A 12x9 cross, the smallest useful input.",
+      "covers": [
+        "tiny"
+      ],
+      "width": 12,
+      "height": 9,
+      "input": "inputs/tiny.rgba.z",
+      "truth": "inputs/tiny.truth.z",
+      "inputSha256": "6f423bcefec8430ed875e0be2374960c90e15812730a41962815bec0c4c13562",
+      "truthSha256": "5f6c3e942cd0a74e140e4f735fa70eb16194b4b1cd321e1076fcb9bb9cbf1ea3",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "large-tiled",
+      "description": "A 4200x240 frieze, long enough that the Kotlin engine tiles denoise and morphology.",
+      "covers": [
+        "large",
+        "tiling"
+      ],
+      "width": 4200,
+      "height": 240,
+      "input": "inputs/large-tiled.rgba.z",
+      "truth": "inputs/large-tiled.truth.z",
+      "inputSha256": "ce2afe572b300d7e95b480eb28594a543537d5df6408f0066463e54ebb5350e4",
+      "truthSha256": "65df5fe6370afcfa181f0741e83ba24622150a72b34f1872e5fbb36a071cc433",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "workingLongEdge": 8192
+        },
+        "cleanup": {
+          "closeRadius": 1
+        }
+      }
+    },
+    {
+      "id": "speckle-cleanup",
+      "description": "The line drawing with dust, a border frame and noise, through every cleanup filter.",
+      "covers": [
+        "cleanup"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/speckle-cleanup.rgba.z",
+      "truth": "inputs/speckle-cleanup.truth.z",
+      "inputSha256": "0d6cb53532496caf45c2583135ebd624084d5b767e93f7025d9faf7cecdc0af6",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "cleanup": {
+          "minBlobArea": 30,
+          "removeBorderTouching": true,
+          "keepLargest": 4,
+          "fillHolesUpTo": 20,
+          "openRadius": 1
+        }
+      }
+    },
+    {
+      "id": "line-gauss-2",
+      "description": "The line drawing with light Gaussian noise, sigma 2, under automatic noise removal.",
+      "covers": [
+        "noise",
+        "noise estimate"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-2.rgba.z",
+      "truth": "inputs/line-gauss-2.truth.z",
+      "inputSha256": "a172a744fe1573f7fced200b37df93ace11a64e8811fb5fa6b1d366861873837",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-14",
+      "description": "The line drawing with Gaussian noise, sigma 14, where automatic removal reaches the median-then-bilateral mode.",
+      "covers": [
+        "noise",
+        "noise estimate"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-14.rgba.z",
+      "truth": "inputs/line-gauss-14.truth.z",
+      "inputSha256": "14baa51ac1b6987cdc0fe674cc561130cfb8e7c7f14a1edd523907d1e6b8eb79",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-10-median",
+      "description": "The line drawing with Gaussian noise, sigma 10, pinned to the median filter, whose bilateral follow-up comes from the measured noise.",
+      "covers": [
+        "noise",
+        "median"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-10-median.rgba.z",
+      "truth": "inputs/line-gauss-10-median.truth.z",
+      "inputSha256": "3e00090c3d42c2a43031e4a0575f50cf5e361b1f301a3aea3e3d32ace7516990",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "denoise": "MEDIAN",
+          "medianRadius": 1
+        }
+      }
+    },
+    {
+      "id": "jpeg-blocking-auto",
+      "description": "The DCT-quantised drawing under automatic removal: blockiness is measured on the 8-pixel grid and the grid softened first.",
+      "covers": [
+        "jpeg blocking",
+        "deblock",
+        "noise estimate"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/jpeg-blocking-auto.rgba.z",
+      "truth": "inputs/jpeg-blocking-auto.truth.z",
+      "inputSha256": "b4101fb81f4db1b104e85339a812db979db684c791337765a10704cd8d7b90e9",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "jpeg-blocking-heavy",
+      "description": "A drawing after coarse 8x8 quantisation at twice the noise removal strength.",
+      "covers": [
+        "jpeg blocking",
+        "deblock"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/jpeg-blocking-heavy.rgba.z",
+      "truth": "inputs/jpeg-blocking-heavy.truth.z",
+      "inputSha256": "71813b8a53027b7e1491f97fc32053cc038a5e5a03456217f118d1724bc20f68",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "denoiseStrength": 2.0
+        }
+      }
+    },
+    {
+      "id": "jpeg-blocking-off",
+      "description": "The coarsely quantised drawing with JPEG deblocking switched off.",
+      "covers": [
+        "jpeg blocking"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/jpeg-blocking-off.rgba.z",
+      "truth": "inputs/jpeg-blocking-off.truth.z",
+      "inputSha256": "71813b8a53027b7e1491f97fc32053cc038a5e5a03456217f118d1724bc20f68",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "deblock": false
+        }
+      }
+    },
+    {
+      "id": "colour-hole",
+      "description": "Flat-colour vectorisation of a blue ring around a hole and a red bar: the ring's hole is its own region, so the ring's path carries a hole drawn even-odd.",
+      "covers": [
+        "colour regions",
+        "hole"
+      ],
+      "width": 180,
+      "height": 140,
+      "input": "inputs/colour-hole.rgba.z",
+      "truth": "inputs/colour-hole.truth.z",
+      "inputSha256": "60c959007b78e2edbd6089d5f94e4121b3cf54f723ac32f70875c1618d451284",
+      "truthSha256": "3bae1c8a899c46546e6871835f25d984ce2f26e098c74a90bb66d2936184694c",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "COLOUR_REGIONS"
+        }
+      }
+    },
+    {
+      "id": "colour-junction",
+      "description": "Flat-colour vectorisation of three regions meeting at one point inside the frame, with the palette chosen automatically.",
+      "covers": [
+        "colour regions",
+        "junction"
+      ],
+      "width": 160,
+      "height": 120,
+      "input": "inputs/colour-junction.rgba.z",
+      "truth": "inputs/colour-junction.truth.z",
+      "inputSha256": "fe2a124386cd831ea34b7f306e7a9ad8e257da3718fa07a65a35a18443a931b9",
+      "truthSha256": "089b8fe42e3907ca339c7368160f1f745332d56beba169a9bef2d5d549e390ca",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "COLOUR_REGIONS"
+        }
+      }
+    },
+    {
+      "id": "colour-photo",
+      "description": "The flat-colour motif photographed under uneven light with sensor noise, vectorised with six colours.",
+      "covers": [
+        "colour regions",
+        "noise"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/colour-photo.rgba.z",
+      "truth": "inputs/colour-photo.truth.z",
+      "inputSha256": "6eadb648381045d3403aa220c452b6fc613b998afe68fb1e46019ffbdae59b04",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "COLOUR_REGIONS",
+          "colourCount": "K6"
+        }
+      }
+    },
+    {
+      "id": "motif-colour-noise",
+      "description": "The flat-colour motif with noise added to Cb and Cr only, sigma 8, so colour noise removal runs and brightness is kept.",
+      "covers": [
+        "colour noise",
+        "chroma"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/motif-colour-noise.rgba.z",
+      "truth": "inputs/motif-colour-noise.truth.z",
+      "inputSha256": "68993e77579bc9154d0541c3d062ac1db7769387e06fd08f8442d3fd233b9198",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "edge": {
+          "engine": "ADAPTIVE",
+          "useSauvola": true,
+          "adaptiveRadius": 25
+        },
+        "output": {
+          "vectorMode": "OUTLINE",
+          "fillClosed": true
+        }
+      }
+    },
+    {
+      "id": "uneven-gradient",
+      "description": "Dark lines on paper lit from the left, falling to half the light on the right, which automatic even lighting flattens with a closing.",
+      "covers": [
+        "uneven illumination",
+        "flatten"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/uneven-gradient.rgba.z",
+      "truth": "inputs/uneven-gradient.truth.z",
+      "inputSha256": "4d9f0bbf4850a300d91b54e301c53708a3277432fc29f8578dc43b59a7304bd3",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "light-on-dark",
+      "description": "Light lines on a dark ground that brightens to the right, flattened with an opening.",
+      "covers": [
+        "uneven illumination",
+        "flatten",
+        "light on dark"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/light-on-dark.rgba.z",
+      "truth": "inputs/light-on-dark.truth.z",
+      "inputSha256": "6baee781a1c7573aeaaef2c4e30664b5863f8c1bf4107ca68d5429a795075f29",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "uneven-just-below",
+      "description": "Lines on paper losing a tenth of the light across the page, just under the unevenness threshold, so automatic even lighting leaves it alone.",
+      "covers": [
+        "uneven illumination",
+        "flatten"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/uneven-just-below.rgba.z",
+      "truth": "inputs/uneven-just-below.truth.z",
+      "inputSha256": "948876497620565a2cdcf99aa0783804d37ee499edd72c6cec7c1ba99b55f2ba",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "perspective-page",
+      "description": "A page photographed at an angle on a dark table, rectified before tracing.",
+      "covers": [
+        "perspective"
+      ],
+      "width": 320,
+      "height": 240,
+      "input": "inputs/perspective-page.rgba.z",
+      "truth": "inputs/perspective-page.truth.z",
+      "inputSha256": "a7e37ac8cd8a28669864e28ad1886e95b8282199425b67de9be0b3ac6d9aece0",
+      "truthSha256": "1f3151b659328c76b0f44c2843aedf2d851941a0a1b2d49fc98bf9abf28df83f",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "preprocess": {
+          "perspectiveCorrect": true
+        }
+      }
+    },
+    {
+      "id": "brush-stroke",
+      "description": "Two brush strokes whose width swells and thins, an open wave and a closed loop, traced with pen pressure as filled outlines.",
+      "covers": [
+        "variable width",
+        "pen pressure",
+        "curves"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/brush-stroke.rgba.z",
+      "truth": "inputs/brush-stroke.truth.z",
+      "inputSha256": "9474655241b712c8262d52650bc0c03e76dd97c79483ff8d8f41d1d92275e1b6",
+      "truthSha256": "d885cc39e9b5ad03c081e8b068144b513eae8b425be134ed4a8117d48325c7b0",
+      "style": "calligraphy",
+      "subject": null,
+      "overrides": {},
+      "expect": {
+        "selfCrossings": 0
+      }
+    },
+    {
+      "id": "corners-curves",
+      "description": "A five-pointed star and a zigzag with sharp corners beside an ellipse and a gentle wave, so corners and smooth joins are told apart.",
+      "covers": [
+        "corners",
+        "curves"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/corners-curves.rgba.z",
+      "truth": "inputs/corners-curves.truth.z",
+      "inputSha256": "b74a405d4de83cba5c4df8f304e06d268664f44ab26bebaffdcfc61f0bad1aaa",
+      "truthSha256": "c45fc7da2662316ee8964158dc1a677d7006db78cced30232903a885aa31f76a",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {},
+      "expect": {
+        "maxKinks": 1
+      }
+    },
+    {
+      "id": "motif-edges",
+      "description": "Flat-colour shapes on a beige ground traced as centre lines with the subject matte, so the traced edges must sit on the drawn edges.",
+      "covers": [
+        "edge placement",
+        "matte"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/motif-edges.rgba.z",
+      "truth": "inputs/motif-edges.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "11cf9125c26b53d2cddd8d5e14473c1e1b89104102cbb38871e86faa3c8083e1",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "matte": {
+          "mode": "SUBJECT"
+        }
+      },
+      "expect": {
+        "insetPx": 0.5
+      }
+    },
+    {
+      "id": "gentle-curves",
+      "description": "Two discs and an ellipse traced as filled outlines, whose smooth rims must fit with no corners.",
+      "covers": [
+        "curves",
+        "corners"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/gentle-curves.rgba.z",
+      "truth": "inputs/gentle-curves.truth.z",
+      "inputSha256": "4c6a1342d0a0254dc86cd98a168eab0ce23f3a37f09ce07c52f9a5dc8ebe5bd8",
+      "truthSha256": "0c7e3630580160c09381dde93f4aca76c7cd4b3919c4143d9882cd4a58fefc6d",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "OUTLINE",
+          "fillClosed": true
+        }
+      },
+      "expect": {
+        "maxKinks": 0
+      }
+    },
+    {
+      "id": "pen-hooks",
+      "description": "Four strokes that end in hooks of growing radius and a wavering stroke, traced with pen pressure, whose outlines must not cross themselves.",
+      "covers": [
+        "pen pressure",
+        "tight turns"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/pen-hooks.rgba.z",
+      "truth": "inputs/pen-hooks.truth.z",
+      "inputSha256": "50e6d94d5d60ef3165a43059cf58084d1f3c3ddb8943a6d44eaf115874a19fa2",
+      "truthSha256": "2ed5a41ebb803e18b216f0b7532bb7182538a04506ead851e980709955d75923",
+      "style": "calligraphy",
+      "subject": null,
+      "overrides": {},
+      "expect": {
+        "selfCrossings": 0
+      }
+    },
+    {
+      "id": "tight-turns",
+      "description": "A meander with five-pixel hairpins, a tightening spiral and a fine sawtooth, traced as centre lines.",
+      "covers": [
+        "tight turns",
+        "curves",
+        "distance"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/tight-turns.rgba.z",
+      "truth": "inputs/tight-turns.truth.z",
+      "inputSha256": "f1b438478b0c6cd055ec77a84d469c9ac825a4ac291473d9131d6dd589471878",
+      "truthSha256": "e111cc3149b3ff525884465dce53030a7d936d344dd71773c08c780f077e7102",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {},
+      "expect": {
+        "minKinks": 8
+      }
+    },
+    {
+      "id": "line-gauss-20@jewellery",
+      "description": "The line drawing with Gaussian noise, sigma 20, with the noise removal strength at 0.9 of the measured noise. Traced with the jewellery subject preset: no denoise, CLAHE clip 2.5, a 0.8 px stroke and the subject matte.",
+      "covers": [
+        "subject preset",
+        "jewellery"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-20.rgba.z",
+      "truth": "inputs/line-gauss-20.truth.z",
+      "inputSha256": "cb895caa0e2dfe9294e24a7c1e9b8c5576cf04074fd71243671ea9d2dea65d04",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": "jewellery",
+      "overrides": {}
+    },
+    {
+      "id": "line-gauss-20@metalwork",
+      "description": "The line drawing with Gaussian noise, sigma 20, with the noise removal strength at 0.9 of the measured noise. Traced with the metalwork subject preset: brightness, gamma, unsharp masking and CLAHE clip 2.4.",
+      "covers": [
+        "subject preset",
+        "metalwork"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/line-gauss-20.rgba.z",
+      "truth": "inputs/line-gauss-20.truth.z",
+      "inputSha256": "cb895caa0e2dfe9294e24a7c1e9b8c5576cf04074fd71243671ea9d2dea65d04",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": "metalwork",
+      "overrides": {}
+    },
+    {
+      "id": "flat-motif@jewellery",
+      "description": "Flat-colour shapes on a beige ground, traced as filled outlines with Sauvola. Traced with the jewellery subject preset: fine detail kept on flat shapes with the subject matte.",
+      "covers": [
+        "subject preset",
+        "jewellery"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/flat-motif.rgba.z",
+      "truth": "inputs/flat-motif.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": "jewellery",
+      "overrides": {}
+    },
+    {
+      "id": "flat-motif@sculpture",
+      "description": "Flat-colour shapes on a beige ground, traced as filled outlines with Sauvola. Traced with the sculpture subject preset: a strong bilateral filter, wide gap bridging and the subject matte.",
+      "covers": [
+        "subject preset",
+        "sculpture"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/flat-motif.rgba.z",
+      "truth": "inputs/flat-motif.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": "sculpture",
+      "overrides": {}
+    },
+    {
+      "id": "flat-motif@stone-carving",
+      "description": "Flat-colour shapes on a beige ground, traced as filled outlines with Sauvola. Traced with the stone-carving subject preset: anisotropic diffusion, CLAHE clip 3 and the flow field.",
+      "covers": [
+        "subject preset",
+        "stone-carving"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/flat-motif.rgba.z",
+      "truth": "inputs/flat-motif.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": "stone-carving",
+      "overrides": {}
+    },
+    {
+      "id": "object-on-backdrop@pottery",
+      "description": "A glazed pot on a graded studio backdrop, separated by the subject matte. Traced with the pottery subject preset: the subject matte composited over a graded backdrop.",
+      "covers": [
+        "subject preset",
+        "pottery"
+      ],
+      "width": 300,
+      "height": 240,
+      "input": "inputs/object-on-backdrop.rgba.z",
+      "truth": "inputs/object-on-backdrop.truth.z",
+      "inputSha256": "3ad0d6168725352ffc37b58e455c81d2a82a8653859f290aed858c6f846aef06",
+      "truthSha256": "2c1a72a448818c5002e7f5e076b29bfdb79645b657476b8c7ced5099ec4bb1bc",
+      "style": "clean-line",
+      "subject": "pottery",
+      "overrides": {}
+    },
+    {
+      "id": "texture-wood@jewellery",
+      "description": "A sketch drawn over warped wood grain with a knot, traced with XDoG. Traced with the jewellery subject preset: no denoise on grain, tiny blobs kept and a 0.8 px stroke.",
+      "covers": [
+        "subject preset",
+        "jewellery"
+      ],
+      "width": 256,
+      "height": 256,
+      "input": "inputs/texture-wood.rgba.z",
+      "truth": "inputs/texture-wood.truth.z",
+      "inputSha256": "c6340fefef766c62925043000e2572ebd10348e1e2a23f0ec3aa362c308b51af",
+      "truthSha256": "c925e569d515e606e4b2a91669e84af471b39da2cc060ebe2f2849fe27cc73ab",
+      "style": "clean-line",
+      "subject": "jewellery",
+      "overrides": {}
+    },
+    {
+      "id": "texture-wood@metalwork",
+      "description": "A sketch drawn over warped wood grain with a knot, traced with XDoG. Traced with the metalwork subject preset: brightness, gamma and unsharp masking on grain.",
+      "covers": [
+        "subject preset",
+        "metalwork"
+      ],
+      "width": 256,
+      "height": 256,
+      "input": "inputs/texture-wood.rgba.z",
+      "truth": "inputs/texture-wood.truth.z",
+      "inputSha256": "c6340fefef766c62925043000e2572ebd10348e1e2a23f0ec3aa362c308b51af",
+      "truthSha256": "c925e569d515e606e4b2a91669e84af471b39da2cc060ebe2f2849fe27cc73ab",
+      "style": "clean-line",
+      "subject": "metalwork",
+      "overrides": {}
+    },
+    {
+      "id": "texture-wood@architecture",
+      "description": "A sketch drawn over warped wood grain with a knot, traced with XDoG. Traced with the architecture subject preset: no smoothing, simplify 2 and fit error 3 on a dense skeleton.",
+      "covers": [
+        "subject preset",
+        "architecture"
+      ],
+      "width": 256,
+      "height": 256,
+      "input": "inputs/texture-wood.rgba.z",
+      "truth": "inputs/texture-wood.truth.z",
+      "inputSha256": "c6340fefef766c62925043000e2572ebd10348e1e2a23f0ec3aa362c308b51af",
+      "truthSha256": "c925e569d515e606e4b2a91669e84af471b39da2cc060ebe2f2849fe27cc73ab",
+      "style": "clean-line",
+      "subject": "architecture",
+      "overrides": {}
+    },
+    {
+      "id": "texture-wood@wood-carving",
+      "description": "A sketch drawn over warped wood grain with a knot, traced with XDoG. Traced with the wood-carving subject preset: anisotropic diffusion and five flow refinements.",
+      "covers": [
+        "subject preset",
+        "wood-carving"
+      ],
+      "width": 256,
+      "height": 256,
+      "input": "inputs/texture-wood.rgba.z",
+      "truth": "inputs/texture-wood.truth.z",
+      "inputSha256": "c6340fefef766c62925043000e2572ebd10348e1e2a23f0ec3aa362c308b51af",
+      "truthSha256": "c925e569d515e606e4b2a91669e84af471b39da2cc060ebe2f2849fe27cc73ab",
+      "style": "clean-line",
+      "subject": "wood-carving",
+      "overrides": {}
+    },
+    {
+      "id": "jpeg-blocking@architecture",
+      "description": "The line drawing after 8x8 DCT quantisation, deblocked, then pinned to anisotropic diffusion at half the measured noise, with width-modulated strokes. Traced with the architecture subject preset: no smoothing and strong simplification on blocky strokes.",
+      "covers": [
+        "subject preset",
+        "architecture"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/jpeg-blocking.rgba.z",
+      "truth": "inputs/jpeg-blocking.truth.z",
+      "inputSha256": "b4101fb81f4db1b104e85339a812db979db684c791337765a10704cd8d7b90e9",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": "architecture",
+      "overrides": {}
+    },
+    {
+      "id": "bench-texture-poisson@architecture",
+      "description": "The benchmark image texture-poisson, traced with the architecture subject preset: a three-pixel skeleton loop through a junction, simplified without smoothing.",
+      "covers": [
+        "subject preset",
+        "architecture",
+        "benchmark image"
+      ],
+      "width": 256,
+      "height": 256,
+      "input": "../bench/set/texture-poisson.rgba.z",
+      "truth": "../bench/set/texture.truth.z",
+      "inputSha256": "0aae107d9b318bed9bfdd828fd6c9cd7809d002a083ae4aeba7f1c0af648ec06",
+      "truthSha256": "c925e569d515e606e4b2a91669e84af471b39da2cc060ebe2f2849fe27cc73ab",
+      "style": "clean-line",
+      "subject": "architecture",
+      "overrides": {}
+    },
+    {
+      "id": "bench-motif-gauss-10@pottery",
+      "description": "The benchmark image motif-gauss-10, traced with the pottery subject preset: the subject matte over a bilateral filter at strength 0.6.",
+      "covers": [
+        "subject preset",
+        "pottery",
+        "benchmark image"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "../bench/set/motif-gauss-10.rgba.z",
+      "truth": "../bench/set/motif.truth.z",
+      "inputSha256": "13a4969f8e45f0c81a16ade4d7abf72c7c0ef9d33cf930344f13e909b785a243",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": "pottery",
+      "overrides": {}
+    },
+    {
+      "id": "bench-motif-gauss-5@wood-carving",
+      "description": "The benchmark image motif-gauss-5, traced with the wood-carving subject preset: anisotropic diffusion and CLAHE clip 2.5 into the flow field.",
+      "covers": [
+        "subject preset",
+        "wood-carving",
+        "benchmark image"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "../bench/set/motif-gauss-5.rgba.z",
+      "truth": "../bench/set/motif.truth.z",
+      "inputSha256": "3a7dc9b1e097a06c5a6fbf77a2bdbc47088169e420bf1b186dcf3e38c3c2eb29",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": "wood-carving",
+      "overrides": {}
+    },
+    {
+      "id": "bench-motif-clean@logo",
+      "description": "The benchmark image motif-clean, traced with the logo subject preset: even lighting flattening the flat-colour regions, then XDoG with no denoise and no CLAHE.",
+      "covers": [
+        "subject preset",
+        "logo",
+        "benchmark image"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "../bench/set/motif-clean.rgba.z",
+      "truth": "../bench/set/motif.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": "logo",
+      "overrides": {}
+    }
+  ]
+}

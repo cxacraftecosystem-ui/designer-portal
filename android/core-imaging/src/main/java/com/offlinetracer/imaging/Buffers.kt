@@ -198,5 +198,5 @@ object Px {
 
     fun clamp(v: Double, lo: Double, hi: Double): Double = max(lo, min(hi, v))
 
-    fun toByte255(v: Float): Int = clamp((clamp01(v) * 255f).roundToInt(), 0, 255)
+    fun toByte255(v: Float): Int = clamp((clamp01(v).toDouble() * 255.0).roundToInt(), 0, 255)
 }

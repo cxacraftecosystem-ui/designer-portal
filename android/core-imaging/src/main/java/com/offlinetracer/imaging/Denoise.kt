@@ -2,12 +2,16 @@ package com.offlinetracer.imaging
 
 import kotlin.math.ceil
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
 
 object Denoise {
 
-    fun bilateral(src: GrayF, sigmaSpace: Float, sigmaRange: Float): GrayF {
-        if (sigmaSpace <= 0.05f || sigmaRange <= 0f) return src.copy()
+    fun bilateral(src: GrayF, sigmaSpace: Float, sigmaRange: Float): GrayF =
+        bilateral(src, sigmaSpace.toDouble(), sigmaRange.toDouble())
+
+    fun bilateral(src: GrayF, sigmaSpace: Double, sigmaRange: Double): GrayF {
+        if (sigmaSpace <= 0.05 || sigmaRange <= 0.0) return src.copy()
         val w = src.width
         val h = src.height
         val s = src.data
@@ -19,7 +23,7 @@ object Denoise {
         var si = 0
         for (dy in -r..r) {
             for (dx in -r..r) {
-                spatial[si] = exp((dx * dx + dy * dy).toDouble() * invS).toFloat()
+                spatial[si] = StrictMath.exp((dx * dx + dy * dy).toDouble() * invS).toFloat()
                 si++
             }
         }
@@ -27,7 +31,7 @@ object Denoise {
         val invR = -1.0 / (2.0 * sigmaRange * sigmaRange)
         for (i in 0 until 256) {
             val d = i / 255.0
-            range[i] = exp(d * d * invR).toFloat()
+            range[i] = StrictMath.exp(d * d * invR).toFloat()
         }
 
         val out = FloatArray(w * h)
@@ -37,9 +41,9 @@ object Denoise {
                 val rowBase = y * w
                 for (x in 0 until w) {
                     val i = rowBase + x
-                    val c = s[i]
-                    var wsum = 0f
-                    var vsum = 0f
+                    val c = s[i].toDouble()
+                    var wsum = 0.0
+                    var vsum = 0.0
                     if (interiorY && x >= r && x + r < w) {
                         var ki = 0
                         var rowStart = i - r * w - r
@@ -48,10 +52,10 @@ object Denoise {
                             for (dx in -r..r) {
                                 val v = s[idx]
                                 var d = v - c
-                                if (d < 0f) d = -d
-                                var li = (d * 255f + 0.5f).toInt()
+                                if (d < 0.0) d = -d
+                                var li = floor(d * 255.0 + 0.5).toInt()
                                 if (li > 255) li = 255
-                                val ww = spatial[ki] * range[li]
+                                val ww = spatial[ki].toDouble() * range[li]
                                 wsum += ww
                                 vsum += ww * v
                                 ki++
@@ -72,17 +76,17 @@ object Denoise {
                                 if (xx > w - 1) xx = w - 1
                                 val v = s[base + xx]
                                 var d = v - c
-                                if (d < 0f) d = -d
-                                var li = (d * 255f + 0.5f).toInt()
+                                if (d < 0.0) d = -d
+                                var li = floor(d * 255.0 + 0.5).toInt()
                                 if (li > 255) li = 255
-                                val ww = spatial[ki] * range[li]
+                                val ww = spatial[ki].toDouble() * range[li]
                                 wsum += ww
                                 vsum += ww * v
                                 ki++
                             }
                         }
                     }
-                    out[i] = if (wsum > 0f) vsum / wsum else c
+                    out[i] = (if (wsum > 0.0) vsum / wsum else c).toFloat()
                 }
             }
         }

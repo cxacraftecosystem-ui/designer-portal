@@ -327,7 +327,7 @@ export function compareTraceRecords(reference: TraceRecord, candidate: TraceReco
   }
   if (reference.engineManifestSha256 !== candidate.engineManifestSha256) {
     structure.push(
-      `engine copy differs (UPSTREAM-MANIFEST.txt ${reference.engineManifestSha256.slice(0, 12)}… vs ` +
+      `engine copy differs (trace-engine/MANIFEST.txt ${reference.engineManifestSha256.slice(0, 12)}… vs ` +
         `${candidate.engineManifestSha256.slice(0, 12)}…) — one side is running a different vendored copy`
     );
   }

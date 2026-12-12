@@ -3,12 +3,19 @@ package com.offlinetracer.pipeline
 import com.offlinetracer.imaging.Classify
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
+import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.vector.Vectorize
+import com.offlinetracer.vector.BezierFit
+import com.offlinetracer.vector.ColourRegions
+import com.offlinetracer.vector.ColourSpec
 import com.offlinetracer.vector.VecDocument
+import com.offlinetracer.vector.VecShape
 import kotlin.jvm.Volatile
 import kotlin.math.max
+import kotlin.math.min
 
-data class StageResult(val id: String, val label: String, val millis: Long)
+data class StageResult(val id: String, val label: String, val millis: Long, val peakBytes: Long = 0L)
 
 data class TraceResult(
     val document: VecDocument,
@@ -26,6 +33,9 @@ data class TraceResult(
     val cropY: Int = 0,
     val appliedParams: TraceParams = TraceParams(),
     val autoSubjectId: String = "",
+    val peakBytes: Long = 0L,
+    val noise: Noise.Report = Noise.Report(0.0, 0.0, 0.0, 0.0, false, Noise.PLAN_NONE, 0.0),
+    val rectified: Boolean = false,
 ) {
     val totalMillis: Long
         get() {
@@ -55,6 +65,10 @@ class CancellationToken {
     }
 }
 
+fun interface StageObserver {
+    fun onStage(stageId: String, output: Any?)
+}
+
 class CancelledException : RuntimeException("The trace was cancelled before it finished.")
 
 object Pipeline {
@@ -67,28 +81,46 @@ object Pipeline {
         progress: ProgressListener? = null,
         cancel: CancellationToken = CancellationToken(),
         classify: Boolean = true,
+        observer: StageObserver? = null,
     ): TraceResult {
         val requested = params.sanitized()
         val notes = ArrayList<String>()
         val stages = ArrayList<StageResult>(Stages.ALL.size)
         val stageCount = Stages.ALL.size
         var finished = 0
+        val workingSet = WorkingSet()
+        val frames = FramePixels(source = src.width.toLong() * src.height.toLong())
+        frames.proxy = Resources.proxyPixels(frames.source)
 
-        fun <T> stage(id: String, body: () -> T): T {
+        fun <T> stage(
+            id: String,
+            view: (T) -> Any? = { it },
+            variant: (T) -> String = { "off" },
+            body: () -> T,
+        ): T {
             val spec = Stages.byId(id) ?: Stage(id, id, false)
             cancel.throwIfCancelled()
             progress?.onProgress(spec.id, spec.label, finished.toFloat() / stageCount)
             val started = System.nanoTime()
             val result = body()
-            stages.add(StageResult(spec.id, spec.label, (System.nanoTime() - started) / 1_000_000L))
+            val millis = (System.nanoTime() - started) / 1_000_000L
+            val shown = view(result)
+            val peak = workingSet.measure(spec.id, shown, Resources.scratchBytes(spec.id, variant(result), frames))
+            stages.add(StageResult(spec.id, spec.label, millis, peak))
             finished++
             progress?.onProgress(spec.id, spec.label, finished.toFloat() / stageCount)
+            observer?.onStage(spec.id, shown)
             return result
         }
 
         var profile: Classify.SourceProfile? = null
-        val oriented = stage(Stages.ORIENT) {
-            if (classify || requested.auto.mode == AutoMode.APPLY) profile = Classify.profile(src)
+        var measured: Classify.SourceProfile? = null
+        val oriented = stage(Stages.ORIENT, variant = { if (measured != null) "on" else "off" }) {
+            val reported = classify || requested.auto.mode == AutoMode.APPLY
+            val smoothed = requested.output.vectorMode != VectorModeParam.COLOUR_REGIONS &&
+                Noise.traceSmoothingRuns(requested.preprocess.denoise.name, requested.preprocess.denoiseStrength)
+            if (reported || smoothed) measured = Classify.profile(src)
+            if (reported) profile = measured
             StageOps.orient(src, requested.preprocess)
         }
 
@@ -96,91 +128,144 @@ object Pipeline {
         notes.addAll(decision.notes)
         val p = decision.params
 
-        val frame = stage(Stages.PERSPECTIVE) { StageOps.perspective(oriented, p.preprocess, notes) }
-        val working = stage(Stages.DOWNSCALE) { StageOps.downscale(frame, p.preprocess, notes) }
-
-        val tiled = max(working.width, working.height) > StageOps.TILE_THRESHOLD
-
-        val gray = stage(Stages.GRAYSCALE) { StageOps.grayscale(working, p.preprocess) }
-        val denoised = stage(Stages.DENOISE) {
-            StageOps.denoise(gray, p.preprocess, tiled, notes, cancel)
+        val frame = stage(Stages.PERSPECTIVE, variant = { if (it !== oriented) "on" else "off" }) {
+            StageOps.perspective(oriented, p.preprocess, notes)
         }
-        val enhanced = stage(Stages.CONTRAST) { StageOps.contrast(denoised, p.preprocess, cancel) }
-        val matted = stage(Stages.MATTE) {
-            StageOps.matte(working, enhanced, p.matte, notes)
+        val colourMode = p.output.vectorMode == VectorModeParam.COLOUR_REGIONS
+        val downscaleParams = if (colourMode) p.preprocess.copy(workingLongEdge = min(p.preprocess.workingLongEdge, ColourSpec.MAX_LONG_EDGE)) else p.preprocess
+        val scaled = stage(Stages.DOWNSCALE, variant = { if (it !== frame) "on" else "off" }) {
+            StageOps.downscale(frame, downscaleParams, notes).also { frames.scaled = it.width.toLong() * it.height.toLong() }
         }
-        val crop = stage(Stages.CROP) { StageOps.cropToSubject(working, matted, p, notes) }
-        val processedGray = crop.gray
-
-        val edge = stage(Stages.EDGE) { StageOps.edges(processedGray, p.edge, notes, cancel) }
-        if (edge.engine != p.edge.engine && p.edge.engine != EdgeEngine.MODEL) {
-            notes.add(
-                "The ${p.edge.engine} edge engine was requested but ${edge.engine} ran instead."
+        val noiseOutcome = stage<Pipeline.NoiseOutcome>(Stages.NOISE, { null }) {
+            val measured = Noise.estimate(scaled)
+            val gridSource = frame === oriented
+            val blockiness = if (p.preprocess.deblock && gridSource) Noise.blockiness(frame) else 0.0
+            val plan = Noise.plan(p.preprocess.denoise.name, p.preprocess.denoiseStrength, measured.sigmaY, p.preprocess.medianRadius)
+            val deblocks = p.preprocess.deblock && gridSource && scaled === frame && Noise.shouldDeblock(blockiness)
+            val report = Noise.Report(
+                measured.sigmaY, measured.sigmaCb, measured.sigmaCr, blockiness, deblocks, plan.mode, plan.sigma,
             )
+            notes.add(Noise.describe(report))
+            val longEdge = max(scaled.width, scaled.height)
+            val cleanup = p.cleanup.copy(
+                minBlobArea = Noise.effectiveMinBlobArea(p.cleanup.minBlobArea, longEdge, plan.sigma),
+                closeRadius = Noise.effectiveLength(p.cleanup.closeRadius, longEdge),
+                maxGap = Noise.effectiveLength(p.cleanup.maxGap, longEdge),
+            )
+            NoiseOutcome(measured, plan, report, p.copy(cleanup = cleanup).sanitized().cleanup)
         }
-
-        val binary = stage(Stages.BINARISE) { StageOps.binarise(edge, p.edge) }
-        val cleaned = stage(Stages.MORPHOLOGY) { StageOps.morphology(binary, p.cleanup, cancel) }
-        val filtered = stage(Stages.BLOBS) { StageOps.blobFilter(cleaned, p.cleanup, notes, cancel) }
-        val bridged = stage(Stages.BRIDGE) { StageOps.bridge(filtered, p.cleanup, notes, cancel) }
-
-        val centreline = p.output.vectorMode == VectorModeParam.CENTERLINE
-        val thinned = stage(Stages.SKELETON) {
-            if (centreline && p.cleanup.skeletonize) {
-                StageOps.thin(bridged, p.cleanup)
-            } else {
-                if (!centreline && p.cleanup.skeletonize) {
-                    notes.add(
-                        "Outline mode traces region boundaries, so skeletonisation and spur pruning " +
-                            "were skipped — a skeleton would delete the boundary this mode exists to " +
-                            "trace."
-                    )
-                }
-                bridged
+        val matted = stage(Stages.MATTE, variant = { if (it !== scaled) p.matte.mode.name else "off" }) {
+            StageOps.matte(scaled, p.matte, notes)
+        }
+        val denoisePlan = if (matted !== scaled) {
+            val left = Noise.estimate(matted).sigmaY
+            Noise.plan(p.preprocess.denoise.name, p.preprocess.denoiseStrength, left, p.preprocess.medianRadius).also {
+                notes.add(Noise.describeMatted(left, it))
             }
+        } else {
+            noiseOutcome.plan
         }
-        val pruned = stage(Stages.PRUNE) {
-            if (centreline && p.cleanup.skeletonize) StageOps.prune(thinned, p.cleanup) else thinned
+        val noiseReport = noiseOutcome.report.copy(mode = denoisePlan.mode, effectiveSigma = denoisePlan.sigma)
+        val crop = stage<StageOps.CropOutcome>(Stages.CROP, { it.image }) {
+            StageOps.cropToSubject(matted, p, notes).also { frames.working = it.image.width.toLong() * it.image.height.toLong() }
+        }
+        val cropped = crop.image
+
+        val tiled = max(cropped.width, cropped.height) > StageOps.TILE_THRESHOLD
+
+        val working = stage(Stages.CHROMA, variant = { if (it !== cropped) "on" else "off" }) {
+            StageOps.chroma(cropped, noiseReport, tiled, notes)
+        }
+        val gray = stage(Stages.GRAYSCALE) { StageOps.grayscale(working, p.preprocess) }
+        val deblocked = stage(Stages.DEBLOCK, variant = { if (it !== gray) "on" else "off" }) {
+            StageOps.deblock(gray, noiseOutcome.measured.sigmaY, noiseReport.deblocked, crop.offsetX, crop.offsetY)
+        }
+        val denoised = stage(Stages.DENOISE, variant = { if (it !== deblocked) Noise.scratchVariant(denoisePlan) else "off" }) {
+            StageOps.denoise(deblocked, denoisePlan, tiled, cancel)
+        }
+        val flattenOutcome = stage<StageOps.FlattenOutcome>(Stages.FLATTEN, { it.image }, { it.variant }) {
+            StageOps.flatten(denoised, p.preprocess.evenLighting, notes)
+        }
+        val flattened = flattenOutcome.image
+        val cleanupParams = noiseOutcome.cleanup
+        val processedGray = stage(Stages.CONTRAST, variant = { if (it !== flattened) "on" else "off" }) {
+            StageOps.contrast(flattened, p.preprocess, !colourMode, measured?.kind?.name, cancel)
         }
 
-        val dt = stage(Stages.DISTANCE) {
-            if (p.output.modulateWidth) StageOps.distance(bridged) else null
-        }
+        val shaped: TracedShapes = if (colourMode) {
+            for (id in LINE_ONLY_STAGES) stage<Any?>(id) { null }
+            val regions = stage(Stages.VECTORISE, view = { it.shapes }, variant = { "colour" }) {
+                ColourRegions.trace(
+                    working,
+                    ColourRegions.FitParams(
+                        colours = if (p.output.colourCount == ColourCount.AUTO) 0 else p.output.colourCount.name.substring(1).toInt(),
+                        simplify = p.output.simplify,
+                        fitError = p.output.fitError,
+                        corner = p.output.corner,
+                        smoothIterations = p.output.smoothIterations,
+                    ),
+                    max(scaled.width, scaled.height),
+                    flattenOutcome.lighting,
+                ).also {
+                    notes.addAll(ColourRegions.describe(it))
+                    BezierFit.curveReport(it.shapes)?.let { n -> notes.add(n) }
+                }
+            }
+            val styled = stage(Stages.STYLE) { ArrayList(regions.shapes) }
+            TracedShapes(ColourRegions.boundaryMask(regions), null, styled)
+        } else {
+            val edge = stage<EdgeOutcome>(Stages.EDGE, { it.mask ?: it.response }, { p.edge.engine.name }) {
+                StageOps.edges(processedGray, p.edge, notes, cancel)
+            }
 
-        val traced = stage(Stages.VECTORISE) {
-            StageOps.vectorise(pruned, p.output, dt, notes, cancel)
+            val binary = stage(Stages.BINARISE) { StageOps.binarise(edge, p.edge) }
+            val cleaned = stage(Stages.MORPHOLOGY, variant = { if (it !== binary) "on" else "off" }) {
+                StageOps.morphology(binary, cleanupParams, cancel)
+            }
+            val filtered = stage(Stages.BLOBS, variant = { if (it !== cleaned) "on" else "off" }) {
+                StageOps.blobFilter(cleaned, cleanupParams, notes, cancel)
+            }
+
+            val skeletonise = p.output.vectorMode == VectorModeParam.CENTERLINE && p.cleanup.skeletonize
+            val thinned = stage(Stages.SKELETON, variant = { if (it !== filtered) "on" else "off" }) {
+                if (skeletonise) StageOps.thin(filtered, cleanupParams) else filtered
+            }
+            val pruned = stage(Stages.PRUNE, variant = { if (it !== thinned) "on" else "off" }) {
+                if (skeletonise) StageOps.prune(thinned, cleanupParams) else thinned
+            }
+            val bridged = stage(Stages.BRIDGE, variant = { if (it !== pruned) "on" else "off" }) {
+                StageOps.bridge(pruned, cleanupParams, notes, cancel, skeletonise)
+            }
+
+            val dt = stage(Stages.DISTANCE, variant = { if (it != null) "on" else "off" }) {
+                if (p.output.vectorMode != VectorModeParam.OUTLINE) StageOps.distance(filtered) else null
+            }
+
+            val traced = stage(Stages.VECTORISE, variant = { "on" }) {
+                val edges = if (measured?.kind?.name == "TEXTURED") null else Vectorize.EdgeField(processedGray, filtered)
+                StageOps.vectorise(bridged, p.output, dt, notes, cancel, edges)
+            }
+            val styled = stage(Stages.STYLE) { StageOps.style(traced, p.output) }
+            TracedShapes(bridged, dt, styled)
         }
-        val styled = stage(Stages.STYLE) { StageOps.style(traced, p.output) }
         val document = stage(Stages.ASSEMBLE) {
             StageOps.assemble(
-                styled,
-                working.width, working.height,
+                shaped.styled,
+                scaled.width, scaled.height,
                 frame.width, frame.height,
                 p.output,
                 crop.offsetX, crop.offsetY,
             )
         }
 
-        if (styled.isEmpty()) {
-            notes.add(
-                if (pruned.countTrue() == 0) {
-                    "No ink survived the cleanup stages, so the drawing is empty — raise the " +
-                        "sensitivity or lower the minimum blob area."
-                } else {
-                    "Ink survived cleanup but no path was long enough to keep, so the drawing is " +
-                        "empty — lower the minimum path length."
-                }
-            )
-        }
-
         return TraceResult(
             document = document,
-            preview = pruned,
+            preview = shaped.preview,
             processedGray = processedGray,
-            distanceTransform = dt,
+            distanceTransform = shaped.dt,
             stages = stages.toList(),
-            workingWidth = processedGray.width,
-            workingHeight = processedGray.height,
+            workingWidth = working.width,
+            workingHeight = working.height,
             sourceWidth = frame.width,
             sourceHeight = frame.height,
             profile = profile,
@@ -189,8 +274,25 @@ object Pipeline {
             cropY = crop.offsetY,
             appliedParams = p,
             autoSubjectId = if (decision.applied) decision.subject?.id ?: "" else "",
+            peakBytes = workingSet.peakBytes,
+            noise = noiseReport,
+            rectified = frame !== oriented,
         )
     }
+
+    private class TracedShapes(val preview: Mask, val dt: GrayF?, val styled: List<VecShape>)
+
+    private val LINE_ONLY_STAGES = listOf(
+        Stages.EDGE, Stages.BINARISE, Stages.MORPHOLOGY, Stages.BLOBS, Stages.SKELETON, Stages.PRUNE, Stages.BRIDGE, Stages.DISTANCE,
+    )
+
+    class NoiseOutcome(val measured: Noise.Estimate, val plan: Noise.Plan, val report: Noise.Report, val cleanup: CleanupParams)
+
+    fun cleanPhoto(
+        src: RgbaImage,
+        options: CleanPhotoOptions = CleanPhotoOptions(),
+        cancel: CancellationToken = CancellationToken(),
+    ): CleanPhotoResult = CleanPhoto.run(src, options, cancel)
 
     fun runPreview(
         src: RgbaImage,

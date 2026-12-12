@@ -22,7 +22,7 @@ object EdgeCanny {
         return Threshold.hysteresis(thin, lo, hi)
     }
 
-    fun detectAuto(src: GrayF, blurSigma: Float, sensitivity: Float = 0.33f): Mask {
+    fun detectAuto(src: GrayF, blurSigma: Float, sensitivity: Double = 0.33): Mask {
         val g = gradientsOf(src, blurSigma, GradientOp.SCHARR)
         val t = Threshold.autoCannyThresholds(g.magnitude(), sensitivity)
         val lo = if (t.size > 0) t[0] else 0f
@@ -54,16 +54,13 @@ object EdgeCanny {
                     val vy = gy[i]
                     val ax = if (vx < 0f) -vx else vx
                     val ay = if (vy < 0f) -vy else vy
-                    val amax = if (ax > ay) ax else ay
-                    if (amax <= 1e-20f) continue
+                    val amax = (if (ax > ay) ax else ay).toDouble()
+                    if (amax <= 0.0) continue
                     val ux = vx / amax
                     val uy = vy / amax
-                    val fx = x + ux
-                    val fy = y + uy
-                    val bx = x - ux
-                    val by = y - uy
-                    if (m < sample(mag, w, h, fx, fy)) continue
-                    if (m < sample(mag, w, h, bx, by)) continue
+                    val c = m.toDouble()
+                    if (c < sampleDouble(mag, w, h, x + ux, y + uy)) continue
+                    if (c < sampleDouble(mag, w, h, x - ux, y - uy)) continue
                     out[i] = m
                 }
             }
@@ -123,8 +120,8 @@ object EdgeCanny {
                     val vy = gy[i]
                     val ax = if (vx < 0f) -vx else vx
                     val ay = if (vy < 0f) -vy else vy
-                    val amax = if (ax > ay) ax else ay
-                    if (amax <= 1e-20f) continue
+                    val amax = (if (ax > ay) ax else ay).toDouble()
+                    if (amax <= 0.0) continue
                     val ux = vx / amax
                     val uy = vy / amax
                     val a = sampleDouble(mag, w, h, x - ux, y - uy)
@@ -148,29 +145,7 @@ object EdgeCanny {
         return Convolve.gradients(blurred, op)
     }
 
-    private fun sampleDouble(d: FloatArray, w: Int, h: Int, fx: Float, fy: Float): Double {
-        val ix = floor(fx).toInt()
-        val iy = floor(fy).toInt()
-        val tx = (fx - ix).toDouble()
-        val ty = (fy - iy).toDouble()
-        val x0 = if (ix < 0) 0 else if (ix > w - 1) w - 1 else ix
-        val y0 = if (iy < 0) 0 else if (iy > h - 1) h - 1 else iy
-        val x1p = ix + 1
-        val y1p = iy + 1
-        val x1 = if (x1p < 0) 0 else if (x1p > w - 1) w - 1 else x1p
-        val y1 = if (y1p < 0) 0 else if (y1p > h - 1) h - 1 else y1p
-        val r0 = y0 * w
-        val r1 = y1 * w
-        val v00 = d[r0 + x0].toDouble()
-        val v10 = d[r0 + x1].toDouble()
-        val v01 = d[r1 + x0].toDouble()
-        val v11 = d[r1 + x1].toDouble()
-        val a = v00 + (v10 - v00) * tx
-        val b = v01 + (v11 - v01) * tx
-        return a + (b - a) * ty
-    }
-
-    private fun sample(d: FloatArray, w: Int, h: Int, fx: Float, fy: Float): Float {
+    private fun sampleDouble(d: FloatArray, w: Int, h: Int, fx: Double, fy: Double): Double {
         val ix = floor(fx).toInt()
         val iy = floor(fy).toInt()
         val tx = fx - ix
@@ -183,10 +158,10 @@ object EdgeCanny {
         val y1 = if (y1p < 0) 0 else if (y1p > h - 1) h - 1 else y1p
         val r0 = y0 * w
         val r1 = y1 * w
-        val v00 = d[r0 + x0]
-        val v10 = d[r0 + x1]
-        val v01 = d[r1 + x0]
-        val v11 = d[r1 + x1]
+        val v00 = d[r0 + x0].toDouble()
+        val v10 = d[r0 + x1].toDouble()
+        val v01 = d[r1 + x0].toDouble()
+        val v11 = d[r1 + x1].toDouble()
         val a = v00 + (v10 - v00) * tx
         val b = v01 + (v11 - v01) * tx
         return a + (b - a) * ty

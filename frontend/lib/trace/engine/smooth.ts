@@ -18,8 +18,8 @@ export function chaikin(
     for (let i = 0; i < limit; i++) {
       const a = cur[i];
       const b = cur[(i + 1) % n];
-      next.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
-      next.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+      next.push({ x: Math.fround(a.x * 0.75 + b.x * 0.25), y: Math.fround(a.y * 0.75 + b.y * 0.25) });
+      next.push({ x: Math.fround(a.x * 0.25 + b.x * 0.75), y: Math.fround(a.y * 0.25 + b.y * 0.75) });
     }
     if (!closed) next.push(cur[n - 1]);
     cur = next;

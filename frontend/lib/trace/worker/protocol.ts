@@ -1,3 +1,6 @@
+import type { CleanPhotoOptions, CleanPhotoReport } from '../engine/cleanPhoto';
+import type { LearnedCleanPhotoReport } from '../models/learned';
+import type { DenoiseProbe } from '../models/nafnet';
 import type { TraceParams } from '../engine/params';
 import type { VecStyle } from '../engine/path';
 
@@ -19,12 +22,23 @@ export type ToWorker =
       readonly params: TraceParams;
       readonly preview: boolean;
     }
+  | {
+      readonly type: 'clean';
+      readonly requestId: number;
+      readonly file: Blob | null;
+      readonly image: TransferableImage | null;
+      readonly options: CleanPhotoOptions;
+      readonly encode: boolean;
+      readonly learned?: boolean;
+    }
+  | { readonly type: 'probe-denoise'; readonly requestId: number; readonly width: number; readonly height: number }
   | { readonly type: 'cancel'; readonly requestId: number };
 
 export interface SerializedStage {
   readonly id: string;
   readonly label: string;
   readonly millis: number;
+  readonly peakBytes: number;
 }
 
 export interface SerializedProfile {
@@ -50,6 +64,7 @@ export interface SerializedGeometry {
   readonly closed: Uint8Array;
   readonly styleTable: readonly VecStyle[];
   readonly styleIndex: Uint32Array;
+  readonly runStart?: Uint32Array;
 }
 
 export interface SerializedTraceResult {
@@ -67,6 +82,7 @@ export interface SerializedTraceResult {
   readonly profile: SerializedProfile | null;
   readonly appliedParams: TraceParams;
   readonly autoSubjectId: string;
+  readonly rectified: boolean;
 }
 
 export function transfersOfResult(result: SerializedTraceResult): ArrayBuffer[] {
@@ -95,4 +111,13 @@ export type FromWorker =
       readonly result: SerializedTraceResult;
       readonly preview: boolean;
     }
+  | {
+      readonly type: 'cleaned';
+      readonly requestId: number;
+      readonly image: TransferableImage | null;
+      readonly blob: Blob | null;
+      readonly report: CleanPhotoReport & Partial<Pick<LearnedCleanPhotoReport, 'learnedDenoise' | 'learnedDenoiseSkipped'>>;
+    }
+  | { readonly type: 'clean-progress'; readonly requestId: number; readonly done: number; readonly total: number }
+  | { readonly type: 'denoise-probe'; readonly requestId: number; readonly probe: DenoiseProbe | null }
   | { readonly type: 'error'; readonly requestId: number; readonly message: string };

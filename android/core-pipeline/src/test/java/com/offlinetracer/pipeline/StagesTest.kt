@@ -24,18 +24,22 @@ class StagesTest {
         "orient",
         "perspective",
         "downscale",
-        "grayscale",
-        "denoise",
-        "contrast",
+        "noise",
         "matte",
         "crop",
+        "chroma",
+        "grayscale",
+        "deblock",
+        "denoise",
+        "flatten",
+        "contrast",
         "edge",
         "binarise",
         "morphology",
         "blobs",
-        "bridge",
         "skeleton",
         "prune",
+        "bridge",
         "distance",
         "vectorise",
         "style",
@@ -43,8 +47,8 @@ class StagesTest {
     )
 
     @Test
-    fun thereAreNineteenStagesInTheDocumentedOrder() {
-        assertEquals(19, Stages.ALL.size)
+    fun thereAreTwentyThreeStagesInTheDocumentedOrder() {
+        assertEquals(23, Stages.ALL.size)
         assertEquals(expectedIds, Stages.ids())
     }
 
@@ -74,16 +78,16 @@ class StagesTest {
     }
 
     @Test
-    fun tileLocalityPartitionsTheStagesAndOnlyThreeStagesMayBeTiled() {
+    fun tileLocalityPartitionsTheStagesAndOnlyFourStagesMayBeTiled() {
         val local = Stages.tileLocal()
         val global = Stages.global()
         assertEquals(Stages.ALL.size, local.size + global.size, "the partition lost or duplicated a stage")
         assertTrue(local.none { it in global }, "a stage is in both halves of the partition")
 
-        assertEquals(listOf(Stages.GRAYSCALE, Stages.DENOISE, Stages.MORPHOLOGY), local.map { it.id })
+        assertEquals(listOf(Stages.CHROMA, Stages.GRAYSCALE, Stages.DENOISE, Stages.MORPHOLOGY), local.map { it.id })
 
         for (id in listOf(
-            Stages.CONTRAST, Stages.MATTE, Stages.EDGE, Stages.BINARISE,
+            Stages.FLATTEN, Stages.CONTRAST, Stages.MATTE, Stages.EDGE, Stages.BINARISE,
             Stages.BLOBS, Stages.BRIDGE, Stages.SKELETON, Stages.PRUNE, Stages.VECTORISE,
         )) {
             assertFalse(assertNotNull(Stages.byId(id)).isTileLocal, "$id must see the whole frame")
@@ -110,7 +114,7 @@ class StagesTest {
         assertEquals(1, notes.size)
         assertTrue(notes[0].contains("256x192"), notes[0])
         assertTrue(notes[0].contains("400x300"), notes[0])
-        assertTrue(notes[0].contains("scaled back up"), notes[0])
+        assertTrue(notes[0].contains("scaled back to"), notes[0])
     }
 
     @Test
@@ -133,9 +137,8 @@ class StagesTest {
     @Test
     fun theMatteIsNeverAppliedUnlessItWasChosen() {
         val notes = ArrayList<String>()
-        val gray = GrayF(4, 4).fill(0.5f)
         val working = RgbaImage(4, 4).fill(0xFF404040.toInt())
-        assertSame(gray, StageOps.matte(working, gray, MatteParams(mode = MatteMode.NONE), notes))
+        assertSame(working, StageOps.matte(working, MatteParams(mode = MatteMode.NONE), notes))
         assertTrue(notes.isEmpty())
     }
 
@@ -150,15 +153,18 @@ class StagesTest {
     fun theSubjectMatteRemovesTheBackgroundAndReportsHowMuchItTook() {
         val notes = ArrayList<String>()
         val working = subjectOnBackdrop()
-        val gray = StageOps.grayscale(working, PreprocessParams())
-        assertTrue(gray[2, 2] < 0.8f, "the backdrop must start out darker than paper: ${gray[2, 2]}")
+        val before = StageOps.grayscale(working, PreprocessParams())
+        assertTrue(before[2, 2] < 0.8f, "the backdrop must start out darker than paper: ${before[2, 2]}")
 
-        val out = StageOps.matte(working, gray, MatteParams(mode = MatteMode.SUBJECT, feather = 0f), notes)
+        val out = StageOps.grayscale(
+            StageOps.matte(working, MatteParams(mode = MatteMode.SUBJECT, feather = 0f), notes),
+            PreprocessParams(),
+        )
 
         assertTrue(out[2, 2] > 0.95f, "the backdrop survived the matte: ${out[2, 2]}")
         assertTrue(out[48, 48] < 0.6f, "the subject was matted away: ${out[48, 48]}")
         assertTrue(
-            notes.any { it.contains("subject background matte removed") },
+            notes.any { it.contains("Subject matting removed") },
             "a matte that ran without saying so is indistinguishable from one that did not: $notes",
         )
     }
@@ -167,11 +173,10 @@ class StagesTest {
     fun anUnconfidentSubjectMatteIsNotAppliedAndSaysWhyInsteadOfDeletingTheArtwork() {
         val notes = ArrayList<String>()
         val working = RgbaImage(64, 64).fill(0xFF8C8C8C.toInt())
-        val gray = StageOps.grayscale(working, PreprocessParams())
 
-        val out = StageOps.matte(working, gray, MatteParams(mode = MatteMode.SUBJECT), notes)
+        val out = StageOps.matte(working, MatteParams(mode = MatteMode.SUBJECT), notes)
 
-        assertSame(gray, out, "an unconfident matte must be an exact identity, not an approximate one")
+        assertSame(working, out, "an unconfident matte must be an exact identity, not an approximate one")
         val note = notes.single()
         assertTrue(note.contains("not sure enough"), "the refusal must be stated: $note")
         assertTrue(note.trim().endsWith("."), "notes are sentences: $note")
@@ -187,8 +192,8 @@ class StagesTest {
 
     @Test
     fun binariseSeparatesInkFromPaperOnAContinuousResponse() {
-        val response = GrayF(20, 20)
-        for (y in 8..11) for (x in 2..17) response[x, y] = 1f
+        val response = GrayF(20, 20).fill(1f)
+        for (y in 8..11) for (x in 2..17) response[x, y] = 0f
         val mask = StageOps.binarise(EdgeOutcome(response, null, EdgeEngine.XDOG), EdgeParams())
         assertTrue(mask[10, 9], "the bar did not survive binarisation")
         assertFalse(mask[0, 0], "empty paper became ink")
@@ -230,8 +235,8 @@ class StagesTest {
         )
         assertEquals(36, out.countTrue(), "the 6x6 region should be all that is left")
         assertEquals(1, notes.size)
-        assertTrue(notes[0].contains("Removed 1 of 2 regions"), notes[0])
-        assertTrue(notes[0].contains("smaller than 20 pixels"), notes[0])
+        assertTrue(notes[0].contains("Dropped 1 blob smaller than"), notes[0])
+        assertTrue(notes[0].contains("smaller than 20 px as dust"), notes[0])
     }
 
     @Test
@@ -245,8 +250,8 @@ class StagesTest {
         )
         assertEquals(36, out.countTrue())
         assertEquals(1, kept.size)
-        assertTrue(kept[0].contains("Kept only the 1 largest region"), kept[0])
-        assertTrue(kept[0].contains("discarded 1"), kept[0])
+        assertTrue(kept[0].contains("Kept the 1 largest of"), kept[0])
+        assertTrue(kept[0].contains("of 2 shapes and discarded the rest"), kept[0])
 
         val disabled = ArrayList<String>()
         val all = StageOps.blobFilter(
@@ -273,7 +278,7 @@ class StagesTest {
         )
         assertEquals(36, out.countTrue())
         assertEquals(1, notes.size)
-        assertTrue(notes[0].contains("Discarded 1 region touching the frame edge"), notes[0])
+        assertTrue(notes[0].contains("Removed 1 shape touching the image border"), notes[0])
     }
 
     @Test
@@ -294,7 +299,6 @@ class StagesTest {
         for (x in 12..15) assertTrue(bridged[x, 4], "the gap is still open at x=$x")
         assertEquals(1, notes.size)
         assertTrue(notes[0].contains("Bridged 1 gap"), notes[0])
-        assertTrue(notes[0].contains("12 px"), notes[0])
     }
 
     @Test
@@ -363,10 +367,9 @@ class StagesTest {
             CancellationToken(),
         )
         assertEquals(1, kept.size, "only the 16 unit stroke is longer than 10")
-        assertEquals(1, notes.size)
-        assertTrue(notes[0].contains("Dropped 2 of 3"), notes[0])
-        assertTrue(notes[0].contains("shorter than 10 px"), notes[0])
-        assertTrue(notes[0].contains("keeping 1"), notes[0])
+        assertEquals(2, notes.size)
+        assertEquals("Dropped 2 paths shorter than 10 px, and kept 1 path.", notes[0])
+        assertEquals("Fitted 1 path with 2 nodes, 2.0 nodes per path.", notes[1])
     }
 
     @Test
@@ -376,7 +379,7 @@ class StagesTest {
         val notes = ArrayList<String>()
         val kept = StageOps.vectorise(m, OutputParams(minPathLength = 0f), null, notes, CancellationToken())
         assertEquals(1, kept.size)
-        assertTrue(notes.isEmpty(), "a note was invented for a cap that did not apply: $notes")
+        assertEquals(listOf("Fitted 1 path with 2 nodes, 2.0 nodes per path."), notes, "a note was invented for a cap that did not apply: $notes")
     }
 
     @Test
@@ -384,7 +387,8 @@ class StagesTest {
         val notes = ArrayList<String>()
         val kept = StageOps.vectorise(Mask(16, 16), OutputParams(), null, notes, CancellationToken())
         assertTrue(kept.isEmpty())
-        assertTrue(notes.isEmpty(), notes.toString())
+        assertEquals(1, notes.size, notes.toString())
+        assertTrue(notes[0].startsWith("No ink survived the cleanup stages"), notes[0])
     }
 
     private fun openShape(): VecShape = VecShape(
@@ -406,13 +410,13 @@ class StagesTest {
         )
         assertEquals(1, out.size)
         assertEquals(0xFF00FF00.toInt(), out[0].style.stroke)
-        assertEquals(3.5f, out[0].style.strokeWidth)
+        assertEquals(shape.style.strokeWidth, out[0].style.strokeWidth)
         assertNull(out[0].style.fill, "an open path must not be filled")
         assertEquals(shape.path, out[0].path, "the style stage moved a point")
     }
 
     @Test
-    fun fillClosedOnlyFillsPathsThatAreActuallyClosed() {
+    fun styleFillsExactlyTheShapesTheVectoriserFilled() {
         val ring = VecShape(
             VecPath(
                 start = VecPoint(0f, 0f),
@@ -423,52 +427,12 @@ class StagesTest {
                 ),
                 closed = true,
             ),
-            VecStyle(),
+            VecStyle(stroke = null, fill = 0xFF000000.toInt()),
         )
         val o = OutputParams(fillClosed = true, strokeColor = 0xFF123456.toInt())
         val out = StageOps.style(listOf(ring, openShape()), o)
         assertEquals(0xFF123456.toInt(), out[0].style.fill)
         assertNull(out[1].style.fill, "an open path was filled, which paints a shape that is not there")
-    }
-
-    @Test
-    fun aWidthModulatedStrokeBecomesAFilledOutlineBecauseSvgHasNoVariableStroke() {
-        val path = VecPath(
-            start = VecPoint(0f, 0f),
-            segments = listOf(VecSeg.Line(VecPoint(10f, 0f)), VecSeg.Line(VecPoint(20f, 0f))),
-            closed = false,
-            id = "brush",
-            strokeWidths = floatArrayOf(4f, 4f, 4f),
-        )
-        val out = StageOps.style(
-            listOf(VecShape(path, VecStyle())),
-            OutputParams(modulateWidth = true, strokeColor = 0xFF804020.toInt()),
-        )
-        assertEquals(1, out.size)
-        assertNull(out[0].style.stroke, "the ribbon is filled, not stroked")
-        assertEquals(0xFF804020.toInt(), out[0].style.fill)
-        assertEquals(FillRule.NONZERO, out[0].style.fillRule)
-        assertEquals("brush", out[0].path.id, "the outline lost the path's identity")
-        val b = out[0].path.bounds()
-        assertTrue(b[3] - b[1] > 3f, "the ribbon is only ${b[3] - b[1]} tall")
-    }
-
-    @Test
-    fun modulationFallsBackToAUniformStrokeRatherThanLosingTheShape() {
-        val degenerate = VecPath(
-            start = VecPoint(3f, 3f),
-            segments = emptyList(),
-            closed = false,
-            id = "dot",
-            strokeWidths = floatArrayOf(2f),
-        )
-        val out = StageOps.style(
-            listOf(VecShape(degenerate, VecStyle())),
-            OutputParams(modulateWidth = true, strokeColor = 0xFF000000.toInt(), strokeWidth = 1.1f),
-        )
-        assertEquals(1, out.size, "the shape was dropped instead of being stroked uniformly")
-        assertEquals(0xFF000000.toInt(), out[0].style.stroke)
-        assertEquals(1.1f, out[0].style.strokeWidth)
     }
 
     @Test

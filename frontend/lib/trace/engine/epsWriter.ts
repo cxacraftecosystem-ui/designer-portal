@@ -1,6 +1,20 @@
 import { FillRule, LineCap, LineJoin, VecDocument, VecShape, VecStyle } from './path';
+import { isScale, pointsFromMm } from './trueScale';
 
 const COORD_PRECISION = 3;
+
+const MATRIX_PRECISION = 6;
+
+function matrixNum(v: number): string {
+  if (!Number.isFinite(v)) return '0';
+  let s = v.toFixed(MATRIX_PRECISION);
+  if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  return s === '-0' ? '0' : s;
+}
+
+function boxEdge(v: number): number {
+  return Math.ceil(Math.round(v * 1000) / 1000);
+}
 
 function num(v: number): string {
   if (!Number.isFinite(v)) return '0';
@@ -108,14 +122,22 @@ const ascii = new TextEncoder();
 
 export function writeEps(
   doc: VecDocument,
-  options: { includeMetadata: boolean; title?: string } = { includeMetadata: true },
+  options: { includeMetadata: boolean; title?: string; mmPerPx?: number | null } = { includeMetadata: true },
 ): Uint8Array {
   const width = Math.max(1, doc.width);
   const height = Math.max(1, doc.height);
+  const mm = isScale(options.mmPerPx) ? options.mmPerPx : null;
+  const ptPerPx = mm === null ? null : pointsFromMm(mm);
+  const pageWidth = mm === null ? width : pointsFromMm(width * mm);
+  const pageHeight = mm === null ? height : pointsFromMm(height * mm);
   const lines: string[] = [];
   lines.push('%!PS-Adobe-3.0 EPSF-3.0');
-  lines.push(`%%BoundingBox: 0 0 ${Math.ceil(width)} ${Math.ceil(height)}`);
-  lines.push(`%%HiResBoundingBox: 0 0 ${num(width)} ${num(height)}`);
+  lines.push(
+    mm === null
+      ? `%%BoundingBox: 0 0 ${Math.ceil(width)} ${Math.ceil(height)}`
+      : `%%BoundingBox: 0 0 ${boxEdge(pageWidth)} ${boxEdge(pageHeight)}`,
+  );
+  lines.push(`%%HiResBoundingBox: 0 0 ${num(pageWidth)} ${num(pageHeight)}`);
   if (options.includeMetadata) {
     lines.push('%%Creator: Offline Tracer');
     lines.push(`%%Title: ${psComment(options.title ?? 'Offline Tracer export')}`);
@@ -131,10 +153,14 @@ export function writeEps(
   lines.push('gsave');
   if (doc.background !== null) {
     lines.push(flatten(doc.background, 1, null));
-    lines.push(`newpath 0 0 moveto ${num(width)} 0 lineto ${num(width)} ${num(height)} lineto ` +
-      `0 ${num(height)} lineto closepath fill`);
+    lines.push(`newpath 0 0 moveto ${num(pageWidth)} 0 lineto ${num(pageWidth)} ${num(pageHeight)} lineto ` +
+      `0 ${num(pageHeight)} lineto closepath fill`);
   }
-  lines.push(`1 0 0 -1 0 ${num(height)} concat`);
+  lines.push(
+    ptPerPx === null
+      ? `[1 0 0 -1 0 ${num(height)}] concat`
+      : `[${matrixNum(ptPerPx)} 0 0 ${matrixNum(-ptPerPx)} 0 ${num(pageHeight)}] concat`,
+  );
   for (const layer of doc.layers) {
     if (!layer.visible) continue;
     for (const shape of layer.shapes) {

@@ -211,6 +211,16 @@ jobs:
           PEER_ENV_NAMES: CROSS_PORTAL_PEER_REPO SIBLING_REPO
         run: bash scripts/ci/peer_checkout.sh
 
+      - name: Trace engine manifest, conformance pairing and bench set
+        working-directory: .
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 scripts/tools/trace_engine_manifest.py --check
+          python3 scripts/tools/trace_engine_pairing.py --base "${BASE_SHA:-}"
+          python3 trace-engine/bench/generate.py --check
+          python3 trace-engine/bench/update_baseline.py --check
+
       - name: Unit specs
         run: npm run test:unit
 
@@ -248,6 +258,16 @@ jobs:
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXT_TELEMETRY_DISABLED: "1"
         run: npm run build
+
+      - name: Measure the static payload a deploy uploads
+        run: |
+          {
+            echo '### Static payload after next build'
+            echo '```'
+            du -sb public public/ort .next/static .next/server 2>/dev/null || true
+            find public/ort -type f -printf '%s %p\n' 2>/dev/null | sort -n || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Run the spec against the built site
         env:
@@ -647,6 +667,9 @@ jobs:
       - name: Verify the documentation set
         run: node docs/tools/check-docs.mjs
 
+      - name: Verify the trace engine's generated files are current
+        run: python3 scripts/tools/trace_engine_spec.py --check
+
   packaging:
     name: Container and manifest packaging
     runs-on: ubuntu-26.04
@@ -963,6 +986,16 @@ jobs:
           fi
           exit "$status"
 
+      - name: The trace engine manifest, in both portals
+        run: |
+          set -uo pipefail
+          status=0
+          python -m pytest -rs tests/test_trace_engine_parity.py | tee trace-engine-parity.log || status=1
+          if grep -q '^SKIPPED' trace-engine-parity.log; then
+            echo "::warning::the other portal's checkout has no shared/trace-engine.sha256 yet, so the cross-portal comparison was skipped."
+          fi
+          exit "$status"
+
   questionnaire-unify:
     name: Questionnaire unify migration
     needs: changes
@@ -1184,6 +1217,7 @@ jobs:
           python3 scripts/sync_data_report.py --check
           python3 scripts/sync_field_voices.py --check
           python3 scripts/sync_questionnaire.py --check
+          python3 scripts/sync_trace_engine.py --check
 
   comment-stripper:
     name: Comment stripper
@@ -1263,6 +1297,15 @@ jobs:
           mkdir -p app/libs
           "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx v1.13.8 sherpa-onnx-static-link-onnxruntime-1.13.8.aar "$aar" "$sha" 38691998 555212241
           echo "$sha  $aar" | sha256sum -c -
+
+      - name: Fetch the reduced ONNX Runtime AAR and the trace test model
+        working-directory: android
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_READ_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+          BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+        run: '"$GITHUB_WORKSPACE/scripts/ci/fetch_trace_runtime.sh" app/libs app/src/androidTest/assets/trace-models'
 
       - name: Write every Android request body, filled and with blank optional text
         working-directory: android

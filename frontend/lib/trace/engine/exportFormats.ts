@@ -6,6 +6,7 @@ import { writePdf } from './pdfWriter';
 import { encode as encodePng, encodeGray as encodePngGray } from './pngEncoder';
 import { render } from './raster';
 import { SvgOptions, svgOptions, write as writeSvg } from './svgWriter';
+import { isScale } from './trueScale';
 
 export enum ExportFormat {
   PNG = 'PNG',
@@ -31,6 +32,7 @@ export class ExportOptions {
   readonly precision: number;
   readonly includeMetadata: boolean;
   readonly flattenLayers: boolean;
+  readonly mmPerPx: number | null;
 
   constructor(init: ExportOptionsInit) {
     this.format = init.format;
@@ -40,9 +42,10 @@ export class ExportOptions {
     this.background = init.background ?? null;
     this.quality = Px.clampInt(init.quality ?? 95, 1, 100);
     this.dpi = Px.clampInt(init.dpi ?? 300, 1, 2400);
-    this.precision = Px.clampInt(init.precision ?? 2, 0, 8);
+    this.precision = Px.clampInt(init.precision ?? 1, 0, 8);
     this.includeMetadata = init.includeMetadata ?? true;
     this.flattenLayers = init.flattenLayers ?? false;
+    this.mmPerPx = isScale(init.mmPerPx) ? init.mmPerPx : null;
   }
 
   get isVector(): boolean {
@@ -117,6 +120,7 @@ export class ExportOptions {
       precision: this.precision,
       includeMetadata: this.includeMetadata,
       flattenLayers: this.flattenLayers,
+      mmPerPx: this.mmPerPx,
       ...over,
     });
   }
@@ -133,6 +137,7 @@ export interface ExportOptionsInit {
   precision?: number;
   includeMetadata?: boolean;
   flattenLayers?: boolean;
+  mmPerPx?: number | null;
 }
 
 export function outputSize(doc: VecDocument, o: ExportOptions): { width: number; height: number } {
@@ -152,7 +157,7 @@ export function encodeUtf8(s: string): Uint8Array {
 
 function prepareVectorDoc(doc: VecDocument, o: ExportOptions): VecDocument {
   const scaled =
-    o.scale === 1
+    o.scale === 1 || o.mmPerPx !== null
       ? doc
       : new VecDocument(
           doc.width * o.scale,
@@ -182,20 +187,21 @@ export function exportSvg(doc: VecDocument, o: ExportOptions): Uint8Array {
     precision: o.precision,
     includeMetadata: o.includeMetadata,
     groupByLayer: !o.flattenLayers,
+    mmPerPx: o.mmPerPx,
   });
   return encodeUtf8(writeSvg(prepareVectorDoc(doc, o), opts));
 }
 
 export function exportPdf(doc: VecDocument, o: ExportOptions): Uint8Array {
-  return writePdf(prepareVectorDoc(doc, o), { includeMetadata: o.includeMetadata });
+  return writePdf(prepareVectorDoc(doc, o), { includeMetadata: o.includeMetadata, mmPerPx: o.mmPerPx });
 }
 
 export function exportEps(doc: VecDocument, o: ExportOptions): Uint8Array {
-  return writeEps(prepareVectorDoc(doc, o), { includeMetadata: o.includeMetadata });
+  return writeEps(prepareVectorDoc(doc, o), { includeMetadata: o.includeMetadata, mmPerPx: o.mmPerPx });
 }
 
 export function exportDxf(doc: VecDocument, o: ExportOptions): Uint8Array {
-  return writeDxf(prepareVectorDoc(doc, o));
+  return writeDxf(prepareVectorDoc(doc, o), undefined, o.mmPerPx);
 }
 
 export function encodeBmp(src: RgbaImage): Uint8Array {

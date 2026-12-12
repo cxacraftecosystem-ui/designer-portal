@@ -590,7 +590,7 @@ anchor and widens nothing.
 
 ### The vendored trace engine — CLEAN
 
-* **Provenance verified, not assumed.** `frontend/lib/trace/UPSTREAM-MANIFEST.txt` records a
+* **Provenance verified, not assumed.** `trace-engine/MANIFEST.txt` records a
   SHA-256 for every vendored file. I recomputed all of them:
 
   ```

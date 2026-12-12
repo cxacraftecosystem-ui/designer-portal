@@ -1,5 +1,7 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.offlinetracer.pipeline.Resources
+import com.offlinetracer.pipeline.ResourceSpec
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.pipeline.EdgeEngine
 import com.offlinetracer.pipeline.Pipeline
@@ -22,7 +24,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,12 +55,12 @@ class DwTraceKotlinRuntimeTest {
         assertTrue(decoded.svg.contains("standalone=\"no\""))
         assertTrue(decoded.svg.contains("version=\"1.1\""))
         assertTrue("px units, where the portal's writer emits none", decoded.svg.contains("width=\"160px\""))
-        assertTrue("and the vectoriser's own path ids", decoded.svg.contains(" id=\"p"))
-        assertEquals(
-            "one <path> per shape",
-            decoded.shapeCount,
-            Regex("<path ").findAll(decoded.svg).count(),
+        assertTrue(
+            "the engine's compact path data: an absolute start, then relative commands",
+            Regex(" d=\"M-?[0-9.]+[ -][0-9.]+[clqmz]").containsMatchIn(decoded.svg),
         )
+        val written = Regex("<path ").findAll(decoded.svg).count()
+        assertTrue("strokes of one style share a <path>, so there are at most as many as shapes", written in 1..decoded.shapeCount)
 
         assertEquals("every stage is timed", Stages.ALL.size, decoded.stages.size)
         assertEquals(Pipeline.stageIds(), decoded.stages.map { it.id })
@@ -94,22 +95,15 @@ class DwTraceKotlinRuntimeTest {
     }
 
     @Test
-    fun `this engine suggests no style, because its classifier answers in sentences`() {
+    fun `this engine suggests the style its classifier names, as the web engine does`() {
         val src = syntheticSheet(96, 72)
         val decoded = runBlocking { dwTraceKotlinTrace(src, TraceParams(), preview = false) {} }
-        assertEquals("", decoded.suggestedStyleId)
-
-        val profile = com.offlinetracer.imaging.Classify.profile(src)
-        val suggestion = profile.suggestion
-        assertTrue("the engine still says something", suggestion.isNotEmpty())
+        val suggestion = com.offlinetracer.imaging.Classify.profile(src).suggestion
         assertTrue(
-            "and it is still a sentence rather than an id: $suggestion",
-            suggestion.contains(' ') && suggestion.endsWith("."),
-        )
-        assertFalse(
-            "which is why it cannot go in a field the panel renders as a style",
+            "the classifier names a style the panel lists: $suggestion",
             dwTraceKotlinPresetTables().styles.any { it.id == suggestion },
         )
+        assertEquals(suggestion, decoded.suggestedStyleId)
     }
 
     @Test
@@ -306,7 +300,7 @@ class DwTraceKotlinRuntimeTest {
     }
 
     @Test
-    fun `the SVG carries no branding, no layer group and one path per shape`() {
+    fun `the SVG carries no branding, no layer group, and two strokes of one style share a path`() {
         val svg = dwTraceKotlinSvgOf(twoShapeDocument())
 
         assertEquals(2, svg.shapesWritten)
@@ -315,7 +309,7 @@ class DwTraceKotlinRuntimeTest {
         assertFalse("no title", svg.svg.contains("<title"))
         assertFalse("no desc", svg.svg.contains("<desc"))
         assertFalse("no layer grouping, as the portal's writer emits none", svg.svg.contains("<g "))
-        assertEquals(2, Regex("<path ").findAll(svg.svg).count())
+        assertEquals(1, Regex("<path ").findAll(svg.svg).count())
         assertTrue(svg.svg.contains("width=\"40px\""))
         assertTrue(svg.svg.contains("viewBox=\"0 0 40 30\""))
     }
@@ -376,31 +370,20 @@ class DwTraceKotlinRuntimeTest {
     }
 
     @Test
-    fun `the engine's stage list is nineteen and overlaps the surface table in seven ids`() {
+    fun `the engine's stage list is twenty-three and is the surface table`() {
         assertEquals(Stages.ALL.size, DW_TRACE_KOTLIN_STAGES.size)
-        assertEquals(19, DW_TRACE_KOTLIN_STAGES.size)
+        assertEquals(23, DW_TRACE_KOTLIN_STAGES.size)
         assertEquals(Pipeline.stageIds(), DW_TRACE_KOTLIN_STAGES.map { it.id })
         assertEquals(Stages.ALL.map { it.label }, DW_TRACE_KOTLIN_STAGES.map { it.label })
-        assertEquals("the surface table is still the TypeScript's twelve", 12, DW_TRACE_STAGES.size)
-
-        val shared = DW_TRACE_KOTLIN_STAGES.map { it.id }.filter { dwTraceStageIndex(it) >= 0 }
-        assertEquals("seven ids appear in both engines' lists: $shared", 7, shared.size)
-        val misplaced = shared.filter { id ->
-            dwTraceStageIndex(id) != DW_TRACE_KOTLIN_STAGES.indexOfFirst { it.id == id }
-        }
-        assertEquals(
-            "five of them sit at a different position, which is what the fix below exists for: $misplaced",
-            5,
-            misplaced.size,
-        )
+        assertEquals("both engines report the same stages", DW_TRACE_STAGES, DW_TRACE_KOTLIN_STAGES)
 
         val skeleton = DwTraceProgress("skeleton", "Thinning", 0.5f)
         assertEquals(
-            "Thinning. Stage ${DW_TRACE_KOTLIN_STAGES.indexOfFirst { it.id == "skeleton" } + 1} of 19.",
+            "Thinning. Stage ${DW_TRACE_KOTLIN_STAGES.indexOfFirst { it.id == "skeleton" } + 1} of 23.",
             dwTraceProgressSentence(skeleton, DW_TRACE_KOTLIN_STAGES),
         )
-        assertNotEquals(
-            "the twelve-row table would speak a different number for this same event",
+        assertEquals(
+            "both tables speak the same number for the same event",
             dwTraceProgressSentence(skeleton, DW_TRACE_KOTLIN_STAGES),
             dwTraceProgressSentence(skeleton),
         )
@@ -412,21 +395,19 @@ class DwTraceKotlinRuntimeTest {
     }
 
     @Test
-    fun `a trace at the product's input cap costs what the header says it costs`() {
+    fun `a trace costs the bitmap, the fitted engine model and the result`() {
         val pixels = 1600L * 1200L
-        val fdog = dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.FDOG)
-        val canny = dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.CANNY)
-        assertEquals("FDOG, to the nearest MB", 112L, Math.round(fdog / (1024.0 * 1024.0)))
-        assertEquals("CANNY, to the nearest MB", 317L, Math.round(canny / (1024.0 * 1024.0)))
-        assertTrue("CANNY is about three times FDOG", canny > fdog * 2.5)
-
-        assertEquals(
-            dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.CANNY),
-            dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.XDOG),
-        )
+        for (engine in EdgeEngine.values()) {
+            assertEquals(
+                "${engine.name} follows the fitted model in spec.json",
+                pixels * ResourceSpec.ANDROID_BITMAP_BYTES_PER_PIXEL +
+                    Resources.predictPeakBytes(engine.name, pixels, pixels) + ResourceSpec.ANDROID_RESULT_BYTES,
+                dwTraceKotlinPeakBytes(pixels, pixels, engine),
+            )
+        }
         assertTrue(
             "a downscaled trace must cost less",
-            dwTraceKotlinPeakBytes(pixels, 720L * 540L, EdgeEngine.CANNY) < canny,
+            dwTraceKotlinPeakBytes(pixels, 720L * 540L, EdgeEngine.FDOG) < dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.FDOG),
         )
     }
 
@@ -452,18 +433,19 @@ class DwTraceKotlinRuntimeTest {
         val pixels = 1600L * 1200L
         val plenty = 1024L * 1024L * 1024L
         assertNull(
-            "half a gigabyte of headroom fits a CANNY trace",
+            "a gigabyte fits a CANNY trace",
             dwTraceKotlinMemoryRefusal(pixels, pixels, EdgeEngine.CANNY, plenty),
         )
 
         val cramped = 128L * 1024L * 1024L
+        val need = Resources.megabytes(dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.CANNY))
         val refusal = dwTraceKotlinMemoryRefusal(pixels, pixels, EdgeEngine.CANNY, cramped)
-        assertNotNull("128 MB cannot hold a 317 MB trace", refusal)
-        assertTrue("it names what is needed: $refusal", refusal!!.contains("317 MB"))
-        assertTrue("and what there is", refusal.contains("96 MB"))
-        assertTrue("and that nothing was started", refusal.contains("has not been started"))
-        assertTrue("and the resolution remedy", refusal.contains("trace resolution"))
-        assertTrue("and the engine remedy", refusal.contains("Canny"))
+        assertNotNull("128 MB cannot hold a $need MB trace", refusal)
+        assertEquals(
+            ResourceSpec.REFUSAL.replace("{need}", "$need").replace("{have}", "96"),
+            refusal,
+        )
+        assertTrue("and that nothing was started", refusal!!.contains("was not started"))
 
         val exact = dwTraceKotlinPeakBytes(pixels, pixels, EdgeEngine.FDOG)
         assertNotNull(
@@ -472,12 +454,7 @@ class DwTraceKotlinRuntimeTest {
         )
         assertNull(
             "and one with the reserve on top must not",
-            dwTraceKotlinMemoryRefusal(
-                pixels,
-                pixels,
-                EdgeEngine.FDOG,
-                exact + DW_TRACE_KOTLIN_HEAP_RESERVE_BYTES,
-            ),
+            dwTraceKotlinMemoryRefusal(pixels, pixels, EdgeEngine.FDOG, exact + ResourceSpec.ANDROID_RESERVE_BYTES),
         )
     }
 

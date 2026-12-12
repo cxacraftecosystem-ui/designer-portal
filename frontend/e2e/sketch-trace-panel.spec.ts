@@ -8,6 +8,7 @@ import * as ts from "typescript";
 const UPLOAD_DIR = join(__dirname, "..", "components", "sketches", "upload");
 const NODE_MODULES = join(__dirname, "..", "node_modules");
 const ENGINE_PARAMS = join(__dirname, "..", "lib", "trace", "engine", "params.ts");
+const ENGINE_SPEC = join(__dirname, "..", "lib", "trace", "engine", "spec.generated.ts");
 const REVEAL = join(__dirname, "..", "components", "ui", "reveal1.tsx");
 const REVEAL_TRANSFORM = join(__dirname, "..", "components", "ui", "reveal1Transform.ts");
 const UTILS = join(__dirname, "..", "lib", "utils.ts");
@@ -121,7 +122,8 @@ window.__define("./traceRuntime", function (module, exports, require) {
       notes: ["A stub engine traced this."],
       profile: null,
       appliedParams: params,
-      autoSubjectId: ""
+      autoSubjectId: "",
+      rectified: false
     };
   }
 
@@ -296,6 +298,8 @@ async function mount(page: Page, options: { runtimeMs?: number; traceMs?: number
   await page.addScriptTag({ content: LUCIDE_STUB });
   await page.addScriptTag({ content: DROPDOWN_STUB });
   await page.addScriptTag({ content: DOWNLOAD_STUB });
+  await page.addScriptTag({ content: define("./spec.generated", compile(ENGINE_SPEC)) });
+  await page.addScriptTag({ content: define("@/lib/trace/engine/spec.generated", compile(ENGINE_SPEC)) });
   await page.addScriptTag({ content: define("@/lib/trace/engine/params", compile(ENGINE_PARAMS)) });
   await page.addScriptTag({ content: define("@/lib/utils", compile(UTILS)) });
   await page.addScriptTag({ content: define("./reveal1Transform", compile(REVEAL_TRANSFORM)) });

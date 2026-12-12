@@ -130,6 +130,21 @@
     {
       "input": {
         "portal": "DesignWorkshop",
+        "entity": "Product",
+        "date": "2026-06-22T10:43:00+05:30",
+        "time": true,
+        "place": "Bagru-Jaipur",
+        "craft": "Hand Block Printing",
+        "subject": "Indigo Dabu Saree",
+        "what": "Cleaned-Photo",
+        "sequence": "03",
+        "ext": "jpg"
+      },
+      "name": "DesignWorkshop_Product_2026-06-22_1043_Bagru-Jaipur_Hand-Block-Printing_Indigo-Dabu-Saree_Cleaned-Photo_03.jpg"
+    },
+    {
+      "input": {
+        "portal": "DesignWorkshop",
         "entity": "Tool",
         "date": "2026-06-19T10:17:00+05:30",
         "time": true,

@@ -481,22 +481,25 @@ export function applyMatteRgba(src: RgbaImage, alpha: GrayF, background: number)
   const px = src.pixels;
   const a = alpha.data;
   const bg = background >>> 0;
-  const bgA = (bg >>> 24) & 0xff;
+  const bgA = ((bg >>> 24) & 0xff) / 255;
   const bgR = (bg >>> 16) & 0xff;
   const bgG = (bg >>> 8) & 0xff;
   const bgB = bg & 0xff;
   for (let i = 0; i < n; i++) {
-    const t = Px.clamp01(a[i]);
     const v = px[i];
-    const sa = (v >>> 24) & 0xff;
-    const sr = (v >>> 16) & 0xff;
-    const sg = (v >>> 8) & 0xff;
-    const sb = v & 0xff;
+    const t = Px.clamp01(a[i]) * (((v >>> 24) & 0xff) / 255);
+    const back = bgA * (1 - t);
+    const outA = t + back;
+    if (outA <= 0) {
+      out[i] = 0;
+      continue;
+    }
+    const inv = 1 / outA;
     out[i] = RgbaImage.argb(
-      Math.round(sa * t + bgA * (1 - t)),
-      Math.round(sr * t + bgR * (1 - t)),
-      Math.round(sg * t + bgG * (1 - t)),
-      Math.round(sb * t + bgB * (1 - t)),
+      Px.clampInt(Math.round(Px.clamp01(outA) * 255), 0, 255),
+      Px.clampInt(Math.round((((v >>> 16) & 0xff) * t + bgR * back) * inv), 0, 255),
+      Px.clampInt(Math.round((((v >>> 8) & 0xff) * t + bgG * back) * inv), 0, 255),
+      Px.clampInt(Math.round(((v & 0xff) * t + bgB * back) * inv), 0, 255),
     );
   }
   return new RgbaImage(src.width, src.height, out);
@@ -576,4 +579,29 @@ function ramp(v: number, lo: number, hi: number): number {
 
 function percent(v: number): number {
   return Math.round(Px.clamp01(v) * 100);
+}
+
+export function holdEdge(alpha: GrayF): GrayF {
+  const w = alpha.width;
+  const h = alpha.height;
+  const src = alpha.data;
+  const out = new GrayF(w, h);
+  const od = out.data;
+  for (let y = 0; y < h; y++) {
+    const y0 = y > 0 ? y - 1 : 0;
+    const y1 = y < h - 1 ? y + 1 : h - 1;
+    for (let x = 0; x < w; x++) {
+      const x0 = x > 0 ? x - 1 : 0;
+      const x1 = x < w - 1 ? x + 1 : w - 1;
+      let m = src[y * w + x];
+      for (let yy = y0; yy <= y1; yy++) {
+        for (let xx = x0; xx <= x1; xx++) {
+          const v = src[yy * w + xx];
+          if (v > m) m = v;
+        }
+      }
+      od[y * w + x] = m;
+    }
+  }
+  return out;
 }

@@ -1,4 +1,7 @@
-import { DEFAULT_FLATTEN_TOLERANCE, VecDocument, VecPoint } from './path';
+import { DEFAULT_FLATTEN_TOLERANCE, VecDocument, VecLayer, VecPoint } from './path';
+import { TRUE_SCALE_FLATTEN_MM, isScale } from './trueScale';
+
+const INSUNITS_MILLIMETRES = '4';
 
 function pair(out: string[], code: number, value: string): void {
   out.push(String(code));
@@ -11,17 +14,32 @@ function num(v: number): string {
   return s;
 }
 
-export function writeDxf(doc: VecDocument, flatten = DEFAULT_FLATTEN_TOLERANCE): Uint8Array {
+export function writeDxf(
+  doc: VecDocument,
+  flatten = DEFAULT_FLATTEN_TOLERANCE,
+  mmPerPx: number | null = null,
+): Uint8Array {
   const height = Math.max(1, doc.height);
+  const mm = isScale(mmPerPx) ? mmPerPx : null;
+  const regionFlatten = mm === null ? flatten : TRUE_SCALE_FLATTEN_MM / mm;
   const out: string[] = [];
 
   const layerNames: string[] = [];
-  for (const layer of doc.layers) layerNames.push(dxfName(layer.name, layerNames.length));
+  const shapeLayers: string[][] = [];
+  for (let li = 0; li < doc.layers.length; li++) {
+    const names = colourLayerNames(doc.layers[li], dxfName(doc.layers[li].name, li));
+    shapeLayers.push(names);
+    for (const name of names) if (!layerNames.includes(name)) layerNames.push(name);
+  }
 
   pair(out, 0, 'SECTION');
   pair(out, 2, 'HEADER');
   pair(out, 9, '$ACADVER');
   pair(out, 1, 'AC1009');
+  if (mm !== null) {
+    pair(out, 9, '$INSUNITS');
+    pair(out, 70, INSUNITS_MILLIMETRES);
+  }
   pair(out, 9, '$INSBASE');
   pair(out, 10, '0.0');
   pair(out, 20, '0.0');
@@ -31,13 +49,24 @@ export function writeDxf(doc: VecDocument, flatten = DEFAULT_FLATTEN_TOLERANCE):
   pair(out, 20, '0.0');
   pair(out, 30, '0.0');
   pair(out, 9, '$EXTMAX');
-  pair(out, 10, num(doc.width));
-  pair(out, 20, num(height));
+  pair(out, 10, num(mm === null ? doc.width : doc.width * mm));
+  pair(out, 20, num(mm === null ? height : height * mm));
   pair(out, 30, '0.0');
   pair(out, 0, 'ENDSEC');
 
   pair(out, 0, 'SECTION');
   pair(out, 2, 'TABLES');
+  pair(out, 0, 'TABLE');
+  pair(out, 2, 'LTYPE');
+  pair(out, 70, '1');
+  pair(out, 0, 'LTYPE');
+  pair(out, 2, 'CONTINUOUS');
+  pair(out, 70, '0');
+  pair(out, 3, 'Solid line');
+  pair(out, 72, '65');
+  pair(out, 73, '0');
+  pair(out, 40, '0.0');
+  pair(out, 0, 'ENDTAB');
   pair(out, 0, 'TABLE');
   pair(out, 2, 'LAYER');
   pair(out, 70, String(Math.max(1, layerNames.length)));
@@ -54,11 +83,13 @@ export function writeDxf(doc: VecDocument, flatten = DEFAULT_FLATTEN_TOLERANCE):
   for (let li = 0; li < doc.layers.length; li++) {
     const layer = doc.layers[li];
     if (!layer.visible) continue;
-    const name = layerNames[li];
-    for (const shape of layer.shapes) {
-      const pts = shape.path.flatten(flatten);
+    const names = shapeLayers[li];
+    for (let si = 0; si < layer.shapes.length; si++) {
+      const shape = layer.shapes[si];
+      const name = names[si];
+      const pts = shape.path.flatten(shape.style.fill !== null ? regionFlatten : flatten);
       if (pts.length < 2) continue;
-      writePolyline(out, name, pts, shape.path.closed, height);
+      writePolyline(out, name, pts, shape.path.closed, height, mm);
     }
   }
   pair(out, 0, 'ENDSEC');
@@ -80,6 +111,7 @@ function writePolyline(
   pts: readonly VecPoint[],
   closed: boolean,
   height: number,
+  mm: number | null,
 ): void {
   pair(out, 0, 'POLYLINE');
   pair(out, 8, layer);
@@ -91,12 +123,29 @@ function writePolyline(
   for (let i = 0; i < pts.length; i++) {
     pair(out, 0, 'VERTEX');
     pair(out, 8, layer);
-    pair(out, 10, num(pts[i].x));
-    pair(out, 20, num(height - pts[i].y));
+    pair(out, 10, num(mm === null ? pts[i].x : pts[i].x * mm));
+    pair(out, 20, num(mm === null ? height - pts[i].y : (height - pts[i].y) * mm));
     pair(out, 30, '0.0');
   }
   pair(out, 0, 'SEQEND');
   pair(out, 8, layer);
+}
+
+function hex6(argb: number): string {
+  return (argb & 0xffffff).toString(16).toUpperCase().padStart(6, '0');
+}
+
+function colourLayerNames(layer: VecLayer, base: string): string[] {
+  const fills: number[] = [];
+  for (const shape of layer.shapes) {
+    const fill = shape.style.fill;
+    if (fill !== null && !fills.includes(fill)) fills.push(fill);
+  }
+  const split = fills.length > 1;
+  const stem = base.slice(0, 24);
+  return layer.shapes.map((shape) =>
+    split && shape.style.fill !== null ? `${stem}_${hex6(shape.style.fill)}` : base,
+  );
 }
 
 function dxfName(name: string, index: number): string {

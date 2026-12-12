@@ -1,8 +1,9 @@
-import { CancellationToken, CancelledError, Pipeline, RgbaImage } from '../engine';
+import { CLEAN_PHOTO_JPEG_QUALITY, CancellationToken, CancelledError, Pipeline, RgbaImage, cleanPhoto } from '../engine';
 import type { TraceResult, VecShape, VecStyle } from '../engine';
 import { VERB_CUBIC, VERB_LINE, VERB_QUAD, transfersOfResult } from './protocol';
 import type { FromWorker, SerializedGeometry, SerializedTraceResult, ToWorker } from './protocol';
 import { installUnthrottledTimers } from './unthrottledTimers';
+import { learnedCleanPhoto, prepareLearnedEdges, probeLearnedDenoise } from '../models/learned';
 
 installUnthrottledTimers();
 
@@ -31,6 +32,16 @@ scope.addEventListener('message', (event: MessageEvent) => {
     return;
   }
 
+  if (msg.type === 'clean') {
+    void runClean(msg);
+    return;
+  }
+
+  if (msg.type === 'probe-denoise') {
+    void runProbe(msg);
+    return;
+  }
+
   if (msg.type === 'trace') {
     if (active !== null) active.token.cancel();
     pending = msg;
@@ -56,6 +67,8 @@ async function runOne(msg: Extract<ToWorker, { type: 'trace' }>): Promise<void> 
   active = { id: msg.requestId, token };
   try {
     const src = decode(msg.image.width, msg.image.height, msg.image.data);
+    await prepareLearnedEdges(msg.params, token);
+    if (token.isCancelled) return;
 
     const result = msg.preview
       ?
@@ -97,6 +110,88 @@ async function runOne(msg: Extract<ToWorker, { type: 'trace' }>): Promise<void> 
   }
 }
 
+async function pixelsOfFile(file: Blob): Promise<RgbaImage> {
+  if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
+    throw new Error('This browser cannot open photos in the background, so the photo was not cleaned.');
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    if (context === null) throw new Error('This browser cannot draw the photo, so it was not cleaned.');
+    context.drawImage(bitmap, 0, 0);
+    return RgbaImage.fromImageData(context.getImageData(0, 0, bitmap.width, bitmap.height));
+  } finally {
+    bitmap.close();
+  }
+}
+
+function bytesOf(image: RgbaImage): Uint8ClampedArray<ArrayBuffer> {
+  const px = image.pixels;
+  const bytes = new Uint8ClampedArray(new ArrayBuffer(px.length * 4));
+  for (let i = 0; i < px.length; i++) {
+    const v = px[i];
+    const o = i * 4;
+    bytes[o] = (v >>> 16) & 0xff;
+    bytes[o + 1] = (v >>> 8) & 0xff;
+    bytes[o + 2] = v & 0xff;
+    bytes[o + 3] = (v >>> 24) & 0xff;
+  }
+  return bytes;
+}
+
+async function jpegOf(image: RgbaImage): Promise<Blob> {
+  const canvas = new OffscreenCanvas(image.width, image.height);
+  const context = canvas.getContext('2d');
+  if (context === null) throw new Error('This browser cannot draw the photo, so it was not cleaned.');
+  context.putImageData(new ImageData(bytesOf(image), image.width, image.height), 0, 0);
+  return canvas.convertToBlob({ type: 'image/jpeg', quality: CLEAN_PHOTO_JPEG_QUALITY / 100 });
+}
+
+async function runClean(msg: Extract<ToWorker, { type: 'clean' }>): Promise<void> {
+  try {
+    const src =
+      msg.file !== null
+        ? await pixelsOfFile(msg.file)
+        : msg.image !== null
+          ? decode(msg.image.width, msg.image.height, msg.image.data)
+          : null;
+    if (src === null) throw new Error('No photo was given, so there is nothing to clean.');
+    const { image, report } = msg.learned
+      ? await learnedCleanPhoto(src, msg.options, new CancellationToken(), (done, total) =>
+          scope.postMessage({ type: 'clean-progress', requestId: msg.requestId, done, total }),
+        )
+      : cleanPhoto(src, msg.options);
+    if (msg.encode) {
+      const blob = await jpegOf(image);
+      scope.postMessage({ type: 'cleaned', requestId: msg.requestId, image: null, blob, report });
+      return;
+    }
+    const data = bytesOf(image).buffer as ArrayBuffer;
+    scope.postMessage(
+      {
+        type: 'cleaned',
+        requestId: msg.requestId,
+        image: { width: image.width, height: image.height, data },
+        blob: null,
+        report,
+      },
+      { transfer: [data] },
+    );
+  } catch (err) {
+    scope.postMessage({ type: 'error', requestId: msg.requestId, message: sentenceFor(err) });
+  }
+}
+
+async function runProbe(msg: Extract<ToWorker, { type: 'probe-denoise' }>): Promise<void> {
+  try {
+    const probe = await probeLearnedDenoise(msg.width, msg.height);
+    scope.postMessage({ type: 'denoise-probe', requestId: msg.requestId, probe });
+  } catch {
+    scope.postMessage({ type: 'denoise-probe', requestId: msg.requestId, probe: null });
+  }
+}
+
 function decode(width: number, height: number, data: ArrayBuffer): RgbaImage {
   const w = Math.trunc(width);
   const h = Math.trunc(height);
@@ -134,6 +229,7 @@ function serializeGeometry(result: TraceResult): SerializedGeometry {
   const coordStarts = new Uint32Array(shapes.length + 1);
   const closed = new Uint8Array(shapes.length);
   const styleIndex = new Uint32Array(shapes.length);
+  const runStart = new Uint32Array(shapes.length);
   const styleTable: VecStyle[] = [];
   const styleKeys = new Map<string, number>();
 
@@ -144,6 +240,7 @@ function serializeGeometry(result: TraceResult): SerializedGeometry {
     verbStarts[s] = v;
     coordStarts[s] = c;
     closed[s] = shape.path.closed ? 1 : 0;
+    runStart[s] = s > 0 && shape.path.id !== '' && shapes[s - 1].path.id === shape.path.id ? runStart[s - 1] : s;
 
     const key = styleKeyOf(shape.style);
     let index = styleKeys.get(key);
@@ -181,7 +278,7 @@ function serializeGeometry(result: TraceResult): SerializedGeometry {
   verbStarts[shapes.length] = v;
   coordStarts[shapes.length] = c;
 
-  return { coords, verbs, verbStarts, coordStarts, closed, styleTable, styleIndex };
+  return { coords, verbs, verbStarts, coordStarts, closed, styleTable, styleIndex, runStart };
 }
 
 function styleKeyOf(style: VecStyle): string {
@@ -208,11 +305,12 @@ function serialize(result: TraceResult): SerializedTraceResult {
     workingHeight: result.workingHeight,
     shapeCount: doc.shapeCount(),
     nodeCount: doc.nodeCount(),
-    stages: result.stages.map((s) => ({ id: s.id, label: s.label, millis: s.millis })),
+    stages: result.stages.map((s) => ({ id: s.id, label: s.label, millis: s.millis, peakBytes: s.peakBytes })),
     totalMillis: result.totalMillis,
     notes: result.notes.slice(),
     profile: result.profile === null ? null : { ...result.profile },
     appliedParams: result.appliedParams,
+    rectified: result.rectified,
     autoSubjectId: result.autoSubjectId,
   };
 }

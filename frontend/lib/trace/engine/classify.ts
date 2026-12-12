@@ -1,15 +1,13 @@
 import { GrayF, RgbaImage } from './buffers';
-import { Channel, channel, toGray } from './color';
-import {
-  GradientOp,
-  gaussianBlur,
-  gradients,
-  rectSum,
-  summedAreaTable,
-} from './convolve';
+import * as Chroma from './chroma';
+import { toGray } from './color';
+import { rectSum, summedAreaTable } from './convolve';
 import * as Distance from './distance';
 import { detectAuto } from './edgeCanny';
+import * as Flatten from './flatten';
+import * as Noise from './noise';
 import { scaleToLongEdge } from './resample';
+import { CLASSIFIER, DenoiseMode } from './spec.generated';
 import { fixed, otsu, otsuSeparability } from './threshold';
 
 export enum SourceKind {
@@ -58,38 +56,9 @@ export interface FigureGround {
   readonly coverage: number;
 }
 
-export const PROXY_LONG_EDGE = 512;
+export const PROXY_LONG_EDGE = CLASSIFIER.proxyLongEdge;
 
-const ORIENTATION_BINS = 36;
-
-const BIMODALITY_LINE_ART = 0.75;
-const EDGE_DENSITY_TEXTURE = 0.18;
-const ENTROPY_FLAT_GRAPHIC = 0.72;
-const FLAT_GRAPHIC_MAX_COLOURS = 16;
-const SATURATION_FLAT_GRAPHIC = 0.32;
-
-const LINE_ART_STROKE_CONSISTENCY = 0.6;
-
-const TEXTURE_LOCAL_STDDEV = 0.06;
-const TEXTURE_RADIUS = 3;
-
-const BLANK_RANGE = 2 / 255;
-
-const BORDER_BAND_FRACTION = 0.06;
-const RING_SPREAD_FULL = 32;
-const RING_TOLERANCE_BASE = 14;
-const RING_TOLERANCE_GAIN = 2.5;
-const RING_TOLERANCE_MAX = 96;
-
-const CLEAN_BACKGROUND = 0.62;
-const MIN_SUBJECT_COVERAGE = 0.02;
-const MAX_SUBJECT_COVERAGE = 0.75;
-
-const STYLE_SINGLE_STROKE = 'single-stroke';
-const STYLE_CLEAN_LINE = 'clean-line';
-const STYLE_MINIMAL = 'minimal';
-const STYLE_STENCIL = 'stencil';
-const STYLE_SILHOUETTE = 'silhouette';
+const SUGGESTED_STYLES: Readonly<Record<string, string>> = CLASSIFIER.styles;
 
 const NO_SCORES: ClassScores = {
   lineArt: 0,
@@ -109,39 +78,87 @@ function ramp(v: number, lo: number, hi: number): number {
   return clamp01((v - lo) / (hi - lo));
 }
 
-export function profile(src: RgbaImage): SourceProfile {
-  const proxy = scaleToLongEdge(src, PROXY_LONG_EDGE);
-  const gray = toGray(proxy);
+export function suggestedStyle(kind: SourceKind): string {
+  return SUGGESTED_STYLES[kind] ?? SUGGESTED_STYLES[SourceKind.UNKNOWN];
+}
 
-  const bimodality = otsuSeparability(gray);
-  const edges = detectAuto(gray, 1);
+interface Content {
+  readonly rgb: RgbaImage;
+  readonly gray: GrayF;
+}
+
+function channel(v: number, delta: number): number {
+  const o = Math.floor(v + delta + 0.5);
+  return o < 0 ? 0 : o > 255 ? 255 : o;
+}
+
+function contentOf(proxy: RgbaImage): Content {
+  const measured = Noise.estimate(proxy);
+  const rgb = Chroma.applies(measured.sigmaCb, measured.sigmaCr)
+    ? Chroma.denoise(proxy, Chroma.radius(measured.sigmaCb, measured.sigmaCr))
+    : proxy;
+  const before = toGray(rgb);
+  const denoised = Noise.apply(before, Noise.plan(DenoiseMode.AUTO, 1, measured.sigmaY, 0));
+  const lighting = Flatten.measureGray(denoised);
+  const even = Flatten.uneven(lighting) ? Flatten.applyGray(denoised, lighting) : denoised;
+  let out = rgb;
+  if (even !== before) {
+    const px = rgb.pixels;
+    const moved = new Uint32Array(px.length);
+    const a = before.data;
+    const b = even.data;
+    for (let i = 0; i < px.length; i++) {
+      const v = px[i];
+      const delta = (b[i] - a[i]) * 255;
+      moved[i] =
+        ((v & 0xff000000) |
+          (channel((v >>> 16) & 0xff, delta) << 16) |
+          (channel((v >>> 8) & 0xff, delta) << 8) |
+          channel(v & 0xff, delta)) >>>
+        0;
+    }
+    out = new RgbaImage(rgb.width, rgb.height, moved);
+  }
+  if (!lighting.lightOnDark) return { rgb: out, gray: even };
+  const inverted = new Float32Array(even.data.length);
+  for (let i = 0; i < inverted.length; i++) inverted[i] = 1 - even.data[i];
+  return { rgb: out, gray: new GrayF(even.width, even.height, inverted) };
+}
+
+export function profile(src: RgbaImage): SourceProfile {
+  const content = contentOf(scaleToLongEdge(src, CLASSIFIER.proxyLongEdge));
+  const proxy = content.rgb;
+  const gray = content.gray;
+
+  const bimodality = clamp01(otsuSeparability(gray));
+  const t = otsu(gray);
+  const modes = classMeans(gray, t);
+  const edges = detectAuto(gray, CLASSIFIER.edgeSigma);
   const edgeDensity = edges.countTrue() / edges.size;
   const orientation = orientationStats(gray);
-  const saturationSpread = standardDeviation(channel(proxy, Channel.SATURATION));
+  const saturationSpread = saturationSpreadOf(proxy);
   const palette = paletteOf(proxy);
   const ground = figureGround(proxy);
-  const t = otsu(gray);
   const strokes = strokeStats(gray, t);
   const texture = textureEnergy(gray);
 
-  const modes = classMeans(gray, t);
   const isLineArt =
-    bimodality > BIMODALITY_LINE_ART &&
-    modes.low < 0.35 &&
-    modes.high > 0.65 &&
-    strokes.consistency >= LINE_ART_STROKE_CONSISTENCY;
-  const isHighTexture = edgeDensity > EDGE_DENSITY_TEXTURE;
+    bimodality > CLASSIFIER.lineArtBimodality &&
+    modes.low < CLASSIFIER.lineArtDarkMode &&
+    modes.high > CLASSIFIER.lineArtLightMode &&
+    strokes.consistency >= CLASSIFIER.lineArtStrokeConsistency &&
+    ground.coverage <= CLASSIFIER.lineArtMaxCoverage;
+  const isHighTexture = edgeDensity > CLASSIFIER.highTextureEdgeDensity && bimodality <= CLASSIFIER.lineArtBimodality;
   const isFlatGraphic =
     !isLineArt &&
     !isHighTexture &&
-    orientation.entropy < ENTROPY_FLAT_GRAPHIC &&
-    saturationSpread < SATURATION_FLAT_GRAPHIC &&
-    palette.count <= FLAT_GRAPHIC_MAX_COLOURS;
+    orientation.entropy < CLASSIFIER.flatGraphicEntropy &&
+    palette.count <= CLASSIFIER.flatGraphicMaxColours;
 
   const separableSubject =
-    ground.backgroundUniformity >= CLEAN_BACKGROUND &&
-    ground.coverage >= MIN_SUBJECT_COVERAGE &&
-    ground.coverage <= MAX_SUBJECT_COVERAGE;
+    ground.backgroundUniformity >= CLASSIFIER.cleanBackground &&
+    ground.coverage >= CLASSIFIER.minSubjectCoverage &&
+    ground.coverage <= CLASSIFIER.maxSubjectCoverage;
 
   const base = {
     bimodality,
@@ -163,10 +180,10 @@ export function profile(src: RgbaImage): SourceProfile {
   };
 
   const span = gray.range();
-  if (span.hi - span.lo < BLANK_RANGE) {
+  if (span.hi - span.lo < CLASSIFIER.blankRange) {
     return {
       ...base,
-      suggestion: STYLE_CLEAN_LINE,
+      suggestion: suggestedStyle(SourceKind.UNKNOWN),
       separableSubject: false,
       scores: NO_SCORES,
       kind: SourceKind.UNKNOWN,
@@ -191,20 +208,13 @@ export function profile(src: RgbaImage): SourceProfile {
   });
   const kind = winner(scores);
 
-  let suggestion: string;
-  if (kind === SourceKind.LINE_ART) suggestion = STYLE_SINGLE_STROKE;
-  else if (kind === SourceKind.FLAT_GRAPHIC) suggestion = STYLE_STENCIL;
-  else if (kind === SourceKind.TEXTURED) suggestion = STYLE_MINIMAL;
-  else if (kind === SourceKind.SMOOTH_OBJECT) suggestion = STYLE_SILHOUETTE;
-  else suggestion = STYLE_CLEAN_LINE;
-
   return {
     ...base,
-    suggestion,
+    suggestion: suggestedStyle(kind),
     separableSubject,
     scores,
     kind,
-    confidence: confidenceOf(scores, kind),
+    confidence: Math.fround(confidenceOf(scores, kind)),
   };
 }
 
@@ -242,7 +252,7 @@ export function figureGround(src: RgbaImage): FigureGround {
   const h = src.height;
   const n = w * h;
   const px = src.pixels;
-  const band = Math.max(1, Math.round(Math.min(w, h) * BORDER_BAND_FRACTION));
+  const band = Math.max(1, Math.round(Math.min(w, h) * CLASSIFIER.borderBandFraction));
 
   let sumR = 0;
   let sumG = 0;
@@ -284,8 +294,11 @@ export function figureGround(src: RgbaImage): FigureGround {
   const vG = Math.max(0, sumGG * inv - mG * mG);
   const vB = Math.max(0, sumBB * inv - mB * mB);
   const sd = Math.sqrt((vR + vG + vB) / 3);
-  const uniformity = clamp01(1 - sd / RING_SPREAD_FULL);
-  const tolerance = Math.min(RING_TOLERANCE_MAX, RING_TOLERANCE_BASE + RING_TOLERANCE_GAIN * sd);
+  const uniformity = clamp01(1 - sd / CLASSIFIER.ringSpreadFull);
+  const tolerance = Math.min(
+    CLASSIFIER.ringToleranceMax,
+    CLASSIFIER.ringToleranceBase + CLASSIFIER.ringToleranceGain * sd,
+  );
   const tolSq = tolerance * tolerance;
 
   let subject = 0;
@@ -333,38 +346,99 @@ interface OrientationStats {
   readonly dominant: number;
 }
 
+function orientationGradients(src: GrayF): { gx: Float64Array; gy: Float64Array } {
+  const w = src.width;
+  const h = src.height;
+  const d = src.data;
+  const sigma = CLASSIFIER.orientationSigma;
+  const radius = Math.max(1, Math.ceil(3 * sigma));
+  const kernel = new Float64Array(2 * radius + 1);
+  let weight = 0;
+  for (let k = -radius; k <= radius; k++) {
+    const v = Math.exp(-(k * k) / (2 * sigma * sigma));
+    kernel[k + radius] = v;
+    weight += v;
+  }
+  for (let k = 0; k < kernel.length; k++) kernel[k] /= weight;
+  const across = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const xx = Math.min(w - 1, Math.max(0, x + k));
+        acc += kernel[k + radius] * d[y * w + xx];
+      }
+      across[y * w + x] = acc;
+    }
+  }
+  const blurred = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const yy = Math.min(h - 1, Math.max(0, y + k));
+        acc += kernel[k + radius] * across[yy * w + x];
+      }
+      blurred[y * w + x] = acc;
+    }
+  }
+  const gx = new Float64Array(w * h);
+  const gy = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const up = Math.max(0, y - 1) * w;
+    const row = y * w;
+    const down = Math.min(h - 1, y + 1) * w;
+    for (let x = 0; x < w; x++) {
+      const left = Math.max(0, x - 1);
+      const right = Math.min(w - 1, x + 1);
+      gx[row + x] =
+        (3 * (blurred[up + right] - blurred[up + left]) +
+          10 * (blurred[row + right] - blurred[row + left]) +
+          3 * (blurred[down + right] - blurred[down + left])) /
+        32;
+      gy[row + x] =
+        (3 * (blurred[down + left] - blurred[up + left]) +
+          10 * (blurred[down + x] - blurred[up + x]) +
+          3 * (blurred[down + right] - blurred[up + right])) /
+        32;
+    }
+  }
+  return { gx, gy };
+}
+
 function orientationStats(src: GrayF): OrientationStats {
-  const g = gradients(gaussianBlur(src, 1), GradientOp.SCHARR);
-  const gx = g.gx.data;
-  const gy = g.gy.data;
-  const hist = new Float64Array(ORIENTATION_BINS);
+  const bins = CLASSIFIER.orientationBins;
+  const g = orientationGradients(src);
+  const gx = g.gx;
+  const gy = g.gy;
+  const hist = new Float64Array(bins);
   let total = 0;
   for (let i = 0; i < gx.length; i++) {
     const a = gx[i];
     const b = gy[i];
     const m = Math.sqrt(a * a + b * b);
-    if (m <= 1e-6) continue;
+    if (m <= CLASSIFIER.orientationFloor) continue;
     let ang = Math.atan2(b, a);
     if (ang < 0) ang += Math.PI;
     if (ang >= Math.PI) ang -= Math.PI;
-    let bin = ((ang / Math.PI) * ORIENTATION_BINS) | 0;
-    if (bin >= ORIENTATION_BINS) bin = ORIENTATION_BINS - 1;
+    let bin = ((ang / Math.PI) * bins) | 0;
+    if (bin >= bins) bin = bins - 1;
     hist[bin] += m;
     total += m;
   }
   if (total <= 0) return { entropy: 0, concentration: 0, dominant: 0 };
 
   let entropy = 0;
-  for (let i = 0; i < ORIENTATION_BINS; i++) {
+  for (let i = 0; i < bins; i++) {
     const p = hist[i] / total;
     if (p > 0) entropy -= p * Math.log(p);
   }
 
   let bestBin = 0;
   let bestMass = -1;
-  for (let b = 0; b < ORIENTATION_BINS; b++) {
-    const prev = hist[(b + ORIENTATION_BINS - 1) % ORIENTATION_BINS];
-    const next = hist[(b + 1) % ORIENTATION_BINS];
+  for (let b = 0; b < bins; b++) {
+    const prev = hist[(b + bins - 1) % bins];
+    const next = hist[(b + 1) % bins];
     const mass = prev + hist[b] + next;
     if (mass > bestMass) {
       bestMass = mass;
@@ -372,23 +446,34 @@ function orientationStats(src: GrayF): OrientationStats {
     }
   }
   return {
-    entropy: clamp01(entropy / Math.log(ORIENTATION_BINS)),
+    entropy: clamp01(entropy / Math.log(bins)),
     concentration: clamp01(bestMass / total),
-    dominant: ((bestBin + 0.5) / ORIENTATION_BINS) * Math.PI,
+    dominant: ((bestBin + 0.5) / bins) * Math.PI,
   };
 }
 
-function standardDeviation(src: GrayF): number {
-  const d = src.data;
-  const n = d.length;
+function saturationSpreadOf(src: RgbaImage): number {
+  const p = src.pixels;
+  const n = p.length;
   if (n === 0) return 0;
+  const values = new Float64Array(n);
   let sum = 0;
-  for (let i = 0; i < n; i++) sum += d[i];
+  for (let i = 0; i < n; i++) {
+    const v = p[i];
+    const r = (v >>> 16) & 0xff;
+    const g = (v >>> 8) & 0xff;
+    const b = v & 0xff;
+    const hi = Math.max(r, g, b);
+    const lo = Math.min(r, g, b);
+    const s = hi === 0 ? 0 : (hi - lo) / hi;
+    values[i] = s;
+    sum += s;
+  }
   const mean = sum / n;
   let acc = 0;
   for (let i = 0; i < n; i++) {
-    const diff = d[i] - mean;
-    acc += diff * diff;
+    const d = values[i] - mean;
+    acc += d * d;
   }
   const variance = acc / n;
   return variance > 0 ? Math.sqrt(variance) : 0;
@@ -485,14 +570,15 @@ function textureEnergy(gray: GrayF): number {
   const satV = summedAreaTable(gray);
   const satQ = summedAreaTable(squares);
 
-  const varianceFloor = TEXTURE_LOCAL_STDDEV * TEXTURE_LOCAL_STDDEV;
+  const varianceFloor = CLASSIFIER.textureLocalStddev * CLASSIFIER.textureLocalStddev;
+  const radius = CLASSIFIER.textureRadius;
   let textured = 0;
   for (let y = 0; y < h; y++) {
-    const y0 = Math.max(0, y - TEXTURE_RADIUS);
-    const y1 = Math.min(h - 1, y + TEXTURE_RADIUS);
+    const y0 = Math.max(0, y - radius);
+    const y1 = Math.min(h - 1, y + radius);
     for (let x = 0; x < w; x++) {
-      const x0 = Math.max(0, x - TEXTURE_RADIUS);
-      const x1 = Math.min(w - 1, x + TEXTURE_RADIUS);
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(w - 1, x + radius);
       const area = (x1 - x0 + 1) * (y1 - y0 + 1);
       const mean = rectSum(satV, w, h, x0, y0, x1, y1) / area;
       const meanSq = rectSum(satQ, w, h, x0, y0, x1, y1) / area;
@@ -520,21 +606,22 @@ interface ScoreInput {
 
 function score(s: ScoreInput): ClassScores {
   let lineArt =
-    0.25 * ramp(s.bimodality, 0.55, 0.85) +
-    0.22 * ramp(s.modeSplit, 0.25, 0.6) +
-    0.35 * s.strokeConsistency +
-    0.18 * ramp(s.paletteFlatness, 0.45, 0.95);
+    (0.25 * ramp(s.bimodality, 0.55, 0.85) +
+      0.22 * ramp(s.modeSplit, 0.25, 0.6) +
+      0.35 * s.strokeConsistency +
+      0.18 * ramp(s.paletteFlatness, 0.45, 0.95)) *
+    (1 - ramp(s.subjectCoverage, 0.25, 0.45));
 
   let flatGraphic =
     0.3 * (1 - ramp(s.colourCount, 4, 40)) +
     0.3 * ramp(s.paletteFlatness, 0.4, 0.9) +
     0.2 * (1 - ramp(s.textureEnergy, 0.1, 0.45)) +
-    0.2 * (1 - ramp(s.orientationEntropy, 0.55, 0.9));
+    0.2 * ramp(s.bimodality, 0.7, 0.9);
 
   let textured =
-    0.3 * ramp(s.edgeDensity, 0.1, 0.3) +
-    0.6 * ramp(s.textureEnergy, 0.25, 0.75) +
-    0.1 * (1 - s.strokeConsistency);
+    0.35 * (1 - ramp(s.bimodality, 0.65, 0.85)) +
+    0.35 * ramp(s.orientationEntropy, 0.85, 0.95) +
+    0.3 * ramp(s.textureEnergy, 0.1, 0.3);
 
   const isolated =
     ramp(s.subjectCoverage, 0.02, 0.1) * (1 - ramp(s.subjectCoverage, 0.7, 0.95));
@@ -543,7 +630,8 @@ function score(s: ScoreInput): ClassScores {
     (0.35 * isolated +
       0.2 * (1 - ramp(s.textureEnergy, 0.12, 0.45)) +
       0.2 * (1 - ramp(s.edgeDensity, 0.08, 0.25)) +
-      0.25 * (1 - ramp(s.paletteFlatness, 0.35, 0.85)));
+      0.25 * (1 - ramp(s.paletteFlatness, 0.35, 0.85))) *
+    (1 - ramp(s.paletteFlatness, 0.6, 0.9));
 
   const clutter =
     0.5 * (1 - s.backgroundUniformity) + 0.5 * ramp(s.edgeDensity, 0.05, 0.18);

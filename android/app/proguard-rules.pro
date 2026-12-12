@@ -203,3 +203,5 @@
 # and its package name so the lookup still finds them after shrinking.
 -keeppackagenames com.anyascii
 -keep class com.anyascii.** { *; }
+
+-keep class ai.onnxruntime.** { *; }

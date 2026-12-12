@@ -10,6 +10,7 @@ SHARED = (
     "cross_portal_client.py",
     "cross_portal_peer.py",
     "craft_feed.py",
+    "media_derivation.py",
     "search_embeddings.py",
 )
 HERE = Path(__file__).resolve().parents[1] / "app" / "services"

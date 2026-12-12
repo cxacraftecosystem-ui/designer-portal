@@ -1,5 +1,6 @@
 package com.offlinetracer.pipeline
 
+import com.offlinetracer.imaging.Chroma
 import com.offlinetracer.imaging.Classify
 import com.offlinetracer.imaging.Color
 import com.offlinetracer.imaging.Components
@@ -11,18 +12,21 @@ import com.offlinetracer.imaging.EdgeDog
 import com.offlinetracer.imaging.EdgeFlow
 import com.offlinetracer.imaging.EdgeLog
 import com.offlinetracer.imaging.EdgeModelRegistry
+import com.offlinetracer.imaging.Flatten
 import com.offlinetracer.imaging.Geometry
 import com.offlinetracer.imaging.GradientOp
 import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
 import com.offlinetracer.imaging.Matte
 import com.offlinetracer.imaging.Morphology
+import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.Px
 import com.offlinetracer.imaging.Resample
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.imaging.SeShape
 import com.offlinetracer.imaging.Thinning
 import com.offlinetracer.imaging.Threshold
+import com.offlinetracer.vector.BezierFit
 import com.offlinetracer.vector.FillRule
 import com.offlinetracer.vector.LineCap
 import com.offlinetracer.vector.LineJoin
@@ -47,6 +51,10 @@ object Stages {
     const val ORIENT = "orient"
     const val PERSPECTIVE = "perspective"
     const val DOWNSCALE = "downscale"
+    const val NOISE = "noise"
+    const val DEBLOCK = "deblock"
+    const val CHROMA = "chroma"
+    const val FLATTEN = "flatten"
     const val GRAYSCALE = "grayscale"
     const val DENOISE = "denoise"
     const val CONTRAST = "contrast"
@@ -68,18 +76,22 @@ object Stages {
         Stage(ORIENT, "Reading orientation", false),
         Stage(PERSPECTIVE, "Correcting perspective", false),
         Stage(DOWNSCALE, "Scaling to working size", false),
-        Stage(GRAYSCALE, "Converting to greyscale", true),
-        Stage(DENOISE, "Removing noise", true),
-        Stage(CONTRAST, "Enhancing local contrast", false),
+        Stage(NOISE, "Estimating noise", false),
         Stage(MATTE, "Separating the background", false),
         Stage(CROP, "Cropping to the subject", false),
+        Stage(CHROMA, "Removing colour noise", true),
+        Stage(GRAYSCALE, "Converting to greyscale", true),
+        Stage(DEBLOCK, "Softening JPEG blocks", false),
+        Stage(DENOISE, "Removing noise", true),
+        Stage(FLATTEN, "Evening out the lighting", false),
+        Stage(CONTRAST, "Enhancing local contrast", false),
         Stage(EDGE, "Detecting edges", false),
         Stage(BINARISE, "Binarising", false),
         Stage(MORPHOLOGY, "Cleaning up", true),
         Stage(BLOBS, "Filtering specks", false),
-        Stage(BRIDGE, "Bridging gaps", false),
         Stage(SKELETON, "Finding centrelines", false),
         Stage(PRUNE, "Pruning spurs", false),
+        Stage(BRIDGE, "Bridging gaps", false),
         Stage(DISTANCE, "Measuring stroke width", false),
         Stage(VECTORISE, "Tracing paths", false),
         Stage(STYLE, "Styling strokes", false),
@@ -131,10 +143,7 @@ internal object StageOps {
         if (!p.perspectiveCorrect) return src
         val quad = Geometry.detectDocumentQuad(Color.toGray(src))
         if (quad == null || quad.size != 8) {
-            notes.add(
-                "Perspective correction was requested but no page-like quadrilateral was found, so " +
-                    "the frame was left exactly as it came in."
-            )
+            notes.add("No page outline was found, so perspective correction was skipped.")
             return src
         }
         val ordered = Geometry.orderQuad(quad)
@@ -142,8 +151,8 @@ internal object StageOps {
         val bottomW = edgeLength(ordered, 3, 2)
         val leftH = edgeLength(ordered, 0, 3)
         val rightH = edgeLength(ordered, 1, 2)
-        val outW = max(8, ceil(max(topW, bottomW).toDouble()).toInt())
-        val outH = max(8, ceil(max(leftH, rightH).toDouble()).toInt())
+        val outW = max(8, ceil(max(topW, bottomW)).toInt())
+        val outH = max(8, ceil(max(leftH, rightH)).toInt())
         val dst = floatArrayOf(
             0f, 0f,
             (outW - 1).toFloat(), 0f,
@@ -152,27 +161,22 @@ internal object StageOps {
         )
         val homography = Geometry.solveHomography(ordered, dst)
         val warped = Geometry.warpPerspective(src, homography, outW, outH)
-        notes.add(
-            "Perspective correction rectified the page from ${src.width}x${src.height} to " +
-                "${outW}x$outH, so the exported coordinates are in the rectified frame rather than " +
-                "in the original photograph."
-        )
+        notes.add("Perspective corrected to a ${outW}x$outH page.")
         return warped
     }
 
-    private fun edgeLength(quad: FloatArray, a: Int, b: Int): Float {
+    private fun edgeLength(quad: FloatArray, a: Int, b: Int): Double {
         val dx = (quad[b * 2] - quad[a * 2]).toDouble()
         val dy = (quad[b * 2 + 1] - quad[a * 2 + 1]).toDouble()
-        return sqrt(dx * dx + dy * dy).toFloat()
+        return sqrt(dx * dx + dy * dy)
     }
 
     fun downscale(src: RgbaImage, p: PreprocessParams, notes: MutableList<String>): RgbaImage {
         val fit = Resample.fitWithin(src.width, src.height, p.workingLongEdge)
         if (fit.size < 2 || (fit[0] == src.width && fit[1] == src.height)) return src
         notes.add(
-            "The trace ran at ${fit[0]}x${fit[1]} instead of ${src.width}x${src.height} and the " +
-                "vector result was scaled back up, so the export is at full size and nothing was " +
-                "lost to the downscale."
+            "Traced at ${fit[0]}x${fit[1]} and scaled back to ${src.width}x${src.height}. " +
+                "The vector output is resolution independent, so no detail was lost to the downscale."
         )
         return Resample.resize(src, fit[0], fit[1])
     }
@@ -182,74 +186,58 @@ internal object StageOps {
         return if (p.invertInput) Contrast.invert(gray) else gray
     }
 
-    private fun bilateralSpace(strength: Float): Float = 0.6f + 2.4f * strength
-
-    private fun bilateralRange(strength: Float): Float = 0.04f + 0.22f * strength
-
-    private fun anisotropicIterations(strength: Float): Int = 2 + (strength * 12f).roundToInt()
-
-    private fun anisotropicKappa(strength: Float): Float = 0.03f + 0.17f * strength
-
-    private fun denoiseRadius(p: PreprocessParams): Int = when (p.denoise) {
-        DenoiseMode.NONE -> 0
-        DenoiseMode.BILATERAL -> max(1, ceil(2.0 * bilateralSpace(p.denoiseStrength)).toInt())
-        DenoiseMode.MEDIAN -> p.medianRadius
-        DenoiseMode.ANISOTROPIC -> anisotropicIterations(p.denoiseStrength)
-    }
+    fun deblock(gray: GrayF, sigmaY: Double, applies: Boolean, offsetX: Int, offsetY: Int): GrayF =
+        if (applies) Noise.deblock(gray, sigmaY, offsetX, offsetY) else gray
 
     fun denoise(
         gray: GrayF,
-        p: PreprocessParams,
+        plan: Noise.Plan,
         tiled: Boolean,
-        notes: MutableList<String>,
         cancel: CancellationToken,
     ): GrayF {
-        val plan = TilingPlan.decide(gray.width, gray.height)
-        val useTiles = tiled && plan.tiled
-
-        if (useTiles) notes.add(TilingPlan.note(plan))
-
-        val support = denoiseRadius(p)
-        if (p.denoise == DenoiseMode.NONE || support <= 0) return gray
-        if (!useTiles) return denoiseWhole(gray, p, cancel)
-
-        return TilingPlan.runGray(Stages.required(Stages.DENOISE), plan, support, gray) { patch ->
-            denoiseWhole(patch, p, null)
+        if (plan.mode == Noise.PLAN_NONE || plan.support <= 0) return gray
+        val tiling = TilingPlan.decide(gray.width, gray.height)
+        if (!(tiled && tiling.tiled)) return Noise.apply(gray, plan) { cancel.throwIfCancelled() }
+        return TilingPlan.runGray(Stages.required(Stages.DENOISE), tiling, plan.support, gray) { patch ->
+            Noise.apply(patch, plan)
         }
     }
 
-    private fun denoiseWhole(gray: GrayF, p: PreprocessParams, cancel: CancellationToken?): GrayF =
-        when (p.denoise) {
-            DenoiseMode.NONE -> gray
-            DenoiseMode.BILATERAL -> Denoise.bilateral(
-                gray,
-                bilateralSpace(p.denoiseStrength),
-                bilateralRange(p.denoiseStrength),
-            )
-            DenoiseMode.MEDIAN -> Denoise.median(gray, p.medianRadius)
-            DenoiseMode.ANISOTROPIC -> {
-                val total = anisotropicIterations(p.denoiseStrength)
-                val kappa = anisotropicKappa(p.denoiseStrength)
-                var cur = gray
-                var done = 0
-                while (done < total) {
-                    cancel?.throwIfCancelled()
-                    val step = if (total - done > 2) 2 else total - done
-                    cur = Denoise.anisotropicDiffusion(cur, step, kappa)
-                    done += step
-                }
-                cur
+    fun chroma(working: RgbaImage, report: Noise.Report, tiled: Boolean, notes: MutableList<String>): RgbaImage {
+        if (!Chroma.applies(report.sigmaCb, report.sigmaCr)) return working
+        val r = Chroma.radius(report.sigmaCb, report.sigmaCr)
+        val tiling = TilingPlan.decide(working.width, working.height)
+        val out = if (tiled && tiling.tiled) {
+            TilingPlan.runRgba(Stages.required(Stages.CHROMA), tiling, Chroma.halo(r), working) { patch ->
+                Chroma.denoise(patch, r)
             }
+        } else {
+            Chroma.denoise(working, r)
         }
+        notes.add(Chroma.describe(report.sigmaCb, report.sigmaCr))
+        return out
+    }
 
-    fun contrast(gray: GrayF, p: PreprocessParams, cancel: CancellationToken): GrayF {
-        var g = gray
+    internal class FlattenOutcome(val image: GrayF, val variant: String, val lighting: Flatten.Lighting?)
+
+    fun flatten(gray: GrayF, mode: LightingMode, notes: MutableList<String>): FlattenOutcome {
+        if (mode == LightingMode.OFF) return FlattenOutcome(gray, "off", null)
+        val lighting = Flatten.measureGray(gray)
+        val forced = mode == LightingMode.ON
+        if (!forced && !Flatten.uneven(lighting)) return FlattenOutcome(gray, "measured", null)
+        notes.add(Flatten.describe(lighting, forced))
+        return FlattenOutcome(Flatten.applyGray(gray, lighting), "on", lighting)
+    }
+
+    fun contrast(gray: GrayF, p: PreprocessParams, lineMode: Boolean, kind: String?, cancel: CancellationToken): GrayF {
+        var g = if (lineMode) Noise.traceSmoothing(gray, p.denoise.name, p.denoiseStrength, kind) else gray
+        cancel.throwIfCancelled()
         if (p.claheEnabled) g = Contrast.clahe(g, p.claheTiles, p.claheTiles, p.claheClip)
         cancel.throwIfCancelled()
-        if (p.gamma != 1f) g = Contrast.gamma(g, p.gamma)
         if (p.brightness != 0f || p.contrast != 0f) {
             g = Contrast.brightnessContrast(g, p.brightness, p.contrast)
         }
+        if (p.gamma != 1f) g = Contrast.gamma(g, p.gamma)
         cancel.throwIfCancelled()
         if (p.unsharpAmount > 0f) g = Contrast.unsharpMask(g, p.unsharpSigma, p.unsharpAmount)
         return g
@@ -257,59 +245,53 @@ internal object StageOps {
 
     fun matte(
         working: RgbaImage,
-        gray: GrayF,
         p: MatteParams,
         notes: MutableList<String>,
-    ): GrayF {
-        if (p.mode == MatteMode.NONE) return gray
-        val alpha = when (p.mode) {
-            MatteMode.BORDER_FLOOD -> Matte.borderFlood(working, p.tolerance, p.feather)
-            MatteMode.SALIENCY -> Matte.saliencyMatte(working, p.threshold, p.feather)
+    ): RgbaImage {
+        if (p.mode == MatteMode.NONE) return working
+        val found: Pair<GrayF, String>? = when (p.mode) {
+            MatteMode.BORDER_FLOOD -> Matte.borderFlood(working, p.tolerance, p.feather) to "Border flood"
+            MatteMode.SALIENCY -> Matte.saliencyMatte(working, p.threshold, p.feather) to "Saliency"
             MatteMode.SUBJECT -> {
-                val found = Matte.subjectMatte(working, p.tolerance, p.feather)
-                if (!found.confident) {
+                val subject = Matte.subjectMatte(working, p.tolerance, p.feather)
+                if (subject.confident) {
+                    subject.alpha to "Subject"
+                } else {
                     notes.add(
                         "The subject matte was not sure enough to remove the background, so the " +
-                            "whole frame was traced with the background still in it. ${found.reason}"
+                            "whole frame was traced with the background still in it. ${subject.reason}"
                     )
-                    return gray
+                    null
                 }
-                found.alpha
             }
-            MatteMode.NONE -> return gray
+            MatteMode.NONE -> null
         }
-        if (alpha.width != gray.width || alpha.height != gray.height) {
+        if (found == null) return working
+        val (rawAlpha, which) = found
+        val alpha = Matte.holdEdge(rawAlpha)
+        if (alpha.width != working.width || alpha.height != working.height) {
             notes.add(
                 "The background matte produced a ${alpha.width}x${alpha.height} mask for a " +
-                    "${gray.width}x${gray.height} image, so it was discarded and the whole frame was " +
-                    "traced."
+                    "${working.width}x${working.height} image, so it was discarded and the whole " +
+                    "frame was traced."
             )
-            return gray
+            return working
         }
-
-        var kept = 0.0
         val ad = alpha.data
-        for (i in ad.indices) kept += Px.clamp01(ad[i]).toDouble()
-        val removed = if (ad.isEmpty()) 0f else (1.0 - kept / ad.size).toFloat()
-        val name = when (p.mode) {
-            MatteMode.BORDER_FLOOD -> "border-flood"
-            MatteMode.SALIENCY -> "saliency"
-            MatteMode.SUBJECT -> "subject"
-            MatteMode.NONE -> "background"
+        var removed = 0
+        for (i in ad.indices) if (ad[i] < 0.5f) removed++
+        val fraction = if (ad.isEmpty()) 0.0 else removed.toDouble() / ad.size
+        notes.add("$which matting removed ${Math.round(fraction * 100)}% of the frame.")
+        if (fraction > MATTE_ALARM_FRACTION) {
+            notes.add(
+                "That matte removed most of the frame. If part of your artwork is missing, that is " +
+                    "where it went, so lower the matte tolerance or turn matting off."
+            )
         }
-        notes.add(
-            if (removed > MATTE_ALARM_FRACTION) {
-                "The $name background matte removed ${percent(removed)}% of the frame — if part of " +
-                    "your artwork is missing, that is where it went, so lower the matte tolerance or " +
-                    "turn the matte off."
-            } else {
-                "The $name background matte removed ${percent(removed)}% of the frame."
-            }
-        )
-        return Matte.applyMatte(gray, alpha, 1f)
+        return Matte.applyMatte(working, alpha, 0xFFFFFFFF.toInt())
     }
 
-    internal class CropOutcome(val gray: GrayF, val offsetX: Int, val offsetY: Int)
+    internal class CropOutcome(val image: RgbaImage, val offsetX: Int, val offsetY: Int)
 
     private const val CROP_PROXY_LONG_EDGE = 512
 
@@ -317,13 +299,11 @@ internal object StageOps {
 
     fun cropToSubject(
         working: RgbaImage,
-        gray: GrayF,
         p: TraceParams,
         notes: MutableList<String>,
     ): CropOutcome {
-        val none = CropOutcome(gray, 0, 0)
+        val none = CropOutcome(working, 0, 0)
         if (p.auto.mode != AutoMode.APPLY || !p.auto.allowCrop) return none
-        if (working.width != gray.width || working.height != gray.height) return none
 
         val proxy = Resample.scaleToLongEdge(working, CROP_PROXY_LONG_EDGE)
         val find = Subject.locate(proxy, p.matte.tolerance)
@@ -332,8 +312,8 @@ internal object StageOps {
             return none
         }
 
-        val w = gray.width
-        val h = gray.height
+        val w = working.width
+        val h = working.height
         val sx = w.toDouble() / proxy.width.toDouble()
         val sy = h.toDouble() / proxy.height.toDouble()
         val x0 = Px.clamp(kotlin.math.floor(find.box.x * sx).toInt(), 0, w - 1)
@@ -357,12 +337,12 @@ internal object StageOps {
                 "the ${w}x$h frame, so the background no longer pulls the automatic thresholds. " +
                 "The exported coordinates are still in the original frame."
         )
-        return CropOutcome(Resample.crop(gray, x0, y0, cw, ch), x0, y0)
+        return CropOutcome(Resample.crop(working, x0, y0, cw, ch), x0, y0)
     }
 
     private fun suppressionFactor(sensitivity: Float): Float = 2f - 2f * sensitivity
 
-    private fun cannySensitivity(sensitivity: Float): Float = 0.08f + 0.50f * sensitivity
+    private fun cannySensitivity(sensitivity: Float): Double = max(0.02, 0.66 * sensitivity.toDouble())
 
     fun edges(
         gray: GrayF,
@@ -399,6 +379,7 @@ internal object StageOps {
                     }
                     if (inferred != null) {
                         if (inferred.width == gray.width && inferred.height == gray.height) {
+                            notes.add("Edges came from the \"${model.displayName}\" model.")
                             return EdgeOutcome(clamp01(inferred), null, EdgeEngine.MODEL)
                         }
                         notes.add(
@@ -424,7 +405,7 @@ internal object StageOps {
             }
 
             EdgeEngine.LOG -> {
-                val slope = max(0f, p.logSlope * suppressionFactor(p.sensitivity))
+                val slope = p.logSlope * suppressionFactor(p.sensitivity)
                 val mask = EdgeLog.detect(gray, p.logSigma, slope)
                 EdgeOutcome(mask.toGray(), mask, EdgeEngine.LOG)
             }
@@ -433,7 +414,7 @@ internal object StageOps {
                 val mask = if (p.useSauvola) {
                     Threshold.sauvola(gray, p.adaptiveRadius, sauvolaK(p.sensitivity), invert = true)
                 } else {
-                    val c = Px.clamp(p.adaptiveC * suppressionFactor(p.sensitivity), -1f, 1f)
+                    val c = p.adaptiveC * suppressionFactor(p.sensitivity)
                     Threshold.adaptiveMean(gray, p.adaptiveRadius, c, invert = true)
                 }
                 EdgeOutcome(mask.toGray(), mask, EdgeEngine.ADAPTIVE)
@@ -443,7 +424,7 @@ internal object StageOps {
                 val density = EdgeDog.xdog(
                     gray, p.dogSigma, p.dogK, p.dogTau, p.xdogEpsilon, p.xdogPhi,
                 )
-                EdgeOutcome(Contrast.invert(density), null, EdgeEngine.XDOG)
+                EdgeOutcome(density, null, EdgeEngine.XDOG)
             }
 
             EdgeEngine.FDOG, EdgeEngine.MODEL -> {
@@ -457,19 +438,23 @@ internal object StageOps {
                     p.flow.sigmaC, p.flow.sigmaM, p.flow.tau, p.flow.fdogIterations,
                     p.xdogEpsilon, p.xdogPhi,
                 )
-                EdgeOutcome(Contrast.invert(density), null, EdgeEngine.FDOG)
+                EdgeOutcome(density, null, EdgeEngine.FDOG)
             }
         }
     }
 
-    private fun sauvolaK(sensitivity: Float): Float = 0.34f - 0.28f * sensitivity
+    private fun sauvolaK(sensitivity: Float): Float = Px.clamp(0.5f - 0.6f * sensitivity, 0.02f, 0.5f)
+
+    private fun inkThreshold(sensitivity: Float): Float = 0.5f + (sensitivity - 0.5f) * 0.6f
 
     fun binarise(edge: EdgeOutcome, p: EdgeParams): Mask {
         val direct = edge.mask
         if (direct != null) return direct
-        val otsu = Threshold.otsu(edge.response)
-        val t = Px.clamp(otsu * (1.6f - 1.2f * p.sensitivity), 0.01f, 0.99f)
-        return Threshold.hysteresis(edge.response, t * 0.5f, t)
+        return if (edge.engine == EdgeEngine.MODEL) {
+            Threshold.fixed(edge.response, 1f - inkThreshold(p.sensitivity), invert = false)
+        } else {
+            Threshold.fixed(edge.response, inkThreshold(p.sensitivity), invert = true)
+        }
     }
 
     fun morphology(mask: Mask, p: CleanupParams, cancel: CancellationToken): Mask {
@@ -505,21 +490,16 @@ internal object StageOps {
         cancel: CancellationToken,
     ): Mask {
         var m = mask
-        if (p.removeIsolated) m = Components.removeIsolated(m, 1, 8)
-        cancel.throwIfCancelled()
-
         if (p.minBlobArea > 1) {
             val labels = Components.label(m, 8)
             var small = 0
             for (l in 1..labels.count) if (labels.area[l] < p.minBlobArea) small++
             m = Components.removeSmallBlobs(m, p.minBlobArea)
             if (small > 0) {
-                notes.add(
-                    "Removed $small of ${labels.count} ${noun(labels.count, "region", "regions")} " +
-                        "for being smaller than ${p.minBlobArea} pixels."
-                )
+                notes.add("Dropped ${plural(small, "blob", "blobs")} smaller than ${p.minBlobArea} px as dust.")
             }
         }
+        if (p.removeIsolated) m = Components.removeIsolated(m, 1, 8)
         cancel.throwIfCancelled()
 
         if (p.removeBorderTouching) {
@@ -537,10 +517,7 @@ internal object StageOps {
             }
             m = Components.removeBorderTouching(m)
             if (touching > 0) {
-                notes.add(
-                    "Discarded $touching ${noun(touching, "region", "regions")} touching the frame " +
-                        "edge, which is usually the scan border rather than the artwork."
-                )
+                notes.add("Removed ${plural(touching, "shape", "shapes")} touching the image border.")
             }
         }
         cancel.throwIfCancelled()
@@ -550,10 +527,7 @@ internal object StageOps {
             val dropped = if (total > p.keepLargest) total - p.keepLargest else 0
             m = Components.keepLargest(m, p.keepLargest)
             if (dropped > 0) {
-                notes.add(
-                    "Kept only the ${p.keepLargest} largest " +
-                        "${noun(p.keepLargest, "region", "regions")} and discarded $dropped."
-                )
+                notes.add("Kept the ${p.keepLargest} largest of $total shapes and discarded the rest.")
             }
         }
         return m
@@ -564,18 +538,28 @@ internal object StageOps {
         p: CleanupParams,
         notes: MutableList<String>,
         cancel: CancellationToken,
+        skeleton: Boolean = true,
     ): Mask {
         if (!p.bridgeGaps || p.maxGap <= 0) return mask
-        val scratch = thin(mask, p)
+        if (skeleton) {
+            val before = Thinning.endpoints(mask).size
+            val bridged = Thinning.bridgeEndpoints(mask, p.maxGap, p.maxBridgeAngle)
+            if (bridged.countTrue() == mask.countTrue()) return mask
+            val after = Thinning.endpoints(bridged).size
+            if (after < before) {
+                val gaps = ((before - after) / 2.0).roundToInt()
+                notes.add("Bridged ${plural(gaps, "gap", "gaps")} between stroke ends.")
+            }
+            return bridged
+        }
+        val scratch = Thinning.zhangSuen(mask)
         cancel.throwIfCancelled()
         val bridged = Thinning.bridgeEndpoints(scratch, p.maxGap, p.maxBridgeAngle)
         val added = bridged.subtract(scratch)
-        val runs = Components.label(added, 8).count
-        if (runs == 0) return mask
-        notes.add(
-            "Bridged $runs ${noun(runs, "gap", "gaps")} of up to ${p.maxGap} px between stroke ends."
-        )
-        return mask.or(added)
+        if (added.countTrue() == 0) return mask
+        val thick = Morphology.dilate(added, max(1, p.closeRadius))
+        notes.add("Bridged gaps between region edges so the outlines close.")
+        return mask.or(thick)
     }
 
     fun thin(mask: Mask, p: CleanupParams): Mask =
@@ -592,6 +576,7 @@ internal object StageOps {
         dt: GrayF?,
         notes: MutableList<String>,
         cancel: CancellationToken,
+        edges: Vectorize.EdgeField? = null,
     ): List<VecShape> {
         cancel.throwIfCancelled()
         val params = VectorizeParams(
@@ -600,73 +585,68 @@ internal object StageOps {
             fitError = o.fitError,
             cornerThresholdDegrees = o.corner,
             smoothIterations = o.smoothIterations,
-            minPathLength = 0f,
+            minPathLength = o.minPathLength,
             strokeWidth = o.strokeWidth,
             modulateWidth = o.modulateWidth && dt != null,
             widthScale = o.widthScale,
             minWidth = 0.4f,
-            maxWidth = max(12f, o.strokeWidth * 6f),
             fillRegions = o.fillClosed,
         )
-        val traced = Vectorize.run(mask, params, dt)
+        val counter = IntArray(1)
+        val kept = Vectorize.run(mask, params, dt, counter, if (params.mode == VectorMode.OUTLINE) null else edges)
         cancel.throwIfCancelled()
-        if (o.minPathLength <= 0f || traced.isEmpty()) return traced
-
-        val kept = ArrayList<VecShape>(traced.size)
-        var i = 0
-        for (shape in traced) {
-            if ((i and 0xFF) == 0) cancel.throwIfCancelled()
-            i++
-            if (shape.path.length() >= o.minPathLength) kept.add(shape)
-        }
-        val dropped = traced.size - kept.size
+        val dropped = counter[0]
+        val total = kept.size + dropped
         if (dropped > 0) {
             notes.add(
-                "Dropped $dropped of ${traced.size} traced " +
-                    "${noun(traced.size, "path", "paths")} for being shorter than " +
-                    "${number(o.minPathLength)} px, keeping ${kept.size}."
+                "Dropped ${plural(dropped, "path", "paths")} shorter than ${number(o.minPathLength)} px, " +
+                    "and kept ${plural(kept.size, "path", "paths")}."
             )
         }
+        if (kept.isEmpty()) {
+            notes.add(
+                if (mask.countTrue() == 0) {
+                    "No ink survived the cleanup stages, so the drawing is empty. Raise the sensitivity " +
+                        "or lower the minimum blob area."
+                } else {
+                    "Ink survived cleanup but no path was long enough to keep, so the drawing is empty. " +
+                        "Lower the minimum path length."
+                }
+            )
+        }
+        BezierFit.curveReport(kept)?.let { notes.add(it) }
         return kept
     }
 
     fun style(shapes: List<VecShape>, o: OutputParams): List<VecShape> {
         if (shapes.isEmpty()) return shapes
+        val outline = o.vectorMode == VectorModeParam.OUTLINE
         val out = ArrayList<VecShape>(shapes.size)
         for (shape in shapes) {
-            val widths = shape.path.strokeWidths
-            if (o.modulateWidth && widths != null && widths.size >= 2) {
-                val outline = StrokeStyle.variableWidthOutline(shape.path, widths, LineCap.ROUND)
-                if (!outline.isEmpty()) {
-                    out.add(
-                        VecShape(
-                            outline.copy(id = shape.path.id),
-                            VecStyle(
-                                stroke = null,
-                                strokeWidth = o.strokeWidth,
-                                fill = o.strokeColor,
-                                fillRule = FillRule.NONZERO,
-                                cap = LineCap.ROUND,
-                                join = LineJoin.ROUND,
-                            ),
-                        )
-                    )
-                    continue
-                }
-            }
-            out.add(
-                VecShape(
-                    shape.path,
-                    VecStyle(
-                        stroke = o.strokeColor,
-                        strokeWidth = o.strokeWidth,
-                        fill = if (o.fillClosed && shape.path.closed) o.strokeColor else null,
-                        fillRule = FillRule.EVENODD,
-                        cap = LineCap.ROUND,
-                        join = LineJoin.ROUND,
-                    ),
+            val filled = shape.style.fill != null
+            val style = when {
+                outline && !o.fillClosed && filled -> VecStyle(
+                    stroke = o.strokeColor,
+                    strokeWidth = o.strokeWidth,
+                    fill = null,
+                    fillRule = FillRule.EVENODD,
+                    cap = LineCap.ROUND,
+                    join = LineJoin.ROUND,
                 )
-            )
+                filled -> VecStyle(
+                    stroke = null,
+                    fill = o.strokeColor,
+                    fillRule = shape.style.fillRule,
+                )
+                else -> VecStyle(
+                    stroke = o.strokeColor,
+                    strokeWidth = shape.style.strokeWidth,
+                    fill = null,
+                    cap = LineCap.ROUND,
+                    join = LineJoin.ROUND,
+                )
+            }
+            out.add(VecShape(shape.path, style))
         }
         return out
     }
@@ -713,18 +693,10 @@ internal object StageOps {
         return GrayF(src.width, src.height, out)
     }
 
-    private fun noun(n: Int, one: String, many: String): String = if (n == 1) one else many
+    private fun plural(n: Int, one: String, many: String): String = if (n == 1) "1 $one" else "$n $many"
 
-    private fun number(v: Float): String {
-        if (!v.isFinite() || v < 0f) return "0"
-        val tenths = (v * 10f).roundToInt()
-        val whole = tenths / 10
-        val frac = tenths % 10
-        return if (frac == 0) whole.toString() else "$whole.$frac"
-    }
-
-    private fun percent(fraction: Float): Int =
-        Px.clamp((if (fraction.isNaN()) 0f else fraction * 100f).roundToInt(), 0, 100)
+    private fun number(v: Float): String =
+        if (v.isFinite() && v == kotlin.math.floor(v)) v.toLong().toString() else v.toString()
 
     private fun describe(t: Throwable): String {
         val name = t::class.simpleName ?: "error"

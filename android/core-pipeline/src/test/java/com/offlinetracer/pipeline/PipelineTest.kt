@@ -43,7 +43,7 @@ class PipelineTest {
         assertTrue(result.totalMillis >= 0)
         assertEquals(128, result.preview.width)
         assertEquals(128, result.processedGray.width)
-        assertNull(result.distanceTransform)
+        assertNotNull(result.distanceTransform, "centre lines take their local width from the distance transform")
     }
 
     @Test
@@ -96,7 +96,7 @@ class PipelineTest {
         assertTrue(bounds[2] <= 769f, "maxX ${bounds[2]} escaped the frame")
         assertTrue(bounds[3] <= 769f, "maxY ${bounds[3]} escaped the frame")
         assertTrue(
-            result.notes.any { it.contains("scaled back up") },
+            result.notes.any { it.contains("scaled back to") },
             "the downscale must be explained: ${result.notes}",
         )
     }
@@ -117,6 +117,7 @@ class PipelineTest {
 
     private fun autoCrop(allowCrop: Boolean): TraceParams = TraceParams(
         preprocess = PreprocessParams(workingLongEdge = 300),
+        cleanup = CleanupParams(minBlobArea = 280, closeRadius = 3, maxGap = 41),
         auto = AutoParams(
             mode = AutoMode.APPLY,
             subjectId = "photo",
@@ -337,7 +338,7 @@ class PipelineTest {
             classify = false,
         )
         assertTrue(
-            result.notes.any { it.contains("smaller than 1000000 pixels") },
+            result.notes.any { it.contains("smaller than 1000000 px") },
             "the blob cap was not reported: ${result.notes}",
         )
         assertEquals(0, result.document.shapeCount())
@@ -403,18 +404,18 @@ class PipelineTest {
             classify = false,
         )
         val note = assertNotNull(
-            result.notes.firstOrNull { it.contains("background matte removed") },
+            result.notes.firstOrNull { it.contains("matting removed") },
             "the matte was not reported at all: ${result.notes}",
         )
         assertTrue(note.contains("%"), "the note must quantify: '$note'")
         assertTrue(
-            note.contains("if part of your artwork is missing"),
-            "a matte over the alarm threshold must warn: '$note'",
+            result.notes.any { it.contains("If part of your artwork is missing") },
+            "a matte over the alarm threshold must warn: ${result.notes}",
         )
     }
 
     @Test
-    fun outlineModeExplainsWhyItSkippedSkeletonisation() {
+    fun outlineModeTracesRegionBoundariesWithSkeletonisationOn() {
         val result = Pipeline.run(
             cross(128, 12),
             TraceParams(
@@ -422,10 +423,6 @@ class PipelineTest {
                 output = OutputParams(vectorMode = VectorModeParam.OUTLINE),
             ),
             classify = false,
-        )
-        assertTrue(
-            result.notes.any { it.contains("Outline mode traces region boundaries") },
-            "notes were ${result.notes}",
         )
         assertTrue(result.document.shapeCount() > 0, "notes were ${result.notes}")
     }
@@ -505,7 +502,7 @@ class PipelineTest {
 
     @Test
     fun theStageListIsStableUniqueAndFullyLabelled() {
-        assertEquals(19, Stages.ALL.size)
+        assertEquals(23, Stages.ALL.size)
         assertEquals(Stages.ALL.map { it.id }, Pipeline.stageIds())
         assertEquals(Stages.ALL.size, Stages.ALL.map { it.id }.toSet().size)
         for (s in Stages.ALL) {
@@ -527,6 +524,8 @@ class PipelineTest {
         assertTrue(Stages.VECTORISE in global, "contour tracing needs global connectivity")
         assertTrue(Stages.MATTE in global, "a border flood and an FFT are both whole-image")
         assertTrue(Stages.DENOISE in local, "a noise filter is exactly what tiling is for")
+        assertTrue(Stages.CHROMA in local, "the colour filter reaches only its halo")
+        assertTrue(Stages.FLATTEN in global, "the background estimate needs the whole frame")
     }
 
     @Test
@@ -535,17 +534,18 @@ class PipelineTest {
         fun before(a: String, b: String) =
             assertTrue(ids.indexOf(a) < ids.indexOf(b), "$a must run before $b")
 
-        before(Stages.DOWNSCALE, Stages.GRAYSCALE)
+        before(Stages.DOWNSCALE, Stages.MATTE)
+        before(Stages.MATTE, Stages.CROP)
+        before(Stages.CROP, Stages.GRAYSCALE)
         before(Stages.DENOISE, Stages.CONTRAST)
-        before(Stages.CONTRAST, Stages.MATTE)
-        before(Stages.MATTE, Stages.EDGE)
+        before(Stages.CONTRAST, Stages.EDGE)
         before(Stages.EDGE, Stages.BINARISE)
         before(Stages.BINARISE, Stages.MORPHOLOGY)
         before(Stages.MORPHOLOGY, Stages.BLOBS)
-        before(Stages.BLOBS, Stages.BRIDGE)
-        before(Stages.BRIDGE, Stages.SKELETON)
+        before(Stages.BLOBS, Stages.SKELETON)
         before(Stages.SKELETON, Stages.PRUNE)
-        before(Stages.PRUNE, Stages.VECTORISE)
+        before(Stages.PRUNE, Stages.BRIDGE)
+        before(Stages.BRIDGE, Stages.VECTORISE)
         before(Stages.DISTANCE, Stages.VECTORISE)
         before(Stages.VECTORISE, Stages.STYLE)
         before(Stages.STYLE, Stages.ASSEMBLE)
@@ -596,7 +596,7 @@ class PipelineTest {
         assertEquals(base.output.strokeWidth * 0.5f, scaled.output.strokeWidth)
         assertEquals(base.output.minPathLength * 0.5f, scaled.output.minPathLength)
         assertEquals(base.output.simplify * 0.5f, scaled.output.simplify)
-        assertEquals(base.cleanup.minBlobArea / 4, scaled.cleanup.minBlobArea)
+        assertEquals(base.cleanup.minBlobArea, scaled.cleanup.minBlobArea, "the engine scales specks by working size itself")
         assertTrue(scaled.cleanup.closeRadius >= 1, "a non-zero radius must not scale away to nothing")
 
         assertEquals(base.edge.blurSigma, scaled.edge.blurSigma)

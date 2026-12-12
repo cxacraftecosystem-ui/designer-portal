@@ -131,7 +131,7 @@ export class VecPath {
     const out: VecPoint[] = [this.start];
     if (this.segments.length === 0) return out;
 
-    const tol = tolerance < MIN_FLATTEN_TOLERANCE ? MIN_FLATTEN_TOLERANCE : tolerance;
+    const tol = Math.fround(tolerance < MIN_FLATTEN_TOLERANCE ? MIN_FLATTEN_TOLERANCE : tolerance);
     const tolSq = tol * tol;
     const stack = new Float64Array(8 * (FLATTEN_MAX_DEPTH + 2));
     const depths = new Int32Array(FLATTEN_MAX_DEPTH + 2);
@@ -225,14 +225,16 @@ export class VecPath {
     const pts = this.flatten();
     let total = 0;
     for (let i = 1; i < pts.length; i++) {
-      total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      const dx = pts[i].x - pts[i - 1].x;
+      const dy = pts[i].y - pts[i - 1].y;
+      total += Math.sqrt(dx * dx + dy * dy);
     }
     if (this.closed && pts.length > 1) {
-      const a = pts[pts.length - 1];
-      const b = pts[0];
-      total += Math.hypot(b.x - a.x, b.y - a.y);
+      const dx = pts[0].x - pts[pts.length - 1].x;
+      const dy = pts[0].y - pts[pts.length - 1].y;
+      total += Math.sqrt(dx * dx + dy * dy);
     }
-    return total;
+    return Math.fround(total);
   }
 
   reversed(): VecPath {
@@ -356,7 +358,7 @@ function flattenCubic(
     const depth = depths[sp];
 
     if (depth >= FLATTEN_MAX_DEPTH || isFlatCubic(x0, y0, x1, y1, x2, y2, x3, y3, toleranceSq)) {
-      out.push({ x: x3, y: y3 });
+      out.push({ x: Math.fround(x3), y: Math.fround(y3) });
       continue;
     }
 
@@ -489,6 +491,16 @@ export interface VecShape {
 
 export function vecShape(path: VecPath, style: VecStyle = DEFAULT_STYLE): VecShape {
   return { path, style };
+}
+
+export function compoundRuns(shapes: readonly VecShape[]): VecShape[][] {
+  const runs: VecShape[][] = [];
+  for (const shape of shapes) {
+    const last = runs.length > 0 ? runs[runs.length - 1] : null;
+    if (last !== null && shape.path.id !== '' && last[0].path.id === shape.path.id) last.push(shape);
+    else runs.push([shape]);
+  }
+  return runs;
 }
 
 export interface VecLayer {

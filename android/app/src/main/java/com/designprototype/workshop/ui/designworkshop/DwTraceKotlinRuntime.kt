@@ -6,11 +6,14 @@ import com.offlinetracer.export.ExportFormat
 import com.offlinetracer.export.ExportOptions
 import com.offlinetracer.export.SvgExport
 import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.models.LearnedEdges
 import com.offlinetracer.pipeline.CancellationToken
 import com.offlinetracer.pipeline.CancelledException
 import com.offlinetracer.pipeline.EdgeEngine
 import com.offlinetracer.pipeline.Pipeline
 import com.offlinetracer.pipeline.ProgressListener
+import com.offlinetracer.pipeline.ResourceSpec
+import com.offlinetracer.pipeline.Resources
 import com.offlinetracer.pipeline.Stages
 import com.offlinetracer.pipeline.TraceParams
 import com.offlinetracer.pipeline.TraceResult
@@ -34,28 +37,13 @@ const val DW_TRACE_KOTLIN_SVG_WRITER: String = "core-export/SvgExport#export"
 val DW_TRACE_KOTLIN_STAGES: List<DwTraceStage> =
     Stages.ALL.map { DwTraceStage(id = it.id, label = it.label) }
 
-val DW_TRACE_KOTLIN_BPP: Map<EdgeEngine, Int> = linkedMapOf(
-    EdgeEngine.CANNY to 152,
-    EdgeEngine.ADAPTIVE to 51,
-    EdgeEngine.LOG to 42,
-    EdgeEngine.FDOG to 40,
-    EdgeEngine.XDOG to 152,
-    EdgeEngine.MODEL to 152,
-)
-
-const val DW_TRACE_KOTLIN_INPUT_BPP: Int = 8
-
-const val DW_TRACE_KOTLIN_RESULT_BYTES: Long = 24L * 1024L * 1024L
-
-const val DW_TRACE_KOTLIN_HEAP_RESERVE_BYTES: Long = 32L * 1024L * 1024L
-
 fun dwTraceKotlinHeapBytes(runtime: Runtime = Runtime.getRuntime()): Long =
     runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
 
-fun dwTraceKotlinPeakBytes(sourcePixels: Long, workingPixels: Long, engine: EdgeEngine): Long {
-    val perPixel = DW_TRACE_KOTLIN_BPP[engine] ?: DW_TRACE_KOTLIN_BPP.values.max()
-    return sourcePixels * DW_TRACE_KOTLIN_INPUT_BPP + workingPixels * perPixel + DW_TRACE_KOTLIN_RESULT_BYTES
-}
+fun dwTraceKotlinPeakBytes(sourcePixels: Long, workingPixels: Long, engine: EdgeEngine): Long =
+    sourcePixels * ResourceSpec.ANDROID_BITMAP_BYTES_PER_PIXEL +
+        Resources.predictPeakBytes(engine.name, sourcePixels, workingPixels) +
+        ResourceSpec.ANDROID_RESULT_BYTES
 
 fun dwTraceKotlinWorkingPixels(width: Int, height: Int, params: TraceParams): Long {
     val (w, h) = dwTraceWorkingSize(width, height, params.preprocess.workingLongEdge)
@@ -67,19 +55,10 @@ fun dwTraceKotlinMemoryRefusal(
     workingPixels: Long,
     engine: EdgeEngine,
     heapBytes: Long,
-): String? {
-    val peak = dwTraceKotlinPeakBytes(sourcePixels, workingPixels, engine)
-    if (peak + DW_TRACE_KOTLIN_HEAP_RESERVE_BYTES <= heapBytes) return null
-    val need = dwTraceKotlinMegabytes(peak)
-    val have = dwTraceKotlinMegabytes(heapBytes - DW_TRACE_KOTLIN_HEAP_RESERVE_BYTES)
-    return "This trace needs about $need MB of memory and this phone can spare about $have MB right " +
-        "now, so it has not been started rather than started and lost part-way. Set the trace " +
-        "resolution lower, or choose a different edge engine — Canny needs about three times the " +
-        "memory of the others — and close other apps if you can."
-}
-
-private fun dwTraceKotlinMegabytes(bytes: Long): Long =
-    if (bytes <= 0L) 0L else Math.round(bytes / (1024.0 * 1024.0))
+): String? = Resources.memoryRefusal(
+    dwTraceKotlinPeakBytes(sourcePixels, workingPixels, engine),
+    heapBytes - ResourceSpec.ANDROID_RESERVE_BYTES,
+)
 
 fun dwTraceKotlinImageOf(rgba: ByteArray, width: Int, height: Int): RgbaImage {
     if (width < 1 || height < 1) {
@@ -124,6 +103,7 @@ fun dwTraceKotlinGeometryOf(doc: VecDocument): DwTraceGeometry {
     val coordStarts = IntArray(shapes.size + 1)
     val closed = ByteArray(shapes.size)
     val styleIndex = IntArray(shapes.size)
+    val runStart = IntArray(shapes.size)
     val styleTable = ArrayList<DwTraceStyle>()
     val styleKeys = LinkedHashMap<VecStyle, Int>()
 
@@ -134,6 +114,7 @@ fun dwTraceKotlinGeometryOf(doc: VecDocument): DwTraceGeometry {
         verbStarts[s] = v
         coordStarts[s] = c
         closed[s] = if (shape.path.closed) 1 else 0
+        runStart[s] = if (s > 0 && shape.path.id.isNotEmpty() && shapes[s - 1].path.id == shape.path.id) runStart[s - 1] else s
 
         styleIndex[s] = styleKeys.getOrPut(shape.style) {
             styleTable.add(dwTraceKotlinStyleOf(shape.style))
@@ -181,6 +162,7 @@ fun dwTraceKotlinGeometryOf(doc: VecDocument): DwTraceGeometry {
         closed = closed,
         styleTable = styleTable,
         styleIndex = styleIndex,
+        runStart = runStart,
     )
 }
 
@@ -209,7 +191,7 @@ class DwTraceKotlinSvg(
     val truncationNote: String?,
 )
 
-fun dwTraceKotlinSvgOf(doc: VecDocument): DwTraceKotlinSvg {
+fun dwTraceKotlinSvgOf(doc: VecDocument, mmPerPx: Double? = null): DwTraceKotlinSvg {
     val shapeCount = doc.shapeCount()
     val written = if (shapeCount > DW_TRACE_KOTLIN_MAX_SHAPES) DW_TRACE_KOTLIN_MAX_SHAPES else shapeCount
     val target = if (written == shapeCount) doc else dwTraceKotlinTrimmed(doc, written)
@@ -220,6 +202,7 @@ fun dwTraceKotlinSvgOf(doc: VecDocument): DwTraceKotlinSvg {
             precision = 2,
             includeMetadata = false,
             flattenLayers = true,
+            mmPerPx = mmPerPx,
         ),
     )
     return DwTraceKotlinSvg(
@@ -320,6 +303,7 @@ private suspend fun dwTraceKotlinRunEngine(
                 }
             }
             try {
+                LearnedEdges.prepare(LearnedEdges.wanted(effective.edge)) { token.throwIfCancelled() }
                 Pipeline.run(src, effective, listener, token, classify = !preview)
             } finally {
                 guard.cancel()
@@ -355,16 +339,12 @@ fun dwTraceKotlinDecodedOf(result: TraceResult): DwTraceDecoded {
         notes = if (svg.truncationNote == null) result.notes else result.notes + svg.truncationNote,
         appliedParams = dwTraceValuesOfParams(result.appliedParams),
         autoSubjectId = result.autoSubjectId,
-        suggestedStyleId = "",
+        suggestedStyleId = result.profile?.suggestion.orEmpty(),
+        rectified = result.rectified,
     )
 }
 
-const val DW_TRACE_KOTLIN_NO_SUGGESTION_NOTE: String =
-    "The Kotlin engine's classifier answers with a sentence rather than a style id, so this runtime " +
-        "suggests no style. See DwTraceKotlinRuntime.kt for the three alternatives and why each is " +
-        "worse than an empty field."
-
-private class DwTraceKotlinRefusal(message: String) : Exception(message)
+internal class DwTraceKotlinRefusal(message: String) : Exception(message)
 
 class DwTraceKotlinRuntime internal constructor(
     override val availability: DwTraceAvailability,
@@ -422,6 +402,9 @@ class DwTraceKotlinRuntime internal constructor(
         val preview = !request.kind.isFullResolution
 
         val source = dwTraceDecodeForTrace(request.photographPath)
+        val (photoWidth, photoHeight) = withContext(Dispatchers.IO) { dwTraceStoredSize(request.photographPath) }
+        val sourceDecodedWidth = source.width
+        val sourceDecodedHeight = source.height
 
         val prepared = withContext(Dispatchers.Default) {
             val rgba = DwSketchTracePlates.readRgba(source)
@@ -478,6 +461,10 @@ class DwTraceKotlinRuntime internal constructor(
                 sourceHeight = prepared.height,
                 frameNote = prepared.frameNote,
                 request = request,
+                photoWidth = photoWidth,
+                photoHeight = photoHeight,
+                decodedWidth = sourceDecodedWidth,
+                decodedHeight = sourceDecodedHeight,
             )
         }
     }

@@ -1,63 +1,39 @@
-export enum EdgeEngine {
-  CANNY = 'CANNY',
-  XDOG = 'XDOG',
-  FDOG = 'FDOG',
-  ADAPTIVE = 'ADAPTIVE',
-  LOG = 'LOG',
-  MODEL = 'MODEL',
-}
+import {
+  AUTO_THRESHOLD,
+  AutoMode,
+  ColourCount,
+  DEFAULT_AUTO_MODE,
+  DenoiseMode,
+  EdgeEngine,
+  ENUM_TABLES,
+  KNOB_NAMES,
+  Knobs,
+  Limits,
+  LightingMode,
+  MatteMode,
+  SPEC_FIELDS,
+  ThinningMode,
+  VectorModeParam,
+  XDOG_EPSILON_DEFAULT,
+  type SpecField,
+} from './spec.generated';
 
-export enum DenoiseMode {
-  NONE = 'NONE',
-  BILATERAL = 'BILATERAL',
-  MEDIAN = 'MEDIAN',
-  ANISOTROPIC = 'ANISOTROPIC',
-}
-
-export enum MatteMode {
-  NONE = 'NONE',
-  BORDER_FLOOD = 'BORDER_FLOOD',
-  SALIENCY = 'SALIENCY',
-  SUBJECT = 'SUBJECT',
-}
-
-export enum AutoMode {
-  OFF = 'OFF',
-  SUGGEST = 'SUGGEST',
-  APPLY = 'APPLY',
-}
-
-export enum ThinningMode {
-  ZHANG_SUEN = 'ZHANG_SUEN',
-  GUO_HALL = 'GUO_HALL',
-}
-
-export enum VectorModeParam {
-  CENTERLINE = 'CENTERLINE',
-  OUTLINE = 'OUTLINE',
-}
-
-export const Limits = {
-  MIN_WORKING_EDGE: 256,
-  MAX_WORKING_EDGE: 8192,
-
-  MIN_SIGMA: 0.05,
-  MAX_SIGMA: 32,
-
-  MAX_RADIUS: 256,
-
-  MAX_AREA: 67108864,
-
-  MAX_ANGLE: 180,
-
-  MAX_LENGTH: 8192,
-
-  DEFAULT_STYLE_ID: 'clean-line',
-} as const;
-
-export const AUTO_THRESHOLD = -1;
-
-const XDOG_EPSILON_DEFAULT = 0.08;
+export {
+  AUTO_THRESHOLD,
+  AutoMode,
+  ColourCount,
+  DEFAULT_AUTO_MODE,
+  DenoiseMode,
+  EdgeEngine,
+  KNOB_NAMES,
+  Knobs,
+  Limits,
+  LightingMode,
+  MatteMode,
+  ThinningMode,
+  VectorModeParam,
+  XDOG_EPSILON_DEFAULT,
+};
 
 function f(v: unknown, lo: number, hi: number, fallback: number): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
@@ -106,7 +82,9 @@ export interface PreprocessParams {
   readonly workingLongEdge: number;
   readonly denoise: DenoiseMode;
   readonly denoiseStrength: number;
+  readonly deblock: boolean;
   readonly medianRadius: number;
+  readonly evenLighting: LightingMode;
   readonly claheEnabled: boolean;
   readonly claheClip: number;
   readonly claheTiles: number;
@@ -173,6 +151,7 @@ export interface CleanupParams {
 
 export interface OutputParams {
   readonly vectorMode: VectorModeParam;
+  readonly colourCount: ColourCount;
   readonly simplify: number;
   readonly fitError: number;
   readonly corner: number;
@@ -222,260 +201,130 @@ export interface TraceParamsInput {
   styleId?: string;
 }
 
+const FIELDS_BY_GROUP = new Map<string, SpecField[]>();
+for (const field of SPEC_FIELDS) {
+  const list = FIELDS_BY_GROUP.get(field.group);
+  if (list === undefined) FIELDS_BY_GROUP.set(field.group, [field]);
+  else list.push(field);
+}
+
+function fieldsOf(group: string): readonly SpecField[] {
+  return FIELDS_BY_GROUP.get(group) ?? [];
+}
+
+function defaultsOf(group: string): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of fieldsOf(group)) out[field.name] = field.type === 'nameSet' ? [] : field.default;
+  return out;
+}
+
+function nameSet(v: unknown): string[] {
+  const seen = new Set<string>();
+  for (const name of Array.isArray(v) ? v : []) {
+    if (typeof name !== 'string') continue;
+    const t = name.trim();
+    if (t.length > 0) seen.add(t);
+  }
+  return Array.from(seen);
+}
+
+function leaf(field: SpecField, v: unknown): unknown {
+  const lo = field.min ?? 0;
+  const hi = field.max ?? 0;
+  switch (field.type) {
+    case 'bool':
+      return bool(v, field.default as boolean);
+    case 'int':
+      return i(v, lo, hi, field.default as number);
+    case 'float':
+      if (field.autoBelow === true) {
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < lo) return field.default;
+        return v > hi ? hi : v;
+      }
+      return f(v, lo, hi, field.default as number);
+    case 'enum':
+      return enumOf(ENUM_TABLES[field.enum as string], v, field.default as string);
+    case 'string':
+      return text(v, field.default as string);
+    case 'argb':
+      return colour(v, field.default as number);
+    case 'argbOrNull':
+      return nullableColour(v, field.default as number | null);
+    default:
+      return nameSet(v);
+  }
+}
+
+function sanitizeGroup(group: string, input: object): Record<string, unknown> {
+  const raw = input as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const field of fieldsOf(group)) out[field.name] = leaf(field, raw[field.name]);
+  return out;
+}
+
 export function defaultPreprocessParams(): PreprocessParams {
-  return {
-    autoOrient: true,
-    perspectiveCorrect: false,
-    workingLongEdge: 2048,
-    denoise: DenoiseMode.BILATERAL,
-    denoiseStrength: 0.5,
-    medianRadius: 1,
-    claheEnabled: true,
-    claheClip: 2,
-    claheTiles: 8,
-    brightness: 0,
-    contrast: 0,
-    gamma: 1,
-    unsharpAmount: 0,
-    unsharpSigma: 1.5,
-    invertInput: false,
-  };
+  return defaultsOf('preprocess') as unknown as PreprocessParams;
 }
 
 export function sanitizePreprocessParams(p: PreprocessParamsInput = {}): PreprocessParams {
-  return {
-    autoOrient: bool(p.autoOrient, true),
-    perspectiveCorrect: bool(p.perspectiveCorrect, false),
-    workingLongEdge: i(p.workingLongEdge, Limits.MIN_WORKING_EDGE, Limits.MAX_WORKING_EDGE, 2048),
-    denoise: enumOf(DenoiseMode, p.denoise, DenoiseMode.BILATERAL),
-    denoiseStrength: f(p.denoiseStrength, 0, 1, 0.5),
-    medianRadius: i(p.medianRadius, 0, 32, 1),
-    claheEnabled: bool(p.claheEnabled, true),
-    claheClip: f(p.claheClip, 1, 16, 2),
-    claheTiles: i(p.claheTiles, 1, 64, 8),
-    brightness: f(p.brightness, -1, 1, 0),
-    contrast: f(p.contrast, -1, 1, 0),
-    gamma: f(p.gamma, 0.05, 10, 1),
-    unsharpAmount: f(p.unsharpAmount, 0, 5, 0),
-    unsharpSigma: f(p.unsharpSigma, Limits.MIN_SIGMA, Limits.MAX_SIGMA, 1.5),
-    invertInput: bool(p.invertInput, false),
-  };
+  return sanitizeGroup('preprocess', p) as unknown as PreprocessParams;
 }
 
 export function defaultMatteParams(): MatteParams {
-  return { mode: MatteMode.NONE, tolerance: 0.18, feather: 1.5, threshold: 0.5 };
+  return defaultsOf('matte') as unknown as MatteParams;
 }
 
 export function sanitizeMatteParams(p: MatteParamsInput = {}): MatteParams {
-  return {
-    mode: enumOf(MatteMode, p.mode, MatteMode.NONE),
-    tolerance: f(p.tolerance, 0, 1, 0.18),
-    feather: f(p.feather, 0, Limits.MAX_SIGMA, 1.5),
-    threshold: f(p.threshold, 0, 1, 0.5),
-  };
+  return sanitizeGroup('matte', p) as unknown as MatteParams;
 }
 
 export function defaultFlowSettings(): FlowSettings {
-  return {
-    tensorSigma: 2,
-    etfIterations: 3,
-    etfRadius: 5,
-    sigmaC: 1,
-    sigmaM: 3,
-    tau: 0.99,
-    fdogIterations: 3,
-  };
+  return defaultsOf('edge.flow') as unknown as FlowSettings;
 }
 
 export function sanitizeFlowSettings(p: FlowSettingsInput = {}): FlowSettings {
-  return {
-    tensorSigma: f(p.tensorSigma, Limits.MIN_SIGMA, 16, 2),
-    etfIterations: i(p.etfIterations, 0, 16, 3),
-    etfRadius: i(p.etfRadius, 1, 32, 5),
-    sigmaC: f(p.sigmaC, Limits.MIN_SIGMA, 16, 1),
-    sigmaM: f(p.sigmaM, Limits.MIN_SIGMA, Limits.MAX_SIGMA, 3),
-    tau: f(p.tau, 0, 0.999, 0.99),
-    fdogIterations: i(p.fdogIterations, 1, 16, 3),
-  };
+  return sanitizeGroup('edge.flow', p) as unknown as FlowSettings;
 }
 
 export function defaultEdgeParams(): EdgeParams {
-  return {
-    engine: EdgeEngine.FDOG,
-    sensitivity: 0.5,
-    blurSigma: 1.2,
-    cannyLow: AUTO_THRESHOLD,
-    cannyHigh: AUTO_THRESHOLD,
-    dogSigma: 1,
-    dogK: 1.6,
-    dogTau: 0.98,
-    xdogEpsilon: XDOG_EPSILON_DEFAULT,
-    xdogPhi: 20,
-    flow: defaultFlowSettings(),
-    adaptiveRadius: 15,
-    adaptiveC: 0.02,
-    useSauvola: true,
-    logSigma: 1.4,
-    logSlope: 0.02,
-    modelId: '',
-  };
+  return { ...defaultsOf('edge'), flow: defaultFlowSettings() } as unknown as EdgeParams;
 }
 
 export function sanitizeEdgeParams(p: EdgeParamsInput = {}): EdgeParams {
-  const rawLo = p.cannyLow;
-  const rawHi = p.cannyHigh;
-  let lo =
-    typeof rawLo !== 'number' || !Number.isFinite(rawLo) || rawLo < 0
-      ? AUTO_THRESHOLD
-      : f(rawLo, 0, 1, AUTO_THRESHOLD);
-  let hi =
-    typeof rawHi !== 'number' || !Number.isFinite(rawHi) || rawHi < 0
-      ? AUTO_THRESHOLD
-      : f(rawHi, 0, 1, AUTO_THRESHOLD);
+  const out = sanitizeGroup('edge', p) as Record<string, unknown>;
+  let lo = out.cannyLow as number;
+  let hi = out.cannyHigh as number;
   if (lo >= 0 && hi >= 0 && lo > hi) {
     const t = lo;
     lo = hi;
     hi = t;
   }
-  return {
-    engine: enumOf(EdgeEngine, p.engine, EdgeEngine.FDOG),
-    sensitivity: f(p.sensitivity, 0, 1, 0.5),
-    blurSigma: f(p.blurSigma, Limits.MIN_SIGMA, 16, 1.2),
-    cannyLow: lo,
-    cannyHigh: hi,
-    dogSigma: f(p.dogSigma, Limits.MIN_SIGMA, 16, 1),
-    dogK: f(p.dogK, 1.05, 8, 1.6),
-    dogTau: f(p.dogTau, 0, 0.999, 0.98),
-    xdogEpsilon: f(p.xdogEpsilon, -2, 2, XDOG_EPSILON_DEFAULT),
-    xdogPhi: f(p.xdogPhi, 0.1, 500, 20),
-    flow: sanitizeFlowSettings(p.flow),
-    adaptiveRadius: i(p.adaptiveRadius, 1, Limits.MAX_RADIUS, 15),
-    adaptiveC: f(p.adaptiveC, -1, 1, 0.02),
-    useSauvola: bool(p.useSauvola, true),
-    logSigma: f(p.logSigma, Limits.MIN_SIGMA, 16, 1.4),
-    logSlope: f(p.logSlope, 0, 1, 0.02),
-    modelId: text(p.modelId, ''),
-  };
+  return { ...out, cannyLow: lo, cannyHigh: hi, flow: sanitizeFlowSettings(p.flow) } as unknown as EdgeParams;
 }
 
 export function defaultCleanupParams(): CleanupParams {
-  return {
-    minBlobArea: 24,
-    removeIsolated: true,
-    closeRadius: 1,
-    openRadius: 0,
-    bridgeGaps: true,
-    maxGap: 12,
-    maxBridgeAngle: 60,
-    skeletonize: true,
-    thinning: ThinningMode.ZHANG_SUEN,
-    pruneSpurs: 4,
-    fillHolesUpTo: 0,
-    keepLargest: 0,
-    removeBorderTouching: false,
-  };
+  return defaultsOf('cleanup') as unknown as CleanupParams;
 }
 
 export function sanitizeCleanupParams(p: CleanupParamsInput = {}): CleanupParams {
-  return {
-    minBlobArea: i(p.minBlobArea, 0, Limits.MAX_AREA, 24),
-    removeIsolated: bool(p.removeIsolated, true),
-    closeRadius: i(p.closeRadius, 0, 64, 1),
-    openRadius: i(p.openRadius, 0, 64, 0),
-    bridgeGaps: bool(p.bridgeGaps, true),
-    maxGap: i(p.maxGap, 0, 1024, 12),
-    maxBridgeAngle: f(p.maxBridgeAngle, 0, Limits.MAX_ANGLE, 60),
-    skeletonize: bool(p.skeletonize, true),
-    thinning: enumOf(ThinningMode, p.thinning, ThinningMode.ZHANG_SUEN),
-    pruneSpurs: i(p.pruneSpurs, 0, Limits.MAX_RADIUS, 4),
-    fillHolesUpTo: i(p.fillHolesUpTo, 0, Limits.MAX_AREA, 0),
-    keepLargest: i(p.keepLargest, 0, 65536, 0),
-    removeBorderTouching: bool(p.removeBorderTouching, false),
-  };
+  return sanitizeGroup('cleanup', p) as unknown as CleanupParams;
 }
 
 export function defaultOutputParams(): OutputParams {
-  return {
-    vectorMode: VectorModeParam.CENTERLINE,
-    simplify: 1,
-    fitError: 1.6,
-    corner: 100,
-    smoothIterations: 1,
-    strokeWidth: 1.6,
-    modulateWidth: false,
-    widthScale: 1,
-    minPathLength: 3,
-    strokeColor: 0xff000000,
-    background: null,
-    fillClosed: false,
-  };
+  return defaultsOf('output') as unknown as OutputParams;
 }
 
 export function sanitizeOutputParams(p: OutputParamsInput = {}): OutputParams {
-  return {
-    vectorMode: enumOf(VectorModeParam, p.vectorMode, VectorModeParam.CENTERLINE),
-    simplify: f(p.simplify, 0, 64, 1),
-    fitError: f(p.fitError, 0.01, 64, 1.6),
-    corner: f(p.corner, 0, Limits.MAX_ANGLE, 100),
-    smoothIterations: i(p.smoothIterations, 0, 8, 1),
-    strokeWidth: f(p.strokeWidth, 0.01, 64, 1.6),
-    modulateWidth: bool(p.modulateWidth, false),
-    widthScale: f(p.widthScale, 0.01, 16, 1),
-    minPathLength: f(p.minPathLength, 0, Limits.MAX_LENGTH, 3),
-    strokeColor: colour(p.strokeColor, 0xff000000),
-    background: nullableColour(p.background, null),
-    fillClosed: bool(p.fillClosed, false),
-  };
+  return sanitizeGroup('output', p) as unknown as OutputParams;
 }
 
-export const DEFAULT_AUTO_MODE = AutoMode.SUGGEST;
-
 export function defaultAutoParams(): AutoParams {
-  return {
-    mode: DEFAULT_AUTO_MODE,
-    subjectId: '',
-    handTuned: [],
-    minConfidence: 0.55,
-    allowMatte: true,
-    allowCrop: true,
-  };
+  return defaultsOf('auto') as unknown as AutoParams;
 }
 
 export function sanitizeAutoParams(p: AutoParamsInput = {}): AutoParams {
-  const raw = Array.isArray(p.handTuned) ? p.handTuned : [];
-  const seen = new Set<string>();
-  for (const name of raw) {
-    if (typeof name !== 'string') continue;
-    const t = name.trim();
-    if (t.length > 0) seen.add(t);
-  }
-  return {
-    mode: enumOf(AutoMode, p.mode, DEFAULT_AUTO_MODE),
-    subjectId: text(p.subjectId, ''),
-    handTuned: Array.from(seen),
-    minConfidence: f(p.minConfidence, 0.05, 1, 0.55),
-    allowMatte: bool(p.allowMatte, true),
-    allowCrop: bool(p.allowCrop, true),
-  };
+  return sanitizeGroup('auto', p) as unknown as AutoParams;
 }
-
-export const Knobs = {
-  EDGE_SENSITIVITY: 'edge sensitivity',
-  STROKE_WIDTH: 'stroke width',
-  SIMPLIFY: 'simplify',
-  CORNER: 'corner threshold',
-  MIN_PATH_LENGTH: 'minimum path length',
-  MIN_BLOB_AREA: 'minimum blob area',
-} as const;
-
-export const KNOB_NAMES: readonly string[] = [
-  Knobs.EDGE_SENSITIVITY,
-  Knobs.STROKE_WIDTH,
-  Knobs.SIMPLIFY,
-  Knobs.CORNER,
-  Knobs.MIN_PATH_LENGTH,
-  Knobs.MIN_BLOB_AREA,
-];
 
 export function restoreHandTuned(
   user: TraceParams,
@@ -548,4 +397,24 @@ export function withOverrides(base: TraceParams, over: TraceParamsInput): TraceP
     auto: { ...base.auto, ...over.auto },
     styleId: over.styleId ?? base.styleId,
   });
+}
+
+export function expandLeaves(flat: Readonly<Record<string, unknown>>): TraceParamsInput {
+  const root: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(flat)) {
+    const parts = key.split('.');
+    let node = root;
+    for (let n = 0; n < parts.length - 1; n++) {
+      const next = node[parts[n]];
+      if (typeof next === 'object' && next !== null) {
+        node = next as Record<string, unknown>;
+      } else {
+        const made: Record<string, unknown> = {};
+        node[parts[n]] = made;
+        node = made;
+      }
+    }
+    node[parts[parts.length - 1]] = value;
+  }
+  return root as TraceParamsInput;
 }

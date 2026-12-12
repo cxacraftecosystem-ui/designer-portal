@@ -19,8 +19,10 @@ class ClassifyTest {
     private fun texture(): RgbaImage {
         val img = RgbaImage(128, 128)
         for (y in 0 until 128) for (x in 0 until 128) {
-            val v = ((x * 37 + y * 53) % 97) * 255 / 96
-            val u = ((x * 13 + y * 7) % 61) * 255 / 60
+            val weave = Math.sin(x * 0.785) * Math.cos(y * 0.785)
+            val grain = Math.sin((x + 2 * y) * 0.31) + Math.sin((3 * x - y) * 0.17)
+            val v = (128 + 80 * weave + 30 * grain).toInt().coerceIn(0, 255)
+            val u = (110 + 60 * weave - 25 * grain).toInt().coerceIn(0, 255)
             img[x, y] = opaque(v, u, (v + u) / 2)
         }
         return img
@@ -31,8 +33,7 @@ class ClassifyTest {
         val p = Classify.profile(penDrawing())
         assertTrue(p.bimodality > 0.75f, "bimodality was ${p.bimodality}")
         assertTrue(p.isLineArt, "a pure black-on-white drawing must classify as line art")
-        assertTrue(p.suggestion.isNotEmpty())
-        assertTrue(p.suggestion.contains("Ink Scan"), "the suggestion must name a preset: ${p.suggestion}")
+        assertEquals(ClassifierSpec.STYLES.getValue("LINE_ART"), p.suggestion)
     }
 
     @Test
@@ -92,12 +93,10 @@ class ClassifyTest {
     }
 
     @Test
-    fun theSuggestionIsASentenceThatNamesAPreset() {
+    fun theSuggestionIsTheStyleTheSpecNamesForTheClass() {
         for (img in listOf(penDrawing(), texture(), RgbaImage(32, 32).fill(opaque(9, 9, 9)))) {
-            val s = Classify.profile(img).suggestion
-            assertTrue(s.length > 20, "the suggestion must be readable, got '$s'")
-            assertTrue(s.contains("preset"), "the suggestion must name a preset, got '$s'")
-            assertTrue(s.trim().endsWith("."), "the suggestion must be a sentence, got '$s'")
+            val p = Classify.profile(img)
+            assertEquals(ClassifierSpec.STYLES.getValue(p.kind.name), p.suggestion)
         }
     }
 
@@ -293,12 +292,13 @@ class ClassifyTest {
     }
 
     @Test
-    fun theSuggestionStatesItsOwnConfidence() {
+    fun theConfidenceIsTheMarginFormulaOverTheScores() {
         val p = Classify.profile(penDrawing())
-        assertTrue(
-            p.suggestion.contains("% confident"),
-            "the sentence gets pasted into bug reports, so it has to carry the confidence: " +
-                p.suggestion,
-        )
+        val top = p.scores.of(p.kind).toDouble()
+        val second = Classify.SourceKind.values()
+            .filter { it != p.kind && it != Classify.SourceKind.UNKNOWN }
+            .maxOf { p.scores.of(it).toDouble() }
+        val expected = 0.55 * top + 0.45 * ((top - second) / top).coerceIn(0.0, 1.0)
+        assertEquals(expected.toFloat(), p.confidence, 1e-6f)
     }
 }

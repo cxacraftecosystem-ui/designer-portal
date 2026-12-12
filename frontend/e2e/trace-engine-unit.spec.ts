@@ -5,6 +5,8 @@ import type { TraceParams } from "@/lib/trace/engine";
 import { Tracer, TraceCancelledError, transferableFrom } from "@/lib/trace/traceClient";
 import type { TraceWorkerLike } from "@/lib/trace/traceClient";
 import type { FromWorker, SerializedTraceResult, ToWorker } from "@/lib/trace/worker/protocol";
+import { VecPath, VecSeg } from "@/lib/trace/engine/path";
+import { firstCrossing, flattenRing, penOutline } from "@/lib/trace/engine/strokeStyle";
 
 function discBounds(w: number, h: number): [number, number, number, number] {
   const r = Math.min(w, h) * 0.3;
@@ -75,7 +77,7 @@ test("a filled disc traces to exactly one closed outline on the disc's own bound
   const svg = SvgWriter.write(result.document);
   expect(svg.match(/<path\b/g)).toHaveLength(1);
   expect(svg).toContain('fill="#000000"');
-  expect(svg).toContain('stroke="none"');
+  expect(svg).not.toContain('stroke=');
 });
 
 test("a preview traces at a smaller working resolution and still answers in source coordinates", async () => {
@@ -95,7 +97,7 @@ test("a blank sheet produces no paths and says so, rather than throwing", async 
 
   expect(result.document.shapeCount()).toBe(0);
   expect(result.document.nodeCount()).toBe(0);
-  expect(result.notes.join(" ")).toContain("No paths were produced");
+  expect(result.notes.join(" ")).toContain("No ink survived the cleanup stages");
 });
 
 class FakeWorker implements TraceWorkerLike {
@@ -142,7 +144,8 @@ function doneResult(requestId: number): Extract<FromWorker, { type: "done" }> {
     notes: [],
     profile: null,
     appliedParams: defaultTraceParams(),
-    autoSubjectId: ""
+    autoSubjectId: "",
+    rectified: false
   } satisfies SerializedTraceResult;
   return { type: "done", requestId, result, preview: false };
 }
@@ -251,3 +254,21 @@ test("a second trace on one tracer supersedes the first, and busy clears when th
   expect(tracer.busy).toBe(false);
   tracer.dispose();
 });
+
+test("a pen outline around a hooked stroke end is one simple ring whose cap faces along the stroke", () => {
+  const path = new VecPath({ x: 10, y: 50 }, [
+    VecSeg.line({ x: 60, y: 50 }),
+    VecSeg.cubic({ x: 66, y: 50 }, { x: 66, y: 56 }, { x: 60, y: 56 }),
+  ], false, "hook");
+  const rings = penOutline(path, () => 10, 1, 0.4, 12, 135);
+  expect(rings.length).toBeGreaterThan(0);
+  for (const ring of rings) {
+    expect(ring.closed).toBe(true);
+    expect(firstCrossing(flattenRing(ring), 0)).toBeNull();
+  }
+  const flat = rings.flatMap((r) => flattenRing(r));
+  const right = Math.max(...flat.map((q) => q.x));
+  expect(right).toBeGreaterThan(65);
+  expect(right).toBeLessThan(73);
+});
+

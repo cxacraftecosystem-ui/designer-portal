@@ -1,0 +1,27 @@
+{
+  "format": "trace-conformance-tolerances@1",
+  "exact": ["id", "kind", "width", "height", "count", "components", "hash", "paths", "nodes"],
+  "numeric": {
+    "mean": { "abs": 1e-5 },
+    "std": { "abs": 2e-5 },
+    "q": { "abs": 5e-5 },
+    "length": { "abs": 1e-3, "rel": 1e-5 },
+    "bbox": { "abs": 1e-3 }
+  },
+  "raster": { "minIoU": 0.999 },
+  "bench": {
+    "exact": ["nodes", "paths", "svgBytes", "peakBytes"],
+    "numeric": {
+      "fidelity": { "abs": 1e-3 },
+      "stability": { "abs": 1e-3 },
+      "psnrIn": { "abs": 1e-4 },
+      "psnrOut": { "abs": 1e-4 },
+      "ssimIn": { "abs": 1e-5 },
+      "ssimOut": { "abs": 1e-5 },
+      "regionIoU": { "abs": 1e-4 },
+      "deltaE": { "abs": 1e-4 }
+    },
+    "perEngine": []
+  },
+  "knownDrift": []
+}

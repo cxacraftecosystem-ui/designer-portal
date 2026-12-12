@@ -4,18 +4,29 @@ export interface TraceStage {
 }
 
 export const TRACE_STAGES: readonly TraceStage[] = [
-  { id: "prepare", label: "Preparing image" },
-  { id: "matte", label: "Separating background" },
+  { id: "orient", label: "Reading orientation" },
+  { id: "perspective", label: "Correcting perspective" },
+  { id: "downscale", label: "Scaling to working size" },
+  { id: "noise", label: "Estimating noise" },
+  { id: "matte", label: "Separating the background" },
   { id: "crop", label: "Cropping to the subject" },
-  { id: "gray", label: "Converting to grey" },
-  { id: "denoise", label: "Reducing noise" },
-  { id: "contrast", label: "Enhancing contrast" },
+  { id: "chroma", label: "Removing colour noise" },
+  { id: "grayscale", label: "Converting to greyscale" },
+  { id: "deblock", label: "Softening JPEG blocks" },
+  { id: "denoise", label: "Removing noise" },
+  { id: "flatten", label: "Evening out the lighting" },
+  { id: "contrast", label: "Enhancing local contrast" },
   { id: "edge", label: "Detecting edges" },
-  { id: "cleanup", label: "Cleaning up" },
-  { id: "skeleton", label: "Thinning strokes" },
+  { id: "binarise", label: "Binarising" },
+  { id: "morphology", label: "Cleaning up" },
+  { id: "blobs", label: "Filtering specks" },
+  { id: "skeleton", label: "Finding centrelines" },
+  { id: "prune", label: "Pruning spurs" },
+  { id: "bridge", label: "Bridging gaps" },
   { id: "distance", label: "Measuring stroke width" },
-  { id: "vectorize", label: "Tracing vectors" },
-  { id: "document", label: "Assembling document" }
+  { id: "vectorise", label: "Tracing paths" },
+  { id: "style", label: "Styling strokes" },
+  { id: "assemble", label: "Assembling the document" }
 ];
 
 export const TRACE_STAGE_COUNT = TRACE_STAGES.length;

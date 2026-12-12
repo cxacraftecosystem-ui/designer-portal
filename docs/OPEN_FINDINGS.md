@@ -793,12 +793,6 @@ Files:
 
 File: `android/app/src/main/java/com/designprototype/workshop/data/DwReportHistory.kt`.
 
-### [LOW] Tracing materials differ between the phone and the web (android, frontend) — opened 2026-10-10
-
-The web has no Metalwork material and one "Wood & stone carving" where the phone has two, so the web
-cannot show which was chosen on the phone. The phone's picker no longer says so. File:
-`android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/DwTraceKotlinPresets.kt`.
-
 ### [LOW] Handset copy pinned word for word to the web still carries backend wording (android, frontend) — opened 2026-10-10
 
 Three registers are held to the web by tests and so could not change on the Android side alone: the

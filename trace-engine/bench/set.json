@@ -1,0 +1,493 @@
+{
+  "format": "trace-bench-set@1",
+  "generator": "trace-engine/bench/generate.py",
+  "licence": "Generated procedurally by the script above; no third-party content.",
+  "presets": {
+    "style": "default",
+    "subjects": "all"
+  },
+  "toleranceMarginPx": 2,
+  "images": [
+    {
+      "id": "lines-clean",
+      "family": "lines",
+      "variant": "clean",
+      "noise": null,
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-clean.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "c6ef1a37edf10ca76251e402b0f963ee71e1af33b25534b1a37869ec8160fd92"
+    },
+    {
+      "id": "lines-gauss-5",
+      "family": "lines",
+      "variant": "gauss-5",
+      "noise": {
+        "kind": "gauss",
+        "amount": 5.0
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-gauss-5.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "ee9ca4a1c790e74547fdf7f0c1be6395882af591ef4c3d952137e2d333b15b52"
+    },
+    {
+      "id": "lines-gauss-10",
+      "family": "lines",
+      "variant": "gauss-10",
+      "noise": {
+        "kind": "gauss",
+        "amount": 10.0
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-gauss-10.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "032739070d7ab5280a99e9d582542c6a7e9ca6536746f30fe1f48dd28fca0c80"
+    },
+    {
+      "id": "lines-gauss-20",
+      "family": "lines",
+      "variant": "gauss-20",
+      "noise": {
+        "kind": "gauss",
+        "amount": 20.0
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-gauss-20.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "f1282227168f260cf6ff3e9d7b8de32b31233f3cb2b629c02ff8fda669d582ec"
+    },
+    {
+      "id": "lines-poisson",
+      "family": "lines",
+      "variant": "poisson",
+      "noise": {
+        "kind": "poisson",
+        "amount": 0.5
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-poisson.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "d29c96c6c3616a7645f443e0ceeb1c9af0857360627898607cec193d090af024"
+    },
+    {
+      "id": "lines-jpeg-30",
+      "family": "lines",
+      "variant": "jpeg-30",
+      "noise": {
+        "kind": "jpeg",
+        "amount": 30
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-jpeg-30.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "8896a4d6fa05571828095e41aada009fd83aa060546054690ad267b240d368c4"
+    },
+    {
+      "id": "lines-jpeg-50",
+      "family": "lines",
+      "variant": "jpeg-50",
+      "noise": {
+        "kind": "jpeg",
+        "amount": 50
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-jpeg-50.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "573d019fc5fcb391eb2bc17295f98d1116fec090d0f16cbd4b0834b3eeadccc7"
+    },
+    {
+      "id": "lines-jpeg-70",
+      "family": "lines",
+      "variant": "jpeg-70",
+      "noise": {
+        "kind": "jpeg",
+        "amount": 70
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-jpeg-70.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "99c81400a2278ceef2cfefbd30819748787248dba99f242f7a8fe4f402f755a4"
+    },
+    {
+      "id": "lines-chroma-10",
+      "family": "lines",
+      "variant": "chroma-10",
+      "noise": {
+        "kind": "chroma",
+        "amount": 10.0
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-chroma-10.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "4e2cd52e627a5514222edef5bf5e47c27ba6f024f839ee9608346e2bb113bcbd"
+    },
+    {
+      "id": "lines-light-gradient",
+      "family": "lines",
+      "variant": "light-gradient",
+      "noise": {
+        "kind": "light",
+        "amount": 0.5
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-light-gradient.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "4d9f0bbf4850a300d91b54e301c53708a3277432fc29f8578dc43b59a7304bd3"
+    },
+    {
+      "id": "motif-clean",
+      "family": "motif",
+      "variant": "clean",
+      "noise": null,
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-clean.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca"
+    },
+    {
+      "id": "motif-gauss-5",
+      "family": "motif",
+      "variant": "gauss-5",
+      "noise": {
+        "kind": "gauss",
+        "amount": 5.0
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-gauss-5.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "3a7dc9b1e097a06c5a6fbf77a2bdbc47088169e420bf1b186dcf3e38c3c2eb29"
+    },
+    {
+      "id": "motif-gauss-10",
+      "family": "motif",
+      "variant": "gauss-10",
+      "noise": {
+        "kind": "gauss",
+        "amount": 10.0
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-gauss-10.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "13a4969f8e45f0c81a16ade4d7abf72c7c0ef9d33cf930344f13e909b785a243"
+    },
+    {
+      "id": "motif-gauss-20",
+      "family": "motif",
+      "variant": "gauss-20",
+      "noise": {
+        "kind": "gauss",
+        "amount": 20.0
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-gauss-20.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "91b81aca2a95a39a0d3b86dee71160c74cef58b35b06144644e4e56f95665a00"
+    },
+    {
+      "id": "motif-poisson",
+      "family": "motif",
+      "variant": "poisson",
+      "noise": {
+        "kind": "poisson",
+        "amount": 0.5
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-poisson.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "808e4e0edc9014783de4e8ac9f4295bb684a92db7ba67305c078c1cbef52a499"
+    },
+    {
+      "id": "motif-jpeg-30",
+      "family": "motif",
+      "variant": "jpeg-30",
+      "noise": {
+        "kind": "jpeg",
+        "amount": 30
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-jpeg-30.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "6ba494d6df3a66b8630cea6dce0d75813939878770cb29c26bc35e00f4d13e94"
+    },
+    {
+      "id": "motif-jpeg-50",
+      "family": "motif",
+      "variant": "jpeg-50",
+      "noise": {
+        "kind": "jpeg",
+        "amount": 50
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-jpeg-50.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "a98ef57f72c966785d3a8bbbf825cb9064043cb543256e367973aeec99938a08"
+    },
+    {
+      "id": "motif-jpeg-70",
+      "family": "motif",
+      "variant": "jpeg-70",
+      "noise": {
+        "kind": "jpeg",
+        "amount": 70
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-jpeg-70.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "7234934152c96e4cc4aff66d2bd6cd5fe954e486ef67126ec6e3e99cb46c25a9"
+    },
+    {
+      "id": "motif-chroma-10",
+      "family": "motif",
+      "variant": "chroma-10",
+      "noise": {
+        "kind": "chroma",
+        "amount": 10.0
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-chroma-10.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "e8c70d644f1a0c9b8685cbd228a26cd94a39e5fea466cdef4d6466ac853cfef8"
+    },
+    {
+      "id": "motif-light-gradient",
+      "family": "motif",
+      "variant": "light-gradient",
+      "noise": {
+        "kind": "light",
+        "amount": 0.5
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-light-gradient.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "2cacaef8a924e0a431ec2d01fffbcd045a8091a68f800093f408077223eeb2e6"
+    },
+    {
+      "id": "texture-clean",
+      "family": "texture",
+      "variant": "clean",
+      "noise": null,
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-clean.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "20b6ea9c9dc96a98bb5e8523e2500c5067084e878cb564bf37ed9887168f1481"
+    },
+    {
+      "id": "texture-gauss-5",
+      "family": "texture",
+      "variant": "gauss-5",
+      "noise": {
+        "kind": "gauss",
+        "amount": 5.0
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-gauss-5.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "07c91c661ecbad3d0944a47cbad1f102f301c8a08e851351fe208127036c1d8c"
+    },
+    {
+      "id": "texture-gauss-10",
+      "family": "texture",
+      "variant": "gauss-10",
+      "noise": {
+        "kind": "gauss",
+        "amount": 10.0
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-gauss-10.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "8ac546913e08bb698e0d912d46ece23d01506515debebe27cefd1cc3cea15fe9"
+    },
+    {
+      "id": "texture-gauss-20",
+      "family": "texture",
+      "variant": "gauss-20",
+      "noise": {
+        "kind": "gauss",
+        "amount": 20.0
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-gauss-20.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "ae8832d05d3561142bf5b46d318a5e9b14fee7a82b89546b0c1d51ab20769dad"
+    },
+    {
+      "id": "texture-poisson",
+      "family": "texture",
+      "variant": "poisson",
+      "noise": {
+        "kind": "poisson",
+        "amount": 0.5
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-poisson.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "0aae107d9b318bed9bfdd828fd6c9cd7809d002a083ae4aeba7f1c0af648ec06"
+    },
+    {
+      "id": "texture-jpeg-30",
+      "family": "texture",
+      "variant": "jpeg-30",
+      "noise": {
+        "kind": "jpeg",
+        "amount": 30
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-jpeg-30.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "16eb75edd919efbf9664a06d2c40e1d35e8a2f4b70ebe698f6848aeff7da9dfc"
+    },
+    {
+      "id": "texture-jpeg-50",
+      "family": "texture",
+      "variant": "jpeg-50",
+      "noise": {
+        "kind": "jpeg",
+        "amount": 50
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-jpeg-50.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "979104251a0d96b305b5bf01c3542cf8b6f06eb53f1d98712684ab7d94a98ba0"
+    },
+    {
+      "id": "texture-jpeg-70",
+      "family": "texture",
+      "variant": "jpeg-70",
+      "noise": {
+        "kind": "jpeg",
+        "amount": 70
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-jpeg-70.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "9fdbf525bc8f4c771ec6f68d5b039a6fd4b72eec1bf2679c79a73f8a4d622677"
+    },
+    {
+      "id": "texture-chroma-10",
+      "family": "texture",
+      "variant": "chroma-10",
+      "noise": {
+        "kind": "chroma",
+        "amount": 10.0
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-chroma-10.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "893dba6c7b027f1dcbf6477dc561eb37a93a981e4c875a63dc41f2a9478cccea"
+    },
+    {
+      "id": "texture-light-gradient",
+      "family": "texture",
+      "variant": "light-gradient",
+      "noise": {
+        "kind": "light",
+        "amount": 0.5
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-light-gradient.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "e8fbb020a48dff3a915f1102806ae1d1af432233432fa4b85b65bda663496440"
+    }
+  ]
+}

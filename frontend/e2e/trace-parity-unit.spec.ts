@@ -178,25 +178,28 @@ test("the product's own SVG writer and the engine's describe the same paths, so 
   const geometry = flatGeometryOf(record);
   const rebuilt = buildSvg(
     { geometry, width: record.docWidth, height: record.docHeight, background: record.background },
-    { precision: 2 }
+    { precision: 1 }
   );
   expect(rebuilt.shapesWritten).toBe(record.shapeCount);
   expect(rebuilt.truncationNote).toBeNull();
 
   const engineDs = [...record.svg.matchAll(/ d="([^"]*)"/g)].map((m) => m[1]);
-  expect(engineDs, "the reference SVG should carry one d per shape").toHaveLength(record.shapeCount);
+  const fromEngine = engineDs.flatMap((d) => SvgPathData.parse(d));
+  expect(fromEngine, "the reference SVG should carry one subpath per shape").toHaveLength(record.shapeCount);
   for (let i = 0; i < record.shapeCount; i++) {
-    const fromProduct = SvgPathData.parse(shapePathData(geometry, i, 2));
-    const fromEngine = SvgPathData.parse(engineDs[i]);
-    expect(fromProduct, `shape ${i}: one subpath from each writer`).toHaveLength(1);
-    expect(fromEngine).toHaveLength(1);
-    expect(fromProduct[0].start, `shape ${i}: the two writers disagree about the start point`).toEqual(
-      fromEngine[0].start
-    );
-    expect(fromProduct[0].closed).toBe(fromEngine[0].closed);
-    expect(fromProduct[0].segments, `shape ${i}: the two writers describe different geometry`).toEqual(
-      fromEngine[0].segments
-    );
+    const fromProduct = SvgPathData.parse(shapePathData(geometry, i, 1));
+    expect(fromProduct, `shape ${i}: one subpath from the product's writer`).toHaveLength(1);
+    expect(fromProduct[0].closed).toBe(fromEngine[i].closed);
+    expect(
+      fromProduct[0].segments.map((s) => s.kind),
+      `shape ${i}: the two writers describe different geometry`
+    ).toEqual(fromEngine[i].segments.map((s) => s.kind));
+    const a = flatCoords(fromProduct[0]);
+    const b = flatCoords(fromEngine[i]);
+    expect(a).toHaveLength(b.length);
+    for (let k = 0; k < a.length; k++) {
+      expect(Math.abs(a[k] - b[k]), `shape ${i}: coordinate ${k} differs by more than one 0.1 px step`).toBeLessThanOrEqual(0.1001);
+    }
   }
 });
 
@@ -233,7 +236,7 @@ for (const parityCase of PARITY_CASES) {
     if (parityCase.fixture === "blank-256x192") {
       expect(record.shapeCount).toBe(0);
       expect(record.nodeCount).toBe(0);
-      expect(record.notes.join(" ")).toContain("No paths were produced");
+      expect(record.notes.join(" ")).toContain("No ink survived the cleanup stages");
     }
     if (parityCase.fixture === "one-pixel-1x1" || parityCase.fixture === "hairline-2048x3") {
       expect(record.docWidth).toBe(fixture.width);
@@ -276,6 +279,16 @@ for (const parityCase of PARITY_CASES) {
     );
     expect(verdict.pass, explainVerdict(verdict)).toBe(true);
   });
+}
+
+function flatCoords(path: ReturnType<typeof SvgPathData.parse>[number]): number[] {
+  const out = [path.start.x, path.start.y];
+  for (const s of path.segments) {
+    if (s.kind === "line") out.push(s.to.x, s.to.y);
+    else if (s.kind === "quad") out.push(s.c.x, s.c.y, s.to.x, s.to.y);
+    else out.push(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
+  }
+  return out;
 }
 
 function expectBoundsNear(

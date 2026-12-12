@@ -98,7 +98,9 @@ export function trace(skeleton: Mask): Polyline[] {
           pts.push({ x: cx, y: cy });
           if (deg[cur] === 2) visited[cur] = 1;
         }
-        out.push({ points: pts, closed: pts.length > 2 && cur === start });
+        const closed = pts.length > 3 && cur === start;
+        if (closed) pts.pop();
+        out.push({ points: pts, closed });
       }
     }
   }
