@@ -584,6 +584,71 @@ def fixture_tight_turns():
     return c
 
 
+TEXTILE_RED = (178, 54, 44)
+TEXTILE_INDIGO = (34, 46, 98)
+TEXTILE_CREAM = (232, 220, 190)
+
+
+def textile(width, height, tile):
+    c = Canvas(width, height, TEXTILE_RED)
+    for ty in range(0, height, tile):
+        for tx in range(0, width, tile):
+            cx = tx + tile / 2.0
+            cy = ty + tile / 2.0
+            c.segment(tx + 1.0, ty + 1.0, tx + tile - 1.0, ty + 1.0, 1.6, TEXTILE_CREAM)
+            c.segment(tx + 1.0, ty + 1.0, tx + 1.0, ty + tile - 1.0, 1.6, TEXTILE_CREAM)
+            c.disc(cx, cy, tile * 0.34, TEXTILE_INDIGO, label=1)
+            for k in range(8):
+                a = k * math.pi / 4.0
+                c.disc(cx + tile * 0.21 * math.cos(a), cy + tile * 0.21 * math.sin(a), tile * 0.08, TEXTILE_CREAM, label=2)
+            c.disc(cx, cy, tile * 0.07, TEXTILE_RED, label=3)
+    return c
+
+
+def document_page(width, height):
+    c = Canvas(width, height, PAPER)
+    sketch(c, scale=0.62, ox=14.0, oy=18.0, width=2.4)
+    for k in range(9):
+        y = 30.0 + 20.0 * k
+        c.segment(186.0, y, 300.0 - 9.0 * (k % 3), y, 2.0, INK)
+    c.ellipse_outline(250.0, 196.0, 30.0, 22.0, 3.0, (176, 40, 44))
+    c.disc(250.0, 196.0, 9.0, (176, 40, 44), label=1)
+    return c
+
+
+def lit(canvas, fn):
+    w = float(canvas.width)
+    h = float(canvas.height)
+    canvas.each(lambda x, y, r, g, b: tuple(v * fn(x / w, y / h) for v in (r, g, b)))
+    return canvas
+
+
+def textile_light(u, v):
+    return 1.0 - 0.28 * u - 0.12 * v - 0.05 * u * u
+
+
+def document_light(u, v):
+    return 1.0 - 0.30 * u - 0.10 * v - 0.06 * v * v
+
+
+CLEAN_PHOTO_LIST = [
+    (
+        "clean-textile-gradient",
+        lambda: textile(320, 240, 40),
+        textile_light,
+        "A full-frame block-printed textile, red ground with indigo roundels and cream petals, lit from the top left and falling to 0.55 of the light at the bottom right. Even lighting must remove the gradient and keep the colours.",
+    ),
+    (
+        "clean-document-gradient",
+        lambda: document_page(320, 240),
+        document_light,
+        "A page of dark lines, ruled text and a red seal, lit from the top left and falling to 0.54 of the light at the bottom right. Even lighting must remove the gradient and keep the page's tone.",
+    ),
+]
+
+CLEAN_PHOTO_LIMITS = {"luminance": 0.03, "hueDegrees": 1.5, "saturation": 0.02, "residualGradient": 0.06}
+
+
 EXPECT = {
     "motif-edges": {"insetPx": 0.5},
     "gentle-curves": {"maxKinks": 0},
@@ -728,7 +793,33 @@ def build():
                 "overrides": {},
             }
         )
-    manifest = {"format": "trace-conformance-fixtures@1", "generator": "trace-engine/conformance/generate_inputs.py", "fixtures": entries}
+    clean = []
+    for cid, make, light, description in CLEAN_PHOTO_LIST:
+        reference = make()
+        image = encode(IMAGE_MAGIC, reference.width, reference.height, lit(make(), light).rgba())
+        even = encode(IMAGE_MAGIC, reference.width, reference.height, reference.rgba())
+        files[f"{cid}.rgba.z"] = image
+        files[f"{cid}.even.z"] = even
+        clean.append(
+            {
+                "id": cid,
+                "description": description,
+                "width": reference.width,
+                "height": reference.height,
+                "input": f"inputs/{cid}.rgba.z",
+                "evenlyLit": f"inputs/{cid}.even.z",
+                "inputSha256": payload_digest(image),
+                "evenlyLitSha256": payload_digest(even),
+                "options": {"evenLighting": True},
+                "limits": CLEAN_PHOTO_LIMITS,
+            }
+        )
+    manifest = {
+        "format": "trace-conformance-fixtures@1",
+        "generator": "trace-engine/conformance/generate_inputs.py",
+        "fixtures": entries,
+        "cleanPhoto": clean,
+    }
     return json.dumps(manifest, indent=2) + "\n", files
 
 

@@ -619,7 +619,7 @@ Two more stages join the pipeline: `chroma` after `crop` and `flatten` after `de
 - The stage is global (`isTileLocal = false`), so `TilingPlan` never tiles it, and it runs on the whole working image.
 - When it flattens, the run gets one note with u as a percentage.
 
-**Clean photo.** `cleanPhoto` now runs colour noise removal (subject to the skip rule) before luma denoising, and flattens when `evenLighting` is true. Flattening multiplies each channel by the same factor as Y, which keeps the hue. `report.flattened` is true exactly when flattening ran. The signature is unchanged. The apps can tell the option is live from `CLEAN_PHOTO_CAPABILITIES = { evenLighting: true }`, exported by `engine/cleanPhoto.ts`, `engine/index.ts` and `cleanPhotoClient.ts`; the value lives in the dependency-free `engine/cleanPhotoCapabilities.ts`, so the client chunk stays small. In Kotlin it is `CleanPhoto.CAPABILITIES.evenLighting`. `noise.cleanBytesPerPixel` rises from 20 to 25: 4 for the colour-cleaned copy and 1 for the quarter-size background.
+**Clean photo.** `cleanPhoto` now runs colour noise removal (subject to the skip rule) before luma denoising, and evens out the lighting when `evenLighting` is true. Since engine 1.8.0 that is a tone-preserving gain, not the flatten mapping (see "Engine 1.8.0" below). `report.flattened` is true exactly when flattening ran. The signature is unchanged. The apps can tell the option is live from `CLEAN_PHOTO_CAPABILITIES = { evenLighting: true }`, exported by `engine/cleanPhoto.ts`, `engine/index.ts` and `cleanPhotoClient.ts`; the value lives in the dependency-free `engine/cleanPhotoCapabilities.ts`, so the client chunk stays small. In Kotlin it is `CleanPhoto.CAPABILITIES.evenLighting`. `noise.cleanBytesPerPixel` rises from 20 to 25: 4 for the colour-cleaned copy and 1 for the quarter-size background.
 
 **Working set.** The `chroma` scratch is 14 bytes per working pixel: the three half-size planes, the guided filter's ten planes and one filtered plane, each a quarter of a pixel at 4 bytes. The `flatten` scratch is 1 byte per working pixel, for four quarter-size planes at a sixteenth of a pixel each. Its output is counted when it flattens. `crop` is now last read by `chroma`, and `denoise` by `flatten`.
 
@@ -1002,6 +1002,34 @@ The 10 largest single-run losses against 1.5.0, before (1.7.0) and after (1.7.1)
 Runs more than 0.05 below 1.5.0: 4 -> 1.
 
 Mean signed distance from the traced edges to the drawn edges on the `motif-edges` fixture (its clean-line style with each subject), in px, 1.7.0 -> 1.7.1: default 0.033 -> 0.033, painting 0.039 -> 0.039, pottery -0.019 -> -0.019, textile -0.111 -> -0.111, jewellery 0.077 -> 0.077, sculpture -0.067 -> -0.067, architecture 0.049 -> -0.002, sketch 0.019 -> 0.019, photo 0.033 -> 0.033, wood carving -0.074 -> -0.074, stone carving 0.027 -> 0.027, metalwork 0.066 -> 0.066; logo traces no paths in either. Corners on the fixtures are unchanged: `corners-curves` 1, `gentle-curves` 0, `tight-turns` 12, `pen-hooks` 30, `brush-stroke` 62; self-crossing pen outlines 0. Only `motif-edges` under architecture keeps more of its shapes' corners, 8 instead of 5.
+
+## Engine 1.8.0: Clean photo evens out the lighting and keeps the colours (2026-12-12)
+
+**The rule** (`Flatten.evenRgba`, both languages; `cleanPhoto` when `evenLighting` is true). Clean photo measures the lighting exactly as the flatten stage does (`Flatten.measureRgba`: the quarter-size background B, the polarity test, the P1d quadratic surface S) and then applies a tone-preserving gain instead of flatten's output mapping:
+
+- S' = max(S, `noise.flattenFloor`), evaluated at each pixel centre on the same (u, v) grid as `BackgroundRows`.
+- m = the mean of S' over the quarter-grid cells, summed in double in row order.
+- g = clamp(m / S', `noise.cleanLightingGainMin` 0.5, `noise.cleanLightingGainMax` 2).
+- R, G and B are multiplied by the same factor k = g, or by 255 / max(R, G, B) where g would push the brightest channel past 255, and each is rounded half up. Equal factors keep the hue and the saturation; the cap keeps them in highlights too, where clipping one channel would shift the hue.
+- No surface (fewer than 12 cells, or a singular fit) means the image is left as it is and `report.flattened` is false; `report.flattened` is true exactly when the gain was applied.
+
+The gain is a smooth quadratic field normalised to unit mean, so it removes only the low-frequency lighting and leaves the mean luminance where it was. The trace pipeline's `flatten` stage is unchanged: tracing wants the paper white, so `Y' = Y / max(B, 8) x 235` stays there. `Flatten.applyRgba`, which applied that mapping to each channel, is gone; Clean photo was its only caller.
+
+**Why.** The flatten mapping was built for document photos. B is the local brightest tone (a closing), so on a full-frame colour photo with no paper, nearly every pixel is divided by a brighter neighbour and darkened. A textile whose median sits nearer its dark tail reads as light-on-dark, and that branch scales each channel's distance from white by 235 / (255 - B), which spreads the channels apart and raises the saturation. On an Ajrakh block print the cleaned copy came out much darker with the reds pushed toward maroon (Design fidelity, both apps), and the gradient stayed.
+
+**Conformance.** `fixtures.json` carries a `cleanPhoto` list (`generate_inputs.py`, `CLEAN_PHOTO_LIST`): each case has the lit input, the same scene evenly lit, the options and the limits. `trace-conformance-unit.spec.ts` and `ConformanceTest.cleanPhotoEvensOutTheLightingAndKeepsTheColours` run `cleanPhoto` with even lighting, check the limits and compare the cleaned pixels' SHA-256 and the measures with `expected/clean-photo.json`; both engines produce identical pixels. The measures: luminance change = (sum of Y out - sum of Y in) / sum of Y in (BT.601 luma); hue = the mean circular HSV hue change over pixels with V >= 0.08 and S >= 0.2; saturation = the mean |HSV S change| over pixels with V >= 0.08; gradient = (max - min) / mean of the 16 block ratios sum(Y) / sum(Y evenly lit) on a 4 x 4 grid. Limits: |luminance change| <= 0.03, hue <= 1.5 degrees, saturation <= 0.02, gradient after <= 0.06.
+
+- `clean-textile-gradient`: 320 x 240, red ground, indigo roundels, cream petals and lines on a 40 px repeat, lit 1 - 0.28u - 0.12v - 0.05u^2 (down to 0.55).
+- `clean-document-gradient`: 320 x 240, dark lines, ruled text and a red seal on paper, lit 1 - 0.30u - 0.10v - 0.06v^2 (down to 0.54).
+
+| Case | Engine | Mean dE00 to the input | Mean luminance | Hue change | Saturation change | Gradient |
+|---|---|---|---|---|---|---|
+| textile | 1.7.1 (flatten mapping) | 6.98 | 88.55 -> 62.01 (-30.0%) | 2.33 deg | 0.214 | 0.429 -> 0.424 |
+| textile | 1.8.0 (gain) | 3.37 | 88.55 -> 88.36 (-0.2%) | 0.27 deg | 0.004 | 0.429 -> 0.029 |
+| document | 1.7.1 (flatten mapping) | 10.44 | 181.86 -> 224.27 (+23.3%) | 1.79 deg | 0.002 | 0.445 -> 0.014 |
+| document | 1.8.0 (gain) | 4.99 | 181.86 -> 181.53 (-0.2%) | 0.85 deg | 0.002 | 0.445 -> 0.012 |
+
+The dE00 left in 1.8.0 is the gradient itself: the input is darker on one side, and the copy is not. Without even lighting the textile measures 0.10 (the denoiser alone). The document's remaining hue change is rounding on the seal's anti-aliased rim.
 
 ## True-scale export (2.4, 2026-12-12)
 

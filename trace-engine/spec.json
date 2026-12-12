@@ -1,6 +1,6 @@
 {
   "format": "trace-engine-spec@1",
-  "engineVersion": "1.7.1",
+  "engineVersion": "1.8.0",
   "stages": ["orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
   "enums": {
     "AutoMode": [
@@ -2073,6 +2073,8 @@
     "cleanBandRows": 256,
     "cleanJpegQuality": 92,
     "cleanBytesPerPixel": 25,
+    "cleanLightingGainMin": 0.5,
+    "cleanLightingGainMax": 2.0,
     "chromaSkipBelow": 2.0,
     "chromaDownscale": 2,
     "chromaRadiusMin": 2,

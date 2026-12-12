@@ -140,8 +140,13 @@ export function cleanPhoto(
     cleaned = new RgbaImage(w, h, out);
   }
   cancel.throwIfCancelled();
+  let flattened = false;
   if (evenLighting) {
-    cleaned = Flatten.applyRgba(cleaned, Flatten.measureRgba(cleaned), cleaned !== image);
+    const lighting = Flatten.measureRgba(cleaned);
+    if (lighting.surface !== null) {
+      cleaned = Flatten.evenRgba(cleaned, lighting, cleaned !== image);
+      flattened = true;
+    }
     cancel.throwIfCancelled();
   }
   const after = cleaned === image ? before : Noise.estimate(cleaned);
@@ -164,7 +169,7 @@ export function cleanPhoto(
       sigmaCr: before.sigmaCr,
       blockiness,
       deblocked,
-      flattened: evenLighting,
+      flattened,
       width: w,
       height: h,
     },
