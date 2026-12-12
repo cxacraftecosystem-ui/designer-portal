@@ -152,9 +152,9 @@ function paths(doc: VecDocument): VecPath[] {
   return doc.layers.flatMap((layer) => layer.shapes.map((s) => s.path));
 }
 
-function rasterise(doc: VecDocument): Bits {
-  const width = Math.ceil(doc.width);
-  const height = Math.ceil(doc.height);
+function rasterise(doc: VecDocument, scale = 1): Bits {
+  const width = Math.ceil(doc.width * scale);
+  const height = Math.ceil(doc.height * scale);
   const bits = new Uint8Array(width * height);
   const mark = (x: number, y: number): void => {
     const px = Math.floor(x);
@@ -163,11 +163,12 @@ function rasterise(doc: VecDocument): Bits {
   };
   for (const p of paths(doc)) {
     const pts = samples(p);
+    if (scale !== 1) for (let k = 0; k < pts.length; k++) pts[k] *= scale;
     mark(pts[0], pts[1]);
     for (let i = 2; i < pts.length; i += 2) {
       const x0 = pts[i - 2];
       const y0 = pts[i - 1];
-      const steps = Math.max(1, Math.ceil(Math.hypot(pts[i] - x0, pts[i + 1] - y0) / RASTER_STEP));
+      const steps = Math.max(1, Math.ceil(Math.sqrt((pts[i] - x0) * (pts[i] - x0) + (pts[i + 1] - y0) * (pts[i + 1] - y0)) / RASTER_STEP));
       for (let k = 1; k <= steps; k++) mark(x0 + ((pts[i] - x0) * k) / steps, y0 + ((pts[i + 1] - y0) * k) / steps);
     }
   }
@@ -679,11 +680,12 @@ async function corpusTrace(entry: CorpusEntry): Promise<Run> {
       const stages: string[] = [];
       const a = await traceOnce(photo, preset.params, stages);
       const raster = rasterise(a.result.document);
+      const traceScale = Math.min(1, preset.params.preprocess.workingLongEdge / Math.max(photo.width, photo.height));
       let stability: number | null = null;
       let perturbedError: string | null = null;
       try {
         const b = await traceOnce(perturbed, preset.params);
-        stability = fScore(rasterise(b.result.document), raster);
+        stability = fScore(rasterise(b.result.document, traceScale), rasterise(a.result.document, traceScale));
       } catch (err) {
         perturbedError = failure(err);
       }

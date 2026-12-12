@@ -28,6 +28,7 @@ import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -122,11 +123,12 @@ class BenchTest {
                 val stages = ArrayList<String>()
                 val a = traceOnce(photo, params, stages)
                 val raster = rasterise(a.result.document)
+                val traceScale = min(1.0, params.preprocess.workingLongEdge.toDouble() / max(photo.width, photo.height))
                 var stability: JsonElement = JsonNull
                 var perturbedError: JsonElement = JsonNull
                 try {
                     val b = traceOnce(perturbed, params)
-                    stability = JsonPrimitive(fScore(rasterise(b.result.document), raster))
+                    stability = JsonPrimitive(fScore(rasterise(b.result.document, traceScale), rasterise(a.result.document, traceScale)))
                 } catch (e: Throwable) {
                     perturbedError = JsonPrimitive(failure(e))
                 }
@@ -354,9 +356,9 @@ class BenchTest {
         return pts.toDoubleArray()
     }
 
-    private fun rasterise(doc: VecDocument): Bits {
-        val width = ceil(doc.width.toDouble()).toInt()
-        val height = ceil(doc.height.toDouble()).toInt()
+    private fun rasterise(doc: VecDocument, scale: Double = 1.0): Bits {
+        val width = ceil(doc.width.toDouble() * scale).toInt()
+        val height = ceil(doc.height.toDouble() * scale).toInt()
         val bits = ByteArray(width * height)
         fun mark(x: Double, y: Double) {
             val px = floor(x).toInt()
@@ -365,12 +367,13 @@ class BenchTest {
         }
         for (shape in doc.layers.flatMap { it.shapes }) {
             val pts = samples(shape.path)
+            if (scale != 1.0) for (k in pts.indices) pts[k] *= scale
             mark(pts[0], pts[1])
             var i = 2
             while (i < pts.size) {
                 val x0 = pts[i - 2]
                 val y0 = pts[i - 1]
-                val steps = max(1, ceil(hypot(pts[i] - x0, pts[i + 1] - y0) / RASTER_STEP).toInt())
+                val steps = max(1, ceil(sqrt((pts[i] - x0) * (pts[i] - x0) + (pts[i + 1] - y0) * (pts[i + 1] - y0)) / RASTER_STEP).toInt())
                 for (k in 1..steps) mark(x0 + (pts[i] - x0) * k / steps, y0 + (pts[i + 1] - y0) * k / steps)
                 i += 2
             }
