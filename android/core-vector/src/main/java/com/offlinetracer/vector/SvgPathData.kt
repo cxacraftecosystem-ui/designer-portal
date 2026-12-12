@@ -2,12 +2,8 @@ package com.offlinetracer.vector
 
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.math.tan
 
 object SvgPathData {
 
@@ -185,8 +181,8 @@ object SvgPathData {
         }
 
         val phi = (if (xRotDeg.isFinite()) xRotDeg.toDouble() else 0.0) * PI / 180.0
-        val cosP = cos(phi)
-        val sinP = sin(phi)
+        val cosP = StrictMath.cos(phi)
+        val sinP = StrictMath.sin(phi)
 
         val dx2 = (x0 - x) / 2.0
         val dy2 = (y0 - y) / 2.0
@@ -219,8 +215,8 @@ object SvgPathData {
         val vx = (-x1p - cxp) / rxa
         val vy = (-y1p - cyp) / rya
 
-        val theta1 = atan2(uy, ux)
-        var dTheta = atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+        val theta1 = StrictMath.atan2(uy, ux)
+        var dTheta = StrictMath.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
         if (!sweep && dTheta > 0.0) dTheta -= 2.0 * PI
         else if (sweep && dTheta < 0.0) dTheta += 2.0 * PI
 
@@ -228,7 +224,7 @@ object SvgPathData {
         if (count < 1) count = 1
         if (count > 4) count = 4
         val delta = dTheta / count
-        val k = 4.0 / 3.0 * tan(delta / 4.0)
+        val k = 4.0 / 3.0 * StrictMath.tan(delta / 4.0)
 
         val out = ArrayList<VecSeg.Cubic>(count)
         var th = theta1
@@ -236,8 +232,8 @@ object SvgPathData {
         var py = y0.toDouble()
         for (seg in 0 until count) {
             val th2 = th + delta
-            val cos1 = cos(th); val sin1 = sin(th)
-            val cos2 = cos(th2); val sin2 = sin(th2)
+            val cos1 = StrictMath.cos(th); val sin1 = StrictMath.sin(th)
+            val cos2 = StrictMath.cos(th2); val sin2 = StrictMath.sin(th2)
             val ex = cx + rxa * cosP * cos2 - rya * sinP * sin2
             val ey = cy + rxa * sinP * cos2 + rya * cosP * sin2
             val d1x = -rxa * cosP * sin1 - rya * sinP * cos1

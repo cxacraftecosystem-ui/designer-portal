@@ -1,7 +1,6 @@
 package com.offlinetracer.imaging
 
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sqrt
 
 object Thinning {
@@ -313,7 +312,7 @@ object Thinning {
 
         java.util.Arrays.sort(keys, 0, nk)
         val angle = if (maxAngleDegrees < 0f) 0f else if (maxAngleDegrees > 180f) 180f else maxAngleDegrees
-        val cosLimit = cos(angle.toDouble() * PI / 180.0).toFloat()
+        val cosLimit = StrictMath.cos(angle.toDouble() * PI / 180.0).toFloat()
         val used = BooleanArray(m)
         for (k in 0 until nk) {
             val key = keys[k]

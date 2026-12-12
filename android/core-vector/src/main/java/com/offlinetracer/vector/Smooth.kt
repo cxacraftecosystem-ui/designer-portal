@@ -1,7 +1,6 @@
 package com.offlinetracer.vector
 
 import kotlin.math.ceil
-import kotlin.math.exp
 
 object Smooth {
 
@@ -200,7 +199,7 @@ object Smooth {
         var sum = 0.0
         for (i in 0 until size) {
             val d = (i - r).toDouble()
-            val v = exp(-d * d / twoSigmaSq)
+            val v = StrictMath.exp(-d * d / twoSigmaSq)
             k[i] = v.toFloat()
             sum += v
         }

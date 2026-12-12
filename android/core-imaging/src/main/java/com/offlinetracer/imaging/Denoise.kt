@@ -1,7 +1,6 @@
 package com.offlinetracer.imaging
 
 import kotlin.math.ceil
-import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 
@@ -121,10 +120,10 @@ object Denoise {
                         val gS = rd[dn + x] - v
                         val gW = rd[base + (if (x > 0) x - 1 else 0)] - v
                         val gE = rd[base + (if (x < w - 1) x + 1 else w - 1)] - v
-                        val cN = exp(gN.toDouble() * gN * invK2)
-                        val cS = exp(gS.toDouble() * gS * invK2)
-                        val cW = exp(gW.toDouble() * gW * invK2)
-                        val cE = exp(gE.toDouble() * gE * invK2)
+                        val cN = StrictMath.exp(gN.toDouble() * gN * invK2)
+                        val cS = StrictMath.exp(gS.toDouble() * gS * invK2)
+                        val cW = StrictMath.exp(gW.toDouble() * gW * invK2)
+                        val cE = StrictMath.exp(gE.toDouble() * gE * invK2)
                         wr[i] = v + lam * (cN * gN + cS * gS + cW * gW + cE * gE).toFloat()
                     }
                 }

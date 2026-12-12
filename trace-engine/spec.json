@@ -1,6 +1,6 @@
 {
   "format": "trace-engine-spec@1",
-  "engineVersion": "1.7.1",
+  "engineVersion": "1.7.3",
   "stages": ["orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"],
   "enums": {
     "AutoMode": [

@@ -151,7 +151,7 @@ object Contrast {
         val s = src.data
         val out = FloatArray(s.size)
         Parallel.chunks(s.size, Parallel.PIXELS_MAP) { from, to ->
-            for (i in from until to) out[i] = StrictMath.pow(Px.clamp01(s[i]).toDouble(), e).toFloat()
+            for (i in from until to) out[i] = DetMath.pow(Px.clamp01(s[i]).toDouble(), e).toFloat()
         }
         return GrayF(src.width, src.height, out)
     }
@@ -172,7 +172,7 @@ object Contrast {
             val e = 1.0 / g
             Parallel.chunks(s.size, Parallel.PIXELS_MAP) { from, to ->
                 for (i in from until to) {
-                    out[i] = Math.pow(Px.clamp01((s[i] - black) * inv).toDouble(), e).toFloat()
+                    out[i] = DetMath.pow(Px.clamp01((s[i] - black) * inv).toDouble(), e).toFloat()
                 }
             }
         }

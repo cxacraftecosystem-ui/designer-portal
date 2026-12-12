@@ -1,4 +1,5 @@
 import { VecPoint } from './path';
+import * as DetMath from './detMath';
 
 const MIN_ARM_SQ = 1.0;
 
@@ -224,7 +225,7 @@ export function resample(points: readonly VecPoint[], spacing: number): VecPoint
   for (let i = 1; i < n; i++) {
     const a = points[i - 1];
     const b = points[i];
-    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+    const segLen = DetMath.hypot(b.x - a.x, b.y - a.y);
     if (segLen === 0) continue;
     let t = step - carry;
     while (t <= segLen) {

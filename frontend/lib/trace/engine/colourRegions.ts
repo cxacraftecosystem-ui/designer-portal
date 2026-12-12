@@ -6,6 +6,7 @@ import { douglasPeucker, removeCollinear } from './simplify';
 import { chaikin } from './smooth';
 import * as Flatten from './flatten';
 import { COLOUR, ColourCount, NOISE } from './spec.generated';
+import * as DetMath from './detMath';
 
 export interface ColourFitParams {
   readonly colourCount: ColourCount;
@@ -77,7 +78,7 @@ const LINEAR: Float64Array = (() => {
   const t = new Float64Array(256);
   for (let i = 0; i < 256; i++) {
     const c = i / 255;
-    t[i] = snap(c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    t[i] = snap(c <= 0.04045 ? c / 12.92 : DetMath.pow((c + 0.055) / 1.055, 2.4));
   }
   return t;
 })();
@@ -87,7 +88,7 @@ export function snap(v: number): number {
 }
 
 function labF(t: number): number {
-  return t > LAB_T0 ? Math.cbrt(t) : LAB_M * t + LAB_OFFSET;
+  return t > LAB_T0 ? DetMath.cbrt(t) : LAB_M * t + LAB_OFFSET;
 }
 
 function labFInverse(f: number): number {
@@ -110,7 +111,7 @@ export function labOf(argb: number, out: Float64Array, o: number): void {
 }
 
 function channelByte(l: number): number {
-  const c = l <= 0 ? 0 : l >= 1 ? 1 : l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(l, 1 / 2.4) - 0.055;
+  const c = l <= 0 ? 0 : l >= 1 ? 1 : l <= 0.0031308 ? 12.92 * l : 1.055 * DetMath.pow(l, 1 / 2.4) - 0.055;
   const v = Math.floor(c * 255 + 0.5);
   return v < 0 ? 0 : v > 255 ? 255 : v;
 }
@@ -802,7 +803,7 @@ function ringPath(ring: readonly EdgeRef[], edges: readonly PlanarEdge[], revers
 
 function greyLightness(v: number): number {
   const c = (v < 0 ? 0 : v > 255 ? 255 : v) / 255;
-  return snap(116 * labF(snap(c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))) - 16);
+  return snap(116 * labF(snap(c <= 0.04045 ? c / 12.92 : DetMath.pow((c + 0.055) / 1.055, 2.4))) - 16);
 }
 
 export function evenLightness(lab: Float64Array, w: number, h: number, l: Flatten.Lighting): void {

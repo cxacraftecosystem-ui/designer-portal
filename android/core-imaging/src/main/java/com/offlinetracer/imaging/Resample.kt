@@ -149,8 +149,8 @@ object Resample {
                 j++
             }
             if (sum > 0.0) {
-                val inv = (1.0 / sum).toFloat()
-                for (t in 0 until c) wts[off + t] *= inv
+                val inv = 1.0 / sum
+                for (t in 0 until c) wts[off + t] = (wts[off + t] * inv).toFloat()
             } else {
                 wts[off] = 1f
                 c = 1
@@ -168,23 +168,23 @@ object Resample {
         for (i in 0 until dstN) {
             val pos = (i + 0.5) * scale - 0.5
             var j0 = floor(pos).toInt()
-            var t = (pos - j0).toFloat()
+            var t = pos - j0
             if (j0 < 0) {
                 j0 = 0
-                t = 0f
+                t = 0.0
             }
             if (j0 >= srcN - 1) {
                 j0 = srcN - 1
-                t = 0f
+                t = 0.0
             }
             val off = i * 2
-            if (t == 0f) {
+            if (t == 0.0) {
                 wts[off] = 1f
                 wts[off + 1] = 0f
                 count[i] = 1
             } else {
-                wts[off] = 1f - t
-                wts[off + 1] = t
+                wts[off] = (1.0 - t).toFloat()
+                wts[off + 1] = t.toFloat()
                 count[i] = 2
             }
             start[i] = j0
@@ -218,19 +218,19 @@ object Resample {
                         for (dx in 0 until dstW) {
                             val hc = hk.count[dx]
                             val ho = dx * hk.stride
-                            var acc = 0f
+                            var acc = 0.0
                             var t = 0
                             var idx = srcBase + hk.start[dx]
                             while (t < hc) {
-                                acc += hk.w[ho + t] * s[idx]
+                                acc += hk.w[ho + t].toDouble() * s[idx]
                                 t++
                                 idx++
                             }
-                            ring[rb + dx] = acc
+                            ring[rb + dx] = acc.toFloat()
                         }
                     }
-                    val wgt = vk.w[vo + k]
-                    for (dx in 0 until dstW) out[outBase + dx] += wgt * ring[rb + dx]
+                    val wgt = vk.w[vo + k].toDouble()
+                    for (dx in 0 until dstW) out[outBase + dx] = (out[outBase + dx] + wgt * ring[rb + dx]).toFloat()
                 }
             }
         }
@@ -264,14 +264,14 @@ object Resample {
                         for (dx in 0 until dstW) {
                             val hc = hk.count[dx]
                             val ho = dx * hk.stride
-                            var aA = 0f
-                            var aR = 0f
-                            var aG = 0f
-                            var aB = 0f
+                            var aA = 0.0
+                            var aR = 0.0
+                            var aG = 0.0
+                            var aB = 0.0
                             var t = 0
                             var idx = srcBase + hk.start[dx]
                             while (t < hc) {
-                                val wv = hk.w[ho + t]
+                                val wv = hk.w[ho + t].toDouble()
                                 val px = p[idx]
                                 aA += wv * ((px ushr 24) and 0xFF)
                                 aR += wv * ((px ushr 16) and 0xFF)
@@ -281,23 +281,23 @@ object Resample {
                                 idx++
                             }
                             val o = rb + dx * 4
-                            ring[o] = aA
-                            ring[o + 1] = aR
-                            ring[o + 2] = aG
-                            ring[o + 3] = aB
+                            ring[o] = aA.toFloat()
+                            ring[o + 1] = aR.toFloat()
+                            ring[o + 2] = aG.toFloat()
+                            ring[o + 3] = aB.toFloat()
                         }
                     }
-                    val wgt = vk.w[vo + k]
+                    val wgt = vk.w[vo + k].toDouble()
                     val n4 = dstW * 4
-                    for (t in 0 until n4) acc[t] += wgt * ring[rb + t]
+                    for (t in 0 until n4) acc[t] = (acc[t] + wgt * ring[rb + t]).toFloat()
                 }
                 val outBase = dy * dstW
                 for (dx in 0 until dstW) {
                     val o = dx * 4
-                    val a = Px.clamp((acc[o] + 0.5f).toInt(), 0, 255)
-                    val r = Px.clamp((acc[o + 1] + 0.5f).toInt(), 0, 255)
-                    val g = Px.clamp((acc[o + 2] + 0.5f).toInt(), 0, 255)
-                    val b = Px.clamp((acc[o + 3] + 0.5f).toInt(), 0, 255)
+                    val a = Px.clamp(floor(acc[o] + 0.5).toInt(), 0, 255)
+                    val r = Px.clamp(floor(acc[o + 1] + 0.5).toInt(), 0, 255)
+                    val g = Px.clamp(floor(acc[o + 2] + 0.5).toInt(), 0, 255)
+                    val b = Px.clamp(floor(acc[o + 3] + 0.5).toInt(), 0, 255)
                     out[outBase + dx] = (a shl 24) or (r shl 16) or (g shl 8) or b
                 }
             }

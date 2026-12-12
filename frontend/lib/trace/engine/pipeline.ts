@@ -47,6 +47,7 @@ import * as Thinning from './thinning';
 import * as Threshold from './threshold';
 import * as Vectorize from './vectorize';
 import { COLOUR } from './spec.generated';
+import * as DetMath from './detMath';
 
 export interface StageResult {
   readonly id: string;
@@ -264,7 +265,7 @@ function clampInt(v: number, lo: number, hi: number): number {
 }
 
 function quadEdge(quad: Float32Array, a: number, b: number): number {
-  return Math.hypot(quad[b * 2] - quad[a * 2], quad[b * 2 + 1] - quad[a * 2 + 1]);
+  return DetMath.hypot(quad[b * 2] - quad[a * 2], quad[b * 2 + 1] - quad[a * 2 + 1]);
 }
 
 export async function run(
@@ -809,7 +810,7 @@ async function traceLines(
         })
       : vecStyle({
           stroke: p.output.strokeColor,
-          strokeWidth: shape.style.strokeWidth * widthScale,
+          strokeWidth: Math.fround(shape.style.strokeWidth * widthScale),
           fill: null,
           cap: LineCap.ROUND,
           join: LineJoin.ROUND,
@@ -819,7 +820,7 @@ async function traceLines(
       outlineMode && !p.output.fillClosed && filled
         ? vecStyle({
             stroke: p.output.strokeColor,
-            strokeWidth: p.output.strokeWidth * widthScale,
+            strokeWidth: Math.fround(p.output.strokeWidth * widthScale),
             fill: null,
             fillRule: FillRule.EVENODD,
             cap: LineCap.ROUND,

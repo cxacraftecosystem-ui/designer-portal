@@ -1,7 +1,5 @@
 package com.offlinetracer.imaging
 
-import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -163,11 +161,11 @@ object Matte {
         for (i in 0 until fn) {
             val a = re[i]
             val b = im[i]
-            val m = sqrt(a * a + b * b)
-            logMag[i] = ln(m + 1e-8f)
-            if (m > 1e-20f) {
-                cosP[i] = a / m
-                sinP[i] = b / m
+            val m = sqrt(a.toDouble() * a + b.toDouble() * b)
+            logMag[i] = StrictMath.log(m + 1e-8).toFloat()
+            if (m > 1e-20) {
+                cosP[i] = (a / m).toFloat()
+                sinP[i] = (b / m).toFloat()
             } else {
                 cosP[i] = 1f
                 sinP[i] = 0f
@@ -176,9 +174,9 @@ object Matte {
 
         val smoothed = Convolve.boxBlur(GrayF(fw, fh, logMag), 1).data
         for (i in 0 until fn) {
-            val r = exp(logMag[i] - smoothed[i])
-            re[i] = r * cosP[i]
-            im[i] = r * sinP[i]
+            val r = StrictMath.exp(logMag[i].toDouble() - smoothed[i])
+            re[i] = (r * cosP[i]).toFloat()
+            im[i] = (r * sinP[i]).toFloat()
         }
 
         Fft.transform2d(re, im, fw, fh, true)

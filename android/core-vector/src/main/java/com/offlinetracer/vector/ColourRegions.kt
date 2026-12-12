@@ -10,6 +10,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.sqrt
+import com.offlinetracer.imaging.DetMath
 
 object ColourRegions {
 
@@ -80,12 +81,12 @@ object ColourRegions {
 
     private val LINEAR: DoubleArray = DoubleArray(256) { i ->
         val c = i / 255.0
-        snap(if (c <= 0.04045) c / 12.92 else StrictMath.pow((c + 0.055) / 1.055, 2.4))
+        snap(if (c <= 0.04045) c / 12.92 else DetMath.pow((c + 0.055) / 1.055, 2.4))
     }
 
     fun snap(v: Double): Double = floor(v * ColourSpec.SNAP_SCALE + 0.5) / ColourSpec.SNAP_SCALE
 
-    private fun labF(t: Double): Double = if (t > LAB_T0) StrictMath.cbrt(t) else LAB_M * t + LAB_OFFSET
+    private fun labF(t: Double): Double = if (t > LAB_T0) DetMath.cbrt(t) else LAB_M * t + LAB_OFFSET
 
     private fun labFInverse(f: Double): Double = if (f > LAB_DELTA) f * f * f else (f - LAB_OFFSET) / LAB_M
 
@@ -105,7 +106,7 @@ object ColourRegions {
     }
 
     private fun channelByte(l: Double): Int {
-        val c = if (l <= 0.0) 0.0 else if (l >= 1.0) 1.0 else if (l <= 0.0031308) 12.92 * l else 1.055 * StrictMath.pow(l, 1.0 / 2.4) - 0.055
+        val c = if (l <= 0.0) 0.0 else if (l >= 1.0) 1.0 else if (l <= 0.0031308) 12.92 * l else 1.055 * DetMath.pow(l, 1.0 / 2.4) - 0.055
         val v = floor(c * 255.0 + 0.5).toInt()
         return if (v < 0) 0 else if (v > 255) 255 else v
     }
@@ -807,7 +808,7 @@ object ColourRegions {
 
     private fun greyLightness(v: Double): Double {
         val c = (if (v < 0.0) 0.0 else if (v > 255.0) 255.0 else v) / 255.0
-        return snap(116.0 * labF(snap(if (c <= 0.04045) c / 12.92 else StrictMath.pow((c + 0.055) / 1.055, 2.4))) - 16.0)
+        return snap(116.0 * labF(snap(if (c <= 0.04045) c / 12.92 else DetMath.pow((c + 0.055) / 1.055, 2.4))) - 16.0)
     }
 
     fun evenLightness(lab: DoubleArray, w: Int, h: Int, l: Flatten.Lighting) {

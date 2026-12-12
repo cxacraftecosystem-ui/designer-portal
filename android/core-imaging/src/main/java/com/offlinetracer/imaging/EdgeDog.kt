@@ -1,6 +1,5 @@
 package com.offlinetracer.imaging
 
-import kotlin.math.tanh
 
 object EdgeDog {
 
@@ -46,7 +45,7 @@ object EdgeDog {
     fun softThreshold(u: Float, epsilon: Float, phi: Float): Float {
         if (u.isNaN()) return 1f
         if (u >= epsilon) return 1f
-        val v = 1.0 + tanh(phi.toDouble() * (u.toDouble() - epsilon.toDouble()))
+        val v = 1.0 + StrictMath.tanh(phi.toDouble() * (u.toDouble() - epsilon.toDouble()))
         return if (v < 0.0) 0f else if (v > 1.0) 1f else v.toFloat()
     }
 }

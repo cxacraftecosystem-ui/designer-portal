@@ -1,0 +1,212 @@
+{
+ "format": "trace-determinism@1",
+ "functions": [
+  {
+   "fn": "exp",
+   "lo": -40,
+   "hi": 40,
+   "n": 4096,
+   "sha256": "29cb2e890c6707d5d11aa7c8a5d0dcc04bbfd9339cfeab1f220b09bb62f295cc"
+  },
+  {
+   "fn": "log",
+   "lo": 0,
+   "hi": 1024,
+   "n": 4096,
+   "sha256": "04c37991419754760efcc55453b23486fc616e6488e3c373955585f2378912ce"
+  },
+  {
+   "fn": "log10",
+   "lo": 0,
+   "hi": 1024,
+   "n": 4096,
+   "sha256": "ec4ab6c77ee3d26e03f216afa6b140e5ce2b44eb80c13c8032d28dabd58d2ae6"
+  },
+  {
+   "fn": "sin",
+   "lo": -64,
+   "hi": 64,
+   "n": 4096,
+   "sha256": "4b4fac3ee2d10181c443fc947251b162b87d32d4ce26d381fcf649d4d755e602"
+  },
+  {
+   "fn": "cos",
+   "lo": -64,
+   "hi": 64,
+   "n": 4096,
+   "sha256": "7e1fb8b6a4b6793521c16c7f3ac2826a203cf1bffe4070e7da38b4f3cf86c000"
+  },
+  {
+   "fn": "tan",
+   "lo": -4,
+   "hi": 4,
+   "n": 4096,
+   "sha256": "718c5a5436b8d14f588e0496320eeb449742531bc5b3f1d4f94e6e54cfbbe3bc"
+  },
+  {
+   "fn": "atan",
+   "lo": -64,
+   "hi": 64,
+   "n": 4096,
+   "sha256": "6d4f0a971ab4d4ecc7ee747a9e43f93d79194f86a2a80bb4983ebe1c787e6dda"
+  },
+  {
+   "fn": "atan2",
+   "lo": -64,
+   "hi": 64,
+   "n": 4096,
+   "sha256": "8993fe9f14d144747e1005ae3e6e940692495b3baaaba7ef065c9b73122c5008"
+  },
+  {
+   "fn": "asin",
+   "lo": -1,
+   "hi": 1,
+   "n": 4096,
+   "sha256": "2e97439178c0ab946ddc2a530d0ba0f2e8a1227bc9596f4b2905be750c743774"
+  },
+  {
+   "fn": "acos",
+   "lo": -1,
+   "hi": 1,
+   "n": 4096,
+   "sha256": "1d0a554f5641fbe4abfffd7f4b60a93c2a3fa4f17f7d1d62b7bd011f003de8ee"
+  },
+  {
+   "fn": "tanh",
+   "lo": -8,
+   "hi": 8,
+   "n": 4096,
+   "sha256": "443b661bc1090d1463801ec00cfebee27bb369420d8e46476e73f5890c865a3a"
+  },
+  {
+   "fn": "sinh",
+   "lo": -8,
+   "hi": 8,
+   "n": 4096,
+   "sha256": "2f3fb326329853b56b40c45cf736bc82df30ca27348288db0984e9bfdb379025"
+  },
+  {
+   "fn": "cosh",
+   "lo": -8,
+   "hi": 8,
+   "n": 4096,
+   "sha256": "daf92f669e5b89a09bc2f6cfc94ab9a8eb04b3ec9e585abb0ee679499af669e8"
+  },
+  {
+   "fn": "expm1",
+   "lo": -4,
+   "hi": 4,
+   "n": 4096,
+   "sha256": "b2fe47d1cb32ea4f8c199416e710667261dd4a30530c08e4f943cdc692905730"
+  },
+  {
+   "fn": "log1p",
+   "lo": 0,
+   "hi": 64,
+   "n": 4096,
+   "sha256": "d06cb2e21058fcff01ee24616d6dddeb8fa2fdc77703075f96c00d95ec1a5d2f"
+  },
+  {
+   "fn": "sqrt",
+   "lo": 0,
+   "hi": 1024,
+   "n": 4096,
+   "sha256": "9758a7b92a01226522ad24c5f660eee5c76b472cb812be0f8e37c7f034858dd0"
+  },
+  {
+   "fn": "pow",
+   "lo": 0,
+   "hi": 4,
+   "ylo": -3,
+   "yhi": 3,
+   "n": 4096,
+   "sha256": "1bd023b65eb584390214c254fdbeb358ca52863d4c79938b91f3e496b99e8d56"
+  },
+  {
+   "fn": "cbrt",
+   "lo": -1024,
+   "hi": 1024,
+   "n": 4096,
+   "sha256": "a3b36205f1871dcb7eece29258d494a31b5c2b34e70008d3125d95f0e7c6d242"
+  },
+  {
+   "fn": "hypot",
+   "lo": -1024,
+   "hi": 1024,
+   "n": 4096,
+   "sha256": "7b772bb478491f0a5ac067c72ad871f2d1243c25babacbcd7e4ecfd904ab2c85"
+  }
+ ],
+ "resample": {
+  "width": 517,
+  "height": 389,
+  "cases": [
+   {
+    "kind": "rgba",
+    "w": 256,
+    "h": 193,
+    "sha256": "cebae8cb747ddf7904f857e680bb1a44de3b4f8e3c6ce07ae11d11356da74fe1"
+   },
+   {
+    "kind": "rgba",
+    "w": 300,
+    "h": 211,
+    "sha256": "da14041a9459daa3e7c5e6efe19b3c9efce15e6993e027dfc1a0c51b33dfc194"
+   },
+   {
+    "kind": "rgba",
+    "w": 700,
+    "h": 530,
+    "sha256": "19a4a448488ab27d3232d017abb3ac62c6cfdceda54e1fd0a3129136c6097b07"
+   },
+   {
+    "kind": "gray",
+    "w": 256,
+    "h": 193,
+    "sha256": "ddf254e713b0c7e222493ed94897db476419b721b11ff92351ddd1bac03d71b3"
+   },
+   {
+    "kind": "gray",
+    "w": 700,
+    "h": 530,
+    "sha256": "347c7110190f335c4f913619d64485e0ca90367f962d9aa29b781da52b98ae1b"
+   }
+  ]
+ },
+ "transform": [
+  {
+   "id": "working-to-source",
+   "sx": [
+    4080,
+    2048
+   ],
+   "sy": [
+    1836,
+    922
+   ],
+   "tx": 3,
+   "ty": 7,
+   "lo": -2048,
+   "hi": 6144,
+   "n": 4096,
+   "sha256": "2ba26281c84c8799f235267b563994c0abeb7cf6cdf82fcd1799fdc0c404d401"
+  },
+  {
+   "id": "subject-crop",
+   "sx": [
+    3,
+    4
+   ],
+   "sy": [
+    1,
+    2
+   ],
+   "tx": -12.5,
+   "ty": 3.25,
+   "lo": -2048,
+   "hi": 6144,
+   "n": 4096,
+   "sha256": "84a20e17e53bcbdfe1010d42d104759c9ca026736c4d70a2df627d538be4a313"
+  }
+ ]
+}

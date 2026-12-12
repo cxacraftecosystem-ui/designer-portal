@@ -1,8 +1,6 @@
 package com.offlinetracer.imaging
 
 import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 object Fft {
 
@@ -69,8 +67,8 @@ object Fft {
         val sign = if (inverse) 1.0 else -1.0
         for (i in cosT.indices) {
             val a = sign * 2.0 * PI * i / n
-            cosT[i] = cos(a)
-            sinT[i] = sin(a)
+            cosT[i] = StrictMath.cos(a)
+            sinT[i] = StrictMath.sin(a)
         }
     }
 

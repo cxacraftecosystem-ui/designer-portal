@@ -1,12 +1,9 @@
 package com.offlinetracer.vector
 
 import kotlin.math.abs
-import kotlin.math.acos
-import kotlin.math.atan2
 import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.sqrt
+import com.offlinetracer.imaging.DetMath
 
 object StrokeStyle {
 
@@ -93,7 +90,7 @@ object StrokeStyle {
             var by = 0.0
             if (hasPrev) {
                 val p = (i - 1 + n) % n
-                val l = Math.hypot(xs[i] - xs[p], ys[i] - ys[p])
+                val l = DetMath.hypot(xs[i] - xs[p], ys[i] - ys[p])
                 if (l > 0.0) {
                     ax = -(ys[i] - ys[p]) / l
                     ay = (xs[i] - xs[p]) / l
@@ -101,7 +98,7 @@ object StrokeStyle {
             }
             if (hasNext) {
                 val q = (i + 1) % n
-                val l = Math.hypot(xs[q] - xs[i], ys[q] - ys[i])
+                val l = DetMath.hypot(xs[q] - xs[i], ys[q] - ys[i])
                 if (l > 0.0) {
                     bx = -(ys[q] - ys[i]) / l
                     by = (xs[q] - xs[i]) / l
@@ -109,7 +106,7 @@ object StrokeStyle {
             }
             val sx = ax + bx
             val sy = ay + by
-            val l = Math.hypot(sx, sy)
+            val l = DetMath.hypot(sx, sy)
             var scale = 1.0
             if (l > 1e-9) {
                 px = sx / l
@@ -658,7 +655,7 @@ object StrokeStyle {
         val k = if (atStart) 0 else n - 2
         var dx = xs[k + 1] - xs[k]
         var dy = ys[k + 1] - ys[k]
-        val len = Math.hypot(dx, dy)
+        val len = DetMath.hypot(dx, dy)
         if (len == 0.0) return
         dx /= len
         dy /= len
@@ -669,11 +666,11 @@ object StrokeStyle {
             out.add(point(toX + ox * r, toY + oy * r))
             return
         }
-        val a0 = atan2(fromY - ys[i], fromX - xs[i])
+        val a0 = StrictMath.atan2(fromY - ys[i], fromX - xs[i])
         val steps = maxOf(1, ceil(Math.PI / RIBBON_ARC_STEP).toInt())
         for (s in 1 until steps) {
             val a = a0 - Math.PI * s / steps
-            out.add(point(xs[i] + r * cos(a), ys[i] + r * sin(a)))
+            out.add(point(xs[i] + r * StrictMath.cos(a), ys[i] + r * StrictMath.sin(a)))
         }
     }
 
@@ -690,7 +687,7 @@ object StrokeStyle {
         } else {
             for (i in 0 until RIBBON_DOT_SEGMENTS) {
                 val a = i.toDouble() / RIBBON_DOT_SEGMENTS * Math.PI * 2
-                pts.add(point(cx + r * cos(a), cy + r * sin(a)))
+                pts.add(point(cx + r * StrictMath.cos(a), cy + r * StrictMath.sin(a)))
             }
         }
         return ribbonPath(pts, id)
@@ -758,13 +755,13 @@ object StrokeStyle {
         var sag = err / r
         if (sag < 1e-4) sag = 1e-4
         if (sag > 0.5) sag = 0.5
-        val maxStep = 2 * acos(1 - sag)
+        val maxStep = 2 * StrictMath.acos(1 - sag)
         var steps = ceil(abs(delta) / maxStep).toInt()
         if (steps < 1) steps = 1
         if (steps > OUTLINE_MAX_ARC_STEPS) steps = OUTLINE_MAX_ARC_STEPS
         for (i in 1 until steps) {
             val a = a1 + delta * i / steps
-            out.add(P(cx + r * cos(a), cy + r * sin(a)))
+            out.add(P(cx + r * StrictMath.cos(a), cy + r * StrictMath.sin(a)))
         }
     }
 
@@ -802,8 +799,8 @@ object StrokeStyle {
                 out.add(P(v.x + mx * half * ratio, v.y + my * half * ratio))
             }
             LineJoin.ROUND -> {
-                val a1 = atan2(nPrevY, nPrevX)
-                val a2 = atan2(nNextY, nNextX)
+                val a1 = StrictMath.atan2(nPrevY, nPrevX)
+                val a2 = StrictMath.atan2(nNextY, nNextX)
                 var delta = a2 - a1
                 while (delta > Math.PI) delta -= 2 * Math.PI
                 while (delta < -Math.PI) delta += 2 * Math.PI
@@ -884,7 +881,7 @@ object StrokeStyle {
                 out.add(P(tip.x + nx * half + ux * half, tip.y + ny * half + uy * half))
                 out.add(P(tip.x - nx * half + ux * half, tip.y - ny * half + uy * half))
             }
-            LineCap.ROUND -> sagArc(out, tip.x, tip.y, half, atan2(ny, nx), -Math.PI, err)
+            LineCap.ROUND -> sagArc(out, tip.x, tip.y, half, StrictMath.atan2(ny, nx), -Math.PI, err)
             LineCap.BUTT -> return
         }
     }

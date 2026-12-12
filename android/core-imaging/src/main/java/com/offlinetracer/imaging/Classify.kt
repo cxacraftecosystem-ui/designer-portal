@@ -1,9 +1,6 @@
 package com.offlinetracer.imaging
 
-import kotlin.math.atan2
 import kotlin.math.ceil
-import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -320,7 +317,7 @@ object Classify {
         val kernel = DoubleArray(2 * radius + 1)
         var weight = 0.0
         for (k in -radius..radius) {
-            val v = exp(-(k * k).toDouble() / (2 * sigma * sigma))
+            val v = StrictMath.exp(-(k * k).toDouble() / (2 * sigma * sigma))
             kernel[k + radius] = v
             weight += v
         }
@@ -381,7 +378,7 @@ object Classify {
             val b = gy[i]
             val m = sqrt(a * a + b * b)
             if (m <= ClassifierSpec.ORIENTATION_FLOOR) continue
-            var ang = atan2(b, a)
+            var ang = StrictMath.atan2(b, a)
             if (ang < 0.0) ang += Math.PI
             if (ang >= Math.PI) ang -= Math.PI
             var bin = (ang / Math.PI * bins).toInt()
@@ -394,7 +391,7 @@ object Classify {
         var entropy = 0.0
         for (i in 0 until bins) {
             val p = hist[i] / total
-            if (p > 0.0) entropy -= p * ln(p)
+            if (p > 0.0) entropy -= p * StrictMath.log(p)
         }
 
         var bestBin = 0
@@ -409,7 +406,7 @@ object Classify {
             }
         }
         return OrientationStats(
-            entropy = clamp01(entropy / ln(bins.toDouble())),
+            entropy = clamp01(entropy / StrictMath.log(bins.toDouble())),
             concentration = clamp01(bestMass / total),
             dominant = (bestBin + 0.5) / bins * Math.PI,
         )

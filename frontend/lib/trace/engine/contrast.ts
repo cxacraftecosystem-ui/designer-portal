@@ -1,5 +1,6 @@
 import { GrayF, Px } from './buffers';
 import { gaussianBlur } from './convolve';
+import * as DetMath from './detMath';
 
 export function clahe(src: GrayF, tilesX = 8, tilesY = 8, clipLimit = 2): GrayF {
   const w = src.width;
@@ -132,7 +133,7 @@ export function gamma(src: GrayF, gammaValue: number): GrayF {
   const n = src.data.length;
   const out = new Float32Array(n);
   const d = src.data;
-  for (let i = 0; i < n; i++) out[i] = Math.pow(Px.clamp01(d[i]), inv);
+  for (let i = 0; i < n; i++) out[i] = DetMath.pow(Px.clamp01(d[i]), inv);
   return new GrayF(src.width, src.height, out);
 }
 
@@ -147,7 +148,7 @@ export function levels(src: GrayF, black: number, white: number, gammaValue: num
   const identityGamma = gammaValue === 1;
   for (let i = 0; i < n; i++) {
     const t = Px.clamp01((Px.clamp(d[i], Math.min(black, white), Math.max(black, white)) - black) * inv);
-    out[i] = identityGamma ? t : Math.pow(t, invG);
+    out[i] = identityGamma ? t : DetMath.pow(t, invG);
   }
   return new GrayF(src.width, src.height, out);
 }

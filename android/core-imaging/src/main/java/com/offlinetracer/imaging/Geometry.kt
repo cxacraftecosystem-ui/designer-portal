@@ -1,12 +1,9 @@
 package com.offlinetracer.imaging
 
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 object Geometry {
 
@@ -200,7 +197,7 @@ object Geometry {
         cy *= 0.25f
 
         val angle = FloatArray(4)
-        for (i in 0 until 4) angle[i] = atan2(quad[i * 2 + 1] - cy, quad[i * 2] - cx)
+        for (i in 0 until 4) angle[i] = StrictMath.atan2(quad[i * 2 + 1].toDouble() - cy, quad[i * 2].toDouble() - cx).toFloat()
         val order = intArrayOf(0, 1, 2, 3)
         for (i in 1 until 4) {
             val key = order[i]
@@ -243,8 +240,8 @@ object Geometry {
         }
 
         val rad = degrees.toDouble() * Math.PI / 180.0
-        val cosA = cos(rad)
-        val sinA = sin(rad)
+        val cosA = StrictMath.cos(rad)
+        val sinA = StrictMath.sin(rad)
         val outW: Int
         val outH: Int
         if (expand) {
@@ -440,7 +437,7 @@ object Geometry {
                 val s = ((lines[c] - lines[p]) * lines[c + 3] - (lines[c + 1] - lines[p + 1]) * lines[c + 2]) / cross
                 val ix = lines[p] + s * lines[p + 2]
                 val iy = lines[p + 1] + s * lines[p + 3]
-                if (Math.hypot(ix - x, iy - y) <= QUAD_CORNER_SHIFT) {
+                if (DetMath.hypot(ix - x, iy - y) <= QUAD_CORNER_SHIFT) {
                     x = ix
                     y = iy
                 }
@@ -461,7 +458,7 @@ object Geometry {
         out: DoubleArray,
         at: Int,
     ): Boolean {
-        val len = Math.hypot(bx - ax, by - ay)
+        val len = DetMath.hypot(bx - ax, by - ay)
         if (len < 1.0) return false
         val ux = (bx - ax) / len
         val uy = (by - ay) / len
@@ -499,11 +496,11 @@ object Geometry {
         if (count < QUAD_SIDE_MIN_PIXELS || !(sw > 0.0)) return false
         val mx = sx / sw
         val my = sy / sw
-        val angle = 0.5 * atan2(2 * (sxy / sw - mx * my), sxx / sw - mx * mx - (syy / sw - my * my))
+        val angle = 0.5 * StrictMath.atan2(2 * (sxy / sw - mx * my), sxx / sw - mx * mx - (syy / sw - my * my))
         out[at] = mx
         out[at + 1] = my
-        out[at + 2] = cos(angle)
-        out[at + 3] = sin(angle)
+        out[at + 2] = StrictMath.cos(angle)
+        out[at + 3] = StrictMath.sin(angle)
         return true
     }
 

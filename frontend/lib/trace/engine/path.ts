@@ -1,3 +1,5 @@
+import * as DetMath from './detMath';
+
 export interface VecPoint {
   readonly x: number;
   readonly y: number;
@@ -40,21 +42,31 @@ export const VecSeg = {
 } as const;
 
 export class Mat2D {
-  constructor(
-    readonly a: number,
-    readonly b: number,
-    readonly c: number,
-    readonly d: number,
-    readonly e: number,
-    readonly f: number,
-  ) {}
+  readonly a: number;
+  readonly b: number;
+  readonly c: number;
+  readonly d: number;
+  readonly e: number;
+  readonly f: number;
+
+  constructor(a: number, b: number, c: number, d: number, e: number, f: number) {
+    this.a = Math.fround(a);
+    this.b = Math.fround(b);
+    this.c = Math.fround(c);
+    this.d = Math.fround(d);
+    this.e = Math.fround(e);
+    this.f = Math.fround(f);
+  }
 
   apply(p: VecPoint): VecPoint {
-    return { x: this.a * p.x + this.c * p.y + this.e, y: this.b * p.x + this.d * p.y + this.f };
+    return {
+      x: Math.fround(this.a * p.x + this.c * p.y + this.e),
+      y: Math.fround(this.b * p.x + this.d * p.y + this.f),
+    };
   }
 
   meanScale(): number {
-    return Math.sqrt(Math.abs(this.a * this.d - this.b * this.c));
+    return Math.fround(Math.sqrt(Math.abs(this.a * this.d - this.b * this.c)));
   }
 
   times(o: Mat2D): Mat2D {
@@ -574,16 +586,16 @@ export class VecDocument {
   }
 
   transform(m: Mat2D): VecDocument {
-    const sx = Math.hypot(m.a, m.b);
-    const sy = Math.hypot(m.c, m.d);
+    const sx = Math.fround(DetMath.hypot(m.a, m.b));
+    const sy = Math.fround(DetMath.hypot(m.c, m.d));
     const k = m.meanScale();
     const layers = this.layers.map((layer) => ({
       ...layer,
       shapes: layer.shapes.map((s) => ({
         path: s.path.transform(m),
-        style: { ...s.style, strokeWidth: s.style.strokeWidth * k },
+        style: { ...s.style, strokeWidth: Math.fround(s.style.strokeWidth * k) },
       })),
     }));
-    return new VecDocument(this.width * sx, this.height * sy, layers, this.background);
+    return new VecDocument(Math.fround(this.width * sx), Math.fround(this.height * sy), layers, this.background);
   }
 }

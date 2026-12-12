@@ -671,8 +671,8 @@ internal object StageOps {
         val scaled = workingWidth != frameWidth || workingHeight != frameHeight
         if (!scaled && offsetX == 0 && offsetY == 0) return working
 
-        val sx = frameWidth.toFloat() / workingWidth.toFloat()
-        val sy = frameHeight.toFloat() / workingHeight.toFloat()
+        val sx = (frameWidth.toDouble() / workingWidth).toFloat()
+        val sy = (frameHeight.toDouble() / workingHeight).toFloat()
         val map = Mat2D.scale(sx, sy) * Mat2D.translate(offsetX.toFloat(), offsetY.toFloat())
         val out = working.transform(map)
         return out.copy(width = frameWidth.toFloat(), height = frameHeight.toFloat())

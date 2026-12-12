@@ -1,8 +1,6 @@
 package com.offlinetracer.imaging
 
-import kotlin.math.atan2
 import kotlin.math.ceil
-import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -31,7 +29,7 @@ object Convolve {
             val b = gy.data
             val out = FloatArray(a.size)
             Parallel.chunks(a.size, Parallel.PIXELS_MAP) { from, to ->
-                for (i in from until to) out[i] = atan2(b[i], a[i])
+                for (i in from until to) out[i] = StrictMath.atan2(b[i].toDouble(), a[i].toDouble()).toFloat()
             }
             return GrayF(gx.width, gx.height, out)
         }
@@ -51,7 +49,7 @@ object Convolve {
         var sum = 0.0
         for (i in 0 until n) {
             val d = (i - r).toDouble()
-            val v = exp(d * d * inv)
+            val v = StrictMath.exp(d * d * inv)
             k[i] = v
             sum += v
         }

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
 
-import { GrayF, RgbaImage } from "@/lib/trace/engine/buffers";
+import { GrayF, Mask, RgbaImage } from "@/lib/trace/engine/buffers";
 import { withOverrides, type TraceParams, type TraceParamsInput } from "@/lib/trace/engine/params";
 import { FillRule, VecDocument, compoundRuns, type VecPath } from "@/lib/trace/engine/path";
 import { profile } from "@/lib/trace/engine/classify";
@@ -319,14 +319,81 @@ function round(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }
 
-async function traceOnce(image: RgbaImage, params: TraceParams): Promise<Traced> {
+async function traceOnce(image: RgbaImage, params: TraceParams, stages?: string[]): Promise<Traced> {
   let gray: GrayF | null = null;
   let denoised: GrayF | null = null;
   const result = await run(image, params, undefined, undefined, true, (id: string, output: StageOutput) => {
     if (id === "grayscale" && output instanceof GrayF) gray = output;
     if (id === "denoise" && output instanceof GrayF) denoised = output;
+    if (stages !== undefined) stages.push(`${id}:${stageHash(output)}`);
   });
   return { result, gray, denoised };
+}
+
+function stageHash(output: StageOutput): string {
+  const parts: Buffer[] = [];
+  const i32 = (v: number) => {
+    const b = Buffer.alloc(4);
+    b.writeInt32LE(v | 0);
+    parts.push(b);
+  };
+  const f32 = (v: number) => {
+    const b = Buffer.alloc(4);
+    b.writeFloatLE(v);
+    parts.push(b);
+  };
+  const shapes = (list: readonly { path: VecPath }[]) => {
+    i32(list.length);
+    for (const { path: p } of list) {
+      f32(p.start.x);
+      f32(p.start.y);
+      i32(p.segments.length);
+      i32(p.closed ? 1 : 0);
+      for (const s of p.segments) {
+        if (s.kind === "line") {
+          i32(1);
+        } else if (s.kind === "cubic") {
+          i32(3);
+          f32(s.c1.x);
+          f32(s.c1.y);
+          f32(s.c2.x);
+          f32(s.c2.y);
+        } else {
+          i32(2);
+          f32(s.c.x);
+          f32(s.c.y);
+        }
+        f32(s.to.x);
+        f32(s.to.y);
+      }
+      i32(p.strokeWidths === null ? -1 : p.strokeWidths.length);
+      if (p.strokeWidths !== null) for (const w of p.strokeWidths) f32(w);
+    }
+  };
+  if (output instanceof RgbaImage) {
+    i32(output.width);
+    i32(output.height);
+    const b = Buffer.alloc(output.pixels.length * 4);
+    for (let k = 0; k < output.pixels.length; k++) b.writeUInt32LE(output.pixels[k], 4 * k);
+    parts.push(b);
+  } else if (output instanceof GrayF) {
+    i32(output.width);
+    i32(output.height);
+    parts.push(Buffer.from(new Float32Array(output.data).buffer));
+  } else if (output instanceof Mask) {
+    i32(output.width);
+    i32(output.height);
+    const b = Buffer.alloc(output.data.length);
+    for (let k = 0; k < output.data.length; k++) b[k] = output.data[k] ? 1 : 0;
+    parts.push(b);
+  } else if (output instanceof VecDocument) {
+    shapes(output.layers.flatMap((l) => l.shapes));
+  } else if (Array.isArray(output)) {
+    shapes(output as readonly { path: VecPath }[]);
+  } else {
+    i32(-1);
+  }
+  return createHash("sha256").update(Buffer.concat(parts)).digest("hex").slice(0, 16);
 }
 
 function sameSize(a: GrayF | null, b: GrayF | null): boolean {
@@ -609,7 +676,8 @@ async function corpusTrace(entry: CorpusEntry): Promise<Run> {
   const runs: Record<string, Run> = {};
   for (const preset of chosen) {
     try {
-      const a = await traceOnce(photo, preset.params);
+      const stages: string[] = [];
+      const a = await traceOnce(photo, preset.params, stages);
       const raster = rasterise(a.result.document);
       let stability: number | null = null;
       let perturbedError: string | null = null;
@@ -624,6 +692,7 @@ async function corpusTrace(entry: CorpusEntry): Promise<Run> {
         stability,
         perturbedError,
         svgSha256: createHash("sha256").update(writeSvg(a.result.document), "utf8").digest("hex"),
+        stageHashes: stages,
         totalMillis: a.result.totalMillis,
         notes: a.result.notes.length,
         ...efficiency(a.result),

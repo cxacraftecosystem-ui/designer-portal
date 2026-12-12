@@ -1,9 +1,7 @@
 package com.offlinetracer.imaging
 
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -92,14 +90,14 @@ object PageRectify {
         }
     }
 
-    private fun distanceBetween(a: PagePoint, b: PagePoint): Double = hypot(b.x - a.x, b.y - a.y)
+    private fun distanceBetween(a: PagePoint, b: PagePoint): Double = DetMath.hypot(b.x - a.x, b.y - a.y)
 
     private fun sineAt(a: PagePoint, b: PagePoint, c: PagePoint): Double {
         val ax = a.x - b.x
         val ay = a.y - b.y
         val cx = c.x - b.x
         val cy = c.y - b.y
-        val lengths = hypot(ax, ay) * hypot(cx, cy)
+        val lengths = DetMath.hypot(ax, ay) * DetMath.hypot(cx, cy)
         if (lengths == 0.0) return 0.0
         return abs(ax * cy - ay * cx) / lengths
     }
@@ -205,7 +203,7 @@ object PageRectify {
         val centreX = (points[0].x + points[1].x + points[2].x + points[3].x) / 4
         val centreY = (points[0].y + points[1].y + points[2].y + points[3].y) / 4
 
-        val ring = points.sortedBy { atan2(it.y - centreY, it.x - centreX) }
+        val ring = points.sortedBy { StrictMath.atan2(it.y - centreY, it.x - centreX) }
 
         var start = 0
         for (index in 1 until 4) {
@@ -224,10 +222,10 @@ object PageRectify {
         for (point in corners) if (!finite(point.x, point.y)) return null
         val (topLeft, topRight, bottomRight, bottomLeft) = corners
 
-        val top = hypot(topRight.x - topLeft.x, topRight.y - topLeft.y)
-        val bottom = hypot(bottomRight.x - bottomLeft.x, bottomRight.y - bottomLeft.y)
-        val left = hypot(bottomLeft.x - topLeft.x, bottomLeft.y - topLeft.y)
-        val right = hypot(bottomRight.x - topRight.x, bottomRight.y - topRight.y)
+        val top = DetMath.hypot(topRight.x - topLeft.x, topRight.y - topLeft.y)
+        val bottom = DetMath.hypot(bottomRight.x - bottomLeft.x, bottomRight.y - bottomLeft.y)
+        val left = DetMath.hypot(bottomLeft.x - topLeft.x, bottomLeft.y - topLeft.y)
+        val right = DetMath.hypot(bottomRight.x - topRight.x, bottomRight.y - topRight.y)
 
         var width = max(top, bottom)
         var height = max(left, right)
