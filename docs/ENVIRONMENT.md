@@ -154,7 +154,7 @@ below the line is a property of one deployment and changes without a code change
 | | |
 |---|---|
 | Engine | **PostgreSQL**. Any provider, any host, managed or self-run. |
-| Version | 17 — production's major (the managed database) and, since 2026-10-09, what `docker-compose.yml` runs locally (`postgres:17-alpine`) and CI's integration job applies every migration to (`postgres:17`). It was 16 locally and in CI until then. Nothing in the schema needs a version-specific feature. 18 is not supported yet: the pinned prisma-client-py 0.15.0 carries Prisma 5.17 engines that predate it (docs/OPEN_FINDINGS.md). |
+| Version | 17 — production's major (the managed database) and, since 2026-10-09, what `docker-compose.yml` runs locally (`postgres:17.11-alpine3.24`) and CI's integration job applies every migration to (`pgvector/pgvector:0.8.7-pg17-trixie`). It was 16 locally and in CI until then. Nothing in the schema needs a version-specific feature. 18 is not supported yet: the pinned prisma-client-py 0.15.0 carries Prisma 5.17 engines that predate it (docs/OPEN_FINDINGS.md). |
 | Extensions | **None.** `grep -r "CREATE EXTENSION" backend/prisma/migrations/` returns one hit and it is inside a comment explaining why `pg_trgm` was *not* adopted. A stock server is enough. |
 | Connection | One `DATABASE_URL` in libpq/Prisma form. TLS for any non-loopback host — see `DATABASE_REQUIRE_SSL` below. |
 | Pooling | The application does not require an external pooler. Prisma opens `DATABASE_CONNECTION_LIMIT` connections per worker; whether those land on a pooler or on the server is the deployment's business. |

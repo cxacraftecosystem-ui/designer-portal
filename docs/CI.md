@@ -506,7 +506,7 @@ the runner, runs on **upstream CPython 3.15.2**, a python-build-standalone build
 SHA-256 and installed on the box root-owned under `/opt/cpython/3.15.2+20261026` (`BOX_PYTHON_*` in
 `deploy-backend.yml`, the same four values in `infra/terraform/user_data.sh`, held together by
 `backend/tests/test_box_interpreter_pin.py`) — not Ubuntu 26.04's own Python and not the deadsnakes
-PPA; `backend/Dockerfile` is on `python:3.15-slim-trixie`; CI's backend jobs and `e2e-live.yml` run
+PPA; `backend/Dockerfile` is on `python:3.15.3-slim-trixie`; CI's backend jobs and `e2e-live.yml` run
 3.15 with `check-latest`, and the backend job warns on any run whose patch differs from the box's pin;
 and the lock's header says it was compiled with Python 3.15. `backend/pyproject.toml` requires `>= 3.14` (0.0.8), not `>= 3.15`, only so Dependabot's pip scan, which supports 3.10 to 3.14,
 keeps reading `backend/`; ruff targets `py315`. The step from 3.14.8 to 3.15 is in
@@ -820,7 +820,7 @@ described in §1.5.
 `revert` are paths relative to the repository root, and must not include the test files.
 `to` is the commit before the fix. The `Failing-first proofs` job checks out the full history, runs
 the runner's self-test (`scripts/ci/test_failing_first.py`, with no database), then migrates the same
-`pgvector/pgvector:pg17` service as the integration job and runs `scripts/ci/failing_first.py`. For
+`pgvector/pgvector:0.8.7-pg17-trixie` service as the integration job and runs `scripts/ci/failing_first.py`. For
 each entry, the runner:
 
 1. checks out `revert` at `to` (a path that did not exist at `to` is removed);

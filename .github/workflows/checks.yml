@@ -540,7 +540,7 @@ jobs:
 
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: pgvector/pgvector:0.8.7-pg17-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -600,7 +600,7 @@ jobs:
           set -euo pipefail
           docker run -d --name qv2-minio -p 9000:9000 \
             -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z server /data
+            docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z server /data
           for i in $(seq 1 30); do
             if docker exec qv2-minio mcli alias set local http://127.0.0.1:9000 minioadmin minioadmin >/dev/null 2>&1; then break; fi
             sleep 2
@@ -749,7 +749,7 @@ jobs:
 
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: pgvector/pgvector:0.8.7-pg17-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -847,7 +847,7 @@ jobs:
 
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: pgvector/pgvector:0.8.7-pg17-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -1007,7 +1007,7 @@ jobs:
         working-directory: backend
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: pgvector/pgvector:0.8.7-pg17-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

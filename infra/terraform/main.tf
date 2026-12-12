@@ -97,7 +97,7 @@
 ###############################################################################
 
 terraform {
-  # ─── THE FLOOR IS THE NEWEST TERRAFORM, 1.16.5 (2026-09-30) ─────────────────
+  # ─── THE FLOOR IS THE NEWEST TERRAFORM, 1.17.3 (2026-12-02) ─────────────────
   # It was 1.10.0 — the release that brought `use_lockfile` (S3-native state
   # locking, in the backend below), without which `terraform init` rejects the
   # argument outright. That is still the hard minimum. The floor now sits at the
@@ -105,7 +105,7 @@ terraform {
   # that last wrote it should not be the next to write it, and the repository's
   # rule is to run the latest stable toolchain everywhere. Raise it with each
   # Terraform release you adopt (checkpoint-api.hashicorp.com/v1/check/terraform).
-  required_version = ">= 1.16.5"
+  required_version = ">= 1.17.3"
 
   # ─── THE REMOTE STATE, AND WHY IT LIVES IN THE MEDIA BUCKET ────────────────
   #
@@ -222,7 +222,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.68"
+      version = "~> 6.75"
     }
     # Added 2026-09-17 for `data.archive_file` in cost_report.tf, which zips the cost-report
     # Lambda's single source file at plan time. The alternative is committing a binary .zip and
