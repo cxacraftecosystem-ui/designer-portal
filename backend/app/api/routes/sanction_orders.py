@@ -172,11 +172,15 @@ async def revoke_credential_link(
 
 
 
+async def awaiting_sanction_body() -> dict[str, Any]:
+    return {"awaiting": await sanction_orders.awaiting_count()}
+
+
 @router.get("/awaiting-count")
 async def awaiting_sanction_count(
     _: Any = Depends(require_sanction_recorder),
 ) -> dict[str, Any]:
-    return {"awaiting": await sanction_orders.awaiting_count()}
+    return await awaiting_sanction_body()
 
 
 @router.get("")

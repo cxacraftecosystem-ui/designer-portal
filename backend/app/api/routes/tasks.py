@@ -703,18 +703,14 @@ async def create_task_batch(
 
 
 
-@router.get("")
-async def list_tasks(
-    current_user: Any = Depends(get_current_user),
-    view: str = Query("assigned"),
-    statusFilter: str | None = Query(None, alias="status"),
-    workshopId: str | None = Query(None),
-    assigneeId: str | None = Query(None),
-    batchId: str | None = Query(None),
-    withDerived: bool = Query(True),
-    withStatusCounts: bool = Query(False),
-    page: int = Query(1, ge=1),
-    pageSize: int = Query(20, ge=1, le=100),
+def task_where(
+    current_user: Any,
+    *,
+    view: str = "assigned",
+    status_filter: str | None = None,
+    workshop_id: str | None = None,
+    assignee_id: str | None = None,
+    batch_id: str | None = None,
 ) -> dict[str, Any]:
     if view not in VIEWS:
         raise HTTPException(
@@ -731,15 +727,43 @@ async def list_tasks(
             )
         if view == "created":
             where["createdById"] = current_user.id
-        if assigneeId:
-            where["assigneeId"] = assigneeId
-    if statusFilter:
-        assert_status_value(statusFilter)
-        where["status"] = statusFilter
-    if workshopId:
-        where["workshopId"] = workshopId
-    if batchId:
-        where["batchId"] = batchId
+        if assignee_id:
+            where["assigneeId"] = assignee_id
+    if status_filter:
+        assert_status_value(status_filter)
+        where["status"] = status_filter
+    if workshop_id:
+        where["workshopId"] = workshop_id
+    if batch_id:
+        where["batchId"] = batch_id
+    return where
+
+
+async def open_task_total(user: Any) -> int:
+    return await db.assignedtask.count(where=task_where(user, status_filter="OPEN"))
+
+
+@router.get("")
+async def list_tasks(
+    current_user: Any = Depends(get_current_user),
+    view: str = Query("assigned"),
+    statusFilter: str | None = Query(None, alias="status"),
+    workshopId: str | None = Query(None),
+    assigneeId: str | None = Query(None),
+    batchId: str | None = Query(None),
+    withDerived: bool = Query(True),
+    withStatusCounts: bool = Query(False),
+    page: int = Query(1, ge=1),
+    pageSize: int = Query(20, ge=1, le=100),
+) -> dict[str, Any]:
+    where = task_where(
+        current_user,
+        view=view,
+        status_filter=statusFilter,
+        workshop_id=workshopId,
+        assignee_id=assigneeId,
+        batch_id=batchId,
+    )
 
     page, page_size, skip = normalize_pagination(page, pageSize)
     reads: list[Any] = [

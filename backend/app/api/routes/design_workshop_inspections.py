@@ -56,24 +56,28 @@ async def _workshop_or_404(workshop_id: str) -> Any:
 
 
 
-@router.get("/awaiting-count")
-async def awaiting_inspection_count(current_user: Any = Depends(require_inspector)) -> dict[str, int]:
+async def awaiting_inspection_body(user: Any) -> dict[str, int]:
     waiting = await db.designworkshop.find_many(
         where={
             "deletedAt": None,
             "submissionRound": {"gt": 0},
             "status": "PRE_SUBMISSION",
-            "AND": [inspectable_by_clause(current_user.id)],
+            "AND": [inspectable_by_clause(user.id)],
         },
     )
     if not waiting:
         return {"awaiting": 0}
     rounds = {row.id: int(row.submissionRound or 0) for row in waiting}
     mine = await db.dwinspectionfeedback.find_many(
-        where={"actorId": current_user.id, "designWorkshopId": {"in": list(rounds)}},
+        where={"actorId": user.id, "designWorkshopId": {"in": list(rounds)}},
     )
     reviewed = {row.designWorkshopId for row in mine if int(row.round) == rounds.get(row.designWorkshopId)}
     return {"awaiting": sum(1 for workshop_id in rounds if workshop_id not in reviewed)}
+
+
+@router.get("/awaiting-count")
+async def awaiting_inspection_count(current_user: Any = Depends(require_inspector)) -> dict[str, int]:
+    return await awaiting_inspection_body(current_user)
 
 
 @router.get("/eligible-inspectors")

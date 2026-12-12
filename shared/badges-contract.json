@@ -1,0 +1,21 @@
+{
+  "contract": "badges",
+  "version": 1,
+  "enforcedBy": [
+    "backend/tests/test_badges.py"
+  ],
+  "method": "GET",
+  "path": "/api/badges",
+  "keys": [
+    "unreadNotifications",
+    "openTasks",
+    "pendingAccess",
+    "awaitingApproval",
+    "awaitingInspection",
+    "awaitingSanction",
+    "preferences"
+  ],
+  "ttlSeconds": 15,
+  "freshParameter": "fresh",
+  "freshValue": "1"
+}
