@@ -769,6 +769,16 @@ CLI still fetches its `debian-openssl-3.0.x` engine there, which libssl.so.3 run
 `resolute-pgdg` for backup-db's `postgresql-client-17`, and kubectl/kustomize/AWS CLI/gh/jq still
 preinstalled. Moving to the next image is the same one-word change in every job, made deliberately.
 
+**The emulator jobs can borrow the owner's machine.** `android-emulator.yml` and Design fidelity start with a
+`Pick the runner for the emulator jobs` job on `ubuntu-26.04`. It gives the organisation's self-hosted runner
+labelled `vars.EMULATOR_RUNNER` (`iit-fast`: one machine with KVM that runs one job at a time) to one emulator
+job of the run, the longest, and only while that runner is online and idle and no other job already waits for
+it. Every other emulator job runs on `ubuntu-26.04`, and so does every emulator job when the variable is unset,
+when `GH_RUNNER_ADMIN_PAT` is not available to the run, or when the pull request comes from a fork, so nothing
+ever queues for the machine. There, `.github/actions/bare-runner` installs what the hosted image ships (JDK 25,
+the Android SDK, the emulator's libraries, the AWS CLI) and `.github/actions/bare-runner-cleanup` removes the
+containers the job started. Delete the variable to keep every job on GitHub's runners.
+
 ---
 
 ### 1.7 CI speed: concurrency, path filters, shards and failing-first proofs (0.0.15)

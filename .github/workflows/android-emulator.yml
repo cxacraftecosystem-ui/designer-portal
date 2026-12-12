@@ -31,10 +31,66 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pick-runner:
+    name: Pick the runner for the emulator jobs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+      claimant: ${{ steps.pick.outputs.claimant }}
+    steps:
+      - name: Give the owner's runner to one emulator job when it is online and idle
+        id: pick
+        env:
+          CLAIMANT: ${{ (inputs.unit-tests != '' || inputs.device-tests != '') && 'targeted' || inputs.parts == 'interview' && 'interview:phone' || 'instrumented:2' }}
+          LABEL: ${{ vars.EMULATOR_RUNNER }}
+          HOSTED: ubuntu-26.04
+          EVENT: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          RUNNERS_TOKEN: ${{ secrets.GH_RUNNER_ADMIN_PAT }}
+          GH_TOKEN: ${{ github.token }}
+          REPOS: designer-portal documentation-portal
+          WORKFLOWS: android-emulator.yml design-fidelity.yml
+        run: |
+          set -uo pipefail
+          pick() {
+            echo "runner=$1" >> "$GITHUB_OUTPUT"
+            echo "claimant=$CLAIMANT" >> "$GITHUB_OUTPUT"
+            echo "${CLAIMANT:-No emulator job} runs on $1: $2" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          [ -n "$CLAIMANT" ] || pick "$HOSTED" "no emulator job runs in this run"
+          [ -n "$LABEL" ] || pick "$HOSTED" "EMULATOR_RUNNER is unset"
+          if [ "$EVENT" = pull_request ] && [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            pick "$HOSTED" "a pull request from a fork stays on GitHub's runners"
+          fi
+          [ -n "$RUNNERS_TOKEN" ] || pick "$HOSTED" "GH_RUNNER_ADMIN_PAT is not available to this run"
+          runners="$(curl -fsS --retry 2 --max-time 20 -H "Authorization: Bearer $RUNNERS_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/orgs/$GITHUB_REPOSITORY_OWNER/actions/runners?per_page=100")" \
+            || pick "$HOSTED" "the organisation's runners did not answer"
+          idle="$(jq -r --arg l "$LABEL" '[.runners[] | select(.status == "online" and (.busy | not) and any(.labels[]; .name == $l)) | .name] | join(", ")' <<< "$runners")" \
+            || pick "$HOSTED" "the list of the organisation's runners could not be read"
+          [ -n "$idle" ] || pick "$HOSTED" "no runner labelled $LABEL is online and idle"
+          for repo in $REPOS; do
+            for wf in $WORKFLOWS; do
+              runs="$(gh api "repos/$GITHUB_REPOSITORY_OWNER/$repo/actions/workflows/$wf/runs?status=in_progress&per_page=100" --jq '.workflow_runs[].id')" \
+                || pick "$HOSTED" "the running $wf runs of $repo could not be listed"
+              for id in $runs; do
+                [ "$id" != "$GITHUB_RUN_ID" ] || continue
+                waiting="$(gh api "repos/$GITHUB_REPOSITORY_OWNER/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" --jq "[.jobs[] | select(.status == \"queued\" and any(.labels[]; . == \"$LABEL\"))] | length")" \
+                  || pick "$HOSTED" "the jobs of $repo run $id could not be listed"
+                [ "$waiting" = 0 ] || pick "$HOSTED" "a job of $repo run $id already waits for $LABEL"
+              done
+            done
+          done
+          pick "$LABEL" "$idle is online and idle, and no other job waits for it"
+
   targeted:
     name: Targeted tests on an API ${{ inputs.api-level || '37.0' }} emulator
-    if: ${{ inputs.unit-tests != '' || inputs.device-tests != '' }}
-    runs-on: ${{ (vars.HEAVY_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.HEAVY_RUNNER || 'ubuntu-26.04' }}
+    needs: pick-runner
+    if: ${{ !cancelled() && (inputs.unit-tests != '' || inputs.device-tests != '') }}
+    runs-on: ${{ needs.pick-runner.outputs.claimant == 'targeted' && needs.pick-runner.outputs.runner || 'ubuntu-26.04' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -159,9 +215,10 @@ jobs:
           services: ${{ toJSON(job.services) }}
 
   instrumented:
-    if: ${{ inputs.unit-tests == '' && inputs.device-tests == '' && inputs.parts != 'interview' }}
+    needs: pick-runner
+    if: ${{ !cancelled() && (inputs.unit-tests == '' && inputs.device-tests == '' && inputs.parts != 'interview') }}
     name: connectedDebugAndroidTest on an emulator (shard ${{ matrix.shard }} of 2)
-    runs-on: ${{ (vars.HEAVY_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.HEAVY_RUNNER || 'ubuntu-26.04' }}
+    runs-on: ${{ needs.pick-runner.outputs.claimant == format('instrumented:{0}', matrix.shard) && needs.pick-runner.outputs.runner || 'ubuntu-26.04' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -349,8 +406,9 @@ jobs:
 
   interview:
     name: Take-interview flow on a ${{ matrix.device }} against a CI backend
-    if: ${{ inputs.unit-tests == '' && inputs.device-tests == '' }}
-    runs-on: ${{ (vars.HEAVY_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.HEAVY_RUNNER || 'ubuntu-26.04' }}
+    needs: pick-runner
+    if: ${{ !cancelled() && (inputs.unit-tests == '' && inputs.device-tests == '') }}
+    runs-on: ${{ needs.pick-runner.outputs.claimant == format('interview:{0}', matrix.device) && needs.pick-runner.outputs.runner || 'ubuntu-26.04' }}
     timeout-minutes: 75
     strategy:
       fail-fast: false

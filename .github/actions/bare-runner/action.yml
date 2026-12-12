@@ -3,7 +3,7 @@ description: Installs on a self-hosted runner what GitHub's ubuntu image already
 
 inputs:
   android:
-    description: Install the Android SDK with cmdline-tools latest, platform-tools, platform 37.2 and build-tools 37.0.0
+    description: Install JDK 25 and the Android SDK with cmdline-tools latest, platform-tools, platform 37.2 and build-tools 37.0.0
     required: false
     default: "false"
   emulator:
@@ -35,6 +35,12 @@ runs:
         if [ ! -f /etc/apt/apt.conf.d/99iit-lock-timeout ]; then
           echo 'DPkg::Lock::Timeout "600";' | sudo tee /etc/apt/apt.conf.d/99iit-lock-timeout > /dev/null
         fi
+        . /etc/os-release
+        echo "$PRETTY_NAME, kernel $(uname -r), $(nproc) threads"
+
+    - name: Install the host tools the setup steps and fetch scripts call
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/apt-install.sh" ca-certificates curl unzip jq xz-utils
 
     - name: Keep the Android SDK and AVDs in this runner slot
       if: inputs.android == 'true' || inputs.emulator == 'true'
@@ -43,12 +49,20 @@ runs:
         set -euo pipefail
         slot="$HOME/.iit-runner/${RUNNER_NAME:-default}"
         mkdir -p "$slot/android-sdk" "$slot/android-user/avd"
+        rm -rf "${slot:?}/android-sdk/cmdline-tools"
         {
           echo "ANDROID_SDK_ROOT=$slot/android-sdk"
           echo "ANDROID_HOME=$slot/android-sdk"
           echo "ANDROID_USER_HOME=$slot/android-user"
           echo "ANDROID_AVD_HOME=$slot/android-user/avd"
         } >> "$GITHUB_ENV"
+
+    - name: Install JDK 25 for sdkmanager
+      if: inputs.android == 'true' || inputs.emulator == 'true'
+      uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+      with:
+        distribution: temurin
+        java-version: "25"
 
     - name: Install the Android SDK
       if: inputs.android == 'true' || inputs.emulator == 'true'
@@ -80,19 +94,11 @@ runs:
     - name: Install the shared libraries the emulator loads
       if: inputs.emulator == 'true'
       shell: bash
-      run: |
-        set -euo pipefail
-        asound=libasound2t64
-        apt-cache show "$asound" > /dev/null 2>&1 || asound=libasound2
-        wanted=(libpulse0 libgl1 libegl1 libgbm1 libdrm2 libnss3 libnspr4 libxcomposite1 libxcursor1 libxdamage1 libxi6 libxrandr2 libxtst6 libxkbfile1 libxkbcommon0 libx11-xcb1 libdbus-1-3 libbz2-1.0 "$asound")
-        missing=()
-        for p in "${wanted[@]}"; do
-          dpkg -s "$p" > /dev/null 2>&1 || missing+=("$p")
-        done
-        if [ "${#missing[@]}" -gt 0 ]; then
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends "${missing[@]}"
-        fi
+      run: >-
+        bash "$GITHUB_ACTION_PATH/apt-install.sh"
+        libc6 libstdc++6 zlib1g libbz2-1.0 libdbus-1-3 libnss3 libnspr4 libpulse0 libasound2t64
+        libgl1 libegl1 libgbm1 libdrm2 libfontconfig1 libx11-6 libx11-xcb1 libxcb1 libxext6 libxfixes3
+        libxcomposite1 libxcursor1 libxdamage1 libxi6 libxrandr2 libxtst6 libxkbfile1 libxkbcommon0
 
     - name: Install the AWS CLI for this job
       if: inputs.aws == 'true'
@@ -116,16 +122,6 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        wanted=(fontconfig fonts-dejavu-core fonts-dejavu-mono fonts-liberation fonts-noto-color-emoji)
-        missing=()
-        for p in "${wanted[@]}"; do
-          if ! dpkg -s "$p" > /dev/null 2>&1 && apt-cache show "$p" > /dev/null 2>&1; then
-            missing+=("$p")
-          fi
-        done
-        if [ "${#missing[@]}" -gt 0 ]; then
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends "${missing[@]}"
-          fc-cache -f > /dev/null
-        fi
+        bash "$GITHUB_ACTION_PATH/apt-install.sh" fontconfig fonts-dejavu-core fonts-dejavu-mono fonts-liberation fonts-noto-color-emoji
+        fc-cache -f > /dev/null
         fc-list : family | sort -u
