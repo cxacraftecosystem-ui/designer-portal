@@ -2,6 +2,7 @@ package com.designprototype.workshop.ui.designworkshop
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.designprototype.workshop.data.ExportScale
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
@@ -59,6 +61,7 @@ fun DwSketchTraceExportCard(
     nodeCount: Int,
     frameNote: String = "",
     isPreview: Boolean,
+    mmPerPx: Double? = null,
     exporter: DwTraceExporter,
     busy: Boolean,
     onBusyChange: (Boolean) -> Unit,
@@ -109,6 +112,11 @@ fun DwSketchTraceExportCard(
             color = MaterialTheme.field.muted,
             style = MaterialTheme.typography.bodySmall,
             lineHeight = 16.sp,
+        )
+
+        DwTraceExportSize(
+            label = ExportScale.exportSizeLabel(documentWidth.toDouble(), documentHeight.toDouble(), mmPerPx),
+            scaled = mmPerPx != null && documentWidth > 0 && documentHeight > 0,
         )
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -231,6 +239,7 @@ fun DwSketchTraceExportCard(
                                     documentHeight = documentHeight,
                                     documentBackground = documentBackground,
                                     traceSvg = traceSvg,
+                                    mmPerPx = mmPerPx,
                                     sourceName = sourceName,
                                     shapeCount = shapeCount,
                                     nodeCount = nodeCount,
@@ -368,6 +377,7 @@ private suspend fun dwWriteTraceExport(
     documentHeight: Int,
     documentBackground: Int?,
     traceSvg: String,
+    mmPerPx: Double?,
     sourceName: String,
     shapeCount: Int,
     nodeCount: Int,
@@ -377,7 +387,14 @@ private suspend fun dwWriteTraceExport(
     val bytes: ByteArray = when (plan) {
         is DwTraceExportPlan.Refused -> return DwTraceWriteOutcome.Refused(plan.reason)
 
-        is DwTraceExportPlan.FromTraceSvg -> traceSvg.toByteArray(Charsets.UTF_8)
+        is DwTraceExportPlan.FromTraceSvg -> dwTraceScaledSvg(
+            svg = traceSvg,
+            geometry = geometry,
+            width = documentWidth,
+            height = documentHeight,
+            background = dwTraceExportBackground(documentBackground),
+            mmPerPx = mmPerPx,
+        ).toByteArray(Charsets.UTF_8)
 
         is DwTraceExportPlan.FromPlatformRaster -> {
             val handle = geometry
@@ -404,6 +421,7 @@ private suspend fun dwWriteTraceExport(
                     width = documentWidth,
                     height = documentHeight,
                     format = format,
+                    mmPerPx = mmPerPx,
                     background = dwTraceExportBackground(documentBackground),
                     provenanceNote = dwTraceProvenanceNote(
                         sourceName = sourceName,
@@ -435,4 +453,21 @@ private suspend fun dwWriteTraceExport(
         ),
         note = note,
     )
+}
+
+@Composable
+internal fun DwTraceExportSize(label: String, scaled: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .border(1.dp, MaterialTheme.field.hairline, RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(
+            label,
+            color = if (scaled) MaterialTheme.colorScheme.onSurface else MaterialTheme.field.muted,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (scaled) FontWeight.SemiBold else FontWeight.Medium,
+        )
+    }
 }
