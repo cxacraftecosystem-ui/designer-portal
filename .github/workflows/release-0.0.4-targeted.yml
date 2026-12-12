@@ -109,7 +109,7 @@ jobs:
       - name: The other portal, for the shared-file parity tests
         working-directory: .
         env:
-          PEER: cxacraftecosystem-ui/documentation-portal
+          PEER: ${{ github.repository_owner }}/documentation-portal
           BRANCH: ${{ github.ref_name }}
           PEER_ENV_NAMES: CROSS_PORTAL_PEER_REPO SIBLING_REPO
         run: bash scripts/ci/peer_checkout.sh

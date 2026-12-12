@@ -1,0 +1,152 @@
+name: Bare runner
+description: Installs on a self-hosted runner what GitHub's ubuntu image already ships and the job needs
+
+inputs:
+  android:
+    description: Install JDK 25 and the Android SDK with cmdline-tools latest, platform-tools, platform 37.2 and build-tools 37.0.0
+    required: false
+    default: "false"
+  emulator:
+    description: Open /dev/kvm to the runner user and install the shared libraries the Android emulator loads
+    required: false
+    default: "false"
+  aws:
+    description: Install the AWS CLI for this job only
+    required: false
+    default: "false"
+  fonts:
+    description: Install the font packages GitHub's ubuntu image ships, so screenshots match the hosted ones
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Give this runner slot its own state directory and let apt wait for its lock
+      shell: bash
+      run: |
+        set -euo pipefail
+        slot="$HOME/.iit-runner/${RUNNER_NAME:-default}"
+        mkdir -p "$slot"
+        {
+          echo "IIT_JOB_STARTED=$(date -u +%s)"
+          echo "IIT_SLOT_DIR=$slot"
+        } >> "$GITHUB_ENV"
+        if [ ! -f /etc/apt/apt.conf.d/99iit-lock-timeout ]; then
+          echo 'DPkg::Lock::Timeout "600";' | sudo tee /etc/apt/apt.conf.d/99iit-lock-timeout > /dev/null
+        fi
+        . /etc/os-release
+        echo "$PRETTY_NAME, kernel $(uname -r), $(nproc) threads"
+
+    - name: Install the host tools the setup steps and fetch scripts call
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/apt-install.sh" ca-certificates curl unzip jq xz-utils
+
+    - name: Keep the Android SDK and AVDs in this runner slot
+      if: inputs.android == 'true' || inputs.emulator == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        slot="$HOME/.iit-runner/${RUNNER_NAME:-default}"
+        mkdir -p "$slot/android-sdk" "$slot/android-user/avd"
+        {
+          echo "ANDROID_SDK_ROOT=$slot/android-sdk"
+          echo "ANDROID_HOME=$slot/android-sdk"
+          echo "ANDROID_USER_HOME=$slot/android-user"
+          echo "ANDROID_AVD_HOME=$slot/android-user/avd"
+        } >> "$GITHUB_ENV"
+
+    - name: Install JDK 25 for sdkmanager
+      if: inputs.android == 'true' || inputs.emulator == 'true'
+      uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+      with:
+        distribution: temurin
+        java-version: "25"
+
+    - name: Reuse the Android SDK already in this slot and install only what it lacks
+      id: sdk
+      if: inputs.android == 'true' || inputs.emulator == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        sdk="$ANDROID_HOME"
+        sm="$sdk/cmdline-tools/latest/bin/sdkmanager"
+        if [ ! -x "$sm" ]; then
+          echo "No cmdline-tools in $sdk yet, so setup-android installs the SDK"
+          echo "fresh=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        echo "$sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+        echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+        missing=()
+        [ -x "$sdk/platform-tools/adb" ] || missing+=("platform-tools")
+        [ -f "$sdk/platforms/android-37.2/android.jar" ] || missing+=("platforms;android-37.2")
+        [ -x "$sdk/build-tools/37.0.0/aapt2" ] || missing+=("build-tools;37.0.0")
+        if [ "${#missing[@]}" -gt 0 ]; then
+          yes | "$sm" --licenses > /dev/null 2>&1 || true
+          "$sm" "${missing[@]}" > /dev/null
+        fi
+        echo "Reusing $sdk with cmdline-tools $(sed -n 's/^Pkg.Revision=//p' "$sdk/cmdline-tools/latest/source.properties"); installed: ${missing[*]:-nothing}"
+        ls "$sdk/system-images"/*/* -d 2> /dev/null || true
+
+    - name: Install the Android SDK
+      if: (inputs.android == 'true' || inputs.emulator == 'true') && steps.sdk.outputs.fresh == 'true'
+      uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      with:
+        cmdline-tools-version: "15859902"
+        log-accepted-android-sdk-licenses: "false"
+        packages: "cmdline-tools;latest platform-tools platforms;android-37.2 build-tools;37.0.0"
+
+    - name: Open /dev/kvm to the runner user
+      if: inputs.emulator == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ ! -e /dev/kvm ]; then
+          echo "::error::/dev/kvm does not exist on this runner, so the emulator cannot boot"
+          exit 1
+        fi
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+          | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+        if sudo udevadm control --reload-rules 2> /dev/null; then
+          sudo udevadm trigger --name-match=kvm || true
+        fi
+        if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+          sudo chmod 0666 /dev/kvm
+        fi
+        ls -l /dev/kvm
+
+    - name: Install the shared libraries the emulator loads
+      if: inputs.emulator == 'true'
+      shell: bash
+      run: >-
+        bash "$GITHUB_ACTION_PATH/apt-install.sh"
+        libc6 libstdc++6 zlib1g libbz2-1.0 libdbus-1-3 libnss3 libnspr4 libpulse0 libasound2t64
+        libgl1 libegl1 libgbm1 libdrm2 libfontconfig1 libx11-6 libx11-xcb1 libxcb1 libxext6 libxfixes3
+        libxcomposite1 libxcursor1 libxdamage1 libxi6 libxrandr2 libxtst6 libxkbfile1 libxkbcommon0
+
+    - name: Install the AWS CLI for this job
+      if: inputs.aws == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if command -v aws > /dev/null; then
+          aws --version
+          exit 0
+        fi
+        dir="$RUNNER_TEMP/awscli"
+        mkdir -p "$dir"
+        curl -fsSL --retry 3 --retry-delay 5 -o "$dir/awscliv2.zip" https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+        unzip -q "$dir/awscliv2.zip" -d "$dir"
+        "$dir/aws/install" --install-dir "$dir/install" --bin-dir "$dir/bin" > /dev/null
+        echo "$dir/bin" >> "$GITHUB_PATH"
+        "$dir/bin/aws" --version
+
+    - name: Install the fonts GitHub's ubuntu image ships
+      if: inputs.fonts == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/apt-install.sh" fontconfig fonts-dejavu-core fonts-dejavu-mono fonts-liberation fonts-noto-color-emoji
+        fc-cache -f > /dev/null
+        fc-list : family | sort -u

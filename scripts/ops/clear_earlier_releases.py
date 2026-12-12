@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 DEFAULT_API = "https://d3ekigkotd1xa2.cloudfront.net"
-DEFAULT_REPO = "cxacraftecosystem-ui/designer-portal"
+DEFAULT_REPO = "craftecosystem-ui/designer-portal"
 DEFAULT_APP = "DesignWorkshop"
 DEFAULT_KEEP = "0.0.1"
 S3_HOST = re.compile(r"^(?P<bucket>[a-z0-9.-]+)\.s3(?:\.dualstack)?\.(?P<region>[a-z0-9-]+)\.amazonaws\.com$")
