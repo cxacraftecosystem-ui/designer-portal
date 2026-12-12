@@ -459,7 +459,7 @@ One release per platform at a time: everything is batched, checked once and depl
 
 | Layer | Stack |
 |---|---|
-| Web | Next.js 16, React 19, Tailwind 4, framer-motion 14, GSAP 3, TypeScript 7 for checks and 6 for tooling |
+| Web | Next.js 16, React 19, Tailwind 4, framer-motion 15, GSAP 3, TypeScript 7 for checks and 6 for tooling |
 | API | FastAPI on Python 3.15, prisma-client-py 0.15, ReportLab, ffmpeg |
 | Android | Kotlin 2.4, Jetpack Compose, ML Kit, LiteRT, sherpa-onnx |
 | Data | Postgres 17, S3 with presigned uploads, CloudFront |

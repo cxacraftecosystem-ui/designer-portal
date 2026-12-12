@@ -5,7 +5,7 @@ description: GSAP in this repo — the one thing it owns and why, the timeline-o
 
 # GSAP — the imperative exception
 
-`gsap@3.15.0` is installed and is used by **exactly one file**:
+`gsap@3.15.1` is installed and is used by **exactly one file**:
 `frontend/components/guide/useGsapHeadline.ts`. That is deliberate and worth preserving.
 
 ## 1. When GSAP is the right answer here — and when it is not
