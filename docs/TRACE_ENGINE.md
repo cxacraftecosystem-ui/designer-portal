@@ -1224,3 +1224,50 @@ What it says, as of 2026-12-12:
   - Run on the clean images, it scores only 25.9 dB (lines), 34.8 dB (motif) and 33.7 dB (texture) against them, so it rewrites clean synthetic content (thin strokes and flat colour edges) rather than only removing noise. The mean grey level moves by less than 0.007, so this is not a brightness shift.
   - The SIDD camera-noise training set is out of distribution for this procedural set, as the export's own sigma-25 check also showed (2026-12-12). Real photographs are the open test.
 - **Time.** One 256x192 NAFNet tile took 1.3 to 1.8 s on one WASM thread on a CI runner (2026-12-12).
+
+#### The NAFNet result is the model, not the pipeline (checked 2026-12-12)
+
+designer-portal's "Trace models denoise check" workflow runs the upstream NAFNet code at `2b4af71e` with its own `LayerNormFunction` and the original checkpoint in PyTorch, next to the shipped `model.fp16.onnx` in onnxruntime 1.32.0. It covers the 27 bench images and three natural photos (`skimage.data` astronaut, coffee and chelsea, used only in CI) with Gaussian 5, 10 and 20 and JPEG 30, 50 and 70.
+- **The pipeline is right.** PyTorch and ORT, both untiled, differ by at most 0.13 of a level wherever both pad the same way. The bench's own web numbers match the Python ORT numbers to 0.01 dB.
+  - Upstream pads with zeros to a multiple of 16; the apps repeat the edge pixel. On sizes that need padding (motif, coffee, chelsea), the two differ by up to 54 levels near the border, and the PSNR moves either way, by up to 1.9 dB.
+  - RGB order is right: BGR scores 0.3 to 1.9 dB lower.
+- **The bench ran one tile.** The images are 256x192, smaller than the 256 px tile, so tiling never touched the bench numbers. The TLC model (NAFNetLocal, local pooling over a 384 px window) equals the global one at this size.
+- **Tiling on photos is fine.** Against TLC run untiled, the 256/32 tiling is 0.4 to 1.3 levels off on average, and it scores 0.0 to 0.5 dB above untiled global pooling. Wider overlap (64, 96, 128) gains at most 0.08 dB and costs 17 to 50% more tiles, so 256/32 stays. The 102-level spread above comes from 64 px tiles on a synthetic pattern.
+- **What NAFNet does.** It softens and lightens hard strokes: 99.9% of its error on the clean line image lies within 2 px of an edge. On clean natural photos it scores only 31.7 to 35.4 dB, so it removes real detail as well as noise. It beats the noisy input only at Gaussian 10 and above, Poisson, and on photos. It never beats classical Clean photo on any bench image, by 4.8 to 17 dB. The likely cause is the domain gap: SIDD is real sensor noise, and the bench is synthetic noise on graphics.
+
+| Family | Variant | Noisy | Clean photo | PyTorch untiled | ORT untiled | ORT tiled 256/32 |
+|---|---|---|---|---|---|---|
+| lines | clean | — | — | 25.94 / 0.974 | 25.94 / 0.974 | 25.94 / 0.974 |
+| lines | gauss-5 | 37.77 / 0.889 | 45.70 / 0.995 | 26.30 / 0.967 | 26.30 / 0.967 | 26.30 / 0.967 |
+| lines | gauss-10 | 32.42 / 0.726 | 40.93 / 0.990 | 28.09 / 0.970 | 28.10 / 0.970 | 28.10 / 0.970 |
+| lines | gauss-20 | 27.32 / 0.535 | 33.48 / 0.978 | 26.47 / 0.954 | 26.47 / 0.954 | 26.47 / 0.954 |
+| lines | jpeg-30 / 50 / 70 | 31.34 / 33.62 / 36.32 | 31.34 / 34.01 / 37.02 | 25.45 / 25.74 / 25.84 | 25.45 / 25.74 / 25.84 | 25.45 / 25.74 / 25.84 |
+| motif | clean | — | — | 34.05 / 0.978 | 34.79 / 0.982 | 34.79 / 0.982 |
+| motif | gauss-5 | 37.63 / 0.863 | 49.32 / 0.993 | 34.65 / 0.977 | 34.74 / 0.979 | 34.74 / 0.979 |
+| motif | gauss-10 | 31.67 / 0.631 | 44.53 / 0.986 | 36.47 / 0.973 | 36.10 / 0.972 | 36.10 / 0.972 |
+| motif | gauss-20 | 26.06 / 0.361 | 38.58 / 0.968 | 33.12 / 0.961 | 31.21 / 0.961 | 31.21 / 0.961 |
+| motif | jpeg-30 / 50 / 70 | 39.43 / 41.75 / 44.51 | 39.45 / 41.79 / 44.58 | 33.68 / 33.76 / 33.80 | 34.27 / 34.41 / 34.49 | 34.27 / 34.41 / 34.49 |
+| texture | clean | — | — | 33.75 / 0.990 | 33.75 / 0.990 | 33.75 / 0.990 |
+| texture | gauss-5 | 37.66 / 0.951 | 41.12 / 0.984 | 33.61 / 0.983 | 33.61 / 0.983 | 33.61 / 0.983 |
+| texture | gauss-10 | 31.59 / 0.837 | 39.52 / 0.989 | 33.43 / 0.956 | 33.44 / 0.956 | 33.44 / 0.956 |
+| texture | gauss-20 | 25.64 / 0.607 | 33.79 / 0.978 | 29.38 / 0.903 | 29.38 / 0.903 | 29.38 / 0.903 |
+| texture | jpeg-30 / 50 / 70 | 36.12 / 38.17 / 40.84 | 36.15 / 38.17 / 40.84 | 32.78 / 33.13 / 33.39 | 32.78 / 33.13 / 33.40 | 32.78 / 33.13 / 33.40 |
+
+Each cell gives PSNR in dB / SSIM, measured on grey against the clean image. The JPEG rows give PSNR only.
+
+| Photo | Variant | Noisy | PyTorch untiled | PyTorch TLC | ORT tiled 256/32 |
+|---|---|---|---|---|---|
+| astronaut 512x512 | clean | — | 33.97 | 34.14 | 34.46 |
+| astronaut 512x512 | gauss-10 | 31.93 | 32.97 | 32.98 | 32.91 |
+| astronaut 512x512 | gauss-20 | 26.05 | 28.75 | 28.91 | 28.85 |
+| coffee 600x400 | gauss-20 | 25.98 | 29.22 | 29.15 | 29.21 |
+| chelsea 451x300 | gauss-10 | 31.64 | 34.77 | 34.77 | 35.01 |
+
+**Offer decision (2026-12-12): built, not offered.** `learned.denoise.offered` in `spec.json` is `false`. While it is false, `learnedOffer("denoise", …)` returns nothing on the web, and `dwLearnedDenoiseStep` and `learnedDenoiseStep` return nothing on Android. No download card, probe or option appears, even when the server lists the model and the device passes the gate. Set it to `true` only after a benchmark run marks the denoiser as beneficial.
+
+**At release, real photos decide.** The private corpus (`s3://designrepo-media-626159998512/trace-bench/v1/`) can be read only by a workflow on `main`. Add a job to the private bench workflow that runs the denoise check's ORT path (tiled 256/32) and classical Clean photo on every corpus photo. Real photos have no clean reference, so score each one three ways:
+- edge F-score stability between the photo and a re-shot of it;
+- noise measured in flat regions before and after;
+- a blind side-by-side.
+
+Flip the flag only if NAFNet wins on most photos with no loss of stroke detail.

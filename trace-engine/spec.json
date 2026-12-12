@@ -76,7 +76,7 @@
       },
       {
         "value": "MODEL",
-        "label": "Learned edges",
+        "label": "Learned (motifs; weaker on texture)",
         "selectable": false
       }
     ],
@@ -2273,7 +2273,8 @@
       "overlap": 32,
       "multiple": 16,
       "budgetWebMs": 20000,
-      "budgetAndroidMs": 30000
+      "budgetAndroidMs": 30000,
+      "offered": false
     }
   }
 }

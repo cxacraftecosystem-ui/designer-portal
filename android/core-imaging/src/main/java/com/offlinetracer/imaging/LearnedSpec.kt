@@ -24,4 +24,5 @@ object LearnedSpec {
     const val DENOISE_MULTIPLE = 16
     const val DENOISE_BUDGET_WEB_MS = 20000
     const val DENOISE_BUDGET_ANDROID_MS = 30000
+    const val DENOISE_OFFERED = false
 }

@@ -162,7 +162,7 @@ export const ENUM_OPTIONS: Readonly<Record<string, readonly SpecOption[]>> = {
     },
     {
       "value": "MODEL",
-      "label": "Learned edges",
+      "label": "Learned (motifs; weaker on texture)",
       "selectable": false,
     },
   ],
@@ -2414,6 +2414,7 @@ export const LEARNED = {
     "multiple": 16,
     "budgetWebMs": 20000,
     "budgetAndroidMs": 30000,
+    "offered": false,
   },
 } as const;
 

@@ -47,10 +47,12 @@ fun dwLearnedDenoiseStep(
     installed: Boolean,
     downloading: Boolean,
     probe: DenoiseProbe?,
+    beneficial: Boolean = LearnedCleanPhoto.BENEFICIAL,
 ): DwLearnedStep? {
+    if (!beneficial) return null
     val step = dwLearnedStep(offered, installed, downloading) ?: return null
     if (step != DwLearnedStep.READY) return step
-    return if (LearnedCleanPhoto.offered(probe)) DwLearnedStep.READY else null
+    return if (LearnedCleanPhoto.offered(probe, beneficial)) DwLearnedStep.READY else null
 }
 
 fun dwLearnedProgress(received: Long, total: Long): Float =

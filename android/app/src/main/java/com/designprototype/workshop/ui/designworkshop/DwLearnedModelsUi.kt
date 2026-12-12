@@ -55,6 +55,7 @@ import com.offlinetracer.models.LearnedEdges
 import com.offlinetracer.models.OrtRunner
 import com.offlinetracer.pipeline.CancellationToken
 import com.offlinetracer.pipeline.CleanPhotoOptions
+import com.offlinetracer.pipeline.Spec
 import java.util.concurrent.TimeUnit
 import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
@@ -86,10 +87,13 @@ internal fun dwLearnedEdgePatch(): Map<String, DwTraceValue> = mapOf(
 
 internal fun dwLearnedEdgeChipLabel(learned: DwTraceLearned): String =
     if (learned.step == DwLearnedStep.DOWNLOAD) {
-        "${LearnedSpec.EDGE_LABEL} · ${dwBytesLabel(learned.bytes)}"
+        "$DW_LEARNED_EDGE_CHOICE · ${dwBytesLabel(learned.bytes)}"
     } else {
-        LearnedSpec.EDGE_LABEL
+        DW_LEARNED_EDGE_CHOICE
     }
+
+internal val DW_LEARNED_EDGE_CHOICE: String =
+    Spec.ENUM_OPTIONS["EdgeEngine"].orEmpty().firstOrNull { it.value == LearnedSpec.EDGE_OPTION }?.label ?: LearnedSpec.EDGE_LABEL
 
 internal fun dwLearnedDenoiseEstimate(probe: DenoiseProbe): String =
     "About ${ceil(probe.estimateMs / 1000.0).toLong().coerceAtLeast(1L)} s for this photo"

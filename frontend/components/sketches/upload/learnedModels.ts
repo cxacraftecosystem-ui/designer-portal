@@ -1,5 +1,5 @@
 import { bytes } from "@/lib/format";
-import { EdgeEngine, LEARNED } from "@/lib/trace/engine/spec.generated";
+import { ENUM_OPTIONS, EdgeEngine, LEARNED } from "@/lib/trace/engine/spec.generated";
 import type { TraceParams, TraceParamsInput } from "@/lib/trace/traceClient";
 import type { ArtifactFile, ImageModelRole } from "@/lib/trace/models/catalogue";
 import { offeredFiles, type ListedArtifact } from "@/lib/trace/models/manifest";
@@ -27,16 +27,21 @@ export type LearnedDenoiseRecord = {
 
 export const LEARNED_EDGE_ENGINE: string = LEARNED.edge.option;
 
+export const LEARNED_EDGE_CHOICE: string =
+  ENUM_OPTIONS.EdgeEngine.find((option) => option.value === LEARNED_EDGE_ENGINE)?.label ?? LEARNED.edge.label;
+
 export function learnedLabel(role: ImageModelRole): string {
-  return role === "edge" ? LEARNED.edge.label : LEARNED.denoise.label;
+  return role === "edge" ? LEARNED_EDGE_CHOICE : LEARNED.denoise.label;
 }
 
 export function learnedOffer(
   role: ImageModelRole,
   listing: readonly ListedArtifact[] | null,
-  probe: DeviceProbe | null
+  probe: DeviceProbe | null,
+  denoiseBeneficial: boolean = LEARNED.denoise.offered
 ): LearnedOffer | null {
   if (listing === null || probe === null) return null;
+  if (role === "denoise" && !denoiseBeneficial) return null;
   if (modelGateRefusal(learnedEntry(role), probe) !== null) return null;
   const wanted = learnedDownloads(role, probe);
   const listed = offeredFiles(listing, wanted);
@@ -66,7 +71,7 @@ export function edgeEngineOptions<T extends { value: string; label: string }>(
   ready: boolean
 ): { value: string; label: string }[] {
   const out = options.filter((option) => option.value !== LEARNED_EDGE_ENGINE).map((option) => ({ value: option.value, label: option.label }));
-  if (offer !== null && offer.role === "edge" && ready) out.push({ value: LEARNED_EDGE_ENGINE, label: offer.label });
+  if (offer !== null && offer.role === "edge" && ready) out.push({ value: LEARNED_EDGE_ENGINE, label: LEARNED_EDGE_CHOICE });
   return out;
 }
 

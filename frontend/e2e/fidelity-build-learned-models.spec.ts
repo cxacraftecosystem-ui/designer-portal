@@ -34,7 +34,7 @@ const LISTING = parseModelListing({
 });
 const PROBE = { wasm: true, webGpu: true, deviceMemoryGb: 8, crossOriginIsolated: false, hardwareConcurrency: 8 };
 const EDGE = learnedOffer("edge", LISTING, PROBE)!;
-const DENOISE = learnedOffer("denoise", LISTING, PROBE)!;
+const DENOISE = learnedOffer("denoise", LISTING, PROBE, true)!;
 
 function state(offer: LearnedOffer | null, ready: boolean, fraction: number | null, failed = false): LearnedModelState {
   return {
@@ -174,7 +174,7 @@ async function shoot(scene: string, body: string, width: number, theme: "light" 
 
 for (const width of WIDTHS) {
   test(`impl LearnedModels trace settings at ${width}`, async () => {
-    expect(SETTINGS).toContain("Learned edges");
+    expect(SETTINGS).toContain("Learned (motifs; weaker on texture)");
     expect(SETTINGS).toContain("14.4 MB download");
     await shoot("trace-settings", SETTINGS, width, "light");
     if (width !== 768) await shoot("trace-settings", SETTINGS, width, "dark");

@@ -106,17 +106,19 @@ class DwLearnedModelsTest {
         val quick = DenoiseProbe(12, 800.0, 9_600.0, budget)
         val slow = DenoiseProbe(40, 900.0, 36_000.0, budget)
         assertEquals(30_000L, LearnedCleanPhoto.BUDGET_MS)
-        assertEquals(DwLearnedStep.READY, dwLearnedDenoiseStep(offered = true, installed = true, downloading = false, probe = quick))
-        assertNull(dwLearnedDenoiseStep(offered = true, installed = true, downloading = false, probe = slow))
-        assertNull(dwLearnedDenoiseStep(offered = true, installed = true, downloading = false, probe = null))
-        assertEquals(DwLearnedStep.DOWNLOAD, dwLearnedDenoiseStep(offered = true, installed = false, downloading = false, probe = null))
+        assertEquals(DwLearnedStep.READY, dwLearnedDenoiseStep(offered = true, installed = true, downloading = false, probe = quick, beneficial = true))
+        assertNull(dwLearnedDenoiseStep(offered = true, installed = true, downloading = false, probe = quick))
+        assertNull(dwLearnedDenoiseStep(offered = true, installed = true, downloading = false, probe = slow, beneficial = true))
+        assertNull(dwLearnedDenoiseStep(offered = true, installed = true, downloading = false, probe = null, beneficial = true))
+        assertEquals(DwLearnedStep.DOWNLOAD, dwLearnedDenoiseStep(offered = true, installed = false, downloading = false, probe = null, beneficial = true))
+        assertNull(dwLearnedDenoiseStep(offered = true, installed = false, downloading = false, probe = null))
         assertEquals("About 10 s for this photo", dwLearnedDenoiseEstimate(quick))
     }
 
     @Test
     fun theEdgeChoiceNamesItsSizeUntilItIsHere() {
-        assertEquals("Learned edges · 255 kB", dwLearnedEdgeChipLabel(DwTraceLearned(DwLearnedStep.DOWNLOAD, DW_IMAGE_MODEL_TEED.file.bytes)))
-        assertEquals("Learned edges", dwLearnedEdgeChipLabel(DwTraceLearned(DwLearnedStep.READY, DW_IMAGE_MODEL_TEED.file.bytes)))
+        assertEquals("Learned (motifs; weaker on texture) · 255 kB", dwLearnedEdgeChipLabel(DwTraceLearned(DwLearnedStep.DOWNLOAD, DW_IMAGE_MODEL_TEED.file.bytes)))
+        assertEquals("Learned (motifs; weaker on texture)", dwLearnedEdgeChipLabel(DwTraceLearned(DwLearnedStep.READY, DW_IMAGE_MODEL_TEED.file.bytes)))
         assertEquals(
             mapOf("edge.engine" to DwTraceValue.Choice("MODEL"), "edge.modelId" to DwTraceValue.Choice(teed)),
             dwLearnedEdgePatch(),

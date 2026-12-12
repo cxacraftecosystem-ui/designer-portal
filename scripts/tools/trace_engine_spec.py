@@ -49,6 +49,7 @@ KT_COLOUR_OUT = ROOT / "android" / "core-vector" / "src" / "main" / "java" / "co
 KT_LEARNED_OUT = ROOT / "android" / "core-imaging" / "src" / "main" / "java" / "com" / "offlinetracer" / "imaging" / "LearnedSpec.kt"
 LEARNED_INTS = ("bytes", "tile", "overlap", "multiple", "budgetWebMs", "budgetAndroidMs")
 LEARNED_STRINGS = ("option", "label", "method", "modelId", "fileName", "sha256")
+LEARNED_BOOLS = ("offered",)
 FRAME_KINDS = ("proxy", "source", "scaled", "working")
 COLOUR_INTS = ("maxLongEdge", "bilateralRadius", "rangeTableScale", "sampleStride", "seed", "autoStartK", "maxIterations", "majorityPasses")
 NOISE_INTS = (
@@ -262,6 +263,9 @@ def validate_learned(spec):
             elif name in LEARNED_STRINGS:
                 if not isinstance(value, str) or not value:
                     fail(f"{where} must be a non-empty string")
+            elif name in LEARNED_BOOLS:
+                if not isinstance(value, bool):
+                    fail(f"{where} must be true or false")
             elif not isinstance(value, (int, float)) or isinstance(value, bool):
                 fail(f"{where} must be a number")
         for name in ("modelId", "fileName", "bytes", "sha256", "tile", "overlap", "multiple", "label"):
@@ -274,7 +278,7 @@ def validate_learned(spec):
     edge_values = {o["value"] for o in spec["enums"]["EdgeEngine"]}
     if learned["edge"].get("option") not in edge_values:
         fail("learned.edge.option must be an EdgeEngine value")
-    for name in ("method", "budgetWebMs", "budgetAndroidMs"):
+    for name in ("method", "budgetWebMs", "budgetAndroidMs", "offered"):
         if name not in learned["denoise"]:
             fail(f"learned.denoise.{name} is missing")
 
@@ -872,6 +876,8 @@ def render_kt_learned(spec):
                 out.append(f"    const val {const} = {int(value)}")
             elif name in LEARNED_STRINGS:
                 out.append(f"    const val {const} = {kstr(value)}")
+            elif name in LEARNED_BOOLS:
+                out.append(f"    const val {const} = {'true' if value else 'false'}")
             else:
                 out.append(f"    const val {const} = {kdouble(value)}")
     out.append("}")

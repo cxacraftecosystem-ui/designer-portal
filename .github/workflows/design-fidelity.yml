@@ -212,6 +212,7 @@ jobs:
             mkdir -p "$SHOTS" && "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" pull "/sdcard/Android/data/$APP_ID/files/design-fidelity/." "$SHOTS/"
             ls -R "$SHOTS"
             test -s "$SHOTS/AndroidLearnedModels/impl-android-edges-phone.png"
+            test -s "$SHOTS/AndroidLearnedModels/impl-android-edges-downloading-phone.png"
             test -s "$SHOTS/AndroidLearnedModels/impl-android-edges-ready-phone.png"
             test -s "$SHOTS/AndroidLearnedModels/impl-android-edges-tablet.png"
             test -s "$SHOTS/AndroidLearnedModels/impl-android-denoise-phone.png"

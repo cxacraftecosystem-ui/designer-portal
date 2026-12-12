@@ -62,7 +62,7 @@ const SWITCH_ON = listing(row([TEED]), row([NAFNET]), row(RUNTIME));
 test("with the switch off the listing names no image model, so neither model is offered and the edge choice is unchanged", () => {
   for (const off of [listing(), parseModelListing([]), parseModelListing({ artifacts: [] }), parseModelListing(null)]) {
     expect(learnedOffer("edge", off, LAPTOP)).toBeNull();
-    expect(learnedOffer("denoise", off, HIGH_TIER)).toBeNull();
+    expect(learnedOffer("denoise", off, HIGH_TIER, true)).toBeNull();
   }
   expect(edgeEngineOptions(BASE_OPTIONS, null, false)).toEqual(BASE_OPTIONS);
   expect(edgeEngineOptions([...BASE_OPTIONS, { value: LEARNED_EDGE_ENGINE, label: LEARNED.edge.label }], null, true)).toEqual(BASE_OPTIONS);
@@ -83,14 +83,21 @@ test("a model is offered only when every file of its download is listed with the
 test("a device the gate refuses is offered nothing", () => {
   expect(learnedOffer("edge", SWITCH_ON, { ...LAPTOP, wasm: false })).toBeNull();
   expect(learnedOffer("edge", SWITCH_ON, { ...LAPTOP, deviceMemoryGb: 1 })).toBeNull();
-  expect(learnedOffer("denoise", SWITCH_ON, LAPTOP)).toBeNull();
-  expect(learnedOffer("denoise", SWITCH_ON, { ...HIGH_TIER, deviceMemoryGb: 4 })).toBeNull();
-  expect(learnedOffer("denoise", SWITCH_ON, { ...HIGH_TIER, deviceMemoryGb: null })).not.toBeNull();
+  expect(learnedOffer("denoise", SWITCH_ON, LAPTOP, true)).toBeNull();
+  expect(learnedOffer("denoise", SWITCH_ON, { ...HIGH_TIER, deviceMemoryGb: 4 }, true)).toBeNull();
+  expect(learnedOffer("denoise", SWITCH_ON, { ...HIGH_TIER, deviceMemoryGb: null }, true)).not.toBeNull();
+});
+
+test("the learned denoiser stays hidden until a benchmark marks it as beneficial", () => {
+  expect(LEARNED.denoise.offered).toBe(false);
+  expect(learnedOffer("denoise", SWITCH_ON, HIGH_TIER)).toBeNull();
+  expect(learnedOffer("denoise", SWITCH_ON, HIGH_TIER, true)).not.toBeNull();
+  expect(learnedOffer("edge", SWITCH_ON, LAPTOP)).not.toBeNull();
 });
 
 test("an offered model shows its label and the whole download size, and becomes a choice once stored", () => {
   const edge = learnedOffer("edge", SWITCH_ON, LAPTOP)!;
-  expect(edge.label).toBe("Learned edges");
+  expect(edge.label).toBe("Learned (motifs; weaker on texture)");
   expect(edge.bytes).toBe(TEED.bytes + ORT_RUNTIME_BINARIES.wasm.bytes);
   expect(edge.files.map((file) => file.url)).toEqual([
     `/api/model-artifacts/${TEED.artifactId}/files/${TEED.fileName}`,
@@ -103,20 +110,20 @@ test("an offered model shows its label and the whole download size, and becomes 
   expect(learnedPercent(null)).toBe(0);
 
   expect(edgeEngineOptions(BASE_OPTIONS, edge, false)).toEqual(BASE_OPTIONS);
-  expect(edgeEngineOptions(BASE_OPTIONS, edge, true)).toEqual([...BASE_OPTIONS, { value: "MODEL", label: "Learned edges" }]);
+  expect(edgeEngineOptions(BASE_OPTIONS, edge, true)).toEqual([...BASE_OPTIONS, { value: "MODEL", label: "Learned (motifs; weaker on texture)" }]);
   expect(learnedEdgePatch()).toEqual({ edge: { engine: "MODEL", modelId: "teed-biped-5-opset17" } });
 
   const chosen = { ...DEFAULT_PARAMS, edge: { ...DEFAULT_PARAMS.edge, engine: "MODEL", modelId: LEARNED.edge.modelId } } as typeof DEFAULT_PARAMS;
   expect(edgeEngineValue(chosen, edge, true)).toBe("MODEL");
   expect(edgeEngineValue(chosen, null, false)).toBe("FDOG");
 
-  const denoise = learnedOffer("denoise", SWITCH_ON, HIGH_TIER)!;
+  const denoise = learnedOffer("denoise", SWITCH_ON, HIGH_TIER, true)!;
   expect(denoise.label).toBe("Learned denoise");
   expect(denoise.bytes).toBe(NAFNET.bytes + ORT_RUNTIME_BINARIES.webgpu.bytes);
 });
 
 test("Learned denoise is offered only once stored and only when the time-budget probe passes", () => {
-  const denoise = learnedOffer("denoise", SWITCH_ON, HIGH_TIER)!;
+  const denoise = learnedOffer("denoise", SWITCH_ON, HIGH_TIER, true)!;
   const within = { tiles: 12, firstTileMs: 800, estimateMs: 9600, budgetMs: LEARNED.denoise.budgetWebMs, withinBudget: true };
   const over = { ...within, estimateMs: 31_000, withinBudget: false };
   expect(denoiseOffered(denoise, true, within)).toBe(true);

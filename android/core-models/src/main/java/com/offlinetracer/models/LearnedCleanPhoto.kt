@@ -64,7 +64,9 @@ object LearnedCleanPhoto {
 
     private val reportJson = Json { encodeDefaults = true }
 
-    fun offered(probe: DenoiseProbe?): Boolean = probe != null && probe.withinBudget
+    val BENEFICIAL: Boolean = LearnedSpec.DENOISE_OFFERED
+
+    fun offered(probe: DenoiseProbe?, beneficial: Boolean = BENEFICIAL): Boolean = beneficial && probe != null && probe.withinBudget
 
     fun probe(width: Int, height: Int, runner: TensorRunner, budgetMs: Long = BUDGET_MS): DenoiseProbe =
         Nafnet.probe(width, height, runner, budgetMs)
