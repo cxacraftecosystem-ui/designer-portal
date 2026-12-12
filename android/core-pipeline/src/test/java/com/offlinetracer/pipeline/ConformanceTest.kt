@@ -554,6 +554,122 @@ class ConformanceTest {
         return problems
     }
 
+    @Test
+    fun cleanPhotoEvensOutTheLightingAndKeepsTheColours() {
+        val cases = json.parseToJsonElement(File(root, FIXTURES_FILE).readText()).jsonObject["cleanPhoto"]!!.jsonArray
+            .map { it.jsonObject }
+        assertTrue(cases.isNotEmpty(), "fixtures.json lists no clean photo cases")
+        val expected = json.parseToJsonElement(File(expectedDir, "clean-photo.json").readText()).jsonObject["cases"]!!.jsonObject
+        assertEquals(cases.map { it["id"]!!.jsonPrimitive.content }, expected.keys.toList())
+        val problems = ArrayList<String>()
+        for (c in cases) {
+            val id = c["id"]!!.jsonPrimitive.content
+            val limits = c["limits"]!!.jsonObject
+            val input = decodeInput(File(root, c["input"]!!.jsonPrimitive.content))
+            val even = decodeInput(File(root, c["evenlyLit"]!!.jsonPrimitive.content))
+            val evenLighting = c["options"]!!.jsonObject["evenLighting"]?.jsonPrimitive?.content == "true"
+            val result = CleanPhoto.run(input, CleanPhotoOptions(evenLighting = evenLighting))
+            val out = result.image
+            var lumaIn = 0.0
+            var lumaOut = 0.0
+            var hue = 0.0
+            var hued = 0
+            var saturation = 0.0
+            var lit = 0
+            for (i in input.pixels.indices) {
+                lumaIn += lumaOf(input.pixels[i])
+                lumaOut += lumaOf(out.pixels[i])
+                val a = hsvOf(input.pixels[i])
+                val b = hsvOf(out.pixels[i])
+                if (a[2] < 0.08) continue
+                saturation += abs(b[1] - a[1])
+                lit++
+                if (a[1] < 0.2) continue
+                val turn = abs(b[0] - a[0])
+                hue += if (turn > 180) 360 - turn else turn
+                hued++
+            }
+            val actual = mapOf(
+                "luminanceChange" to (lumaOut - lumaIn) / lumaIn,
+                "hueDegrees" to if (hued == 0) 0.0 else hue / hued,
+                "saturation" to if (lit == 0) 0.0 else saturation / lit,
+                "inputGradient" to lightingGradient(input, even),
+                "residualGradient" to lightingGradient(out, even),
+            )
+            if (!result.report.flattened) problems.add("$id: even lighting did not run")
+            if (abs(actual.getValue("luminanceChange")) > limits["luminance"]!!.jsonPrimitive.double) problems.add("$id: mean luminance moved")
+            if (actual.getValue("hueDegrees") > limits["hueDegrees"]!!.jsonPrimitive.double) problems.add("$id: hue moved")
+            if (actual.getValue("saturation") > limits["saturation"]!!.jsonPrimitive.double) problems.add("$id: saturation moved")
+            if (actual.getValue("residualGradient") > limits["residualGradient"]!!.jsonPrimitive.double) problems.add("$id: the gradient stayed")
+            val want = expected[id]!!.jsonObject
+            if (rgbaSha(out) != want["sha256"]!!.jsonPrimitive.content) problems.add("$id: the cleaned pixels differ from the web engine's")
+            for ((key, value) in actual) {
+                val other = want[key]!!.jsonPrimitive.double
+                if (abs(value - other) > 1e-9) problems.add("$id.$key: $value against the web engine's $other")
+            }
+        }
+        assertTrue(problems.isEmpty(), problems.joinToString("\n"))
+    }
+
+    private fun lumaOf(p: Int): Double =
+        0.299 * ((p ushr 16) and 0xFF) + 0.587 * ((p ushr 8) and 0xFF) + 0.114 * (p and 0xFF)
+
+    private fun hsvOf(p: Int): DoubleArray {
+        val r = (p ushr 16) and 0xFF
+        val g = (p ushr 8) and 0xFF
+        val b = p and 0xFF
+        val max = if (r > g) (if (r > b) r else b) else if (g > b) g else b
+        val min = if (r < g) (if (r < b) r else b) else if (g < b) g else b
+        val d = (max - min).toDouble()
+        var h = 0.0
+        if (d > 0) {
+            h = if (max == r) ((g - b) / d) % 6 else if (max == g) (b - r) / d + 2 else (r - g) / d + 4
+            h *= 60
+            if (h < 0) h += 360
+        }
+        return doubleArrayOf(h, if (max == 0) 0.0 else d / max, max / 255.0)
+    }
+
+    private fun lightingGradient(image: RgbaImage, even: RgbaImage): Double {
+        val w = image.width
+        val h = image.height
+        val ratios = ArrayList<Double>()
+        for (by in 0 until 4) {
+            for (bx in 0 until 4) {
+                var lit = 0.0
+                var flat = 0.0
+                for (y in (by * h) / 4 until ((by + 1) * h) / 4) {
+                    for (x in (bx * w) / 4 until ((bx + 1) * w) / 4) {
+                        lit += lumaOf(image.pixels[y * w + x])
+                        flat += lumaOf(even.pixels[y * w + x])
+                    }
+                }
+                ratios.add(lit / flat)
+            }
+        }
+        var sum = 0.0
+        var low = ratios[0]
+        var high = ratios[0]
+        for (q in ratios) {
+            sum += q
+            if (q < low) low = q
+            if (q > high) high = q
+        }
+        return (high - low) / (sum / ratios.size)
+    }
+
+    private fun rgbaSha(image: RgbaImage): String {
+        val bytes = ByteArray(image.pixels.size * 4)
+        for (i in image.pixels.indices) {
+            val p = image.pixels[i]
+            bytes[4 * i] = (p ushr 16).toByte()
+            bytes[4 * i + 1] = (p ushr 8).toByte()
+            bytes[4 * i + 2] = p.toByte()
+            bytes[4 * i + 3] = (p ushr 24).toByte()
+        }
+        return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    }
+
     private fun decodeInput(file: File): RgbaImage {
         val raw = InflaterInputStream(file.inputStream()).use { it.readBytes() }
         assertEquals("TRC1", String(raw, 0, 4, Charsets.ISO_8859_1), "${file.name} is not a conformance image")

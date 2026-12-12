@@ -387,22 +387,44 @@ export function applyGray(src: GrayF, l: Lighting): GrayF {
   return new GrayF(w, src.height, out);
 }
 
-export function applyRgba(src: RgbaImage, l: Lighting, inPlace: boolean): RgbaImage {
+export function evenRgba(src: RgbaImage, l: Lighting, inPlace: boolean): RgbaImage {
+  const coef = l.surface;
+  if (coef === null) return src;
+  const qw = l.background.width;
+  const qh = l.background.height;
+  const floor = NOISE.flattenFloor;
+  let sum = 0;
+  for (let cy = 0; cy < qh; cy++) {
+    const v = (cy + 0.5) / qh - 0.5;
+    for (let cx = 0; cx < qw; cx++) {
+      const s = surfaceAt(coef, (cx + 0.5) / qw - 0.5, v);
+      sum += s > floor ? s : floor;
+    }
+  }
+  const mean = sum / (qw * qh);
+  const low = NOISE.cleanLightingGainMin;
+  const high = NOISE.cleanLightingGainMax;
   const w = src.width;
   const px = src.pixels;
   const out = inPlace ? px : new Uint32Array(px.length);
-  const rows = new BackgroundRows(l);
-  const dark = l.lightOnDark;
+  const us = new Float64Array(w);
+  const span = NOISE.flattenDownscale * qw;
+  for (let x = 0; x < w; x++) us[x] = (x + 0.5) / span - 0.5;
+  const tall = NOISE.flattenDownscale * qh;
   for (let y = 0; y < src.height; y++) {
-    const row = rows.fill(y);
+    const v = (y + 0.5) / tall - 0.5;
     const base = y * w;
     for (let x = 0; x < w; x++) {
-      const v = px[base + x];
-      const b = row[x];
-      const r = Math.round(level((v >>> 16) & 0xff, b, dark));
-      const g = Math.round(level((v >>> 8) & 0xff, b, dark));
-      const bl = Math.round(level(v & 0xff, b, dark));
-      out[base + x] = ((v & 0xff000000) | (r << 16) | (g << 8) | bl) >>> 0;
+      const s = surfaceAt(coef, us[x], v);
+      const raw = mean / (s > floor ? s : floor);
+      const gain = raw < low ? low : raw > high ? high : raw;
+      const p = px[base + x];
+      const r = (p >>> 16) & 0xff;
+      const g = (p >>> 8) & 0xff;
+      const b = p & 0xff;
+      const top = r > g ? (r > b ? r : b) : g > b ? g : b;
+      const k = top * gain > 255 ? 255 / top : gain;
+      out[base + x] = ((p & 0xff000000) | (Math.round(r * k) << 16) | (Math.round(g * k) << 8) | Math.round(b * k)) >>> 0;
     }
   }
   return inPlace ? src : new RgbaImage(w, src.height, out);

@@ -1024,5 +1024,45 @@
       "subject": "logo",
       "overrides": {}
     }
+  ],
+  "cleanPhoto": [
+    {
+      "id": "clean-textile-gradient",
+      "description": "A full-frame block-printed textile, red ground with indigo roundels and cream petals, lit from the top left and falling to 0.55 of the light at the bottom right. Even lighting must remove the gradient and keep the colours.",
+      "width": 320,
+      "height": 240,
+      "input": "inputs/clean-textile-gradient.rgba.z",
+      "evenlyLit": "inputs/clean-textile-gradient.even.z",
+      "inputSha256": "4e5a543343533b363c851607cdfe5c3886a5d3cb205ae2a489a94b185bacab59",
+      "evenlyLitSha256": "f750bd1aa2ec8c8cf0ebf5b11db72e48f409dafb983203e90456b5c8e2dfc2b1",
+      "options": {
+        "evenLighting": true
+      },
+      "limits": {
+        "luminance": 0.03,
+        "hueDegrees": 1.5,
+        "saturation": 0.02,
+        "residualGradient": 0.06
+      }
+    },
+    {
+      "id": "clean-document-gradient",
+      "description": "A page of dark lines, ruled text and a red seal, lit from the top left and falling to 0.54 of the light at the bottom right. Even lighting must remove the gradient and keep the page's tone.",
+      "width": 320,
+      "height": 240,
+      "input": "inputs/clean-document-gradient.rgba.z",
+      "evenlyLit": "inputs/clean-document-gradient.even.z",
+      "inputSha256": "c07682ae94a45b7a1b4b301b76fe3a31502e94bd06d3a60f39d5cb87a3b296df",
+      "evenlyLitSha256": "2c48f6f61fb9c1f282907719174c527b641a0716acb5b490a23d3eebb3467e9b",
+      "options": {
+        "evenLighting": true
+      },
+      "limits": {
+        "luminance": 0.03,
+        "hueDegrees": 1.5,
+        "saturation": 0.02,
+        "residualGradient": 0.06
+      }
+    }
   ]
 }

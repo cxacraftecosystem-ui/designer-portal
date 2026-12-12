@@ -130,8 +130,13 @@ object CleanPhoto {
             cleaned = RgbaImage(w, h, out)
         }
         cancel.throwIfCancelled()
+        var flattened = false
         if (options.evenLighting) {
-            cleaned = Flatten.applyRgba(cleaned, Flatten.measureRgba(cleaned), cleaned !== src)
+            val lighting = Flatten.measureRgba(cleaned)
+            if (lighting.surface != null) {
+                cleaned = Flatten.evenRgba(cleaned, lighting, cleaned !== src)
+                flattened = true
+            }
             cancel.throwIfCancelled()
         }
         val after = if (cleaned === src) before else Noise.estimate(cleaned)
@@ -154,7 +159,7 @@ object CleanPhoto {
                 sigmaCr = before.sigmaCr,
                 blockiness = blockiness,
                 deblocked = deblocked,
-                flattened = options.evenLighting,
+                flattened = flattened,
                 width = w,
                 height = h,
             ),

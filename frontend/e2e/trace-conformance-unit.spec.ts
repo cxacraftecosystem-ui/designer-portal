@@ -7,6 +7,7 @@ import { deflateSync, inflateSync } from "node:zlib";
 import { GrayF, Mask, RgbaImage } from "@/lib/trace/engine/buffers";
 import { withOverrides, type TraceParamsInput } from "@/lib/trace/engine/params";
 import { SourceKind, confidenceOfProfile, type SourceProfile } from "@/lib/trace/engine/classify";
+import { cleanPhoto, type CleanPhotoOptions } from "@/lib/trace/engine/cleanPhoto";
 import { VecDocument, type VecPath, type VecShape } from "@/lib/trace/engine/path";
 import { run, stageIds, type StageOutput } from "@/lib/trace/engine/pipeline";
 import { firstCrossing, flattenRing, outlineStroke } from "@/lib/trace/engine/strokeStyle";
@@ -48,6 +49,33 @@ const KINK_COS = 0.9993908270190958;
 const INSET_REACH = 4;
 const INSET_BAND = 3;
 
+interface CleanPhotoLimits {
+  readonly luminance: number;
+  readonly hueDegrees: number;
+  readonly saturation: number;
+  readonly residualGradient: number;
+}
+
+interface CleanPhotoCase {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+  readonly input: string;
+  readonly evenlyLit: string;
+  readonly options: CleanPhotoOptions;
+  readonly limits: CleanPhotoLimits;
+}
+
+interface CleanPhotoRecord {
+  readonly sha256: string;
+  readonly flattened: boolean;
+  readonly luminanceChange: number;
+  readonly hueDegrees: number;
+  readonly saturation: number;
+  readonly inputGradient: number;
+  readonly residualGradient: number;
+}
+
 interface Tolerance {
   readonly abs?: number;
   readonly rel?: number;
@@ -78,7 +106,9 @@ interface Expectation {
   readonly outline: Summary;
 }
 
-const fixtures = (JSON.parse(readFileSync(FIXTURES_FILE, "utf8")) as { fixtures: Fixture[] }).fixtures;
+const fixtureFile = JSON.parse(readFileSync(FIXTURES_FILE, "utf8")) as { fixtures: Fixture[]; cleanPhoto: CleanPhotoCase[] };
+const fixtures = fixtureFile.fixtures;
+const cleanPhotoCases = fixtureFile.cleanPhoto;
 const tolerances = JSON.parse(readFileSync(TOLERANCES_FILE, "utf8")) as Tolerances;
 
 function decodeInput(fixture: Fixture): RgbaImage {
@@ -512,3 +542,138 @@ for (const fixture of fixtures) {
     expect(problems, problems.join("\n")).toEqual([]);
   });
 }
+
+function decodeImage(rel: string): RgbaImage {
+  return decodeInput({ input: rel } as Fixture);
+}
+
+function rgbaSha(image: RgbaImage): string {
+  const bytes = new Uint8Array(image.pixels.length * 4);
+  image.pixels.forEach((p, i) => {
+    bytes[4 * i] = (p >>> 16) & 0xff;
+    bytes[4 * i + 1] = (p >>> 8) & 0xff;
+    bytes[4 * i + 2] = p & 0xff;
+    bytes[4 * i + 3] = (p >>> 24) & 0xff;
+  });
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function lumaOf(p: number): number {
+  return 0.299 * ((p >>> 16) & 0xff) + 0.587 * ((p >>> 8) & 0xff) + 0.114 * (p & 0xff);
+}
+
+function hsvOf(p: number): [number, number, number] {
+  const r = (p >>> 16) & 0xff;
+  const g = (p >>> 8) & 0xff;
+  const b = p & 0xff;
+  const max = r > g ? (r > b ? r : b) : g > b ? g : b;
+  const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+  const d = max - min;
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return [h, max === 0 ? 0 : d / max, max / 255];
+}
+
+function lightingGradient(image: RgbaImage, even: RgbaImage): number {
+  const w = image.width;
+  const h = image.height;
+  const ratios: number[] = [];
+  for (let by = 0; by < 4; by++) {
+    for (let bx = 0; bx < 4; bx++) {
+      let lit = 0;
+      let flat = 0;
+      for (let y = Math.floor((by * h) / 4); y < Math.floor(((by + 1) * h) / 4); y++) {
+        for (let x = Math.floor((bx * w) / 4); x < Math.floor(((bx + 1) * w) / 4); x++) {
+          lit += lumaOf(image.pixels[y * w + x]);
+          flat += lumaOf(even.pixels[y * w + x]);
+        }
+      }
+      ratios.push(lit / flat);
+    }
+  }
+  let sum = 0;
+  let low = ratios[0];
+  let high = ratios[0];
+  for (const q of ratios) {
+    sum += q;
+    if (q < low) low = q;
+    if (q > high) high = q;
+  }
+  return (high - low) / (sum / ratios.length);
+}
+
+function cleanPhotoRecord(c: CleanPhotoCase): CleanPhotoRecord {
+  const input = decodeImage(c.input);
+  const even = decodeImage(c.evenlyLit);
+  const result = cleanPhoto(input, c.options);
+  const out = result.image;
+  let lumaIn = 0;
+  let lumaOut = 0;
+  let hue = 0;
+  let hued = 0;
+  let saturation = 0;
+  let lit = 0;
+  for (let i = 0; i < input.pixels.length; i++) {
+    lumaIn += lumaOf(input.pixels[i]);
+    lumaOut += lumaOf(out.pixels[i]);
+    const a = hsvOf(input.pixels[i]);
+    const b = hsvOf(out.pixels[i]);
+    if (a[2] < 0.08) continue;
+    saturation += Math.abs(b[1] - a[1]);
+    lit++;
+    if (a[1] < 0.2) continue;
+    const turn = Math.abs(b[0] - a[0]);
+    hue += turn > 180 ? 360 - turn : turn;
+    hued++;
+  }
+  return {
+    sha256: rgbaSha(out),
+    flattened: result.report.flattened,
+    luminanceChange: (lumaOut - lumaIn) / lumaIn,
+    hueDegrees: hued === 0 ? 0 : hue / hued,
+    saturation: lit === 0 ? 0 : saturation / lit,
+    inputGradient: lightingGradient(input, even),
+    residualGradient: lightingGradient(out, even),
+  };
+}
+
+test("clean photo evens out the lighting and keeps the tone, hue and saturation", () => {
+  test.setTimeout(300_000);
+  expect(cleanPhotoCases.length).toBeGreaterThan(0);
+  const records: Record<string, CleanPhotoRecord> = {};
+  const problems: string[] = [];
+  for (const c of cleanPhotoCases) {
+    const record = cleanPhotoRecord(c);
+    records[c.id] = record;
+    if (!record.flattened) problems.push(`${c.id}: even lighting did not run`);
+    if (Math.abs(record.luminanceChange) > c.limits.luminance) problems.push(`${c.id}: mean luminance moved by ${record.luminanceChange}`);
+    if (record.hueDegrees > c.limits.hueDegrees) problems.push(`${c.id}: hue moved by ${record.hueDegrees} degrees`);
+    if (record.saturation > c.limits.saturation) problems.push(`${c.id}: saturation moved by ${record.saturation}`);
+    if (record.residualGradient > c.limits.residualGradient) {
+      problems.push(`${c.id}: the gradient is ${record.residualGradient} after, ${record.inputGradient} before`);
+    }
+  }
+  expect(problems, problems.join("\n")).toEqual([]);
+  const file = path.join(EXPECTED_DIR, "clean-photo.json");
+  if (WRITE_TO !== "") {
+    mkdirSync(EXPECTED_DIR, { recursive: true });
+    writeFileSync(file, `${JSON.stringify({ format: "trace-conformance-clean-photo@1", cases: records }, null, 2)}\n`);
+    return;
+  }
+  const expected = JSON.parse(readFileSync(file, "utf8")) as { cases: Record<string, CleanPhotoRecord> };
+  expect(Object.keys(records)).toEqual(Object.keys(expected.cases));
+  for (const [id, record] of Object.entries(records)) {
+    const want = expected.cases[id];
+    expect(record.sha256, `${id} cleaned pixels`).toBe(want.sha256);
+    expect(record.flattened, id).toBe(want.flattened);
+    for (const key of ["luminanceChange", "hueDegrees", "saturation", "inputGradient", "residualGradient"] as const) {
+      expect(Math.abs(record[key] - want[key]), `${id}.${key}`).toBeLessThanOrEqual(1e-9);
+    }
+  }
+});

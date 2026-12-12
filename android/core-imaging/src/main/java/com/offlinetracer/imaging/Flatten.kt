@@ -376,22 +376,46 @@ object Flatten {
         return GrayF(w, src.height, out)
     }
 
-    fun applyRgba(src: RgbaImage, l: Lighting, inPlace: Boolean): RgbaImage {
+    fun evenRgba(src: RgbaImage, l: Lighting, inPlace: Boolean): RgbaImage {
+        val coef = l.surface ?: return src
+        val qw = l.background.width
+        val qh = l.background.height
+        val floor = NoiseSpec.FLATTEN_FLOOR
+        var sum = 0.0
+        for (cy in 0 until qh) {
+            val v = (cy + 0.5) / qh - 0.5
+            for (cx in 0 until qw) {
+                val s = surfaceAt(coef, (cx + 0.5) / qw - 0.5, v)
+                sum += if (s > floor) s else floor
+            }
+        }
+        val mean = sum / (qw * qh)
+        val low = NoiseSpec.CLEAN_LIGHTING_GAIN_MIN
+        val high = NoiseSpec.CLEAN_LIGHTING_GAIN_MAX
         val w = src.width
         val px = src.pixels
         val out = if (inPlace) px else IntArray(px.size)
-        val rows = BackgroundRows(l)
-        val dark = l.lightOnDark
+        val us = DoubleArray(w)
+        val span = (NoiseSpec.FLATTEN_DOWNSCALE * qw).toDouble()
+        for (x in 0 until w) us[x] = (x + 0.5) / span - 0.5
+        val tall = (NoiseSpec.FLATTEN_DOWNSCALE * qh).toDouble()
         for (y in 0 until src.height) {
-            val row = rows.fill(y)
+            val v = (y + 0.5) / tall - 0.5
             val base = y * w
             for (x in 0 until w) {
-                val v = px[base + x]
-                val b = row[x]
-                val r = Math.round(level(((v ushr 16) and 0xFF).toDouble(), b, dark)).toInt()
-                val g = Math.round(level(((v ushr 8) and 0xFF).toDouble(), b, dark)).toInt()
-                val bl = Math.round(level((v and 0xFF).toDouble(), b, dark)).toInt()
-                out[base + x] = (v and -0x1000000) or (r shl 16) or (g shl 8) or bl
+                val s = surfaceAt(coef, us[x], v)
+                val raw = mean / (if (s > floor) s else floor)
+                val gain = if (raw < low) low else if (raw > high) high else raw
+                val p = px[base + x]
+                val r = (p ushr 16) and 0xFF
+                val g = (p ushr 8) and 0xFF
+                val b = p and 0xFF
+                val top = if (r > g) (if (r > b) r else b) else if (g > b) g else b
+                val k = if (top * gain > 255) 255.0 / top else gain
+                val ro = Math.round(r * k).toInt()
+                val go = Math.round(g * k).toInt()
+                val bo = Math.round(b * k).toInt()
+                out[base + x] = (p and -0x1000000) or (ro shl 16) or (go shl 8) or bo
             }
         }
         return if (inPlace) src else RgbaImage(w, src.height, out)

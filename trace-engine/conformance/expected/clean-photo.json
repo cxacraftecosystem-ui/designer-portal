@@ -1,0 +1,23 @@
+{
+  "format": "trace-conformance-clean-photo@1",
+  "cases": {
+    "clean-textile-gradient": {
+      "sha256": "b0aa60427bb53b57c4e57b2f796ae47a9c58939a249f5a9d04fc8ed0876911a7",
+      "flattened": true,
+      "luminanceChange": -0.0021465200951857845,
+      "hueDegrees": 0.26607136935290826,
+      "saturation": 0.003670288216339517,
+      "inputGradient": 0.4293001910669143,
+      "residualGradient": 0.028722443477130967
+    },
+    "clean-document-gradient": {
+      "sha256": "852dd0c4501a4177d368248c595c640736131a1d278953c7c0462f81c8b8c376",
+      "flattened": true,
+      "luminanceChange": -0.0018003562359585866,
+      "hueDegrees": 0.8483106370267895,
+      "saturation": 0.0019223574797765668,
+      "inputGradient": 0.44510380666153665,
+      "residualGradient": 0.011753273056866196
+    }
+  }
+}

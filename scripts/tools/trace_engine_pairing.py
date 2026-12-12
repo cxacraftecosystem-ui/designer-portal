@@ -22,6 +22,7 @@ EXPORT_RUNNERS = {
     "Kotlin export runner": ROOT / "android" / "core-pipeline" / "src" / "test" / "java" / "com" / "offlinetracer" / "pipeline" / "ExportConformanceTest.kt",
 }
 EXPORT_CASES = "exports"
+CLEAN_PHOTO_CASES = "clean-photo"
 SKIP_MARKERS = ("test.skip", "test.fixme", "describe.skip", "@Ignore", "@Disabled")
 CONTRACT_PATHS = ("trace-engine/conformance/", "trace-engine/presets.golden.json")
 
@@ -114,7 +115,19 @@ def main():
         check_runner(label, path, ["exports.json"], problems)
     if not (CONFORMANCE / f"{EXPORT_CASES}.json").is_file() or not (expected_dir / f"{EXPORT_CASES}.json").is_file():
         problems.append(f"{EXPORT_CASES}.json and expected/{EXPORT_CASES}.json must both exist")
-    for extra in sorted(set(p.stem for p in expected_dir.glob("*.json")) - set(ids) - {EXPORT_CASES}):
+    for label, path in RUNNERS.items():
+        check_runner(label, path, [f"{CLEAN_PHOTO_CASES}.json"], problems)
+    clean_cases = json.loads((CONFORMANCE / "fixtures.json").read_text(encoding="utf-8")).get("cleanPhoto", [])
+    for case in clean_cases:
+        for key in ("input", "evenlyLit"):
+            if not (CONFORMANCE / case[key]).is_file():
+                problems.append(f"{case['id']}: {case[key]} is missing")
+    clean_expected = expected_dir / f"{CLEAN_PHOTO_CASES}.json"
+    if not clean_expected.is_file():
+        problems.append(f"expected/{CLEAN_PHOTO_CASES}.json is missing")
+    elif sorted(json.loads(clean_expected.read_text(encoding="utf-8")).get("cases", {})) != sorted(c["id"] for c in clean_cases):
+        problems.append(f"expected/{CLEAN_PHOTO_CASES}.json does not cover the cleanPhoto cases in fixtures.json; regenerate it")
+    for extra in sorted(set(p.stem for p in expected_dir.glob("*.json")) - set(ids) - {EXPORT_CASES, CLEAN_PHOTO_CASES}):
         problems.append(f"expected/{extra}.json has no fixture")
 
     tolerances = json.loads((CONFORMANCE / "TOLERANCES.json").read_text(encoding="utf-8"))

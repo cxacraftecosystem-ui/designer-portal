@@ -1,7 +1,7 @@
 package com.offlinetracer.imaging
 
 object NoiseSpec {
-    const val ENGINE_VERSION = "1.7.1"
+    const val ENGINE_VERSION = "1.8.0"
     const val EDGE_PERCENTILE = 0.9
     const val GRADIENT_BINS = 2048
     const val NONE_BELOW = 1.5
@@ -25,6 +25,8 @@ object NoiseSpec {
     const val CLEAN_BAND_ROWS = 256
     const val CLEAN_JPEG_QUALITY = 92
     const val CLEAN_BYTES_PER_PIXEL = 25
+    const val CLEAN_LIGHTING_GAIN_MIN = 0.5
+    const val CLEAN_LIGHTING_GAIN_MAX = 2.0
     const val CHROMA_SKIP_BELOW = 2.0
     const val CHROMA_DOWNSCALE = 2
     const val CHROMA_RADIUS_MIN = 2

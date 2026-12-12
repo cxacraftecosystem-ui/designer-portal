@@ -232,7 +232,6 @@ fun DwCleanPhotoPanel(
     Column(
         modifier = modifier
             .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large)
-            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -241,40 +240,45 @@ fun DwCleanPhotoPanel(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
-        when (state) {
-            DwCleanState.Working -> Box(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (state) {
+                DwCleanState.Working -> Box(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    FieldCircularProgressIndicator()
-                    Text(CleanPhotoCopy.WORKING, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FieldCircularProgressIndicator()
+                        Text(CleanPhotoCopy.WORKING, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
+                is DwCleanState.Ready -> DwSketchTraceCompare(
+                    photograph = state.plates.before,
+                    trace = state.plates.after,
+                    tracedWidth = state.plates.width,
+                    tracedHeight = state.plates.height,
+                    enabled = !saving,
+                    labels = DwCompareLabels.CLEAN_PHOTO,
+                )
+                is DwCleanState.Failed -> DwPanelNote(warning = true, text = state.message)
             }
-            is DwCleanState.Ready -> DwSketchTraceCompare(
-                photograph = state.plates.before,
-                trace = state.plates.after,
-                tracedWidth = state.plates.width,
-                tracedHeight = state.plates.height,
-                enabled = !saving,
-                labels = DwCompareLabels.CLEAN_PHOTO,
-            )
-            is DwCleanState.Failed -> DwPanelNote(warning = true, text = state.message)
+            if (showEvenOut) {
+                AppToggle(
+                    label = CleanPhotoCopy.EVEN_OUT_LIGHTING,
+                    checked = evenOut,
+                    onCheckedChange = onEvenOut,
+                    enabled = !saving && state !is DwCleanState.Working,
+                )
+            }
+            learnedDenoise?.invoke()
+            Text(CleanPhotoCopy.NOTE, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+            saveError?.let { DwPanelNote(warning = true, text = it) }
         }
-        if (showEvenOut) {
-            AppToggle(
-                label = CleanPhotoCopy.EVEN_OUT_LIGHTING,
-                checked = evenOut,
-                onCheckedChange = onEvenOut,
-                enabled = !saving && state !is DwCleanState.Working,
-            )
-        }
-        learnedDenoise?.invoke()
-        Text(CleanPhotoCopy.NOTE, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
-        saveError?.let { DwPanelNote(warning = true, text = it) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

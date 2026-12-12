@@ -2345,6 +2345,8 @@ export const NOISE = {
   "cleanBandRows": 256,
   "cleanJpegQuality": 92,
   "cleanBytesPerPixel": 25,
+  "cleanLightingGainMin": 0.5,
+  "cleanLightingGainMax": 2,
   "chromaSkipBelow": 2,
   "chromaDownscale": 2,
   "chromaRadiusMin": 2,
@@ -2424,4 +2426,4 @@ export const LEARNED = {
   },
 } as const;
 
-export const ENGINE_VERSION = "1.7.1";
+export const ENGINE_VERSION = "1.8.0";
