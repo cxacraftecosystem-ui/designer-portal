@@ -1,5 +1,6 @@
 package com.offlinetracer.pipeline
 
+import com.offlinetracer.imaging.Chroma
 import com.offlinetracer.imaging.Classify
 import com.offlinetracer.imaging.Color
 import com.offlinetracer.imaging.Components
@@ -11,6 +12,7 @@ import com.offlinetracer.imaging.EdgeDog
 import com.offlinetracer.imaging.EdgeFlow
 import com.offlinetracer.imaging.EdgeLog
 import com.offlinetracer.imaging.EdgeModelRegistry
+import com.offlinetracer.imaging.Flatten
 import com.offlinetracer.imaging.Geometry
 import com.offlinetracer.imaging.GradientOp
 import com.offlinetracer.imaging.GrayF
@@ -24,6 +26,7 @@ import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.imaging.SeShape
 import com.offlinetracer.imaging.Thinning
 import com.offlinetracer.imaging.Threshold
+import com.offlinetracer.vector.BezierFit
 import com.offlinetracer.vector.FillRule
 import com.offlinetracer.vector.LineCap
 import com.offlinetracer.vector.LineJoin
@@ -50,6 +53,8 @@ object Stages {
     const val DOWNSCALE = "downscale"
     const val NOISE = "noise"
     const val DEBLOCK = "deblock"
+    const val CHROMA = "chroma"
+    const val FLATTEN = "flatten"
     const val GRAYSCALE = "grayscale"
     const val DENOISE = "denoise"
     const val CONTRAST = "contrast"
@@ -74,9 +79,11 @@ object Stages {
         Stage(NOISE, "Estimating noise", false),
         Stage(MATTE, "Separating the background", false),
         Stage(CROP, "Cropping to the subject", false),
+        Stage(CHROMA, "Removing colour noise", true),
         Stage(GRAYSCALE, "Converting to greyscale", true),
         Stage(DEBLOCK, "Softening JPEG blocks", false),
         Stage(DENOISE, "Removing noise", true),
+        Stage(FLATTEN, "Evening out the lighting", false),
         Stage(CONTRAST, "Enhancing local contrast", false),
         Stage(EDGE, "Detecting edges", false),
         Stage(BINARISE, "Binarising", false),
@@ -196,8 +203,35 @@ internal object StageOps {
         }
     }
 
-    fun contrast(gray: GrayF, p: PreprocessParams, cancel: CancellationToken): GrayF {
-        var g = gray
+    fun chroma(working: RgbaImage, report: Noise.Report, tiled: Boolean, notes: MutableList<String>): RgbaImage {
+        if (!Chroma.applies(report.sigmaCb, report.sigmaCr)) return working
+        val r = Chroma.radius(report.sigmaCb, report.sigmaCr)
+        val tiling = TilingPlan.decide(working.width, working.height)
+        val out = if (tiled && tiling.tiled) {
+            TilingPlan.runRgba(Stages.required(Stages.CHROMA), tiling, Chroma.halo(r), working) { patch ->
+                Chroma.denoise(patch, r)
+            }
+        } else {
+            Chroma.denoise(working, r)
+        }
+        notes.add(Chroma.describe(report.sigmaCb, report.sigmaCr))
+        return out
+    }
+
+    internal class FlattenOutcome(val image: GrayF, val variant: String, val lighting: Flatten.Lighting?)
+
+    fun flatten(gray: GrayF, mode: LightingMode, notes: MutableList<String>): FlattenOutcome {
+        if (mode == LightingMode.OFF) return FlattenOutcome(gray, "off", null)
+        val lighting = Flatten.measureGray(gray)
+        val forced = mode == LightingMode.ON
+        if (!forced && !Flatten.uneven(lighting)) return FlattenOutcome(gray, "measured", null)
+        notes.add(Flatten.describe(lighting, forced))
+        return FlattenOutcome(Flatten.applyGray(gray, lighting), "on", lighting)
+    }
+
+    fun contrast(gray: GrayF, p: PreprocessParams, lineMode: Boolean, cancel: CancellationToken): GrayF {
+        var g = if (lineMode) Noise.traceSmoothing(gray, p.denoise.name, p.denoiseStrength) else gray
+        cancel.throwIfCancelled()
         if (p.claheEnabled) g = Contrast.clahe(g, p.claheTiles, p.claheTiles, p.claheClip)
         cancel.throwIfCancelled()
         if (p.brightness != 0f || p.contrast != 0f) {
@@ -557,7 +591,7 @@ internal object StageOps {
             fillRegions = o.fillClosed,
         )
         val counter = IntArray(1)
-        val kept = ribbons(Vectorize.run(mask, params, dt, counter), params.modulateWidth)
+        val kept = Vectorize.run(mask, params, dt, counter)
         cancel.throwIfCancelled()
         val dropped = counter[0]
         val total = kept.size + dropped
@@ -578,29 +612,8 @@ internal object StageOps {
                 }
             )
         }
+        BezierFit.curveReport(kept)?.let { notes.add(it) }
         return kept
-    }
-
-    private fun ribbons(shapes: List<VecShape>, modulated: Boolean): List<VecShape> {
-        if (!modulated || shapes.isEmpty()) return shapes
-        val out = ArrayList<VecShape>(shapes.size)
-        for (shape in shapes) {
-            val widths = shape.path.strokeWidths
-            if (widths != null && widths.size >= 2) {
-                val outline = StrokeStyle.variableWidthOutline(shape.path, widths, LineCap.ROUND)
-                if (!outline.isEmpty()) {
-                    out.add(
-                        VecShape(
-                            outline.copy(id = shape.path.id),
-                            VecStyle(stroke = null, fill = 0xFF000000.toInt(), fillRule = FillRule.NONZERO),
-                        )
-                    )
-                    continue
-                }
-            }
-            out.add(shape)
-        }
-        return out
     }
 
     fun style(shapes: List<VecShape>, o: OutputParams): List<VecShape> {

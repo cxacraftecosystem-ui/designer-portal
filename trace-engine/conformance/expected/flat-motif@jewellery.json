@@ -8,9 +8,11 @@
     "noise",
     "matte",
     "crop",
+    "chroma",
     "grayscale",
     "deblock",
     "denoise",
+    "flatten",
     "contrast",
     "edge",
     "binarise",
@@ -121,6 +123,24 @@
       "peakBytes": 422400
     },
     {
+      "id": "chroma",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.8219425628836994,
+      "std": 0.26860859828899586,
+      "q": [
+        0.26143790849673204,
+        0.35294117647058826,
+        0.5947712418300654,
+        1,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 422400
+    },
+    {
       "id": "grayscale",
       "kind": "gray",
       "width": 240,
@@ -173,6 +193,24 @@
         1
       ],
       "peakBytes": 633600
+    },
+    {
+      "id": "flatten",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.8232968093358883,
+      "std": 0.27971216186532744,
+      "q": [
+        0.2723137140274048,
+        0.2723137140274048,
+        0.7263333201408386,
+        1,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 475200
     },
     {
       "id": "contrast",
@@ -238,7 +276,7 @@
       "count": 4742,
       "components": 4,
       "hash": "bcd7127243584a5d",
-      "peakBytes": 475200
+      "peakBytes": 792000
     },
     {
       "id": "skeleton",
@@ -272,36 +310,49 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 528000
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.1663925233234962,
+      "std": 0.5791214979590037,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1.4142135381698608,
+        3
+      ],
+      "peakBytes": 1372800
     },
     {
       "id": "vectorise",
       "kind": "shapes",
       "paths": 38,
-      "nodes": 84,
-      "length": 1096.0024201855554,
+      "nodes": 89,
+      "length": 1089.5855673310493,
       "bbox": [
-        34.449946105480194,
+        34.97937978291884,
         29.882863350678235,
-        213.5356192216277,
-        201.79284286499023
+        213.41389924287796,
+        194
       ],
-      "peakBytes": 741888
+      "peakBytes": 953248
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 38,
-      "nodes": 84,
-      "length": 1096.0024201855554,
+      "nodes": 89,
+      "length": 1089.5855673310493,
       "bbox": [
-        34.449946105480194,
+        34.97937978291884,
         29.882863350678235,
-        213.5356192216277,
-        201.79284286499023
+        213.41389924287796,
+        194
       ],
-      "peakBytes": 480576
+      "peakBytes": 692096
     },
     {
       "id": "assemble",
@@ -309,44 +360,47 @@
       "width": 240,
       "height": 220,
       "paths": 38,
-      "nodes": 84,
-      "length": 1096.0024201855554,
+      "nodes": 89,
+      "length": 1089.5855673310493,
       "bbox": [
-        34.449946105480194,
+        34.97937978291884,
         29.882863350678235,
-        213.5356192216277,
-        201.79284286499023
+        213.41389924287796,
+        194
       ],
-      "peakBytes": 480576
+      "peakBytes": 692096
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrtmLGO2zAMhqmz4WRwEw8d3CK4u0fwmCFA/Sh+BI83FD09Sh9Fj+JHSPdDXciWLFKiiEMLdGjNwTH8KZZIUfyZAOy2225/x54keP7xtt68zvOc0BcojP1U9jpHI+zD0d5U6MFmBwC42JvaPxkQbd2I5WaxBlE7UmkA6BiqJnu1Ez/jt/lp7dfghukx0HUtj3gxR7oogDMA9AztNrc4us5WaJ6usymRQoa6oPYiHVi6xHBdHEeDYwwtQuRNSh/CE53SSqRl2AyBliytwwzMqo6B9nlasLQNnjG0Eb/bhHgLFGRqOLolcf+fUTka+vepvEfqD3b/QcwrOSdLkdYsLcMMff4MNix9EM++gvdUFSNWJLkSZr47ilX0ulV4jt6W64dMfX5crp8z9Ly9gaOFXrWQp4vD6nuODr6WsrT1O8XSk9dQlm76y2kZwFenx5xKWo+fkKpF+gvKjPRhR9qCL5pO98x1FlWUENSKKJkiM6GJYOxKxSBuaXAuJabuy4tNrlnSS+hy9npXsxZarXlvN/9NO4v0k5ZoZyQ6iHSaBKj0INACJHrwpwj4w9sK9JQ7eu5YVgJtXTnlbcyUCxcMEFyyvwu6PDUgOGyrUCuECgSHTyK9IKHmggFCsFpUHw9J2Rmdyq6z3NNQoR8HF6689j4wVRoqH+giVGpSsNutxNPtUkgYaixcqJzXm3MDIxjlJjxdlFVhTBfrlVvPmllDrHX+TZvXRCe9ehl/obSP4llyOjX4vSjTULnpE1ogxxTEtELZldITqkopvaBwp/SK5k/piDxTichOqKtZvDsmeeNektDCoN1YhuI9CjWhc7FqkrzxrpmInkjQ+qgfqQkdoqyjv3e7KGNbQpso2zuSBnXUywwkharoHBkysMBO0P9RhmUwH6p1CVdy9qto+WdSN0o2MNyTU0I/shvCNYhpT0cOus40e3y3SF/WZ9pIZhobjClp/LC7WA8OcYlssY/X2OFGTVh4EpduYuNw0OEPNsZekmGkE3EReuNF41toY7me4KeF92zLMM/zfW/2dnuf/QKNtpcZ"
+    "bits": "eNrtlz2ynDAMx+X1ZpeCsJRMwuzjCJSvyMzjKByBMl18NB+FI2y6FG+GFwO2ZVtWkc/JBBUsy89g6Y8sGYDDDjvsz9gTB29fX7eTL8uyJPQzSG1+hQYQSzTCXJzMyQVdcHYFgNaclPbKiGizj1hPVqsRNSOFAoCeoGI2RzNxh59mpzW3wSdMC083X+7YmSJ0CuAGAANBexcWRbfZpKLpNptgKWToLurA0nG9PaZCOeco6gMjqPTKE/TkrxD0wtKzfxkELf0oghZ+hh+mklSy8ZERtGbvrb3eDIWfoQNFe5Z2f4nWv4L+NiUF+/ZpymdOwWZO6XNyyK+FM0tLkp687wytSSr9mxzydWOka45ypYepSHwl1Bw9KbYCZ+jzenyfqc9rK4IPGVqB7RoUlWrrhTRdA16bEklHqzZJG1stSVpZx0lq3Ooh08sAHns/prqk2RQ8hSWkDlv7FF7sg23Bi0KqfXdgpnYWctlNHVuww/51q1j6kc3xXnN0ZOk8M1CokaESOHrdCyZtl7BaJGKUDC3d/o+yZi+ntE2uf5BiABOSKcF9nmpgAjYNr2GkAibgiqUtauOUGMCI1aBWLJIyOqFWfIdHKpWTckpi06ip6NiDrW2Mdp8gU6msWBfvX0ALt/PRiZBWrAa3NfTVcHb9Zoyyyo/pko7UoEY9xt3M/tP2ENIOURX3SeuF07NIhUQfrEUqxubqel6Gy9MHJiBOkyvKrpTaanQjaYuekdJnNH9KJxRZSh9IlSQiMeOHxGpIjfcSsZJXFVP8Ft4FoQ3RG6yCDBqj3AhphzdEgf9yv29IssrSJsrnPkiDMloLKHuHdW5J5M0+UKowNUIKOqhcuHz2q9gzkVXW/ftNJUvMhy6/ASkG1e9aIjtJMeKaEC/lhOrsn+RhQ9LjstOYcLEyIi6R5cuCrCWKbz7gsILAscU97D+0NzwklvU="
   },
   "notes": [
-    "Auto-detection was not sure enough to act — its best guess was flat graphic at 50% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
+    "Auto-detection is set to suggest only, so nothing below was actually changed.",
+    "Auto-detection read this as flat graphic (76% sure) and applied \"Logo & flat graphic\", which changed local contrast, now off, simplify, minimum blob area, the curve fitting tolerance, gap closing and centreline thinning.",
     "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
     "Subject matting removed 69% of the frame.",
     "That matte removed most of the frame. If part of your artwork is missing, that is where it went, so lower the matte tolerance or turn matting off.",
-    "Dropped 173 paths shorter than 2 px, and kept 38 paths."
+    "The matte left noise 0.0 on what remains (effective 0.0), so no smoothing was needed.",
+    "Dropped 173 paths shorter than 2 px, and kept 38 paths.",
+    "Fitted 38 paths with 89 nodes, 2.3 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",
-    "confidence": 0.505,
+    "confidence": 0.759,
     "subject": "logo"
   },
   "outline": {
     "kind": "outline",
     "paths": 38,
-    "nodes": 1060,
-    "length": 2327.2932521352022,
+    "nodes": 1004,
+    "length": 2313.4860016601115,
     "bbox": [
-      34.05060529931631,
+      34.581739645229675,
       29.48327971121358,
-      213.93464990866516,
-      202.1923675414106
+      213.81245375952963,
+      194.36957738228364
     ]
   }
 }

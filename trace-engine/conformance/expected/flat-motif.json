@@ -8,9 +8,11 @@
     "noise",
     "matte",
     "crop",
+    "chroma",
     "grayscale",
     "deblock",
     "denoise",
+    "flatten",
     "contrast",
     "edge",
     "binarise",
@@ -121,6 +123,24 @@
       "peakBytes": 211200
     },
     {
+      "id": "chroma",
+      "kind": "rgba",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7176468607644746,
+      "std": 0.21193166739318106,
+      "q": [
+        0.26143790849673204,
+        0.35294117647058826,
+        0.5947712418300654,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137,
+        0.8549019607843137
+      ],
+      "peakBytes": 211200
+    },
+    {
       "id": "grayscale",
       "kind": "gray",
       "width": 240,
@@ -175,20 +195,38 @@
       "peakBytes": 633600
     },
     {
+      "id": "flatten",
+      "kind": "gray",
+      "width": 240,
+      "height": 220,
+      "mean": 0.7330349357290702,
+      "std": 0.23498059729340687,
+      "q": [
+        0.2723137140274048,
+        0.2723137140274048,
+        0.7263333201408386,
+        0.8753803968429565,
+        0.8753803968429565,
+        0.8753803968429565,
+        0.8753803968429565
+      ],
+      "peakBytes": 475200
+    },
+    {
       "id": "contrast",
       "kind": "gray",
       "width": 240,
       "height": 220,
-      "mean": 0.7419715194071107,
-      "std": 0.22496253451220982,
+      "mean": 0.7379460753094066,
+      "std": 0.23268917914819148,
       "q": [
-        0.2814616858959198,
-        0.3080451488494873,
-        0.7262709736824036,
-        0.8745098114013672,
-        0.8804991245269775,
-        0.8857753872871399,
-        0.886274516582489
+        0.27914437651634216,
+        0.3053642213344574,
+        0.6744753122329712,
+        0.8746737837791443,
+        0.8828080892562866,
+        0.9008199572563171,
+        0.9145644903182983
       ],
       "peakBytes": 1056000
     },
@@ -197,9 +235,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 10136,
-      "components": 3,
-      "hash": "3036f9ce508f85b1",
+      "count": 10590,
+      "components": 6,
+      "hash": "b72971e999ab1c3d",
       "peakBytes": 1372800
     },
     {
@@ -207,9 +245,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 10136,
-      "components": 3,
-      "hash": "3036f9ce508f85b1",
+      "count": 10590,
+      "components": 6,
+      "hash": "b72971e999ab1c3d",
       "peakBytes": 475200
     },
     {
@@ -217,19 +255,19 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 10136,
-      "components": 3,
-      "hash": "3036f9ce508f85b1",
-      "peakBytes": 475200
+      "count": 10597,
+      "components": 6,
+      "hash": "133ad5e517122540",
+      "peakBytes": 633600
     },
     {
       "id": "blobs",
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 10136,
-      "components": 3,
-      "hash": "3036f9ce508f85b1",
+      "count": 10597,
+      "components": 6,
+      "hash": "133ad5e517122540",
       "peakBytes": 792000
     },
     {
@@ -237,9 +275,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 10136,
-      "components": 3,
-      "hash": "3036f9ce508f85b1",
+      "count": 10597,
+      "components": 6,
+      "hash": "133ad5e517122540",
       "peakBytes": 475200
     },
     {
@@ -247,9 +285,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 10136,
-      "components": 3,
-      "hash": "3036f9ce508f85b1",
+      "count": 10597,
+      "components": 6,
+      "hash": "133ad5e517122540",
       "peakBytes": 475200
     },
     {
@@ -257,9 +295,9 @@
       "kind": "mask",
       "width": 240,
       "height": 220,
-      "count": 10136,
-      "components": 3,
-      "hash": "3036f9ce508f85b1",
+      "count": 10597,
+      "components": 6,
+      "hash": "133ad5e517122540",
       "peakBytes": 475200
     },
     {
@@ -270,60 +308,62 @@
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 3,
-      "nodes": 12,
-      "length": 677.9311522524215,
+      "paths": 6,
+      "nodes": 29,
+      "length": 828.0950471565658,
       "bbox": [
-        32.276358391623944,
-        26.270788533613086,
-        215.4881346821785,
-        186.13291849568486
+        31.265407697763294,
+        25.86448261514306,
+        216.43410873413086,
+        193.08421871066093
       ],
-      "peakBytes": 739584
+      "peakBytes": 740128
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 3,
-      "nodes": 12,
-      "length": 677.9311522524215,
+      "paths": 6,
+      "nodes": 29,
+      "length": 828.0950471565658,
       "bbox": [
-        32.276358391623944,
-        26.270788533613086,
-        215.4881346821785,
-        186.13291849568486
+        31.265407697763294,
+        25.86448261514306,
+        216.43410873413086,
+        193.08421871066093
       ],
-      "peakBytes": 475968
+      "peakBytes": 477056
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 240,
       "height": 220,
-      "paths": 3,
-      "nodes": 12,
-      "length": 677.9311522524215,
+      "paths": 6,
+      "nodes": 29,
+      "length": 828.0950471565658,
       "bbox": [
-        32.276358391623944,
-        26.270788533613086,
-        215.4881346821785,
-        186.13291849568486
+        31.265407697763294,
+        25.86448261514306,
+        216.43410873413086,
+        193.08421871066093
       ],
-      "peakBytes": 475968
+      "peakBytes": 477056
     }
   ],
   "raster": {
     "width": 240,
     "height": 220,
-    "bits": "eNrtmElugzAUhh8YERYoZckiqjgCyyy64CgcocsuqtRSL+ajcISeIDQOgy3x3h8yVJVa/wsb+UMesN9giIKCgnx9HAHcGNXJ9IVoL8KoI9rIHds39Gn4fpI/jZ0t2lOhp5bYo6+2qCVqpg44eh6SUoGmcwNH87kHjpbz6Byth6rhaTtUFU/N3AVHx7aCpZGbHEOVWxhD07FOWJq4txiauxaGZpCWbu4MLSCt3TYztHLf7GraQtq4hwdTA6leR6tAH0Rv2AXzY2ejcUNcfWLX2QJvR/UdFlre4RmyVR4pgd4sY2m8yk/yHjjS0Htr6PkbGDUqGHGKeXJyPNrCWFYKVBGKsMOCOyn+2nOntET346R4asmbSCNDGyNSOtA7yVT1BtBJczbSc1SHbDEoKOgXpHpEnwlc0+gLXNOsO98SuqcpmeYu/DEq/exnodrPURZq/RxlIePlGbybLsFyXSaxpP7tZbkHfp6xUOznGTyNJZpCmlymCtLo/9D4MlW37ZGCNMJUo5NDmDboTJ4tJYNWVkALrZF1AwtNoXUr6BnIgF9DNgXcAfr0iXwdHUKsCAr60/oG8890DA=="
+    "bits": "eNrtmEtOwzAQhsd1FLKISiU2EUJVjhB2XaAqRwk3QGLLwjuuZW7SI/QAFYGkrT2px38fFAmJzKJJ8zX2eDwvl2iUUf6bPED6ugLw1i4BXZO2UagN0SJKcyJKu5t2L5+MVkSkzPed2T+ZMNrP2URo/1o/gES1m1yief+ZRmjhRpBo5WaXaOM0l6h1P5Lo7lkpUrW7zkSqveoCTf2yBZr4q0BzP4ZAM/9EoDOvHaBKpBWkpbeZQBtIa78biNbnU3MNWl6ZKkxppNemDdyF3/Mc0Z/tabEAqTIoBnGE4tiX80ZxUs5JYDbLYSYsYBaVc6yC+flIbsd1AdcUXI9SWMu02TcG8Qobq6Hbqr6K0el+eJF2DcOcYpTeuqYiSm/aluI0cPwLqOtGWvjuKKOcIXNI7yCtoNOVNaJ1g6gtAVSmAlS7TC3JBNLE5XH5XJABmv2IJnBeRFN6QtZ4t8jOm6v4kG4N9LA1oC/wCGhd+RN32pU/0S6sgxHPeHH/LHi/Hro9q/ehNKzeSwsisJuG1XvB7WOVwfVyOu72g3bvLJpCmgxbRYnSZTSHNPuTND++XmyrI3a+bI8m0Dc0HfUr7JPJoSIDb+excB9ECo+jR99MmW388Rh89qZYbbtxHr8ffguqfk5uZuW/ZEWvox6o7Gne94fTwY56mva95WKQKBwtujGXgz+d2Jlr1qmgN8Ple0pBlq4VO3kEmcpqpkJQSU3K3DXIY+2GLT2gtWFpfQXTvh27p1FGOZAvQrGLog=="
   },
   "notes": [
-    "Auto-detection was not sure enough to act — its best guess was flat graphic at 50% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
-    "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first."
+    "Auto-detection is set to suggest only, so nothing below was actually changed.",
+    "Auto-detection read this as flat graphic (76% sure) and applied \"Logo & flat graphic\", which changed the noise filter (off), local contrast, now off, background separation, the curve fitting tolerance and centreline thinning.",
+    "Measured noise 0.0 on 0 to 255 (effective 0.0), so no smoothing was needed. JPEG block edges were softened first.",
+    "Fitted 6 paths with 29 nodes, 4.8 nodes per path."
   ],
   "classifier": {
     "kind": "FLAT_GRAPHIC",
-    "confidence": 0.505,
+    "confidence": 0.759,
     "subject": "logo"
   },
   "outline": {

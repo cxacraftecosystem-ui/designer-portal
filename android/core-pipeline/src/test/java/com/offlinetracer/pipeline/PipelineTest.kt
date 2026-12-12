@@ -43,7 +43,7 @@ class PipelineTest {
         assertTrue(result.totalMillis >= 0)
         assertEquals(128, result.preview.width)
         assertEquals(128, result.processedGray.width)
-        assertNull(result.distanceTransform)
+        assertNotNull(result.distanceTransform, "centre lines take their local width from the distance transform")
     }
 
     @Test
@@ -338,7 +338,7 @@ class PipelineTest {
             classify = false,
         )
         assertTrue(
-            result.notes.any { it.contains("smaller than 15625 px") },
+            result.notes.any { it.contains("smaller than 1000000 px") },
             "the blob cap was not reported: ${result.notes}",
         )
         assertEquals(0, result.document.shapeCount())
@@ -502,7 +502,7 @@ class PipelineTest {
 
     @Test
     fun theStageListIsStableUniqueAndFullyLabelled() {
-        assertEquals(21, Stages.ALL.size)
+        assertEquals(23, Stages.ALL.size)
         assertEquals(Stages.ALL.map { it.id }, Pipeline.stageIds())
         assertEquals(Stages.ALL.size, Stages.ALL.map { it.id }.toSet().size)
         for (s in Stages.ALL) {
@@ -524,6 +524,8 @@ class PipelineTest {
         assertTrue(Stages.VECTORISE in global, "contour tracing needs global connectivity")
         assertTrue(Stages.MATTE in global, "a border flood and an FFT are both whole-image")
         assertTrue(Stages.DENOISE in local, "a noise filter is exactly what tiling is for")
+        assertTrue(Stages.CHROMA in local, "the colour filter reaches only its halo")
+        assertTrue(Stages.FLATTEN in global, "the background estimate needs the whole frame")
     }
 
     @Test

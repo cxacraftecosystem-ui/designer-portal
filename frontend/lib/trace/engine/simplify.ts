@@ -14,36 +14,43 @@ export function douglasPeucker(points: readonly VecPoint[], epsilon: number): Ve
   let sp = 0;
   stack[sp++] = 0;
   stack[sp++] = n - 1;
-  const eps2 = epsilon * epsilon;
+  const eps = Math.fround(epsilon);
+  const eps2 = eps * eps;
   while (sp > 0) {
     const last = stack[--sp];
     const first = stack[--sp];
     if (last <= first + 1) continue;
     const ax = points[first].x;
     const ay = points[first].y;
-    const bx = points[last].x;
-    const by = points[last].y;
-    const dx = bx - ax;
-    const dy = by - ay;
+    const dx = points[last].x - ax;
+    const dy = points[last].y - ay;
     const len2 = dx * dx + dy * dy;
-    let worst = -1;
+    let worst = 0;
     let worstIdx = -1;
-    for (let i = first + 1; i < last; i++) {
-      const px = points[i].x - ax;
-      const py = points[i].y - ay;
-      let d2: number;
-      if (len2 > 0) {
-        const cross = px * dy - py * dx;
-        d2 = (cross * cross) / len2;
-      } else {
-        d2 = px * px + py * py;
+    let split: boolean;
+    if (len2 < 1e-12) {
+      for (let i = first + 1; i < last; i++) {
+        const px = points[i].x - ax;
+        const py = points[i].y - ay;
+        const d2 = px * px + py * py;
+        if (d2 > worst) {
+          worst = d2;
+          worstIdx = i;
+        }
       }
-      if (d2 > worst) {
-        worst = d2;
-        worstIdx = i;
+      split = worstIdx >= 0 && worst > eps2;
+    } else {
+      for (let i = first + 1; i < last; i++) {
+        const cross = (points[i].x - ax) * dy - (points[i].y - ay) * dx;
+        const d2 = cross * cross;
+        if (d2 > worst) {
+          worst = d2;
+          worstIdx = i;
+        }
       }
+      split = worstIdx >= 0 && worst > eps2 * len2;
     }
-    if (worst > eps2 && worstIdx > first) {
+    if (split) {
       keep[worstIdx] = 1;
       stack[sp++] = first;
       stack[sp++] = worstIdx;
@@ -60,7 +67,8 @@ export function removeCollinear(points: readonly VecPoint[], tolerance = 0.05): 
   const n = points.length;
   if (n <= 2 || !(tolerance > 0)) return points.slice();
   const out: VecPoint[] = [points[0]];
-  const tol2 = tolerance * tolerance;
+  const tol = Math.fround(tolerance);
+  const tol2 = tol * tol;
   let anchor = points[0];
   for (let i = 1; i < n - 1; i++) {
     const cur = points[i];
@@ -68,16 +76,16 @@ export function removeCollinear(points: readonly VecPoint[], tolerance = 0.05): 
     const dx = next.x - anchor.x;
     const dy = next.y - anchor.y;
     const len2 = dx * dx + dy * dy;
-    let d2: number;
-    if (len2 > 0) {
-      const px = cur.x - anchor.x;
-      const py = cur.y - anchor.y;
-      const cross = px * dy - py * dx;
-      d2 = (cross * cross) / len2;
+    const px = cur.x - anchor.x;
+    const py = cur.y - anchor.y;
+    let keep: boolean;
+    if (len2 < 1e-12) {
+      keep = px * px + py * py > tol2;
     } else {
-      d2 = (cur.x - anchor.x) * (cur.x - anchor.x) + (cur.y - anchor.y) * (cur.y - anchor.y);
+      const cross = px * dy - py * dx;
+      keep = cross * cross > tol2 * len2;
     }
-    if (d2 > tol2) {
+    if (keep) {
       out.push(cur);
       anchor = cur;
     }
@@ -91,24 +99,28 @@ export function detectCorners(
   thresholdDegrees = 100,
   window = 3,
   closed = false,
+  windows: Int32Array | null = null,
 ): Int32Array {
   const n = points.length;
   if (n < 3) return new Int32Array(0);
 
-  let k = Math.max(1, window | 0);
-  if (closed) {
-    const maxK = Math.floor(n / 3);
-    if (k > maxK) k = maxK < 1 ? 1 : maxK;
+  const base = Math.max(1, window | 0);
+  const maxK = Math.floor(n / 3);
+  const ks = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    let k = windows === null ? base : Math.max(1, windows[i] | 0);
+    if (closed && k > maxK) k = maxK < 1 ? 1 : maxK;
+    ks[i] = k;
   }
 
-  const cosT = Math.cos((thresholdDegrees * Math.PI) / 180);
+  const cosT = Math.cos((Math.fround(thresholdDegrees) * Math.PI) / 180);
   const score = new Float64Array(n);
   const isCorner = new Uint8Array(n);
   const lo = closed ? 0 : 1;
   const hi = closed ? n - 1 : n - 2;
   const at = (i: number, d: number): number =>
-    closed ? (i + d + n) % n : Math.max(0, Math.min(n - 1, i + d));
-  const arm = (i: number, d: number, stop: number): number => {
+    closed ? (((i + d) % n) + n) % n : Math.max(0, Math.min(n - 1, i + d));
+  const arm = (i: number, d: number, k: number, stop: number): number => {
     let j = at(i, d * k);
     const c0 = points[i];
     for (let e = 1; e <= k; e++) {
@@ -122,32 +134,30 @@ export function detectCorners(
     return j;
   };
   for (let i = lo; i <= hi; i++) {
-    const ib = arm(i, 1, at(i, -k));
-    const ia = arm(i, -1, ib);
+    const k = ks[i];
+    const ib = arm(i, 1, k, at(i, -k));
+    const ia = arm(i, -1, k, ib);
     if (ia === ib) continue;
     const c = points[i];
-    let ax = points[ia].x - c.x;
-    let ay = points[ia].y - c.y;
-    let bx = points[ib].x - c.x;
-    let by = points[ib].y - c.y;
-    const la = Math.hypot(ax, ay);
-    const lb = Math.hypot(bx, by);
+    const ax = points[ia].x - c.x;
+    const ay = points[ia].y - c.y;
+    const bx = points[ib].x - c.x;
+    const by = points[ib].y - c.y;
+    const la = Math.sqrt(ax * ax + ay * ay);
+    const lb = Math.sqrt(bx * bx + by * by);
     if (la < 1e-9 || lb < 1e-9) continue;
-    ax /= la;
-    ay /= la;
-    bx /= lb;
-    by /= lb;
-    const dot = ax * bx + ay * by;
+    const dot = (ax * bx + ay * by) / (la * lb);
     score[i] = dot;
     if (dot > cosT) isCorner[i] = 1;
   }
   const outIdx: number[] = [];
   for (let i = 0; i < n; i++) {
     if (isCorner[i] === 0) continue;
+    const k = ks[i];
     let best = true;
     for (let j = -(k - 1); j <= k - 1; j++) {
       if (j === 0) continue;
-      const m = closed ? (i + j + n) % n : i + j;
+      const m = closed ? (((i + j) % n) + n) % n : i + j;
       if (m < 0 || m >= n || isCorner[m] === 0) continue;
       if (score[m] > score[i]) {
         best = false;

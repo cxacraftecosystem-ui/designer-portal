@@ -264,8 +264,28 @@ export function effectiveSigma(multiplier: number, sigmaY: number): number {
   return Math.fround(multiplier) * sigmaY;
 }
 
-export function plan(mode: DenoiseMode, multiplier: number, sigmaY: number, medianRadius: number): DenoisePlan {
+function autoRung(s: number): number {
+  return s < NOISE.noneBelow ? 0 : s < NOISE.bilateralBelow ? 1 : s < NOISE.anisotropicBelow ? 2 : 3;
+}
+
+function pinnedRung(mode: DenoiseMode): number {
+  switch (mode) {
+    case DenoiseMode.NONE:
+      return 0;
+    case DenoiseMode.BILATERAL:
+      return 1;
+    case DenoiseMode.ANISOTROPIC:
+      return 2;
+    case DenoiseMode.MEDIAN:
+      return 3;
+    default:
+      return -1;
+  }
+}
+
+export function plan(pinned: DenoiseMode, multiplier: number, sigmaY: number, medianRadius: number): DenoisePlan {
   const s = effectiveSigma(multiplier, sigmaY);
+  const mode = pinnedRung(pinned) > autoRung(s) ? DenoiseMode.AUTO : pinned;
   if (mode === DenoiseMode.NONE || s < NOISE.noneBelow) return none(s);
   const capped = s < NOISE.strongSigmaCap ? s : NOISE.strongSigmaCap;
   switch (mode) {
@@ -283,6 +303,14 @@ export function plan(mode: DenoiseMode, multiplier: number, sigmaY: number, medi
   if (s < NOISE.bilateralBelow) return withBilateral(PLAN_BILATERAL, s, s, 0);
   if (s < NOISE.anisotropicBelow) return withAnisotropic(s, s);
   return withBilateral(PLAN_MEDIAN_BILATERAL, s, capped, NOISE.strongMedianRadius);
+}
+
+export function traceSmoothing(src: GrayF, pinned: DenoiseMode, multiplier: number): GrayF {
+  const m = Math.fround(multiplier);
+  if (pinned === DenoiseMode.NONE || m <= 0) return src;
+  const sigmaSpace = NOISE.traceSmoothSpaceBase + NOISE.traceSmoothSpacePerStrength * m;
+  const sigmaRange = NOISE.traceSmoothRangeBase + NOISE.traceSmoothRangePerStrength * m;
+  return Denoise.bilateral(src, sigmaSpace, sigmaRange);
 }
 
 export function apply(src: GrayF, p: DenoisePlan): GrayF {
@@ -303,7 +331,8 @@ export function scratchVariant(p: DenoisePlan): string {
 }
 
 export function despeckleFactor(workingLongEdge: number): number {
-  return workingLongEdge / NOISE.despeckleReferenceEdge;
+  const k = workingLongEdge / NOISE.despeckleReferenceEdge;
+  return k > 1 ? k : 1;
 }
 
 export function effectiveMinBlobArea(minBlobArea: number, workingLongEdge: number, s: number): number {
@@ -321,16 +350,23 @@ function tenths(v: number): string {
   return `${Math.floor(t / 10)}.${t % 10}`;
 }
 
+function filterPhrase(mode: string): string {
+  return mode === PLAN_NONE
+    ? 'so no smoothing was needed'
+    : mode === PLAN_BILATERAL
+      ? 'so it was smoothed with an edge-keeping bilateral filter'
+      : mode === PLAN_ANISOTROPIC
+        ? 'so it was smoothed with anisotropic diffusion'
+        : 'so specks were taken out with a median filter and the rest smoothed with a bilateral filter';
+}
+
+export function describeMatted(sigmaY: number, p: DenoisePlan): string {
+  return `The matte left noise ${tenths(sigmaY)} on what remains (effective ${tenths(p.sigma)}), ${filterPhrase(p.mode)}.`;
+}
+
 export function describe(report: NoiseReport): string {
   const sigma = tenths(report.sigmaY);
-  const filter =
-    report.mode === PLAN_NONE
-      ? 'so no smoothing was needed'
-      : report.mode === PLAN_BILATERAL
-        ? 'so it was smoothed with an edge-keeping bilateral filter'
-        : report.mode === PLAN_ANISOTROPIC
-          ? 'so it was smoothed with anisotropic diffusion'
-          : 'so specks were taken out with a median filter and the rest smoothed with a bilateral filter';
+  const filter = filterPhrase(report.mode);
   const blocks = report.deblocked ? ' JPEG block edges were softened first.' : '';
   return `Measured noise ${sigma} on 0 to 255 (effective ${tenths(report.effectiveSigma)}), ${filter}.${blocks}`;
 }

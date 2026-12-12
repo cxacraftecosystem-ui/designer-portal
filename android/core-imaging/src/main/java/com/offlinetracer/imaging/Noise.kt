@@ -238,8 +238,20 @@ object Noise {
 
     fun effectiveSigma(multiplier: Float, sigmaY: Double): Double = multiplier.toDouble() * sigmaY
 
-    fun plan(mode: String, multiplier: Float, sigmaY: Double, medianRadius: Int): Plan {
+    private fun autoRung(s: Double): Int =
+        if (s < NoiseSpec.NONE_BELOW) 0 else if (s < NoiseSpec.BILATERAL_BELOW) 1 else if (s < NoiseSpec.ANISOTROPIC_BELOW) 2 else 3
+
+    private fun pinnedRung(mode: String): Int = when (mode) {
+        "NONE" -> 0
+        "BILATERAL" -> 1
+        "ANISOTROPIC" -> 2
+        "MEDIAN" -> 3
+        else -> -1
+    }
+
+    fun plan(pinned: String, multiplier: Float, sigmaY: Double, medianRadius: Int): Plan {
         val s = effectiveSigma(multiplier, sigmaY)
+        val mode = if (pinnedRung(pinned) > autoRung(s)) "AUTO" else pinned
         if (mode == "NONE" || s < NoiseSpec.NONE_BELOW) return none(s)
         val capped = if (s < NoiseSpec.STRONG_SIGMA_CAP) s else NoiseSpec.STRONG_SIGMA_CAP
         when (mode) {
@@ -254,6 +266,14 @@ object Noise {
         if (s < NoiseSpec.BILATERAL_BELOW) return withBilateral(PLAN_BILATERAL, s, s, 0)
         if (s < NoiseSpec.ANISOTROPIC_BELOW) return withAnisotropic(s, s)
         return withBilateral(PLAN_MEDIAN_BILATERAL, s, capped, NoiseSpec.STRONG_MEDIAN_RADIUS)
+    }
+
+    fun traceSmoothing(src: GrayF, pinned: String, multiplier: Float): GrayF {
+        val m = multiplier.toDouble()
+        if (pinned == "NONE" || m <= 0.0) return src
+        val sigmaSpace = NoiseSpec.TRACE_SMOOTH_SPACE_BASE + NoiseSpec.TRACE_SMOOTH_SPACE_PER_STRENGTH * m
+        val sigmaRange = NoiseSpec.TRACE_SMOOTH_RANGE_BASE + NoiseSpec.TRACE_SMOOTH_RANGE_PER_STRENGTH * m
+        return Denoise.bilateral(src, sigmaSpace, sigmaRange)
     }
 
     fun apply(src: GrayF, p: Plan, checkpoint: (() -> Unit)? = null): GrayF = when (p.mode) {
@@ -275,7 +295,10 @@ object Noise {
 
     fun scratchVariant(p: Plan): String = if (p.mode == PLAN_NONE) "off" else p.mode
 
-    fun despeckleFactor(workingLongEdge: Int): Double = workingLongEdge / NoiseSpec.DESPECKLE_REFERENCE_EDGE
+    fun despeckleFactor(workingLongEdge: Int): Double {
+        val k = workingLongEdge / NoiseSpec.DESPECKLE_REFERENCE_EDGE
+        return if (k > 1.0) k else 1.0
+    }
 
     fun effectiveMinBlobArea(minBlobArea: Int, workingLongEdge: Int, s: Double): Int {
         val k = despeckleFactor(workingLongEdge)
@@ -294,13 +317,18 @@ object Noise {
         return "${Math.floorDiv(t, 10L)}.${Math.floorMod(t, 10L)}"
     }
 
+    private fun filterPhrase(mode: String): String = when (mode) {
+        PLAN_NONE -> "so no smoothing was needed"
+        PLAN_BILATERAL -> "so it was smoothed with an edge-keeping bilateral filter"
+        PLAN_ANISOTROPIC -> "so it was smoothed with anisotropic diffusion"
+        else -> "so specks were taken out with a median filter and the rest smoothed with a bilateral filter"
+    }
+
+    fun describeMatted(sigmaY: Double, p: Plan): String =
+        "The matte left noise ${tenths(sigmaY)} on what remains (effective ${tenths(p.sigma)}), ${filterPhrase(p.mode)}."
+
     fun describe(report: Report): String {
-        val filter = when (report.mode) {
-            PLAN_NONE -> "so no smoothing was needed"
-            PLAN_BILATERAL -> "so it was smoothed with an edge-keeping bilateral filter"
-            PLAN_ANISOTROPIC -> "so it was smoothed with anisotropic diffusion"
-            else -> "so specks were taken out with a median filter and the rest smoothed with a bilateral filter"
-        }
+        val filter = filterPhrase(report.mode)
         val blocks = if (report.deblocked) " JPEG block edges were softened first." else ""
         return "Measured noise ${tenths(report.sigmaY)} on 0 to 255 (effective ${tenths(report.effectiveSigma)}), $filter.$blocks"
     }

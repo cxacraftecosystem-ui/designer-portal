@@ -40,7 +40,7 @@ export class ExportOptions {
     this.background = init.background ?? null;
     this.quality = Px.clampInt(init.quality ?? 95, 1, 100);
     this.dpi = Px.clampInt(init.dpi ?? 300, 1, 2400);
-    this.precision = Px.clampInt(init.precision ?? 2, 0, 8);
+    this.precision = Px.clampInt(init.precision ?? 1, 0, 8);
     this.includeMetadata = init.includeMetadata ?? true;
     this.flattenLayers = init.flattenLayers ?? false;
   }

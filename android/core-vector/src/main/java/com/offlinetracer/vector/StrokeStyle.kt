@@ -143,27 +143,225 @@ object StrokeStyle {
         return ribbonPath(out, path.id)
     }
 
-    fun smoothWidths(widths: FloatArray, window: Int = 5): FloatArray {
+    private val GAUSS5 = doubleArrayOf(1.0, 4.0, 6.0, 4.0, 1.0)
+
+    private const val PEN_STEP = 1.0
+
+    private const val PEN_ARC_MIN = 1e-6
+
+    private const val PEN_DUP_SQ = 1e-12
+
+    fun smoothWidths(widths: FloatArray, closed: Boolean = false): FloatArray {
         val n = widths.size
-        if (n == 0) return FloatArray(0)
-        var w = if (window < 1) 1 else window
-        if (w % 2 == 0) w++
-        if (w <= 1 || n == 1) return widths.copyOf()
-        val r = w / 2
         val out = FloatArray(n)
         for (i in 0 until n) {
-            var acc = 0f
-            var count = 0
-            for (k in -r..r) {
+            var acc = 0.0
+            for (k in -2..2) {
                 var j = i + k
-                if (j < 0) j = 0
-                if (j >= n) j = n - 1
-                acc += widths[j]
-                count++
+                j = if (closed) ((j % n) + n) % n else if (j < 0) 0 else if (j > n - 1) n - 1 else j
+                acc += GAUSS5[k + 2] * widths[j].toDouble()
             }
-            out[i] = acc / count
+            out[i] = (acc / 16.0).toFloat()
         }
         return out
+    }
+
+    private class Samples {
+        var xs = DoubleArray(64)
+        var ys = DoubleArray(64)
+        var size = 0
+
+        fun push(x: Double, y: Double) {
+            if (size == xs.size) {
+                xs = xs.copyOf(size * 2)
+                ys = ys.copyOf(size * 2)
+            }
+            xs[size] = x
+            ys[size] = y
+            size++
+        }
+
+        fun add(x: Double, y: Double) {
+            val dx = x - xs[size - 1]
+            val dy = y - ys[size - 1]
+            if (dx * dx + dy * dy < PEN_DUP_SQ) return
+            push(x, y)
+        }
+    }
+
+    fun penOutline(
+        path: VecPath,
+        widthAt: (Double, Double) -> Double,
+        widthScale: Float,
+        minWidth: Float,
+        maxWidth: Float,
+        cornerThresholdDegrees: Float,
+    ): List<VecPath> {
+        val s = Samples()
+        var cx = path.start.x.toDouble()
+        var cy = path.start.y.toDouble()
+        s.push(cx, cy)
+        for (seg in path.segments) {
+            val tox = seg.to.x.toDouble()
+            val toy = seg.to.y.toDouble()
+            when (seg) {
+                is VecSeg.Line -> {
+                    val m = penSteps(span(cx, cy, tox, toy))
+                    for (j in 1..m) {
+                        val t = j.toDouble() / m
+                        s.add(cx + (tox - cx) * t, cy + (toy - cy) * t)
+                    }
+                }
+                is VecSeg.Quad -> {
+                    val qx = seg.c.x.toDouble()
+                    val qy = seg.c.y.toDouble()
+                    val m = penSteps(span(cx, cy, qx, qy) + span(qx, qy, tox, toy))
+                    for (j in 1..m) {
+                        val t = j.toDouble() / m
+                        val mt = 1.0 - t
+                        s.add(
+                            mt * mt * cx + 2.0 * mt * t * qx + t * t * tox,
+                            mt * mt * cy + 2.0 * mt * t * qy + t * t * toy,
+                        )
+                    }
+                }
+                is VecSeg.Cubic -> {
+                    val ax = seg.c1.x.toDouble()
+                    val ay = seg.c1.y.toDouble()
+                    val bx = seg.c2.x.toDouble()
+                    val by = seg.c2.y.toDouble()
+                    val m = penSteps(span(cx, cy, ax, ay) + span(ax, ay, bx, by) + span(bx, by, tox, toy))
+                    for (j in 1..m) {
+                        val t = j.toDouble() / m
+                        val mt = 1.0 - t
+                        s.add(
+                            mt * mt * mt * cx + 3.0 * mt * mt * t * ax + 3.0 * mt * t * t * bx + t * t * t * tox,
+                            mt * mt * mt * cy + 3.0 * mt * mt * t * ay + 3.0 * mt * t * t * by + t * t * t * toy,
+                        )
+                    }
+                }
+            }
+            cx = tox
+            cy = toy
+        }
+        val ring = path.closed
+        if (ring && s.size > 1) {
+            val dx = s.xs[s.size - 1] - s.xs[0]
+            val dy = s.ys[s.size - 1] - s.ys[0]
+            if (dx * dx + dy * dy < PEN_DUP_SQ) s.size--
+        }
+        val n = s.size
+        if (n < 2 || (ring && n < 3)) return emptyList()
+        val xs = s.xs
+        val ys = s.ys
+
+        val scale = widthScale.toDouble()
+        val lo = minWidth.toDouble()
+        val hi = maxWidth.toDouble()
+        val raw = FloatArray(n)
+        for (i in 0 until n) {
+            var w = widthAt(xs[i], ys[i]) * scale
+            if (!(w >= lo)) w = lo
+            if (w > hi) w = hi
+            raw[i] = w.toFloat()
+        }
+        val widths = smoothWidths(raw, ring)
+
+        val nx = DoubleArray(n)
+        val ny = DoubleArray(n)
+        var ux = 0.0
+        var uy = 1.0
+        for (i in 0 until n) {
+            val prev = if (ring) (i - 1 + n) % n else if (i > 0) i - 1 else 0
+            val next = if (ring) (i + 1) % n else if (i < n - 1) i + 1 else n - 1
+            val tx = xs[next] - xs[prev]
+            val ty = ys[next] - ys[prev]
+            val tl = sqrt(tx * tx + ty * ty)
+            if (tl >= PEN_ARC_MIN) {
+                ux = -ty / tl
+                uy = tx / tl
+            }
+            nx[i] = ux
+            ny[i] = uy
+        }
+
+        var sum = 0.0
+        for (i in 0 until n) sum += widths[i].toDouble()
+        val mean = sum / n
+        val meanAt: (Double, Double) -> Double = { _, _ -> mean }
+
+        val left = ArrayList<VecPoint>(n)
+        val right = ArrayList<VecPoint>(n)
+        for (i in 0 until n) {
+            val h = widths[i].toDouble() / 2.0
+            left.add(VecPoint((xs[i] + nx[i] * h).toFloat(), (ys[i] + ny[i] * h).toFloat()))
+            right.add(VecPoint((xs[i] - nx[i] * h).toFloat(), (ys[i] - ny[i] * h).toFloat()))
+        }
+
+        if (ring) {
+            val inner = ArrayList<VecPoint>(n)
+            for (i in n - 1 downTo 0) inner.add(right[i])
+            return listOf(
+                penRing(left, cornerThresholdDegrees, meanAt, path.id),
+                penRing(inner, cornerThresholdDegrees, meanAt, path.id),
+            )
+        }
+
+        val outline = ArrayList<VecPoint>(left)
+        val e = n - 1
+        penCap(outline, xs[e], ys[e], nx[e], ny[e], ny[e], -nx[e], widths[e].toDouble() / 2.0)
+        for (i in n - 1 downTo 0) outline.add(right[i])
+        penCap(outline, xs[0], ys[0], -nx[0], -ny[0], -ny[0], nx[0], widths[0].toDouble() / 2.0)
+        return listOf(penRing(outline, cornerThresholdDegrees, meanAt, path.id))
+    }
+
+    private fun penRing(
+        points: List<VecPoint>,
+        cornerThresholdDegrees: Float,
+        widthAt: (Double, Double) -> Double,
+        id: String,
+    ): VecPath {
+        val fitted = BezierFit.fitPath(points, 0f, true, cornerThresholdDegrees, widthAt, false)
+        return VecPath(fitted.start, fitted.segments, true, id)
+    }
+
+    private fun penCap(
+        out: MutableList<VecPoint>,
+        px: Double,
+        py: Double,
+        ax: Double,
+        ay: Double,
+        bx: Double,
+        by: Double,
+        r: Double,
+    ) {
+        if (!(r > PEN_ARC_MIN)) return
+        val m = penSteps((Math.PI / 2.0) * r)
+        for (j in 1 until m) {
+            val u = j.toDouble() / m
+            val d = 1.0 + u * u
+            val c = (1.0 - u * u) / d
+            val s = (2.0 * u) / d
+            out.add(VecPoint((px + r * (ax * c + bx * s)).toFloat(), (py + r * (ay * c + by * s)).toFloat()))
+        }
+        for (j in 0 until m) {
+            val u = j.toDouble() / m
+            val d = 1.0 + u * u
+            val c = (1.0 - u * u) / d
+            val s = (2.0 * u) / d
+            out.add(VecPoint((px + r * (bx * c - ax * s)).toFloat(), (py + r * (by * c - ay * s)).toFloat()))
+        }
+    }
+
+    private fun span(ax: Double, ay: Double, bx: Double, by: Double): Double {
+        val dx = bx - ax
+        val dy = by - ay
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    private fun penSteps(length: Double): Int {
+        val c = ceil(length / PEN_STEP)
+        return if (c > 1.0) c.toInt() else 1
     }
 
     private class Ribbon(val xs: DoubleArray, val ys: DoubleArray, val hw: DoubleArray)

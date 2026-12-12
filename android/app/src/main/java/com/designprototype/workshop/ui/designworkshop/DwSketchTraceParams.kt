@@ -353,7 +353,29 @@ fun dwTraceChangedBehindDisclosure(before: DwTraceValues, after: DwTraceValues):
         visible = setOf(DwTraceTier.PRIMARY, DwTraceTier.EXPORT),
     )
 
+private val DW_TRACE_COLOUR_UNUSED = setOf(
+    "output.strokeWidth",
+    "output.modulateWidth",
+    "output.widthScale",
+    "output.minPathLength",
+    "output.fillClosed",
+)
+
+fun dwTraceColourInactiveReason(key: String, values: DwTraceValues): String? {
+    val mode = values.choice("output.vectorMode")
+    val colour = mode == "COLOUR_REGIONS"
+    if (key == "output.colourCount") return if (mode == null || colour) null else "Only colour regions use this."
+    if (!colour) return null
+    return if (key.startsWith("edge.") || key.startsWith("cleanup.") || key in DW_TRACE_COLOUR_UNUSED) {
+        "Not used by colour regions."
+    } else {
+        null
+    }
+}
+
 fun dwTraceInactiveReason(control: DwTraceControl, values: DwTraceValues): String? {
+    val colourReason = dwTraceColourInactiveReason(control.key, values)
+    if (colourReason != null || control.key == "output.colourCount") return colourReason
     val engine = values.choice("edge.engine")
     val outline = values.choice("output.vectorMode") == "OUTLINE"
     return when (control.key) {
@@ -387,8 +409,13 @@ fun dwTraceInactiveReason(control: DwTraceControl, values: DwTraceValues): Strin
                 ?.let { "Only the salient-subject matte reads this." }
         "matte.feather" ->
             if (values.choice("matte.mode") == "NONE") "The background matte is None." else null
-        "output.widthScale" ->
-            if (values.flag("output.modulateWidth") == false) "“Vary width with the stroke” is off." else null
+        "output.widthScale" -> when {
+            outline -> "Outline mode traces the edge of a region, so there is no centre line to vary."
+            values.flag("output.modulateWidth") == false -> "“Pen pressure (variable width)” is off."
+            else -> null
+        }
+        "output.modulateWidth" ->
+            if (outline) "Outline mode traces the edge of a region, so there is no centre line to vary." else null
         "cleanup.skeletonize" ->
             if (outline) "Outline mode traces the edge of a region, so nothing is thinned." else null
         "cleanup.pruneSpurs" -> when {

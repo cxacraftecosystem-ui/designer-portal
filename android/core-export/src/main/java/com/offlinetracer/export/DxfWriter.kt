@@ -14,7 +14,29 @@ object DxfWriter {
 
     private val ACI_CYCLE = intArrayOf(7, 1, 3, 5, 2, 4, 6)
 
-    fun export(doc: VecDocument, o: ExportOptions): ByteArray {
+    private fun hex6(argb: Int): String = String.format("%06X", argb and 0xFFFFFF)
+
+    private fun splitByFill(doc: VecDocument): VecDocument {
+        val layers = ArrayList<VecLayer>()
+        for (layer in doc.layers) {
+            val fills = LinkedHashSet<Int>()
+            for (shape in layer.shapes) shape.style.fill?.let { fills.add(it) }
+            if (fills.size < 2) {
+                layers.add(layer)
+                continue
+            }
+            val unfilled = layer.shapes.filter { it.style.fill == null }
+            if (unfilled.isNotEmpty()) layers.add(layer.copy(shapes = unfilled))
+            val stem = layer.name.ifEmpty { layer.id }
+            for (fill in fills) {
+                layers.add(layer.copy(id = "${layer.id}_${hex6(fill)}", name = "${stem.take(24)}_${hex6(fill)}", shapes = layer.shapes.filter { it.style.fill == fill }))
+            }
+        }
+        return doc.copy(layers = layers)
+    }
+
+    fun export(source: VecDocument, o: ExportOptions): ByteArray {
+        val doc = splitByFill(source)
         val docW = if (doc.width.isFinite() && doc.width > 0f) doc.width else 1f
         val docH = if (doc.height.isFinite() && doc.height > 0f) doc.height else 1f
         val s = ExportGeom.scaleXY(o, docW, docH)

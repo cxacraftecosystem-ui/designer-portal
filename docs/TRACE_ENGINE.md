@@ -27,7 +27,7 @@ the web and `Stages.ALL` in Kotlin both list them, and so do the progress tables
 | 5 | crop | crop to the detected subject when auto-detection applies | colour image |
 | 6 | grayscale | luminance, inverted when asked | grey |
 | 7 | denoise | bilateral, median or anisotropic diffusion | grey |
-| 8 | contrast | CLAHE, then brightness and contrast, gamma, unsharp mask | grey |
+| 8 | contrast | Trace smoothing (line modes), then CLAHE, brightness and contrast, gamma, unsharp mask | grey |
 | 9 | edge | the edge engine's response, or its mask for Canny, adaptive and LoG | grey or mask |
 | 10 | binarise | the ink threshold from the sensitivity | mask |
 | 11 | morphology | close, open, fill small holes | mask |
@@ -141,10 +141,11 @@ already holds them as `Int`.
 | | fillHolesUpTo | int | 0 | 0–67,108,864 |
 | | keepLargest | int | 0 | 0–65,536 |
 | | removeBorderTouching | bool | false | |
-| output | vectorMode | CENTERLINE, OUTLINE | CENTERLINE | |
+| output | vectorMode | CENTERLINE, OUTLINE, COLOUR_REGIONS | CENTERLINE | |
+| | colourCount | AUTO, K2 … K16 | AUTO | |
 | | simplify | float | 1 | 0–64 |
 | | fitError | float | 1.6 | 0.01–64 |
-| | corner | float | 100 | 0–180 |
+| | corner | float | 135 | 0–180 |
 | | smoothIterations | int | 1 | 0–8 |
 | | strokeWidth | float | 1.6 | 0.01–64 |
 | | modulateWidth | bool | false | |
@@ -506,8 +507,8 @@ engines meet every one.
 
 **The benchmark compares the engines.** `TOLERANCES.json` has a `bench` block: nodes, paths and the
 peak working set must match exactly, fidelity and stability within 0.001, PSNR within 1e-4 dB and
-SSIM within 1e-5. SVG bytes are compared per engine only, because the two writers format numbers
-differently. Three gates use it:
+SSIM within 1e-5. SVG bytes were compared per engine only until 2026-12-12, because the two writers
+formatted numbers differently; they now write the same bytes and are compared exactly. Three gates use it:
 
 - Each runner compares every run with the other engine's run in the committed baseline: the web in
   Checks, Kotlin in the Android build.
@@ -557,6 +558,247 @@ Every Canny step now follows the arithmetic rule in both languages:
 - The median (`Threshold.medianDouble`) and the automatic thresholds are computed in `Double`, and the sensitivity, `max(0.02, 0.66 x sensitivity)`, is passed on as a `Double`.
 
 Every Canny buffer on `thin-strokes` is now bit-identical. The same blur also serves contrast, the DoG, flow and LoG edge engines, geometry, matting and thresholding, so the benchmark rechecked every preset. That run found one more instance of the same cause. On `motif-clean` under the pottery, sculpture, metalwork and jewellery subjects, one matte pixel differed, and PSNR moved by 1.4e-4 dB, against a tolerance of 1e-4. Kotlin's `boxBlur`, which feeds the guided filter, took the difference between the entering and leaving samples in `Float` before it added that difference to its `Double` sum. It now takes the difference in `Double`, and the matte is bit-identical.
+
+### Curve corners on colour loops
+
+After the Chaikin fix, the colour bench still differed on one run: `motif-gauss-10|colour` had 7772 nodes on the web and 7778 in Kotlin. A dump of every edge showed all 2530 fitter inputs were bit-identical, and only two fits differed: edges 1820 and 1909, 2 segments on the web and 3 and 4 in Kotlin. Both are open loops of five points whose first and last points coincide. In `detectCorners`, both arms of every interior point then reach the same point, so every cosine is exactly 1, and non-maximum suppression breaks the tie on the last ulp. The web normalised each arm with `Math.hypot` and took the dot product, which scored the three points 1+e, 1-e and 1. Kotlin divided the dot product by `la x lb` with `sqrt`, which scored them 1+e, 1+e and 1. So each engine picked a different set of corners. `Math.hypot` is not correctly rounded, and its last ulp can differ between JavaScript engines.
+
+The shared vectoriser now follows the arithmetic rule throughout:
+
+- `detectCorners` computes the cosine in both languages as `(ax bx + ay by) / (la lb)`, with `sqrt`. Kotlin subtracts the coordinates in `Double` there and in the arm search.
+- Douglas-Peucker and collinear removal use one formula in both languages. A point splits or stays when `cross^2 > tol^2 len^2`. When the chord is shorter than 1e-6 (`len^2 < 1e-12`), the test is the squared distance from the anchor. Kotlin used to keep every such point, and it subtracted in `Float`.
+- The web takes `fitError`, the corner threshold, the simplify epsilon, the collinear tolerance and `minPathLength` as their 32-bit values. Chaikin stores 32-bit points, as Kotlin does.
+- In Kotlin, `fitPath`'s de-duplication and seam tangent subtract in `Double`.
+- `polylineLength` and `VecPath.length` use `sqrt` in `Double` in both languages, never `hypot`.
+- Kotlin's `smoothWidths` (variable-width strokes) and the Gaussian contour smoothing used to accumulate in `Float`. They now accumulate in `Double` and store the result in 32 bits.
+
+All 2530 edges now fit identically, and all 320 benchmark runs then in the set agree. Two line runs moved, and no node or path count changed. On `texture-jpeg-30` under wood carving, the web's fidelity went from 0.502533 to 0.502705 and its stability from 0.931174 to 0.931042, which is exactly Kotlin's figures; its SVG grew by 3 bytes. On `texture-jpeg-30` under sketch, Kotlin's SVG shrank by 3 bytes. After the merge with colour noise removal and even lighting, the fix changes none of the 390 line runs in that baseline.
+
+## Colour regions (2026-12-12)
+
+`output.vectorMode` gains `COLOUR_REGIONS`: flat-colour vectorisation in which neighbouring regions share one border. `output.colourCount` (enum `ColourCount`: `AUTO`, `K2` … `K16`) sets the palette size. Every constant lives in the `colour` block of `trace-engine/spec.json`; the generator writes it to `COLOUR` (TypeScript) and `ColourSpec` (Kotlin, core-vector). The code is `colourRegions.ts` and `ColourRegions.kt`, written line for line alike.
+
+- **Stages.** Colour mode adds no stage. The colour work reads the RGB image that `chroma` has cleaned; `flatten` changes only the grey image, so it does not touch the fills. In colour mode `downscale` caps the long edge at `colour.maxLongEdge` (1600), the grey stages run as before, `edge` to `distance` emit nothing (variant `off`), `vectorise` does all of the colour work (variant `colour`, `resources.workingSet.scratch.vectorise.colour` bytes per working pixel), `style` keeps each region's fill, and `assemble` places the regions in the source frame. `preview` is the mask of pixels beside a border.
+- **Colour.** sRGB bytes go through a 256-entry linear table, the sRGB to XYZ matrix and CIELAB with the D65 white, all in double; L, a and b are snapped to a grid of 2^-20 (`colour.snapScale`) so that a one-ulp difference between `Math.cbrt` and `StrictMath.cbrt` cannot reach a decision. Kotlin uses `StrictMath` for every transcendental function. CIEDE2000 follows Sharma, Wu and Dalal (2005) and is snapped the same way; the unit tests check three of their published pairs.
+- **Smoothing.** A joint bilateral filter on L, a and b: sigmaSpace 2, radius 4, sigmaRange 6 on the Lab distance, a range table of 16 entries per unit of squared distance up to 4 sigmaRange, weights and sums in double.
+- **Palette.** k-means++ on every 4th pixel, seeded by `Xorshift32(colour.seed)`, the engine's one seeded generator (`random.ts`, core-imaging `Xorshift32.kt`; the noise tests use it too). The first centre is sample floor(u x n); each next one is the first sample whose running sum of squared distances exceeds u x total. Lloyd runs at most 12 iterations and stops when no centre moved more than 0.5. Auto starts at 12, then merges the closest pair by CIEDE2000 (first pair in scan order on a tie, weighted by member count) while it is below 6, and runs Lloyd again. A manual count runs Lloyd once. Nearest centre is Euclidean in Lab, the lower index on a tie.
+- **Labels.** Each pixel takes its nearest centre. A 3x3 majority filter runs twice: a pixel keeps its label when it ties for the most votes, otherwise the lowest label with the most votes wins. Regions are 4-connected components numbered in raster order of their first pixel. Regions smaller than minRegionArea = round(24 (L/1024)^2), L the working long edge, are merged smallest area first (raster order within an area) into the neighbour with the smallest CIEDE2000 to their colour, then the larger neighbour, then the lower region number; neighbours of the same colour that the merge joins become one region, and merging repeats until none is smaller.
+- **Planar map.** Borders are crack edges between pixel corners, with the outside of the image as a region of its own. A corner is a vertex where three or more cracks meet, or at an image corner, so a border edge is always straight. Edges are traced from the vertices in raster order, east, south, west, north; a closed border with no vertex starts at its first corner in raster order. Each edge is smoothed, simplified and fitted once with the engine's existing fitter (Chaikin, collinear removal, Douglas-Peucker, `fitPath`) and stored once with the regions on its left and right. A region's rings are its edges, forward where it lies on the left and reversed where it lies on the right, joined at each vertex by the sharpest left turn; the outer ring has negative shoelace area in image coordinates and comes first.
+- **Output.** One path per region, filled with the centre's sRGB hex under even-odd: the region's rings are consecutive shapes sharing the path id `r<region>`, and `compoundRuns` joins them, so both SVG writers and the web export (the worker carries `runStart`) write one `<path>` per region. Regions are drawn largest enclosed area first, so a renderer that fills each ring on its own still paints the right picture. DXF splits a layer holding more than one fill into one layer per colour (`<LAYER>_<RRGGBB>`), each ring a closed polyline flattened at 0.25 px. PDF and EPS write the shapes as for the other modes.
+- **Invariant.** `trace-colour-unit.spec.ts` and `ColourRegionsTest.kt` check on the three colour fixtures (`colour-hole`, `colour-junction`, `colour-photo`) that every internal edge is referenced exactly twice with opposite orientation and every border edge once, that each ring closes, that each region's rings enclose exactly its pixel count, and that a scanline fill of the crack rings covers every pixel exactly once, by its own region.
+- **Bench.** The motif family is also traced in colour mode (`<image>|colour`, 10 runs per engine) against a truth label map (`set/motif.labels.z`, written by the conformance canvas). `regionIoU` is the mean over truth labels of the IoU with the fill colour that overlaps it most; `deltaE` is the mean CIEDE2000 between each painted pixel's fill and the clean image. Both rasterise the document at working size with the engine's own even-odd fill. Over the 10 runs, both engines give a mean region IoU of 0.8946, a mean fill difference of 3.924 (CIEDE2000), 191.8 nodes and 31.2 paths. Colour noise removal does most of that work. Before it joined, the 8 runs then in the set gave 0.8501, 3.927, 6148.9 nodes and 899.3 paths, and gauss-10 alone gave 7778 nodes against 319 now. The weakest run was `motif-light-gradient` (IoU 0.8414, fill difference 13.72) while even lighting flattened only the grey image; see "Quality tuning" for the Lab normalisation that followed.
+- **Chaikin.** The first colour bench found one run whose node count differed (motif-gauss-10, 7772 against 7778). Kotlin's open-polyline Chaikin dropped the cut points next to each end, the web's keeps them; a dump of every edge showed the two point lists differ on every open edge. Kotlin now keeps both cuts and computes each one as a weighted sum in double, as the web does, on open and closed polylines alike. The two fits that still differed after this were a corner tie (see "Curve corners on colour loops").
+- **Not yet.** The memory model is fitted per edge engine and has no colour-mode row. The memory sweep leaves the three colour fixtures out, because their colour scratch (88 bytes per working pixel) would raise every edge engine's fit from 40 or 56 to 93. Admission still predicts from the uncapped working edge. True-scale DXF (0.1 mm) waits for the true-scale lane. Each edge is fitted once by the 2.2 fitter (see "Curves, pen pressure and compact SVG").
+
+## Colour noise removal and even lighting (2026-12-12)
+
+Two more stages join the pipeline: `chroma` after `crop` and `flatten` after `denoise` (23 stages, engine 1.2.0). Their constants are in the `noise` block of `trace-engine/spec.json` (`chroma*` and `flatten*`). Both follow the arithmetic rule: parameters enter as 32-bit values, sums, filters and percentiles run in double, and only results are stored in 32 bits.
+
+**Colour noise (`chroma`, `Chroma` in both languages).** It is skipped when sigmaCb and sigmaCr, measured by `noise`, are both below 2. Otherwise:
+
+- Y, Cb and Cr (BT.601, full range, in 0..1 with Cb and Cr offset by 0.5) are box-averaged over 2x2 cells.
+- Cb and Cr each go through the existing guided filter (`Matte.guidedFilter`), guided by the half-size Y, with r = max(2, round(max(sigmaCb, sigmaCr) / 2)) and eps = 0.05^2.
+- They are upsampled bilinearly (centres at x/2 - 0.25) and recomposed with the original Y, rounded per channel. Brightness moves only by that rounding.
+- The stage is tile-local. Its halo is 2r + 2 half-size cells, so 2(2r + 2) pixels, which is even, so a tile keeps the 2x2 grid of the whole frame. The Kotlin engine runs it through `TilingPlan.runRgba` above the tiling threshold. Clean photo runs it in bands of `cleanBandRows` with the same halo.
+
+**Even lighting (`flatten`, `Flatten` in both languages).** The setting is `preprocess.evenLighting` ("Even out lighting", enum `LightingMode`: Auto, On, Off; default Auto).
+
+- Off skips the stage.
+- Otherwise the background B is estimated. Y is box-averaged over 4x4 cells. Then a separable van Herk/Gil-Werman closing (max, then min) with rb = max(4, round(shortSide / 4 / 40)) is applied, or an opening for light-on-dark content. A Gaussian blur with sigma rb/2 follows, and B is upsampled bilinearly, one row at a time and never stored at full size.
+- Polarity: the image is light-on-dark when the median is nearer the 5th percentile of Y than the 95th, that is P50 - P5 < P95 - P50. The longer tail holds the minority, which is the content. A midpoint test against mid-grey called a vignetted page light-on-dark; the tail test reads every fixture correctly.
+- Percentiles use a 4096-bin histogram over 0..256 and take the centre of the first bin whose running count reaches p x n.
+- u = (P95(B) - P5(B)) / max(P95(B), 1). Auto flattens when u > 0.12; On always does.
+- Output: Y' = clamp(Y / max(B, 8) x 235). For light-on-dark content the same formula runs on the inverse, Y' = 255 - clamp((255 - Y) / max(255 - B, 8) x 235), so the ground becomes 20 and the light strokes keep their contrast.
+- The stage is global (`isTileLocal = false`), so `TilingPlan` never tiles it, and it runs on the whole working image.
+- When it flattens, the run gets one note with u as a percentage.
+
+**Clean photo.** `cleanPhoto` now runs colour noise removal (subject to the skip rule) before luma denoising, and flattens when `evenLighting` is true. Flattening multiplies each channel by the same factor as Y, which keeps the hue. `report.flattened` is true exactly when flattening ran. The signature is unchanged. The apps can tell the option is live from `CLEAN_PHOTO_CAPABILITIES = { evenLighting: true }`, exported by `engine/cleanPhoto.ts`, `engine/index.ts` and `cleanPhotoClient.ts`; the value lives in the dependency-free `engine/cleanPhotoCapabilities.ts`, so the client chunk stays small. In Kotlin it is `CleanPhoto.CAPABILITIES.evenLighting`. `noise.cleanBytesPerPixel` rises from 20 to 25: 4 for the colour-cleaned copy and 1 for the quarter-size background.
+
+**Working set.** The `chroma` scratch is 14 bytes per working pixel: the three half-size planes, the guided filter's ten planes and one filtered plane, each a quarter of a pixel at 4 bytes. The `flatten` scratch is 1 byte per working pixel, for four quarter-size planes at a sixteenth of a pixel each. Its output is counted when it flattens. `crop` is now last read by `chroma`, and `denoise` by `flatten`.
+
+**The flow engine had to agree to the bit.** Auto flattens the flat-colour motif: its large shapes are wider than the closing, so u is 0.65. Flattening leaves wide, nearly uniform regions, where the structure tensor and edge tangent flow decide ties at the noise floor. The first benchmark run then found 11 metrics that differed between the engines, all on `motif-*` under the logo subject (clean-line FDoG with no denoise and no CLAHE). `motif-clean` traced 2 paths on the web and 1 in Kotlin. The case is now `bench-motif-clean@logo` in conformance, and hashing every buffer found the cause in Kotlin's `EdgeFlow`:
+
+- The gradient magnitude was a `Float` square root, normalised by a `Float` reciprocal of a maximum taken over rounded values. Both are now `Double`, with the maximum over the unrounded magnitudes, as on the web.
+- The tangent came from a different eigenvector rule, the larger of two candidates. It now uses the web's rule: (b, lmin - a) when |b| > 1e-12, otherwise the axis.
+- The flow refinement weighted neighbours with `exp(2m) / (exp(2m) + exp(2m0))` in `Float` and summed in `Float`. It now uses the web's `(1 + tanh(m - m0)) / 2` (`StrictMath.tanh`, the fdlibm function V8 also ports), sums in `Double`, and stops at a length of 1e-20.
+
+Mathematically each pair is the same function. After the change, the tensor, the flow field and the FDoG output on that image are bit-identical. The web engine did not change, so its earlier benchmark numbers stand.
+
+**Fixtures.** `motif-colour-noise` adds Cb/Cr-only noise (sigma 8) to the flat motif. `uneven-gradient` has dark lines under light falling to half across the page. `light-on-dark` has light lines on a dark ground that brightens to the right. `uneven-just-below` loses a tenth of the light, so u is under 0.12 and Auto leaves it alone; `trace-noise-unit` checks that u. The benchmark adds `chroma-10` (Cb/Cr noise, sigma 10) and `light-gradient` (light falling to half) to each family.
+
+**Benchmark (390 runs, both engines agree on every one).** PSNR and SSIM are taken at `denoise`, before `flatten`, so even lighting moves only stability, fidelity and the vector counts. Means over the 312 runs that existed before, then the new variants:
+
+| Family | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR |
+|---|---|---|---|---|---|
+| lines, before | 35.056 | 0.9546 | 0.9130 | 0.8479 | 9 of 104 |
+| lines, after | 35.053 | 0.9546 | 0.9092 | 0.8466 | 9 of 104 |
+| motif, before | 39.366 | 0.9447 | 0.7473 | 0.5218 | 0 |
+| motif, after | 39.362 | 0.9449 | 0.8297 | 0.5241 | 0 |
+| texture, before | 36.431 | 0.9562 | 0.8546 | 0.4420 | 0 |
+| texture, after | 36.429 | 0.9562 | 0.8585 | 0.4447 | 0 |
+| lines-chroma-10 | 38.335 (in 36.087) | 0.9850 | 0.9562 | 0.8636 | 1 of 13 |
+| motif-chroma-10 | 41.387 (in 41.050) | 0.9819 | 0.9205 | 0.6212 | 0 |
+| texture-chroma-10 | 57.239 (in 57.239) | 0.9995 | 0.9624 | 0.4637 | 0 |
+| lines-light-gradient | 11.063 | 0.9114 | 0.9505 | 0.8613 | 0 |
+| motif-light-gradient | 14.999 | 0.9265 | 0.8906 | 0.5656 | 0 |
+| texture-light-gradient | 16.410 | 0.9045 | 0.8638 | 0.4594 | 0 |
+
+The 9 runs that lose PSNR are the same 9 as before, and each loses no more: lines-gauss-10 under metalwork goes from -3.765 to -3.754 dB, and the jpeg runs under sketch are unchanged. Lines stability fell by 0.0038 and lines fidelity by 0.0013, because colour noise removal now runs on the noisy line variants and moves the grey image by rounding. Single runs moved further where Auto flattens a motif. The largest drops are fidelity -0.18 on motif-gauss-10 under sculpture and stability -0.27 on motif-jpeg-50 under logo. That is the auto trigger at work on flat colour, which the tuning lane owns. The memory sweep's fit did not move (44 per proxy pixel; 40 or 56 per working pixel), so the memory model's constants stand.
+
+## Quality tuning: noise, even lighting and the classifier (2026-12-12)
+
+Engine 1.3.0. Every rule below is the same in both languages and every constant is in `trace-engine/spec.json`.
+
+**Why runs lost PSNR.** Ten runs lost PSNR at denoise. Seven were the three subject presets that separate the subject and also denoise (metalwork, pottery, sculpture) on low-noise line art. Painting runs the same filter as metalwork (bilateral at 1.4 times the noise) and gains 5.7 dB on `lines-gauss-10`; metalwork lost 3.75 dB. The difference is the matte: it replaces the background with white before denoising, so the input already scores 41.6 dB and the only noise left sits on the strokes, while the plan still followed the noise measured on the whole frame. Smoothing 1 to 2 px antialiased strokes at that strength costs more than it removes. The other three were the sketch preset, whose pinned 3x3 median erased thin strokes at s = 2 to 5 (`lines-chroma-10` lost 6.7 dB). Doubling the preset multipliers was not the cause: with the multiplier capped at 1 the matte runs still lost 0.4 to 0.7 dB.
+
+- **A pin never runs a heavier rung than the noise justifies.** With NONE < BILATERAL < ANISOTROPIC < MEDIAN, a pinned mode heavier than the Auto rung for s is replaced by the Auto rung (`Noise.plan`).
+- **The matte re-measures.** When a matte replaced part of the frame, sigmaY is measured again on the matted frame and the luma plan is made from it. The trace notes it ("The matte left noise ... on what remains") and `noise.mode` and `noise.effectiveSigma` report the plan that ran.
+- **Cleanup never shrinks below the preset.** The despeckle scale is max(1, L/1024): specks and noise-broken strokes are pixel-sized at any resolution, and below 1024 px the scaled values had switched speck removal, closing and bridging off (a 256 px image kept a sixteenth of the speck area).
+
+**Even lighting: a smooth illumination surface.** Auto flattening fired on every flat-colour motif (u 0.63 to 0.67) and on half the wood textures (u 0.119 to 0.127 against 0.12, so the clean image was left alone and its noisy copies were flattened). Shapes wider than the closing window survive the closing and drag B. Illumination is smooth across the paper and shapes are not, so `Flatten` now fits a quadratic surface S to B on the quarter grid and keeps only the cells at paper level: the first fit uses every cell and keeps those on or above S (below S for light-on-dark), and 8 more fits keep the cells within 6 grey levels of S (`noise.flattenSurface*`). u is measured on S over the kept cells, and Auto also needs the surface to explain B there (R^2 at least 0.9), which keeps three flat regions that fill a frame from passing as a gradient. The divisor becomes max(B, S) (min for light-on-dark), so a shape darker than the paper keeps its own lightness. Measured u: motifs and textures 0.01 to 0.02, the light-gradient variants and the lighting fixtures 0.20 to 0.61, `uneven-just-below` 0.088.
+
+**Colour regions under uneven light.** When flattening applies, `ColourRegions.evenLightness` normalises L in Lab before the bilateral and the palette, with the same surface: L' = L x L(235) / max(L(max(B, S)), L(8)), mirrored about 100 for light-on-dark; a and b are untouched. `motif-light-gradient` in colour goes from IoU 0.8414 and dE00 13.72 to 0.8797 and 5.93 (colour means over the 10 runs: IoU 0.8946 to 0.8984, dE00 3.924 to 3.145).
+
+**The classifier reads the content, not the capture.** Before it measures anything, the 512 px proxy goes through the engine's own Auto steps: colour noise removal when it applies, luma noise removal at the measured noise, even lighting when the Auto trigger fires (each channel moved by the luma change), and inversion when the ground is darker than the content. Three scores changed, each for a reason that is not about one fixture: line art leaves most of the page bare (the line-art flag needs a subject coverage of at most 0.3, `classifier.lineArtMaxCoverage`, and the score fades from 0.25 to 0.45); a textured surface is low in bimodality, high in orientation entropy and busy in local contrast (the old score leaned on Canny edge density, which mostly measured noise); a flat graphic is bimodal rather than low in orientation entropy, which curved motifs never are; a smooth object is shaded, so its score fades as the palette gets flat. High texture now also needs bimodality at or below 0.75.
+
+`trace-engine/bench/classifier.json` labels 60 inputs (the 30 benchmark images and 30 conformance inputs). An item is held out when the first hex digit of sha256 of its id is 0 to 4; the rule and the labels were fixed before tuning, and tuning read only the training items. Before: 25 of 43 training items and 6 of 17 held-out items right. After: 40 of 43 and 16 of 17. The three training items still wrong are a flat motif on a card lying on green cloth (the cloth is not a clean ground), a page photographed on a dark table (classified before it is rectified) and the 12x9 cross. The held-out set shares drawings with the training set (the same line drawing under other noise), so the held-out figure is optimistic for real photos. `trace-bench-unit` holds both figures.
+
+**Benchmark (400 runs, both engines agree on every one).**
+
+| Family (runs) | Version | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR |
+|---|---|---|---|---|---|---|
+| lines, 312 Phase 0 runs | Phase 0 | 32.233 | 0.9561 | 0.9263 | 0.8493 | 40 of 91 |
+| lines, 312 Phase 0 runs | 3c0d17a2 | 35.053 | 0.9546 | 0.9092 | 0.8466 | 9 of 91 |
+| lines, 312 Phase 0 runs | P1d | 35.482 | 0.9538 | 0.9248 | 0.8521 | 0 of 91 |
+| lines, all line-mode runs | 3c0d17a2 | 32.752 | 0.9532 | 0.9190 | 0.8498 | 10 of 117 |
+| lines, all line-mode runs | P1d | 33.180 | 0.9526 | 0.9333 | 0.8549 | 0 of 117 |
+| motif, 312 Phase 0 runs | Phase 0 | 37.109 | 0.9397 | 0.7581 | 0.4255 | 31 of 91 |
+| motif, 312 Phase 0 runs | 3c0d17a2 | 39.362 | 0.9449 | 0.8297 | 0.5241 | 0 of 91 |
+| motif, 312 Phase 0 runs | P1d | 39.289 | 0.9419 | 0.7247 | 0.5049 | 0 of 91 |
+| motif, all line-mode runs | 3c0d17a2 | 36.880 | 0.9470 | 0.8465 | 0.5379 | 0 of 117 |
+| motif, all line-mode runs | P1d | 36.823 | 0.9446 | 0.7334 | 0.5209 | 0 of 117 |
+| texture, 312 Phase 0 runs | Phase 0 | 33.414 | 0.9561 | 0.8876 | 0.4812 | 43 of 91 |
+| texture, 312 Phase 0 runs | 3c0d17a2 | 36.429 | 0.9562 | 0.8585 | 0.4447 | 0 of 91 |
+| texture, 312 Phase 0 runs | P1d | 36.498 | 0.9565 | 0.8594 | 0.4677 | 0 of 91 |
+| texture, all line-mode runs | 3c0d17a2 | 36.517 | 0.9553 | 0.8706 | 0.4480 | 0 of 117 |
+| texture, all line-mode runs | P1d | 36.571 | 0.9555 | 0.8718 | 0.4698 | 0 of 117 |
+
+No run loses PSNR now (10 before). Lines are back within tolerance of Phase 0 on every metric. Motif stability and fidelity fall from the 3c0d17a2 figures because motifs are no longer flattened: the old trigger divided every flat-colour motif by a background its own shapes had dragged, which happened to calm the traces. Motif stability is 0.7247 against Phase 0's 0.7581, and texture stability 0.8594 against 0.8876 and texture fidelity 0.4677 against 0.4812 remain short of Phase 0 (see "Still open"). SSIM on `lines-jpeg-30` is 0.9678 (Phase 0 0.9859): the noise estimate reads 1.3 on that image, because JPEG ringing sits beside the strokes, where the estimator skips pixels, so Auto leaves it alone; on `texture-gauss-20` it is 0.8858 (Phase 0 0.9018).
+
+## Trace smoothing and the Phase 0 gate (2026-12-12)
+
+Engine 1.4.0. In the line modes, the contrast stage now starts with one edge-preserving bilateral filter on every image, whatever its noise: sigmaSpace = 1 + 1.05 m and sigmaRange = 0.05 + 0.0875 m (0..1 units), with m the preset's noise multiplier (`Noise.traceSmoothing`, constants `noise.traceSmooth*`). It is skipped when the preset pins denoise to none or m is 0, and in colour regions, which smooth in Lab themselves. Noise removal is unchanged: the denoise stage still runs the adaptive plan, and Clean photo never runs this filter.
+
+**Why.** Phase 0 ran one fixed bilateral (sigmaSpace 1 + 3s, sigmaRange 0.05 + 0.25s, s = m/2) on every image, the clean reference included. Run in place of the adaptive plan on today's engine, that filter reproduces Phase 0 on every family (lines stability 0.9329, motif 0.7686, texture 0.8897, texture fidelity 0.4990), so the remaining gap was the smoothing of the clean image, not the noisy one. Doing it inside noise removal costs PSNR: Phase 0's filter there loses PSNR in 182 of the 400 runs. The new filter is 0.7 of Phase 0's: at 0.5 motif stability stays at 0.7465, and at 1.0 motif fidelity falls to 0.4110.
+
+**What was measured and rejected** (web bench, 312 Phase 0 runs):
+
+- A sigma floor in the trace plan, s = m max(sigmaY, 2): motif stability 0.7406, texture stability down to 0.8575, texture fidelity down to 0.4635, and 23 runs lose PSNR. The noisy inputs do not all measure above the floor: `texture-chroma-10` measures 0.29 against `texture-clean`'s 0.28 (its luma is the clean luma), so it lost 5.2 to 9.8 dB, and the light-gradient and JPEG variants measure 0.07 to 0.5. No rule on the luma estimate can smooth the clean image and spare those. A floor only in the plan made after a matte: motif stability 0.7422 and three `motif-jpeg-70` runs lose 0.03 to 0.18 dB.
+- A ringing-aware estimate for JPEG. `lines-jpeg-30` has blockiness 1.17, under the 1.3 threshold, so a function of b never fires there, and b is no JPEG signal on flat art (`motif-clean` 2.57, `motif-gauss-10` 1.18). The noise measured in a 1 or 2 px band beside the excluded edges is 7.85 on `lines-clean` and 8.08 on `lines-jpeg-30`: antialiased stroke shoulders dominate it.
+- Noise measured on the subject only after a matte: motif stability 0.7419 and fidelity 0.5197, but 12 line-drawing runs under metalwork, pottery and sculpture lose PSNR again (up to 11 dB), the loss the matted-frame estimate was added to stop. With a matte floor of 2 as well: motif stability 0.7570, the same 12 losses plus 3.
+- The rung at sigma 20 on textures. `texture-gauss-20` measures 13.3, so Auto runs anisotropic diffusion; moving the median-plus-bilateral rung down to 12 lowers its SSIM from 0.8858 to 0.8816 and texture stability to 0.8562, so the current rung is the better one.
+- Scaling the estimate (1.25 and 1.5 times sigmaY): texture stability falls to 0.8548 and 0.8511. On a flat field the estimator reads 0.995 to 1.009 of the true sigma for sigma 2 to 20, so the bench's 0.67 ratio is white clipping, not estimator bias. Scaling by 0.75 is worse on every family.
+
+**Benchmark (400 runs).**
+
+| Family (runs) | Version | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR |
+|---|---|---|---|---|---|---|
+| lines, 312 Phase 0 runs | Phase 0 | 32.233 | 0.9561 | 0.9263 | 0.8493 | 40 of 91 |
+| lines, 312 Phase 0 runs | 1.3.0 | 35.482 | 0.9538 | 0.9248 | 0.8521 | 0 of 91 |
+| lines, 312 Phase 0 runs | 1.4.0 | 35.482 | 0.9538 | 0.9290 | 0.8522 | 0 of 91 |
+| lines, all line-mode runs | 1.3.0 | 33.180 | 0.9526 | 0.9333 | 0.8549 | 0 of 117 |
+| lines, all line-mode runs | 1.4.0 | 33.180 | 0.9526 | 0.9363 | 0.8537 | 0 of 117 |
+| motif, 312 Phase 0 runs | Phase 0 | 37.109 | 0.9397 | 0.7581 | 0.4255 | 31 of 91 |
+| motif, 312 Phase 0 runs | 1.3.0 | 39.289 | 0.9419 | 0.7247 | 0.5049 | 0 of 91 |
+| motif, 312 Phase 0 runs | 1.4.0 | 39.289 | 0.9419 | 0.7602 | 0.4550 | 0 of 91 |
+| motif, all line-mode runs | 1.3.0 | 36.823 | 0.9446 | 0.7334 | 0.5209 | 0 of 117 |
+| motif, all line-mode runs | 1.4.0 | 36.823 | 0.9446 | 0.7681 | 0.4713 | 0 of 117 |
+| texture, 312 Phase 0 runs | Phase 0 | 33.414 | 0.9561 | 0.8876 | 0.4812 | 43 of 91 |
+| texture, 312 Phase 0 runs | 1.3.0 | 36.498 | 0.9565 | 0.8594 | 0.4677 | 0 of 91 |
+| texture, 312 Phase 0 runs | 1.4.0 | 36.498 | 0.9565 | 0.8826 | 0.5025 | 0 of 91 |
+| texture, all line-mode runs | 1.3.0 | 36.571 | 0.9555 | 0.8718 | 0.4698 | 0 of 117 |
+| texture, all line-mode runs | 1.4.0 | 36.571 | 0.9555 | 0.8908 | 0.5016 | 0 of 117 |
+
+Every family now meets Phase 0 within its 0.01 tolerance on stability and fidelity, and lines and motifs are above it on both. Texture stability is 0.005 under Phase 0, inside the tolerance. No run loses PSNR. Colour regions do not run the filter (IoU 0.8984, dE00 3.145, unchanged), and the classifier does not trace, so its figures are unchanged. PSNR and SSIM are read at the denoise stage, before this filter, so they do not move. Motif fidelity is 0.4550, above Phase 0's 0.4255 but under 1.3.0's 0.5049: the filter's range merges flat shapes of close grey, which is why it is 0.7 of Phase 0's and not 1.0. SSIM on `lines-jpeg-30` (0.9678, Phase 0 0.9859) and `texture-gauss-20` (0.8858, Phase 0 0.9018) stays where it was (see "Still open").
+
+## Curves, pen pressure and compact SVG (2026-12-12)
+
+Phase 2 sections 2.2, 2.3 and 2.5, in both languages, line for line alike. Each formula is written the same way in `bezierFit.ts` / `BezierFit.kt`, `strokeStyle.ts` / `StrokeStyle.kt`, `svgPathData.ts` / `SvgPathData.kt` and `svgWriter.ts` / `SvgWriter.kt`. Parameters enter as their 32-bit values, the arithmetic is in double, and only points are stored in 32 bits. No step uses `Math.hypot` or a transcendental function whose last bit can differ between JavaScript engines and the JVM: corner thresholds use `StrictMath.cos` in Kotlin (fdlibm, as V8's `Math.cos`), and round caps use the rational parametrisation of the circle, so they need no sine or cosine at all.
+
+### Curve fitting (`fitPath`, 2.2)
+
+- **Local width.** Every fitted point has a width w. On centre lines it is the width the pen would draw there, `clamp(2 DT(round x, round y) · widthScale, 0.4, 12)`, so the distance stage now runs whenever the output mode is centre lines, not only when pen pressure is on. Contours and colour-region edges use w = 2.
+- **Corners.** A point is a corner when the line turns by more than 180° minus `output.corner` across a window of `max(3, floor(0.6 w + 0.5))` samples on each side (`Simplify.detectCorners` takes a window per point; a closed ring caps it at a third of its points). Pen-pressure outlines are sampled every pixel, so there the window grows with the stroke. Centre lines and contours are fitted on Douglas-Peucker vertices several pixels apart, where 0.6 w vertices span far more than 0.6 w pixels: measured on the bench, that window smoothed real corners away (motif fidelity -0.020, stability -0.023 against the old fitter), so those fits keep the 3-sample window, the specification's minimum (`widthWindows = false`). `output.corner` now defaults to 135, which is the specification's 45° turn; the technical styles keep 140 and 150. Non-maximum suppression keeps a corner unless a neighbour inside its own window scores strictly higher, so two neighbours with exactly equal scores both stay.
+- **Tolerance.** Each run between corners is fitted to `eps = max(0.5, 0.15 w̄, fitError)` px, where w̄ is the mean width of the run's points. `output.fitError` is now a distance in pixels, as its help text always said; it was compared against a squared distance before, so the old default of 1.6 meant 1.26 px. Pen-pressure outlines use the specification's `max(0.5, 0.15 w̄)` alone.
+- **Fit.** Schneider's method as before (chord-length parameters, four Newton steps, split at the worst point with a shared centre tangent, straight thirds past depth 24), with `<=` against eps².
+- **Error between the points.** Schneider measures the error only at the points, and Douglas-Peucker leaves them several pixels apart, so a long cubic could pass every point and still bulge far from the line between two of them. On the 4x disc preview one cubic spanned 170 degrees of the rim and strayed 2.4 working px from its points' polyline with eps 1.6, so the traced top edge sat 8.0 source px outside the drawn disc. `computeMaxError` now also evaluates the curve at each interval's parameter midpoint, (u_i + u_{i+1}) / 2, and takes the squared distance to that interval's chord, clamped to its ends; when that is the worst error, the split falls on the interval's far end (its near end when the far end is the last point). `fitPath` uses it in the fit and in the node merge; the plain `fit` keeps the error at the points alone, so a cubic refitted to its own dense samples at a tiny tolerance is not cut at every sample. The disc preview's top edge is now 1.1 source px inside the drawn disc, and the preview test keeps its 8 px bound.
+- **Node reduction.** Adjacent cubics of a run are merged left to right: the pair is refitted as one cubic over all their points, with the first cubic's start tangent and the second's end tangent, and replaced when the refit error stays at or below eps². The merged cubic is then tried against the next one. Ties do not arise: the scan order alone decides.
+- **G1.** At every join inside a run, and at the seam of a closed ring with no corner, both handles are turned to the normalised average of their two directions, keeping their lengths. A join with a zero-length handle, or with handles pointing exactly opposite, is left alone. Corners keep their kink.
+- **Report.** The vectorise stage adds a note in both engines: "Fitted N paths with M nodes, X.Y nodes per path." X.Y is rounded half up with integer arithmetic.
+- **Colour regions.** Each planar-map edge is still fitted exactly once and stored once (contour width 2), so neighbouring regions share the same curve; `trace-colour-unit.spec.ts` and `ColourRegionsTest.kt` check that invariant unchanged.
+
+### Pen pressure (`penOutline`, 2.3)
+
+`output.modulateWidth` is the style option, relabelled "Pen pressure (variable width)" in the spec (no new key, so both settings screens and every key count stay as they were). It is off by default and on in the Pencil sketch and Calligraphy styles and the Sketch subject. It applies to centre lines only, and both settings screens grey it out in outline and colour modes.
+
+- The fitted centre line is sampled at most 1 px apart: each segment is split into `ceil(L)` equal parameter steps, L its control-polygon length.
+- w(t) = `clamp(2 DT · widthScale, 0.4, 12)` at each sample, stored in 32 bits, then smoothed by `StrokeStyle.smoothWidths`, now a 5-tap binomial Gaussian (1 4 6 4 1)/16, clamped at open ends and wrapped on rings.
+- Each sample is offset by w/2 along the normal of its central difference (the previous normal is kept where the difference vanishes). An open stroke becomes one ring, left side forward, a round cap, the right side backward and a round cap; each cap is two quarter circles of `ceil(πr/2)` steps from (1 - u²)/(1 + u²) and 2u/(1 + u²). A closed stroke becomes two rings that share the path id, so the nonzero rule leaves the hole open.
+- Each ring is fitted by `fitPath` with w̄ the mean smoothed width.
+- The web preview draws them as filled paths. The Android preview plate now draws the rings of one id as one path (`DwTraceGeometry.runStart`), as the web preview already did, so a closed stroke keeps its hole.
+
+### Compact SVG (2.5)
+
+Both writers were rewritten to write the same bytes.
+
+- Coordinates are quantised once, `q = round(v · 10^p)` in double, with p = 1 (0.1 px) by default. `SvgOptions.mmPerPx` is the hook for true scale: when it is set, p is the smallest number of decimals whose step is at most 0.01 mm.
+- Paths use relative commands (`M` first, then `m`, `c`, `l`, `q`, `z`). Each relative value is the difference of two quantised integers, so rounding never accumulates, and each number is written from the integer: the shortest decimal of the rounded value, no exponent, no trailing zeros, never "-0". A number starting with a minus sign needs no space before it, and a repeated command is not written again.
+- Consecutive stroke-only paths with the same style (opaque stroke, opacity 1, no width array) are merged into one `<path>`; the rings of one compound path (same id) are merged as before. Filled paths are not merged by style, because merging two filled paths can change what their overlap paints.
+- Defaults are left out: `stroke="none"`, `fill-rule="nonzero"`, a butt cap, a miter join and a miter limit of 4. Colours are lowercase hex. Layers with nothing to draw are dropped, so no empty `<g>` is written. An id is written only when every path in the run has the same one.
+- `ExportOptions.precision` defaults to 1 in both languages.
+
+### Fixtures and results
+
+Three conformance fixtures cover it: `brush-stroke` (two strokes that swell and thin, traced in the Calligraphy style as filled outlines), `corners-curves` (a star and a zigzag beside an ellipse and a gentle wave) and `tight-turns` (five-pixel hairpins, a tightening spiral and a fine sawtooth). `regenerate.py` wrote 48 expectations, which both engines meet.
+
+The benchmark (400 runs per engine, means per family; before is the quality-tuning baseline at 139fc8c1, after is this change merged onto it):
+
+| Engine | Family | Nodes | Paths | SVG bytes | Fidelity | Stability |
+|---|---|---|---|---|---|---|
+| web | lines | 232.0 -> 151.7 | 57.7 -> 57.7 | 10,693 -> 2,959 | 0.8549 -> 0.8799 | 0.9333 -> 0.9555 |
+| web | motif | 206.8 -> 147.3 | 55.8 -> 55.9 | 10,099 -> 2,834 | 0.5209 -> 0.5784 | 0.7334 -> 0.8614 |
+| web | texture | 789.4 -> 459.4 | 174.8 -> 174.8 | 32,560 -> 8,224 | 0.4698 -> 0.4810 | 0.8718 -> 0.8852 |
+| web | colour | 182.7 -> 198.5 | 30.3 -> 30.3 | 7,509 -> 5,656 | IoU 0.8984 -> 0.9709 | dE 3.145 -> 1.058 |
+| kotlin | lines | 232.0 -> 151.7 | 57.7 -> 57.7 | 11,150 -> 2,959 | 0.8549 -> 0.8799 | 0.9333 -> 0.9555 |
+| kotlin | motif | 206.8 -> 147.3 | 55.8 -> 55.9 | 10,562 -> 2,834 | 0.5209 -> 0.5784 | 0.7334 -> 0.8614 |
+| kotlin | texture | 789.4 -> 459.4 | 174.8 -> 174.8 | 34,054 -> 8,224 | 0.4698 -> 0.4810 | 0.8718 -> 0.8852 |
+| kotlin | colour | 182.7 -> 198.5 | 30.3 -> 30.3 | 7,113 -> 5,656 | IoU 0.8984 -> 0.9709 | dE 3.145 -> 1.058 |
+
+Both engines agree on every run: nodes, paths, SVG bytes and peak bytes are identical on all 400, and four runs differ by 0.000001 dB in output PSNR, inside the contract's 0.0001. Nodes fall by about a third to two fifths, mostly from node reduction and the tolerance read as pixels, and SVG bytes by about three quarters, mostly from relative commands at 0.1 px and merged strokes. Most of the quality gain is the error measured between the points: on the merged tree it alone moves colour IoU from 0.8997 to 0.9709, motif stability from 0.7219 to 0.8614 and lines fidelity from 0.8526 to 0.8799, for 1 to 3 percent more nodes.
+
+Single runs still lose against 139fc8c1. The largest fidelity drops are on flat motifs under pottery and jewellery (`motif-jpeg-30` under pottery -0.103, `motif-light-gradient` under jewellery -0.088): there the traced contour sits 1.5 to 2 px inside the drawn shapes, and the old fits bulged 2 to 3 px outside their points, which happened to land on the true edge; the new fits stay on the contour. The largest stability drop is `texture-light-gradient` under Sketch (-0.057), from pen outlines at tight turns (see "Still open").
+
+## Engine 1.5.0: trace smoothing with the new curves (2026-12-12)
+
+Engine 1.5.0 is 1.4.0's trace smoothing and the curve fitting, pen pressure and compact SVG above, together; no rule changed in either. Both engines agree on all 400 runs: nodes, paths, SVG bytes and peak bytes are identical, and four runs differ by 0.000001 dB in output PSNR, inside the contract's 0.0001. `regenerate.py` wrote 48 expectations, which both engines meet, and the memory model stands (44 per proxy pixel; 40 or 56 per working pixel).
+
+| Family (runs) | Version | PSNR out | SSIM out | Stability | Fidelity | Runs losing PSNR | Nodes | SVG bytes |
+|---|---|---|---|---|---|---|---|---|
+| lines, 312 Phase 0 runs | Phase 0 | 32.233 | 0.9561 | 0.9263 | 0.8493 | 40 of 91 | 252.2 | 11,230 |
+| lines, 312 Phase 0 runs | 1.3.0 | 35.482 | 0.9538 | 0.9248 | 0.8521 | 0 of 91 | 239.8 | 11,256 |
+| lines, 312 Phase 0 runs | 1.5.0 | 35.482 | 0.9538 | 0.9497 | 0.8797 | 0 of 91 | 147.3 | 2,858 |
+| motif, 312 Phase 0 runs | Phase 0 | 37.109 | 0.9397 | 0.7581 | 0.4255 | 31 of 91 | 278.8 | 11,619 |
+| motif, 312 Phase 0 runs | 1.3.0 | 39.289 | 0.9419 | 0.7247 | 0.5049 | 0 of 91 | 221.1 | 11,211 |
+| motif, 312 Phase 0 runs | 1.5.0 | 39.289 | 0.9419 | 0.8522 | 0.4943 | 0 of 91 | 134.8 | 2,592 |
+| texture, 312 Phase 0 runs | Phase 0 | 33.414 | 0.9561 | 0.8876 | 0.4812 | 43 of 91 | 935.6 | 33,851 |
+| texture, 312 Phase 0 runs | 1.3.0 | 36.498 | 0.9565 | 0.8594 | 0.4677 | 0 of 91 | 815.4 | 33,668 |
+| texture, 312 Phase 0 runs | 1.5.0 | 36.498 | 0.9565 | 0.8966 | 0.5154 | 0 of 91 | 405.7 | 7,045 |
+
+SVG bytes are the web writer's; the Kotlin writer writes the same bytes since the compact SVG. Colour regions do not run the trace smoothing, so they keep the curves figures: IoU 0.9709, dE00 1.058, 198.5 nodes, 5,656 bytes. Over all line-mode runs (117 noisy of 130 per family), 1.5.0 reads lines stability 0.9566 and fidelity 0.8812, motif 0.8622 and 0.5078, texture 0.9044 and 0.5144.
+
+Every family meets Phase 0 within 0.01 on stability and fidelity, and is above it on both; texture stability moves from 0.005 under Phase 0 to 0.009 over it, and no run loses PSNR. On lines and textures the two changes add up: texture stability is 0.8966 against 0.8826 with the smoothing alone and 0.8730 with the curves alone, and texture fidelity 0.5154 against 0.5025 and 0.4788.
+
+On motifs they do not. With the old fitter the smoothing gave motif stability +0.036 for fidelity -0.050; with the new fitter it gives +0.005 (0.8468 to 0.8522) for fidelity -0.065 (0.5589 to 0.4943), so motif fidelity ends 0.011 under 1.3.0 (0.013 over all line-mode runs) and 40 motif runs lose more than 0.05 fidelity against 1.3.0. The loss follows the subjects whose presets smooth hardest: painting 0.7877 to 0.6339, stone carving 0.6764 to 0.5305, textile 0.7072 to 0.5769, wood carving 0.6979 to 0.5794, metalwork 0.4406 to 0.3416 (curves alone to 1.5.0); the smoothing merges flat shapes of close grey before the fitter sees them, and the new fitter, which no longer bulges past its points, no longer covers part of that loss. Single motif runs also lose stability against the curves alone, most on Poisson and sigma 20 noise under metalwork, sculpture and pottery (`motif-poisson` under metalwork -0.405). Two line runs under architecture lose stability against 1.3.0 (`lines-gauss-5` -0.126, `lines-gauss-20` -0.110), and `texture-light-gradient` under Sketch loses 0.097 (pen outlines at tight turns, see "Still open").
 
 ## Changing engine behaviour safely
 
@@ -805,7 +1047,7 @@ before the Android additions below.
     0 % for the peak working set.
   - A change that is better passes. Timings are never gated.
   - Each runner also compares every run with the other engine's run in the baseline, under the
-    `bench` block of `TOLERANCES.json`: nodes, paths and peak bytes exactly, the scores within a
+    `bench` block of `TOLERANCES.json`: nodes, paths, SVG bytes and peak bytes exactly, the scores within a
     small tolerance. A drift between the engines fails, even when neither got worse.
   - The web gate runs with the unit specs (Checks). The Kotlin gate runs in `:core-pipeline:test`
     (Android build). The Checks step also runs `generate.py --check` and `update_baseline.py --check`,
@@ -835,8 +1077,8 @@ What the bench found:
 - **Drift outside the fixtures.** 28 of the 312 runs differed between the engines in node or path
   count, mostly under the jewellery (11), metalwork (9) and architecture (4) subject presets. The
   causes are fixed (see "Clearing the preset drift"), and the benchmark now fails on any difference.
-- **SVG size.** The two SVG writers format numbers differently, so SVG bytes are compared per engine
-  only.
+- **SVG size.** Both SVG writers write the same bytes since 2026-12-12, so SVG bytes are compared
+  across the engines exactly.
 
 ### Private corpus (designer-portal only)
 
@@ -857,11 +1099,11 @@ populated separately.
 
 ## Still open
 
-- **Classifier accuracy.** The two languages now agree, but the shared classifier names the right
-  class for 9 of the 17 fixtures. A global Otsu threshold misses strokes under uneven light
-  (gradient-sketch, uneven-light), and Canny at sigma 1.0 reads noise and small frames as texture
-  (tiny, large-tiled, object-on-backdrop). Tuning it is a behaviour change for both languages at
-  once, measured against these fixtures.
+- **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
+- **SSIM against Phase 0 on two variants.** `lines-jpeg-30` is 0.9678 (Phase 0 0.9859) and `texture-gauss-20` 0.8858 (0.9018). Phase 0's fixed filter inside noise removal reached them and lost PSNR in 182 runs; the JPEG ringing on `lines-jpeg-30` sits beside the strokes, where the estimator skips pixels, and neither blockiness (1.17) nor a band beside the edges separates it from clean line art (see "Trace smoothing and the Phase 0 gate").
+- **Pen outlines at tight turns.** Each side is offset by w/2 along the normal, so where a centre line turns tighter than w/2, typically a hooked end left by a blotchy binarisation, the inner side crosses itself and the outline shows a spike or a notch, and the round cap follows the hooked end's direction. `texture-light-gradient` under Sketch loses 0.057 stability to it. Removing the self-intersections of the offset is not done yet.
+- **Motif fidelity under trace smoothing.** With the new fitter the 1.4.0 trace smoothing costs motif fidelity 0.065 for 0.005 stability, so 1.5.0 reads motif fidelity 0.4943 against 1.3.0's 0.5049, worst under painting, stone carving, textile, wood carving and metalwork (see "Engine 1.5.0"). A smaller range for flat art, or skipping the filter where the classifier reads a flat graphic, has not been measured.
+- **Corners on gentle curves.** With the 3-sample window on Douglas-Peucker vertices about 20 degrees of arc apart, a circle turns 60 degrees across the window, so the 45 degree threshold finds corners on it and the fit keeps a kink there (the disc preview has five).
 - **Browser decode.** `createImageBitmap` with a resize can still allocate the full image inside some
   browsers. The header cap bounds how large that allocation can be, but not every browser avoids it.
 ## How this document is kept true

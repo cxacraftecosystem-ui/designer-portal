@@ -114,7 +114,7 @@ data class ExportOptions(
     val background: Int? = null,
     val quality: Int = 95,
     val dpi: Int = 300,
-    val precision: Int = 2,
+    val precision: Int = 1,
     val includeMetadata: Boolean = true,
     val flattenLayers: Boolean = false,
 ) {

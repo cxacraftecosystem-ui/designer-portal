@@ -12,6 +12,12 @@ export enum DenoiseMode {
   ANISOTROPIC = 'ANISOTROPIC',
 }
 
+export enum LightingMode {
+  AUTO = 'AUTO',
+  ON = 'ON',
+  OFF = 'OFF',
+}
+
 export enum EdgeEngine {
   CANNY = 'CANNY',
   XDOG = 'XDOG',
@@ -36,9 +42,29 @@ export enum ThinningMode {
 export enum VectorModeParam {
   CENTERLINE = 'CENTERLINE',
   OUTLINE = 'OUTLINE',
+  COLOUR_REGIONS = 'COLOUR_REGIONS',
 }
 
-export const ENUM_TABLES: Readonly<Record<string, Readonly<Record<string, string>>>> = { AutoMode, DenoiseMode, EdgeEngine, MatteMode, ThinningMode, VectorModeParam };
+export enum ColourCount {
+  AUTO = 'AUTO',
+  K2 = 'K2',
+  K3 = 'K3',
+  K4 = 'K4',
+  K5 = 'K5',
+  K6 = 'K6',
+  K7 = 'K7',
+  K8 = 'K8',
+  K9 = 'K9',
+  K10 = 'K10',
+  K11 = 'K11',
+  K12 = 'K12',
+  K13 = 'K13',
+  K14 = 'K14',
+  K15 = 'K15',
+  K16 = 'K16',
+}
+
+export const ENUM_TABLES: Readonly<Record<string, Readonly<Record<string, string>>>> = { AutoMode, DenoiseMode, LightingMode, EdgeEngine, MatteMode, ThinningMode, VectorModeParam, ColourCount };
 
 export interface SpecOption {
   readonly value: string;
@@ -88,6 +114,23 @@ export const ENUM_OPTIONS: Readonly<Record<string, readonly SpecOption[]>> = {
     {
       "value": "ANISOTROPIC",
       "label": "Anisotropic",
+      "selectable": true,
+    },
+  ],
+  "LightingMode": [
+    {
+      "value": "AUTO",
+      "label": "Auto",
+      "selectable": true,
+    },
+    {
+      "value": "ON",
+      "label": "On",
+      "selectable": true,
+    },
+    {
+      "value": "OFF",
+      "label": "Off",
       "selectable": true,
     },
   ],
@@ -166,6 +209,93 @@ export const ENUM_OPTIONS: Readonly<Record<string, readonly SpecOption[]>> = {
     {
       "value": "OUTLINE",
       "label": "Outline (one region, one closed path)",
+      "selectable": true,
+    },
+    {
+      "value": "COLOUR_REGIONS",
+      "label": "Colour regions (flat fills with shared borders)",
+      "selectable": true,
+    },
+  ],
+  "ColourCount": [
+    {
+      "value": "AUTO",
+      "label": "Auto",
+      "selectable": true,
+    },
+    {
+      "value": "K2",
+      "label": "2 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K3",
+      "label": "3 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K4",
+      "label": "4 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K5",
+      "label": "5 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K6",
+      "label": "6 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K7",
+      "label": "7 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K8",
+      "label": "8 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K9",
+      "label": "9 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K10",
+      "label": "10 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K11",
+      "label": "11 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K12",
+      "label": "12 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K13",
+      "label": "13 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K14",
+      "label": "14 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K15",
+      "label": "15 colours",
+      "selectable": true,
+    },
+    {
+      "value": "K16",
+      "label": "16 colours",
       "selectable": true,
     },
   ],
@@ -326,6 +456,19 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "uiMin": 0,
     "uiMax": 8,
     "step": 1,
+  },
+  {
+    "key": "preprocess.evenLighting",
+    "group": "preprocess",
+    "name": "evenLighting",
+    "type": "enum",
+    "enum": "LightingMode",
+    "default": "AUTO",
+    "label": "Even out lighting",
+    "help": "Evens out shadows and lamp falloff across the page. Auto does this only when the light is measurably uneven.",
+    "uiGroup": "Source",
+    "control": "choice",
+    "tier": "advanced",
   },
   {
     "key": "preprocess.claheEnabled",
@@ -1118,7 +1261,20 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "enum": "VectorModeParam",
     "default": "CENTERLINE",
     "label": "Vector mode",
-    "help": "Centreline turns one stroke into one open path; outline turns one region into one closed path. The most consequential choice here.",
+    "help": "Centreline turns one stroke into one open path; outline turns one region into one closed path; colour regions fill each flat colour, and neighbouring regions share one border. The most consequential choice here.",
+    "uiGroup": "Output",
+    "control": "choice",
+    "tier": "primary",
+  },
+  {
+    "key": "output.colourCount",
+    "group": "output",
+    "name": "colourCount",
+    "type": "enum",
+    "enum": "ColourCount",
+    "default": "AUTO",
+    "label": "Colours",
+    "help": "How many flat colours the colour regions use. Auto starts from 12 and merges colours that look alike.",
     "uiGroup": "Output",
     "control": "choice",
     "tier": "primary",
@@ -1149,7 +1305,7 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "min": 0.01,
     "max": 64,
     "label": "Curve fit tolerance",
-    "help": "How far, in working pixels, a fitted curve may stray from the traced points. Higher gives fewer, smoother curves.",
+    "help": "How far, in working pixels, a fitted curve may stray from the traced points. Thick strokes allow more. Higher gives fewer, smoother curves.",
     "uiGroup": "Output",
     "control": "slider",
     "tier": "advanced",
@@ -1162,11 +1318,11 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "group": "output",
     "name": "corner",
     "type": "float",
-    "default": 100,
+    "default": 135,
     "min": 0,
     "max": 180,
     "label": "Keep corners",
-    "help": "Higher keeps MORE corners: a vertex survives as a corner when its neighbours subtend a sharper angle than this.",
+    "help": "Higher keeps more corners: a point stays a corner when the line turns by more than 180 minus this. The default, 135, keeps turns sharper than 45 degrees.",
     "uiGroup": "Output",
     "control": "slider",
     "tier": "advanced",
@@ -1214,8 +1370,8 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "name": "modulateWidth",
     "type": "bool",
     "default": false,
-    "label": "Vary width with the stroke",
-    "help": "Samples the distance transform per node so thick-and-thin brushwork survives. Emitted as a filled outline, because SVG has no variable-width stroke.",
+    "label": "Pen pressure (variable width)",
+    "help": "Follows the width of each stroke along its centre line, so thick-and-thin brushwork survives. Exported as a filled outline, because SVG has no variable-width stroke.",
     "uiGroup": "Output",
     "control": "toggle",
     "tier": "advanced",
@@ -1365,7 +1521,7 @@ export const SPEC_FIELDS: readonly SpecField[] = [
 
 export const SPEC_UI_GROUPS: readonly string[] = ["Source", "Sharpening", "Edges", "Cleanup", "Output", "Export", "Auto-detect"];
 
-export const STAGE_IDS: readonly string[] = ["orient", "perspective", "downscale", "noise", "matte", "crop", "grayscale", "deblock", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"];
+export const STAGE_IDS: readonly string[] = ["orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble"];
 
 export type SpecLeaf = number | string | boolean | null | readonly string[];
 
@@ -1986,6 +2142,7 @@ export const CLASSIFIER = {
   "lineArtDarkMode": 0.35,
   "lineArtLightMode": 0.65,
   "lineArtStrokeConsistency": 0.6,
+  "lineArtMaxCoverage": 0.3,
   "highTextureEdgeDensity": 0.18,
   "flatGraphicEntropy": 0.72,
   "flatGraphicMaxColours": 16,
@@ -2032,10 +2189,12 @@ export const RESOURCES = {
       "downscale": "crop",
       "noise": "noise",
       "matte": "crop",
-      "crop": "grayscale",
+      "crop": "chroma",
+      "chroma": "grayscale",
       "grayscale": "denoise",
       "deblock": "denoise",
-      "denoise": "contrast",
+      "denoise": "flatten",
+      "flatten": "contrast",
       "contrast": "assemble",
       "edge": "binarise",
       "binarise": "morphology",
@@ -2056,9 +2215,11 @@ export const RESOURCES = {
       "noise": "scaled",
       "matte": "scaled",
       "crop": "scaled",
+      "chroma": "working",
       "grayscale": "working",
       "deblock": "working",
       "denoise": "working",
+      "flatten": "working",
       "contrast": "working",
       "edge": "working",
       "binarise": "working",
@@ -2093,6 +2254,13 @@ export const RESOURCES = {
         "ANISOTROPIC": 20,
         "MEDIAN_BILATERAL": 12,
       },
+      "chroma": {
+        "on": 14,
+      },
+      "flatten": {
+        "measured": 1,
+        "on": 1,
+      },
       "contrast": {
         "on": 8,
       },
@@ -2124,11 +2292,12 @@ export const RESOURCES = {
       },
       "vectorise": {
         "on": 5,
+        "colour": 88,
       },
     },
   },
   "memoryModel": {
-    "fittedOn": "23 conformance fixtures x 6 edge engines, upper envelope",
+    "fittedOn": "30 conformance fixtures x 6 edge engines, upper envelope",
     "perSourcePixel": 4,
     "perProxyPixel": 44,
     "perWorkingPixel": {
@@ -2175,7 +2344,51 @@ export const NOISE = {
   "despeckleNoiseSpan": 8,
   "cleanBandRows": 256,
   "cleanJpegQuality": 92,
-  "cleanBytesPerPixel": 20,
+  "cleanBytesPerPixel": 25,
+  "chromaSkipBelow": 2,
+  "chromaDownscale": 2,
+  "chromaRadiusMin": 2,
+  "chromaRadiusPerSigma": 0.5,
+  "chromaEps": 0.05,
+  "flattenDownscale": 4,
+  "flattenRadiusMin": 4,
+  "flattenRadiusDivisor": 40,
+  "flattenSigmaPerRadius": 0.5,
+  "flattenUnevenAbove": 0.12,
+  "flattenFloor": 8,
+  "flattenTarget": 235,
+  "flattenPolarityLow": 0.05,
+  "flattenPolarityHigh": 0.95,
+  "flattenPolarityMedian": 0.5,
+  "flattenBins": 4096,
+  "flattenSurfaceIterations": 8,
+  "flattenSurfaceTolerance": 6,
+  "flattenSurfaceFit": 0.9,
+  "flattenSurfaceMinCells": 12,
+  "traceSmoothSpaceBase": 1,
+  "traceSmoothSpacePerStrength": 1.05,
+  "traceSmoothRangeBase": 0.05,
+  "traceSmoothRangePerStrength": 0.0875,
 } as const;
 
-export const ENGINE_VERSION = "1.1.0";
+export const COLOUR = {
+  "maxLongEdge": 1600,
+  "bilateralSigmaSpace": 2,
+  "bilateralSigmaRange": 6,
+  "bilateralRadius": 4,
+  "rangeCutoffSigmas": 4,
+  "rangeTableScale": 16,
+  "sampleStride": 4,
+  "seed": 2654435769,
+  "autoStartK": 12,
+  "mergeBelow": 6,
+  "maxIterations": 12,
+  "moveBelow": 0.5,
+  "majorityPasses": 2,
+  "minRegionBase": 24,
+  "minRegionReferenceEdge": 1024,
+  "snapScale": 1048576,
+  "flattenTolerance": 0.25,
+} as const;
+
+export const ENGINE_VERSION = "1.5.0";

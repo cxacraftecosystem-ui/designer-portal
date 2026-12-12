@@ -1,6 +1,7 @@
 import {
   AUTO_THRESHOLD,
   AutoMode,
+  ColourCount,
   DEFAULT_AUTO_MODE,
   DenoiseMode,
   EdgeEngine,
@@ -8,6 +9,7 @@ import {
   KNOB_NAMES,
   Knobs,
   Limits,
+  LightingMode,
   MatteMode,
   SPEC_FIELDS,
   ThinningMode,
@@ -19,12 +21,14 @@ import {
 export {
   AUTO_THRESHOLD,
   AutoMode,
+  ColourCount,
   DEFAULT_AUTO_MODE,
   DenoiseMode,
   EdgeEngine,
   KNOB_NAMES,
   Knobs,
   Limits,
+  LightingMode,
   MatteMode,
   ThinningMode,
   VectorModeParam,
@@ -80,6 +84,7 @@ export interface PreprocessParams {
   readonly denoiseStrength: number;
   readonly deblock: boolean;
   readonly medianRadius: number;
+  readonly evenLighting: LightingMode;
   readonly claheEnabled: boolean;
   readonly claheClip: number;
   readonly claheTiles: number;
@@ -146,6 +151,7 @@ export interface CleanupParams {
 
 export interface OutputParams {
   readonly vectorMode: VectorModeParam;
+  readonly colourCount: ColourCount;
   readonly simplify: number;
   readonly fitError: number;
   readonly corner: number;

@@ -8,9 +8,11 @@
     "noise",
     "matte",
     "crop",
+    "chroma",
     "grayscale",
     "deblock",
     "denoise",
+    "flatten",
     "contrast",
     "edge",
     "binarise",
@@ -121,6 +123,24 @@
       "peakBytes": 432
     },
     {
+      "id": "chroma",
+      "kind": "rgba",
+      "width": 12,
+      "height": 9,
+      "mean": 0.6975308641975304,
+      "std": 0.41033749705566647,
+      "q": [
+        0,
+        0,
+        0.5019607843137255,
+        1,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 432
+    },
+    {
       "id": "grayscale",
       "kind": "gray",
       "width": 12,
@@ -175,15 +195,33 @@
       "peakBytes": 3456
     },
     {
+      "id": "flatten",
+      "kind": "gray",
+      "width": 12,
+      "height": 9,
+      "mean": 0.6975308739194033,
+      "std": 0.4096078314923103,
+      "q": [
+        0.000004741024440590991,
+        0.00010136514174519107,
+        0.5189770460128784,
+        0.9999998807907104,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 972
+    },
+    {
       "id": "contrast",
       "kind": "gray",
       "width": 12,
       "height": 9,
-      "mean": 0.7545872710265771,
-      "std": 0.3645570216087283,
+      "mean": 0.7650286494495554,
+      "std": 0.3499729133448207,
       "q": [
-        0,
-        0,
+        0.003921568859368563,
+        0.007843137718737125,
         0.5137255191802979,
         1,
         1,
@@ -197,13 +235,13 @@
       "kind": "gray",
       "width": 12,
       "height": 9,
-      "mean": 0.6203704975601512,
-      "std": 0.485294566350261,
+      "mean": 0.4629629629910827,
+      "std": 0.4986263710048643,
       "q": [
         0,
         0,
         0,
-        1,
+        0,
         1,
         1,
         1
@@ -215,9 +253,9 @@
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 41,
+      "count": 58,
       "components": 2,
-      "hash": "cd50fe995da2dce3",
+      "hash": "ffbb30c7d1fce807",
       "peakBytes": 1404
     },
     {
@@ -225,19 +263,19 @@
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 41,
-      "components": 2,
-      "hash": "cd50fe995da2dce3",
-      "peakBytes": 972
+      "count": 49,
+      "components": 1,
+      "hash": "faf35d84bbf85f17",
+      "peakBytes": 1296
     },
     {
       "id": "blobs",
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 41,
-      "components": 2,
-      "hash": "cd50fe995da2dce3",
+      "count": 0,
+      "components": 0,
+      "hash": "77133f431d5e12dd",
       "peakBytes": 1620
     },
     {
@@ -245,9 +283,9 @@
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 7,
-      "components": 2,
-      "hash": "ab7ac64bf9baab41",
+      "count": 0,
+      "components": 0,
+      "hash": "77133f431d5e12dd",
       "peakBytes": 1620
     },
     {
@@ -255,9 +293,9 @@
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 7,
-      "components": 2,
-      "hash": "ab7ac64bf9baab41",
+      "count": 0,
+      "components": 0,
+      "hash": "77133f431d5e12dd",
       "peakBytes": 1728
     },
     {
@@ -265,86 +303,100 @@
       "kind": "mask",
       "width": 12,
       "height": 9,
-      "count": 7,
-      "components": 2,
-      "hash": "ab7ac64bf9baab41",
+      "count": 0,
+      "components": 0,
+      "hash": "77133f431d5e12dd",
       "peakBytes": 1080
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 1080
+      "kind": "gray",
+      "width": 12,
+      "height": 9,
+      "mean": 0,
+      "std": 0,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "peakBytes": 2808
     },
     {
       "id": "vectorise",
       "kind": "shapes",
-      "paths": 1,
-      "nodes": 2,
-      "length": 3,
+      "paths": 0,
+      "nodes": 0,
+      "length": 0,
       "bbox": [
-        10,
-        1,
-        10,
-        4
+        0,
+        0,
+        0,
+        0
       ],
-      "peakBytes": 1576
+      "peakBytes": 1944
     },
     {
       "id": "style",
       "kind": "shapes",
-      "paths": 1,
-      "nodes": 2,
-      "length": 3,
+      "paths": 0,
+      "nodes": 0,
+      "length": 0,
       "bbox": [
-        10,
-        1,
-        10,
-        4
+        0,
+        0,
+        0,
+        0
       ],
-      "peakBytes": 1100
+      "peakBytes": 1404
     },
     {
       "id": "assemble",
       "kind": "document",
       "width": 12,
       "height": 9,
-      "paths": 1,
-      "nodes": 2,
-      "length": 3,
+      "paths": 0,
+      "nodes": 0,
+      "length": 0,
       "bbox": [
-        10,
-        1,
-        10,
-        4
+        0,
+        0,
+        0,
+        0
       ],
-      "peakBytes": 1100
+      "peakBytes": 1404
     }
   ],
   "raster": {
     "width": 12,
     "height": 9,
-    "bits": "eNpjYGBiUGBiUGAAAwACWABF"
+    "bits": "eNpjYEAGAAAOAAE="
   },
   "notes": [
-    "Auto-detection was not sure enough to act — its best guess was textured surface at 53% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
+    "Auto-detection was not sure enough to act — its best guess was flat graphic at 42% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
     "Measured noise 13.3 on 0 to 255 (effective 13.3), so it was smoothed with anisotropic diffusion.",
-    "Dropped 1 path shorter than 3 px, and kept 1 path."
+    "Dropped 1 blob smaller than 52 px as dust.",
+    "No ink survived the cleanup stages, so the drawing is empty. Raise the sensitivity or lower the minimum blob area."
   ],
   "classifier": {
-    "kind": "TEXTURED",
-    "confidence": 0.529,
-    "subject": "stone-carving"
+    "kind": "FLAT_GRAPHIC",
+    "confidence": 0.42,
+    "subject": "logo"
   },
   "outline": {
     "kind": "outline",
-    "paths": 1,
-    "nodes": 6,
-    "length": 10.525483399593908,
+    "paths": 0,
+    "nodes": 0,
+    "length": 0,
     "bbox": [
-      9.2,
-      0.19999999999999996,
-      10.8,
-      4.8
+      0,
+      0,
+      0,
+      0
     ]
   }
 }

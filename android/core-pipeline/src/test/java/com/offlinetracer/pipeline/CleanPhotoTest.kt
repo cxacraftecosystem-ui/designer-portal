@@ -4,6 +4,7 @@ import com.offlinetracer.imaging.Color
 import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.NoiseSpec
 import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.imaging.Xorshift32
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.math.abs
@@ -19,19 +20,8 @@ import kotlin.test.assertTrue
 
 class CleanPhotoTest {
 
-    private class Xorshift(seed: Int) {
-        private var s = seed
-
-        fun next(): Double {
-            s = s xor (s shl 13)
-            s = s xor (s ushr 17)
-            s = s xor (s shl 5)
-            return (s.toLong() and 0xFFFFFFFFL).toDouble() / 4294967296.0
-        }
-    }
-
     private fun grey(w: Int, h: Int, sigma: Double): RgbaImage {
-        val rng = Xorshift(0x9E3779B9.toInt())
+        val rng = Xorshift32(0x9E3779B9.toInt())
         val px = IntArray(w * h)
         for (y in 0 until h) {
             for (x in 0 until w) {
@@ -74,7 +64,10 @@ class CleanPhotoTest {
         assertEquals(Noise.PLAN_ANISOTROPIC, Noise.plan("AUTO", 2f, 3.0, 1).mode)
         assertEquals(Noise.PLAN_NONE, Noise.plan("AUTO", 0f, 30.0, 1).mode)
         assertEquals(Noise.PLAN_NONE, Noise.plan("NONE", 1f, 30.0, 1).mode)
-        assertEquals(Noise.PLAN_MEDIAN_BILATERAL, Noise.plan("MEDIAN", 1f, 3.0, 2).mode)
+        assertEquals(Noise.PLAN_MEDIAN_BILATERAL, Noise.plan("MEDIAN", 1f, 20.0, 2).mode)
+        assertEquals(Noise.PLAN_BILATERAL, Noise.plan("MEDIAN", 1f, 3.0, 2).mode)
+        assertEquals(Noise.PLAN_ANISOTROPIC, Noise.plan("MEDIAN", 1f, 10.0, 2).mode)
+        assertEquals(Noise.PLAN_BILATERAL, Noise.plan("ANISOTROPIC", 1f, 3.0, 2).mode)
     }
 
     @Test
@@ -82,8 +75,9 @@ class CleanPhotoTest {
         assertEquals(96, Noise.effectiveMinBlobArea(24, 2048, 0.0))
         assertEquals(48, Noise.effectiveMinBlobArea(24, 1024, 12.0))
         assertEquals(24, Noise.effectiveMinBlobArea(24, 1024, 4.0))
-        assertEquals(6, Noise.effectiveLength(12, 512))
-        assertEquals(0, Noise.effectiveLength(1, 300))
+        assertEquals(12, Noise.effectiveLength(12, 512))
+        assertEquals(1, Noise.effectiveLength(1, 300))
+        assertEquals(16, Noise.effectiveMinBlobArea(16, 256, 0.0))
     }
 
     @Test

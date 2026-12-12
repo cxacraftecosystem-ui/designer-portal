@@ -9,6 +9,9 @@ enum class AutoMode { OFF, SUGGEST, APPLY }
 enum class DenoiseMode { AUTO, NONE, BILATERAL, MEDIAN, ANISOTROPIC }
 
 @Serializable
+enum class LightingMode { AUTO, ON, OFF }
+
+@Serializable
 enum class EdgeEngine { CANNY, XDOG, FDOG, ADAPTIVE, LOG, MODEL }
 
 @Serializable
@@ -18,7 +21,10 @@ enum class MatteMode { NONE, BORDER_FLOOD, SALIENCY, SUBJECT }
 enum class ThinningMode { ZHANG_SUEN, GUO_HALL }
 
 @Serializable
-enum class VectorModeParam { CENTERLINE, OUTLINE }
+enum class VectorModeParam { CENTERLINE, OUTLINE, COLOUR_REGIONS }
+
+@Serializable
+enum class ColourCount { AUTO, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16 }
 
 object Limits {
     const val MIN_WORKING_EDGE = 256
@@ -61,6 +67,7 @@ data class PreprocessParams(
     val denoiseStrength: Float = 1.0f,
     val deblock: Boolean = true,
     val medianRadius: Int = 1,
+    val evenLighting: LightingMode = LightingMode.AUTO,
     val claheEnabled: Boolean = true,
     val claheClip: Float = 2.0f,
     val claheTiles: Int = 8,
@@ -79,6 +86,7 @@ data class PreprocessParams(
             denoiseStrength = Limits.f(denoiseStrength, 0.0f, 2.0f, 1.0f),
             deblock = deblock,
             medianRadius = Limits.i(medianRadius, 0, 32),
+            evenLighting = evenLighting,
             claheEnabled = claheEnabled,
             claheClip = Limits.f(claheClip, 1.0f, 16.0f, 2.0f),
             claheTiles = Limits.i(claheTiles, 1, 64),
@@ -217,9 +225,10 @@ data class CleanupParams(
 @Serializable
 data class OutputParams(
     val vectorMode: VectorModeParam = VectorModeParam.CENTERLINE,
+    val colourCount: ColourCount = ColourCount.AUTO,
     val simplify: Float = 1.0f,
     val fitError: Float = 1.6f,
-    val corner: Float = 100.0f,
+    val corner: Float = 135.0f,
     val smoothIterations: Int = 1,
     val strokeWidth: Float = 1.6f,
     val modulateWidth: Boolean = false,
@@ -231,9 +240,10 @@ data class OutputParams(
 ) {
     fun sanitized(): OutputParams = OutputParams(
             vectorMode = vectorMode,
+            colourCount = colourCount,
             simplify = Limits.f(simplify, 0.0f, 64.0f, 1.0f),
             fitError = Limits.f(fitError, 0.01f, 64.0f, 1.6f),
-            corner = Limits.f(corner, 0.0f, 180.0f, 100.0f),
+            corner = Limits.f(corner, 0.0f, 180.0f, 135.0f),
             smoothIterations = Limits.i(smoothIterations, 0, 8),
             strokeWidth = Limits.f(strokeWidth, 0.01f, 64.0f, 1.6f),
             modulateWidth = modulateWidth,
@@ -275,6 +285,7 @@ internal fun TraceParams.withLeaves(leaves: Map<String, Any?>): TraceParams {
             "preprocess.denoiseStrength" -> p.copy(preprocess = p.preprocess.copy(denoiseStrength = (v as Number).toFloat()))
             "preprocess.deblock" -> p.copy(preprocess = p.preprocess.copy(deblock = v as Boolean))
             "preprocess.medianRadius" -> p.copy(preprocess = p.preprocess.copy(medianRadius = (v as Number).toInt()))
+            "preprocess.evenLighting" -> p.copy(preprocess = p.preprocess.copy(evenLighting = LightingMode.valueOf(v as String)))
             "preprocess.claheEnabled" -> p.copy(preprocess = p.preprocess.copy(claheEnabled = v as Boolean))
             "preprocess.claheClip" -> p.copy(preprocess = p.preprocess.copy(claheClip = (v as Number).toFloat()))
             "preprocess.claheTiles" -> p.copy(preprocess = p.preprocess.copy(claheTiles = (v as Number).toInt()))
@@ -325,6 +336,7 @@ internal fun TraceParams.withLeaves(leaves: Map<String, Any?>): TraceParams {
             "cleanup.keepLargest" -> p.copy(cleanup = p.cleanup.copy(keepLargest = (v as Number).toInt()))
             "cleanup.removeBorderTouching" -> p.copy(cleanup = p.cleanup.copy(removeBorderTouching = v as Boolean))
             "output.vectorMode" -> p.copy(output = p.output.copy(vectorMode = VectorModeParam.valueOf(v as String)))
+            "output.colourCount" -> p.copy(output = p.output.copy(colourCount = ColourCount.valueOf(v as String)))
             "output.simplify" -> p.copy(output = p.output.copy(simplify = (v as Number).toFloat()))
             "output.fitError" -> p.copy(output = p.output.copy(fitError = (v as Number).toFloat()))
             "output.corner" -> p.copy(output = p.output.copy(corner = (v as Number).toFloat()))
@@ -386,7 +398,7 @@ data class SpecSubject(
 )
 
 object Spec {
-    val STAGE_IDS: List<String> = listOf("orient", "perspective", "downscale", "noise", "matte", "crop", "grayscale", "deblock", "denoise", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble")
+    val STAGE_IDS: List<String> = listOf("orient", "perspective", "downscale", "noise", "matte", "crop", "chroma", "grayscale", "deblock", "denoise", "flatten", "contrast", "edge", "binarise", "morphology", "blobs", "skeleton", "prune", "bridge", "distance", "vectorise", "style", "assemble")
 
     val UI_GROUPS: List<String> = listOf("Source", "Sharpening", "Edges", "Cleanup", "Output", "Export", "Auto-detect")
 
@@ -395,10 +407,12 @@ object Spec {
     val ENUM_OPTIONS: Map<String, List<SpecOption>> = mapOf(
         "AutoMode" to listOf(SpecOption("OFF", "Off", true), SpecOption("SUGGEST", "Suggest only", true), SpecOption("APPLY", "Apply automatically", true)),
         "DenoiseMode" to listOf(SpecOption("AUTO", "Auto", true), SpecOption("NONE", "None", true), SpecOption("BILATERAL", "Bilateral", true), SpecOption("MEDIAN", "Median", true), SpecOption("ANISOTROPIC", "Anisotropic", true)),
+        "LightingMode" to listOf(SpecOption("AUTO", "Auto", true), SpecOption("ON", "On", true), SpecOption("OFF", "Off", true)),
         "EdgeEngine" to listOf(SpecOption("CANNY", "Canny (straight geometric edges)", true), SpecOption("XDOG", "XDoG (drawn look, tunable hardness)", true), SpecOption("FDOG", "Flow (long coherent strokes)", true), SpecOption("ADAPTIVE", "Adaptive threshold (already line art)", true), SpecOption("LOG", "Laplacian (thinnest, most delicate)", true), SpecOption("MODEL", "Learned model", false)),
         "MatteMode" to listOf(SpecOption("NONE", "None", true), SpecOption("BORDER_FLOOD", "Flood from the border", true), SpecOption("SALIENCY", "Keep the salient subject", true), SpecOption("SUBJECT", "Separate the subject (set by a material)", false)),
         "ThinningMode" to listOf(SpecOption("ZHANG_SUEN", "Zhang–Suen", true), SpecOption("GUO_HALL", "Guo–Hall", true)),
-        "VectorModeParam" to listOf(SpecOption("CENTERLINE", "Centreline (one stroke, one path)", true), SpecOption("OUTLINE", "Outline (one region, one closed path)", true)),
+        "VectorModeParam" to listOf(SpecOption("CENTERLINE", "Centreline (one stroke, one path)", true), SpecOption("OUTLINE", "Outline (one region, one closed path)", true), SpecOption("COLOUR_REGIONS", "Colour regions (flat fills with shared borders)", true)),
+        "ColourCount" to listOf(SpecOption("AUTO", "Auto", true), SpecOption("K2", "2 colours", true), SpecOption("K3", "3 colours", true), SpecOption("K4", "4 colours", true), SpecOption("K5", "5 colours", true), SpecOption("K6", "6 colours", true), SpecOption("K7", "7 colours", true), SpecOption("K8", "8 colours", true), SpecOption("K9", "9 colours", true), SpecOption("K10", "10 colours", true), SpecOption("K11", "11 colours", true), SpecOption("K12", "12 colours", true), SpecOption("K13", "13 colours", true), SpecOption("K14", "14 colours", true), SpecOption("K15", "15 colours", true), SpecOption("K16", "16 colours", true)),
     )
 
     val FIELDS: List<SpecField> = listOf(
@@ -524,6 +538,24 @@ object Spec {
             uiMin = 0.0,
             uiMax = 8.0,
             step = 1.0,
+            scale = null,
+            whenOn = null,
+            hiddenReason = null,
+        ),
+        SpecField(
+            key = "preprocess.evenLighting",
+            type = "enum",
+            enumName = "LightingMode",
+            min = null,
+            max = null,
+            control = "choice",
+            label = "Even out lighting",
+            help = "Evens out shadows and lamp falloff across the page. Auto does this only when the light is measurably uneven.",
+            uiGroup = "Source",
+            tier = "advanced",
+            uiMin = null,
+            uiMax = null,
+            step = null,
             scale = null,
             whenOn = null,
             hiddenReason = null,
@@ -1418,7 +1450,25 @@ object Spec {
             max = null,
             control = "choice",
             label = "Vector mode",
-            help = "Centreline turns one stroke into one open path; outline turns one region into one closed path. The most consequential choice here.",
+            help = "Centreline turns one stroke into one open path; outline turns one region into one closed path; colour regions fill each flat colour, and neighbouring regions share one border. The most consequential choice here.",
+            uiGroup = "Output",
+            tier = "primary",
+            uiMin = null,
+            uiMax = null,
+            step = null,
+            scale = null,
+            whenOn = null,
+            hiddenReason = null,
+        ),
+        SpecField(
+            key = "output.colourCount",
+            type = "enum",
+            enumName = "ColourCount",
+            min = null,
+            max = null,
+            control = "choice",
+            label = "Colours",
+            help = "How many flat colours the colour regions use. Auto starts from 12 and merges colours that look alike.",
             uiGroup = "Output",
             tier = "primary",
             uiMin = null,
@@ -1454,7 +1504,7 @@ object Spec {
             max = 64.0,
             control = "slider",
             label = "Curve fit tolerance",
-            help = "How far, in working pixels, a fitted curve may stray from the traced points. Higher gives fewer, smoother curves.",
+            help = "How far, in working pixels, a fitted curve may stray from the traced points. Thick strokes allow more. Higher gives fewer, smoother curves.",
             uiGroup = "Output",
             tier = "advanced",
             uiMin = 0.05,
@@ -1472,7 +1522,7 @@ object Spec {
             max = 180.0,
             control = "slider",
             label = "Keep corners",
-            help = "Higher keeps MORE corners: a vertex survives as a corner when its neighbours subtend a sharper angle than this.",
+            help = "Higher keeps more corners: a point stays a corner when the line turns by more than 180 minus this. The default, 135, keeps turns sharper than 45 degrees.",
             uiGroup = "Output",
             tier = "advanced",
             uiMin = 0.0,
@@ -1525,8 +1575,8 @@ object Spec {
             min = null,
             max = null,
             control = "toggle",
-            label = "Vary width with the stroke",
-            help = "Samples the distance transform per node so thick-and-thin brushwork survives. Emitted as a filled outline, because SVG has no variable-width stroke.",
+            label = "Pen pressure (variable width)",
+            help = "Follows the width of each stroke along its centre line, so thick-and-thin brushwork survives. Exported as a filled outline, because SVG has no variable-width stroke.",
             uiGroup = "Output",
             tier = "advanced",
             uiMin = null,

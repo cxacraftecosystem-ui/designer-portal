@@ -1,6 +1,9 @@
 import { GrayF, Mask, RgbaImage } from './buffers';
 import { SourceProfile, profile as profileSource } from './classify';
+import * as Chroma from './chroma';
 import * as Color from './color';
+import { curveReport } from './bezierFit';
+import * as ColourRegions from './colourRegions';
 import * as Components from './components';
 import * as Contrast from './contrast';
 import * as Denoise from './denoise';
@@ -9,6 +12,7 @@ import * as EdgeCanny from './edgeCanny';
 import * as EdgeDog from './edgeDog';
 import * as EdgeFlow from './edgeFlow';
 import * as EdgeLog from './edgeLog';
+import * as Flatten from './flatten';
 import * as Geometry from './geometry';
 import * as Matte from './matte';
 import * as Morphology from './morphology';
@@ -17,6 +21,7 @@ import type { NoiseReport } from './noise';
 import {
   AutoMode,
   EdgeEngine,
+  LightingMode,
   MatteMode,
   ThinningMode,
   TraceParams,
@@ -41,6 +46,7 @@ import { WorkingSet, proxyPixels, scratchBytes, type FramePixels } from './resou
 import * as Thinning from './thinning';
 import * as Threshold from './threshold';
 import * as Vectorize from './vectorize';
+import { COLOUR } from './spec.generated';
 
 export interface StageResult {
   readonly id: string;
@@ -131,9 +137,11 @@ const STAGES: readonly StageSpec[] = [
   { id: 'noise', label: 'Estimating noise' },
   { id: 'matte', label: 'Separating the background' },
   { id: 'crop', label: 'Cropping to the subject' },
+  { id: 'chroma', label: 'Removing colour noise' },
   { id: 'grayscale', label: 'Converting to greyscale' },
   { id: 'deblock', label: 'Softening JPEG blocks' },
   { id: 'denoise', label: 'Removing noise' },
+  { id: 'flatten', label: 'Evening out the lighting' },
   { id: 'contrast', label: 'Enhancing local contrast' },
   { id: 'edge', label: 'Detecting edges' },
   { id: 'binarise', label: 'Binarising' },
@@ -155,9 +163,11 @@ const [
   STAGE_NOISE,
   STAGE_MATTE,
   STAGE_CROP,
+  STAGE_CHROMA,
   STAGE_GRAYSCALE,
   STAGE_DEBLOCK,
   STAGE_DENOISE,
+  STAGE_FLATTEN,
   STAGE_CONTRAST,
   STAGE_EDGE,
   STAGE_BINARISE,
@@ -304,7 +314,11 @@ export async function run(
   ctx.end(STAGE_PERSPECTIVE, frame, frame !== src ? 'on' : 'off');
 
   await ctx.begin(STAGE_DOWNSCALE);
-  const resized = Resample.scaleToLongEdge(frame, p.preprocess.workingLongEdge);
+  const colourMode = p.output.vectorMode === VectorModeParam.COLOUR_REGIONS;
+  const longEdgeTarget = colourMode
+    ? Math.min(p.preprocess.workingLongEdge, COLOUR.maxLongEdge)
+    : p.preprocess.workingLongEdge;
+  const resized = Resample.scaleToLongEdge(frame, longEdgeTarget);
   let working = resized.width === frame.width && resized.height === frame.height ? frame : resized;
   if (working.width !== sourceWidth || working.height !== sourceHeight) {
     ctx.note(
@@ -320,7 +334,7 @@ export async function run(
   await ctx.begin(STAGE_NOISE);
   const measured = Noise.estimate(working);
   const blockiness = p.preprocess.deblock && frame === src ? Noise.blockiness(frame) : 0;
-  const denoisePlan = Noise.plan(
+  let denoisePlan = Noise.plan(
     p.preprocess.denoise,
     p.preprocess.denoiseStrength,
     measured.sigmaY,
@@ -328,7 +342,7 @@ export async function run(
   );
   const deblockApplies =
     p.preprocess.deblock && frame === src && working === frame && Noise.shouldDeblock(blockiness);
-  const noise: NoiseReport = {
+  let noise: NoiseReport = {
     sigmaY: measured.sigmaY,
     sigmaCb: measured.sigmaCb,
     sigmaCr: measured.sigmaCr,
@@ -392,6 +406,12 @@ export async function run(
       }
     }
   }
+  if (working !== beforeMatte) {
+    const left = Noise.estimate(working).sigmaY;
+    denoisePlan = Noise.plan(p.preprocess.denoise, p.preprocess.denoiseStrength, left, p.preprocess.medianRadius);
+    noise = { ...noise, mode: denoisePlan.mode, effectiveSigma: denoisePlan.sigma };
+    ctx.note(Noise.describeMatted(left, denoisePlan));
+  }
   ctx.end(STAGE_MATTE, working, working !== beforeMatte ? String(p.matte.mode) : 'off');
 
   await ctx.begin(STAGE_CROP);
@@ -444,6 +464,14 @@ export async function run(
   ctx.frames.working = workingWidth * workingHeight;
   ctx.end(STAGE_CROP, working);
 
+  await ctx.begin(STAGE_CHROMA);
+  const chromaApplies = Chroma.applies(noise.sigmaCb, noise.sigmaCr);
+  if (chromaApplies) {
+    working = Chroma.denoise(working, Chroma.radius(noise.sigmaCb, noise.sigmaCr));
+    ctx.note(Chroma.describe(noise.sigmaCb, noise.sigmaCr));
+  }
+  ctx.end(STAGE_CHROMA, working, chromaApplies ? 'on' : 'off');
+
   await ctx.begin(STAGE_GRAYSCALE);
   let grey = Color.toGray(working);
   if (p.preprocess.invertInput) grey = Contrast.invert(grey);
@@ -458,8 +486,27 @@ export async function run(
   grey = Noise.apply(grey, denoisePlan);
   ctx.end(STAGE_DENOISE, grey, grey !== beforeDenoise ? Noise.scratchVariant(denoisePlan) : 'off');
 
+  await ctx.begin(STAGE_FLATTEN);
+  let flattenVariant = 'off';
+  let flattened: Flatten.Lighting | null = null;
+  if (p.preprocess.evenLighting !== LightingMode.OFF) {
+    const lighting = Flatten.measureGray(grey);
+    const forced = p.preprocess.evenLighting === LightingMode.ON;
+    flattenVariant = 'measured';
+    if (forced || Flatten.uneven(lighting)) {
+      grey = Flatten.applyGray(grey, lighting);
+      flattened = lighting;
+      flattenVariant = 'on';
+      ctx.note(Flatten.describe(lighting, forced));
+    }
+  }
+  ctx.end(STAGE_FLATTEN, grey, flattenVariant);
+
   await ctx.begin(STAGE_CONTRAST);
   const beforeContrast = grey;
+  if (!colourMode) {
+    grey = Noise.traceSmoothing(grey, p.preprocess.denoise, p.preprocess.denoiseStrength);
+  }
   if (p.preprocess.claheEnabled) {
     grey = Contrast.clahe(
       grey,
@@ -478,6 +525,110 @@ export async function run(
   const processedGray = grey;
   ctx.end(STAGE_CONTRAST, processedGray, processedGray !== beforeContrast ? 'on' : 'off');
 
+  const sx = uncroppedWidth > 0 ? sourceWidth / uncroppedWidth : 1;
+  const sy = uncroppedHeight > 0 ? sourceHeight / uncroppedHeight : 1;
+  const m = Mat2D.scale(sx, sy).times(Mat2D.translate(cropX, cropY));
+  const widthScale = m.meanScale();
+  const { finalMask, dt, styled } = colourMode
+    ? await traceColour(ctx, working, p, scaledLongEdge, flattened)
+    : await traceLines(ctx, processedGray, p, q, widthScale);
+
+  await ctx.begin(STAGE_ASSEMBLE);
+  const finalShapes: VecShape[] = new Array<VecShape>(styled.length);
+  for (let i = 0; i < styled.length; i++) {
+    finalShapes[i] = { path: styled[i].path.transform(m), style: styled[i].style };
+  }
+  const layer: VecLayer = {
+    id: 'trace',
+    name: 'Trace',
+    shapes: finalShapes,
+    visible: true,
+    locked: false,
+    opacity: 1,
+  };
+  const traced = new VecDocument(sourceWidth, sourceHeight, [layer], p.output.background);
+  ctx.end(STAGE_ASSEMBLE, traced);
+
+  return {
+    document: traced,
+    preview: finalMask,
+    processedGray,
+    distanceTransform: dt,
+    stages: ctx.stages,
+    workingWidth,
+    workingHeight,
+    cropX,
+    cropY,
+    sourceWidth,
+    sourceHeight,
+    profile: sourceProfile,
+    appliedParams: p,
+    autoSubjectId: decision.applied ? decision.subject?.id ?? '' : '',
+    noise,
+    notes: ctx.notes,
+    totalMillis: Date.now() - startedAt,
+    peakBytes: ctx.workingSet.peakBytes,
+  };
+}
+
+interface TracedShapes {
+  readonly finalMask: Mask;
+  readonly dt: GrayF | null;
+  readonly styled: VecShape[];
+}
+
+const LINE_ONLY_STAGES: readonly StageSpec[] = [
+  STAGE_EDGE,
+  STAGE_BINARISE,
+  STAGE_MORPHOLOGY,
+  STAGE_BLOBS,
+  STAGE_SKELETON,
+  STAGE_PRUNE,
+  STAGE_BRIDGE,
+  STAGE_DISTANCE,
+];
+
+async function traceColour(
+  ctx: RunContext,
+  working: RgbaImage,
+  p: TraceParams,
+  longEdge: number,
+  lighting: Flatten.Lighting | null,
+): Promise<TracedShapes> {
+  for (const stage of LINE_ONLY_STAGES) {
+    await ctx.begin(stage);
+    ctx.end(stage, null, 'off');
+  }
+  await ctx.begin(STAGE_VECTORISE);
+  const regions = ColourRegions.trace(
+    working,
+    {
+      colourCount: p.output.colourCount,
+      simplify: p.output.simplify,
+      fitError: p.output.fitError,
+      corner: p.output.corner,
+      smoothIterations: p.output.smoothIterations,
+    },
+    longEdge,
+    lighting,
+  );
+  for (const note of ColourRegions.describe(regions)) ctx.note(note);
+  const curves = curveReport(regions.shapes);
+  if (curves !== null) ctx.note(curves);
+  ctx.end(STAGE_VECTORISE, regions.shapes, 'colour');
+  await ctx.begin(STAGE_STYLE);
+  const styled = regions.shapes.slice();
+  ctx.end(STAGE_STYLE, styled);
+  return { finalMask: ColourRegions.boundaryMask(regions), dt: null, styled };
+}
+
+async function traceLines(
+  ctx: RunContext,
+  processedGray: GrayF,
+  p: TraceParams,
+  q: TraceParams,
+  widthScale: number,
+): Promise<TracedShapes> {
   await ctx.begin(STAGE_EDGE);
   const edge = runEdgeStage(processedGray, p, ctx);
   ctx.end(STAGE_EDGE, edge.mask ?? edge.response, String(p.edge.engine));
@@ -588,7 +739,7 @@ export async function run(
 
   await ctx.begin(STAGE_DISTANCE);
   let dt: GrayF | null = null;
-  if (p.output.modulateWidth) {
+  if (!outlineMode) {
     dt = Distance.euclidean(preSkeletonMask, true);
   }
   ctx.end(STAGE_DISTANCE, dt, dt !== null ? 'on' : 'off');
@@ -626,13 +777,11 @@ export async function run(
             'the minimum path length.',
     );
   }
+  const curves = curveReport(shapes);
+  if (curves !== null) ctx.note(curves);
   ctx.end(STAGE_VECTORISE, shapes, 'on');
 
   await ctx.begin(STAGE_STYLE);
-  const sx = uncroppedWidth > 0 ? sourceWidth / uncroppedWidth : 1;
-  const sy = uncroppedHeight > 0 ? sourceHeight / uncroppedHeight : 1;
-  const m = Mat2D.scale(sx, sy).times(Mat2D.translate(cropX, cropY));
-  const widthScale = m.meanScale();
   const styled: VecShape[] = new Array<VecShape>(shapes.length);
   for (let i = 0; i < shapes.length; i++) {
     const shape = shapes[i];
@@ -667,43 +816,7 @@ export async function run(
     styled[i] = { path: shape.path, style: restyled };
   }
   ctx.end(STAGE_STYLE, styled);
-
-  await ctx.begin(STAGE_ASSEMBLE);
-  const finalShapes: VecShape[] = new Array<VecShape>(styled.length);
-  for (let i = 0; i < styled.length; i++) {
-    finalShapes[i] = { path: styled[i].path.transform(m), style: styled[i].style };
-  }
-  const layer: VecLayer = {
-    id: 'trace',
-    name: 'Trace',
-    shapes: finalShapes,
-    visible: true,
-    locked: false,
-    opacity: 1,
-  };
-  const traced = new VecDocument(sourceWidth, sourceHeight, [layer], p.output.background);
-  ctx.end(STAGE_ASSEMBLE, traced);
-
-  return {
-    document: traced,
-    preview: finalMask,
-    processedGray,
-    distanceTransform: dt,
-    stages: ctx.stages,
-    workingWidth,
-    workingHeight,
-    cropX,
-    cropY,
-    sourceWidth,
-    sourceHeight,
-    profile: sourceProfile,
-    appliedParams: p,
-    autoSubjectId: decision.applied ? decision.subject?.id ?? '' : '',
-    noise,
-    notes: ctx.notes,
-    totalMillis: Date.now() - startedAt,
-    peakBytes: ctx.workingSet.peakBytes,
-  };
+  return { finalMask, dt, styled };
 }
 
 interface EdgeOutcome {

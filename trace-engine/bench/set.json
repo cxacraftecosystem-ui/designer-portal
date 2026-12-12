@@ -134,6 +134,38 @@
       "inputSha256": "99c81400a2278ceef2cfefbd30819748787248dba99f242f7a8fe4f402f755a4"
     },
     {
+      "id": "lines-chroma-10",
+      "family": "lines",
+      "variant": "chroma-10",
+      "noise": {
+        "kind": "chroma",
+        "amount": 10.0
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-chroma-10.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "4e2cd52e627a5514222edef5bf5e47c27ba6f024f839ee9608346e2bb113bcbd"
+    },
+    {
+      "id": "lines-light-gradient",
+      "family": "lines",
+      "variant": "light-gradient",
+      "noise": {
+        "kind": "light",
+        "amount": 0.5
+      },
+      "width": 256,
+      "height": 192,
+      "input": "set/lines-light-gradient.rgba.z",
+      "clean": "lines-clean",
+      "truth": "set/lines.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "4d9f0bbf4850a300d91b54e301c53708a3277432fc29f8578dc43b59a7304bd3"
+    },
+    {
       "id": "motif-clean",
       "family": "motif",
       "variant": "clean",
@@ -144,6 +176,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca"
     },
     {
@@ -160,6 +193,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "3a7dc9b1e097a06c5a6fbf77a2bdbc47088169e420bf1b186dcf3e38c3c2eb29"
     },
     {
@@ -176,6 +210,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "13a4969f8e45f0c81a16ade4d7abf72c7c0ef9d33cf930344f13e909b785a243"
     },
     {
@@ -192,6 +227,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "91b81aca2a95a39a0d3b86dee71160c74cef58b35b06144644e4e56f95665a00"
     },
     {
@@ -208,6 +244,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "808e4e0edc9014783de4e8ac9f4295bb684a92db7ba67305c078c1cbef52a499"
     },
     {
@@ -224,6 +261,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "6ba494d6df3a66b8630cea6dce0d75813939878770cb29c26bc35e00f4d13e94"
     },
     {
@@ -240,6 +278,7 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "a98ef57f72c966785d3a8bbbf825cb9064043cb543256e367973aeec99938a08"
     },
     {
@@ -256,7 +295,42 @@
       "clean": "motif-clean",
       "truth": "set/motif.truth.z",
       "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
       "inputSha256": "7234934152c96e4cc4aff66d2bd6cd5fe954e486ef67126ec6e3e99cb46c25a9"
+    },
+    {
+      "id": "motif-chroma-10",
+      "family": "motif",
+      "variant": "chroma-10",
+      "noise": {
+        "kind": "chroma",
+        "amount": 10.0
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-chroma-10.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "e8c70d644f1a0c9b8685cbd228a26cd94a39e5fea466cdef4d6466ac853cfef8"
+    },
+    {
+      "id": "motif-light-gradient",
+      "family": "motif",
+      "variant": "light-gradient",
+      "noise": {
+        "kind": "light",
+        "amount": 0.5
+      },
+      "width": 240,
+      "height": 220,
+      "input": "set/motif-light-gradient.rgba.z",
+      "clean": "motif-clean",
+      "truth": "set/motif.truth.z",
+      "truthKind": "boundary",
+      "labels": "set/motif.labels.z",
+      "inputSha256": "2cacaef8a924e0a431ec2d01fffbcd045a8091a68f800093f408077223eeb2e6"
     },
     {
       "id": "texture-clean",
@@ -382,6 +456,38 @@
       "truth": "set/texture.truth.z",
       "truthKind": "ink",
       "inputSha256": "9fdbf525bc8f4c771ec6f68d5b039a6fd4b72eec1bf2679c79a73f8a4d622677"
+    },
+    {
+      "id": "texture-chroma-10",
+      "family": "texture",
+      "variant": "chroma-10",
+      "noise": {
+        "kind": "chroma",
+        "amount": 10.0
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-chroma-10.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "893dba6c7b027f1dcbf6477dc561eb37a93a981e4c875a63dc41f2a9478cccea"
+    },
+    {
+      "id": "texture-light-gradient",
+      "family": "texture",
+      "variant": "light-gradient",
+      "noise": {
+        "kind": "light",
+        "amount": 0.5
+      },
+      "width": 256,
+      "height": 256,
+      "input": "set/texture-light-gradient.rgba.z",
+      "clean": "texture-clean",
+      "truth": "set/texture.truth.z",
+      "truthKind": "ink",
+      "inputSha256": "e8fbb020a48dff3a915f1102806ae1d1af432233432fa4b85b65bda663496440"
     }
   ]
 }

@@ -30,6 +30,8 @@ VARIANTS = [
     ("jpeg-30", ("jpeg", 30)),
     ("jpeg-50", ("jpeg", 50)),
     ("jpeg-70", ("jpeg", 70)),
+    ("chroma-10", ("chroma", 10.0)),
+    ("light-gradient", ("light", 0.5)),
 ]
 
 
@@ -64,6 +66,7 @@ def texture():
 
 
 FAMILIES = [("lines", lines, 1), ("motif", motif, 2), ("texture", texture, 3)]
+LABELLED = ("motif",)
 
 
 def poisson(rng, lam):
@@ -82,6 +85,20 @@ def poisson(rng, lam):
 
 def add_poisson(canvas, rng, scale):
     canvas.each(lambda x, y, r, g, b: tuple(poisson(rng, max(0.0, v) * scale) / scale for v in (r, g, b)))
+
+
+def add_chroma(canvas, rng, sigma):
+    def tint(x, y, r, g, b):
+        cb = sigma * rng.gauss()
+        cr = sigma * rng.gauss()
+        return (r + 1.402 * cr, g - 0.344136 * cb - 0.714136 * cr, b + 1.772 * cb)
+
+    canvas.each(tint)
+
+
+def add_light_gradient(canvas, low):
+    span = max(1, canvas.width - 1)
+    canvas.each(lambda x, y, r, g, b: tuple(v * (1.0 - (1.0 - low) * x / span) for v in (r, g, b)))
 
 
 def quant_table(quality):
@@ -118,6 +135,10 @@ def degrade(canvas, kind, amount, seed):
         add_poisson(canvas, rng, amount)
     elif kind == "jpeg":
         jpeg_like(canvas, amount)
+    elif kind == "chroma":
+        add_chroma(canvas, rng, amount)
+    elif kind == "light":
+        add_light_gradient(canvas, amount)
 
 
 def build():
@@ -135,6 +156,8 @@ def build():
             if truth_name is None:
                 truth_name = f"{family}.truth.z"
                 files[truth_name] = gi.encode(gi.TRUTH_MAGIC, canvas.width, canvas.height, bytes(canvas.ink))
+                if family in LABELLED:
+                    files[f"{family}.labels.z"] = gi.encode(gi.TRUTH_MAGIC, canvas.width, canvas.height, bytes(canvas.labels))
             images.append(
                 {
                     "id": image_id,
@@ -147,6 +170,7 @@ def build():
                     "clean": f"{family}-clean",
                     "truth": f"set/{truth_name}",
                     "truthKind": truth_kind,
+                    **({"labels": f"set/{family}.labels.z"} if family in LABELLED else {}),
                     "inputSha256": gi.payload_digest(blob),
                 }
             )

@@ -472,6 +472,149 @@
       }
     },
     {
+      "id": "colour-hole",
+      "description": "Flat-colour vectorisation of a blue ring around a hole and a red bar: the ring's hole is its own region, so the ring's path carries a hole drawn even-odd.",
+      "covers": [
+        "colour regions",
+        "hole"
+      ],
+      "width": 180,
+      "height": 140,
+      "input": "inputs/colour-hole.rgba.z",
+      "truth": "inputs/colour-hole.truth.z",
+      "inputSha256": "60c959007b78e2edbd6089d5f94e4121b3cf54f723ac32f70875c1618d451284",
+      "truthSha256": "3bae1c8a899c46546e6871835f25d984ce2f26e098c74a90bb66d2936184694c",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "COLOUR_REGIONS"
+        }
+      }
+    },
+    {
+      "id": "colour-junction",
+      "description": "Flat-colour vectorisation of three regions meeting at one point inside the frame, with the palette chosen automatically.",
+      "covers": [
+        "colour regions",
+        "junction"
+      ],
+      "width": 160,
+      "height": 120,
+      "input": "inputs/colour-junction.rgba.z",
+      "truth": "inputs/colour-junction.truth.z",
+      "inputSha256": "fe2a124386cd831ea34b7f306e7a9ad8e257da3718fa07a65a35a18443a931b9",
+      "truthSha256": "089b8fe42e3907ca339c7368160f1f745332d56beba169a9bef2d5d549e390ca",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "COLOUR_REGIONS"
+        }
+      }
+    },
+    {
+      "id": "colour-photo",
+      "description": "The flat-colour motif photographed under uneven light with sensor noise, vectorised with six colours.",
+      "covers": [
+        "colour regions",
+        "noise"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/colour-photo.rgba.z",
+      "truth": "inputs/colour-photo.truth.z",
+      "inputSha256": "6eadb648381045d3403aa220c452b6fc613b998afe68fb1e46019ffbdae59b04",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "output": {
+          "vectorMode": "COLOUR_REGIONS",
+          "colourCount": "K6"
+        }
+      }
+    },
+    {
+      "id": "motif-colour-noise",
+      "description": "The flat-colour motif with noise added to Cb and Cr only, sigma 8, so colour noise removal runs and brightness is kept.",
+      "covers": [
+        "colour noise",
+        "chroma"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "inputs/motif-colour-noise.rgba.z",
+      "truth": "inputs/motif-colour-noise.truth.z",
+      "inputSha256": "68993e77579bc9154d0541c3d062ac1db7769387e06fd08f8442d3fd233b9198",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {
+        "edge": {
+          "engine": "ADAPTIVE",
+          "useSauvola": true,
+          "adaptiveRadius": 25
+        },
+        "output": {
+          "vectorMode": "OUTLINE",
+          "fillClosed": true
+        }
+      }
+    },
+    {
+      "id": "uneven-gradient",
+      "description": "Dark lines on paper lit from the left, falling to half the light on the right, which automatic even lighting flattens with a closing.",
+      "covers": [
+        "uneven illumination",
+        "flatten"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/uneven-gradient.rgba.z",
+      "truth": "inputs/uneven-gradient.truth.z",
+      "inputSha256": "4d9f0bbf4850a300d91b54e301c53708a3277432fc29f8578dc43b59a7304bd3",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "light-on-dark",
+      "description": "Light lines on a dark ground that brightens to the right, flattened with an opening.",
+      "covers": [
+        "uneven illumination",
+        "flatten",
+        "light on dark"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/light-on-dark.rgba.z",
+      "truth": "inputs/light-on-dark.truth.z",
+      "inputSha256": "6baee781a1c7573aeaaef2c4e30664b5863f8c1bf4107ca68d5429a795075f29",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "uneven-just-below",
+      "description": "Lines on paper losing a tenth of the light across the page, just under the unevenness threshold, so automatic even lighting leaves it alone.",
+      "covers": [
+        "uneven illumination",
+        "flatten"
+      ],
+      "width": 256,
+      "height": 192,
+      "input": "inputs/uneven-just-below.rgba.z",
+      "truth": "inputs/uneven-just-below.truth.z",
+      "inputSha256": "948876497620565a2cdcf99aa0783804d37ee499edd72c6cec7c1ba99b55f2ba",
+      "truthSha256": "c2b0e839549c2db091f4a493115110e71b95030d081a1a01e8beb0effd54b414",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
       "id": "perspective-page",
       "description": "A page photographed at an angle on a dark table, rectified before tracing.",
       "covers": [
@@ -490,6 +633,59 @@
           "perspectiveCorrect": true
         }
       }
+    },
+    {
+      "id": "brush-stroke",
+      "description": "Two brush strokes whose width swells and thins, an open wave and a closed loop, traced with pen pressure as filled outlines.",
+      "covers": [
+        "variable width",
+        "pen pressure",
+        "curves"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/brush-stroke.rgba.z",
+      "truth": "inputs/brush-stroke.truth.z",
+      "inputSha256": "9474655241b712c8262d52650bc0c03e76dd97c79483ff8d8f41d1d92275e1b6",
+      "truthSha256": "d885cc39e9b5ad03c081e8b068144b513eae8b425be134ed4a8117d48325c7b0",
+      "style": "calligraphy",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "corners-curves",
+      "description": "A five-pointed star and a zigzag with sharp corners beside an ellipse and a gentle wave, so corners and smooth joins are told apart.",
+      "covers": [
+        "corners",
+        "curves"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/corners-curves.rgba.z",
+      "truth": "inputs/corners-curves.truth.z",
+      "inputSha256": "b74a405d4de83cba5c4df8f304e06d268664f44ab26bebaffdcfc61f0bad1aaa",
+      "truthSha256": "c45fc7da2662316ee8964158dc1a677d7006db78cced30232903a885aa31f76a",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "tight-turns",
+      "description": "A meander with five-pixel hairpins, a tightening spiral and a fine sawtooth, traced as centre lines.",
+      "covers": [
+        "tight turns",
+        "curves",
+        "distance"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/tight-turns.rgba.z",
+      "truth": "inputs/tight-turns.truth.z",
+      "inputSha256": "f1b438478b0c6cd055ec77a84d469c9ac825a4ac291473d9131d6dd589471878",
+      "truthSha256": "e111cc3149b3ff525884465dce53030a7d936d344dd71773c08c780f077e7102",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
     },
     {
       "id": "line-gauss-20@jewellery",
@@ -730,6 +926,24 @@
       "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
       "style": "clean-line",
       "subject": "wood-carving",
+      "overrides": {}
+    },
+    {
+      "id": "bench-motif-clean@logo",
+      "description": "The benchmark image motif-clean, traced with the logo subject preset: even lighting flattening the flat-colour regions, then XDoG with no denoise and no CLAHE.",
+      "covers": [
+        "subject preset",
+        "logo",
+        "benchmark image"
+      ],
+      "width": 240,
+      "height": 220,
+      "input": "../bench/set/motif-clean.rgba.z",
+      "truth": "../bench/set/motif.truth.z",
+      "inputSha256": "55cf28cf3be3710e961a65d2057c111c8b4a321ce5a016658f4533e7bc85baca",
+      "truthSha256": "41e7b1adabc237b2a782171fe679b3f2fae2d29ba1a037a60941ec2812e9df08",
+      "style": "clean-line",
+      "subject": "logo",
       "overrides": {}
     }
   ]

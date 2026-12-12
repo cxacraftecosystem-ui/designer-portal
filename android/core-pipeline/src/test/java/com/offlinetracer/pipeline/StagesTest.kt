@@ -27,9 +27,11 @@ class StagesTest {
         "noise",
         "matte",
         "crop",
+        "chroma",
         "grayscale",
         "deblock",
         "denoise",
+        "flatten",
         "contrast",
         "edge",
         "binarise",
@@ -45,8 +47,8 @@ class StagesTest {
     )
 
     @Test
-    fun thereAreTwentyOneStagesInTheDocumentedOrder() {
-        assertEquals(21, Stages.ALL.size)
+    fun thereAreTwentyThreeStagesInTheDocumentedOrder() {
+        assertEquals(23, Stages.ALL.size)
         assertEquals(expectedIds, Stages.ids())
     }
 
@@ -76,16 +78,16 @@ class StagesTest {
     }
 
     @Test
-    fun tileLocalityPartitionsTheStagesAndOnlyThreeStagesMayBeTiled() {
+    fun tileLocalityPartitionsTheStagesAndOnlyFourStagesMayBeTiled() {
         val local = Stages.tileLocal()
         val global = Stages.global()
         assertEquals(Stages.ALL.size, local.size + global.size, "the partition lost or duplicated a stage")
         assertTrue(local.none { it in global }, "a stage is in both halves of the partition")
 
-        assertEquals(listOf(Stages.GRAYSCALE, Stages.DENOISE, Stages.MORPHOLOGY), local.map { it.id })
+        assertEquals(listOf(Stages.CHROMA, Stages.GRAYSCALE, Stages.DENOISE, Stages.MORPHOLOGY), local.map { it.id })
 
         for (id in listOf(
-            Stages.CONTRAST, Stages.MATTE, Stages.EDGE, Stages.BINARISE,
+            Stages.FLATTEN, Stages.CONTRAST, Stages.MATTE, Stages.EDGE, Stages.BINARISE,
             Stages.BLOBS, Stages.BRIDGE, Stages.SKELETON, Stages.PRUNE, Stages.VECTORISE,
         )) {
             assertFalse(assertNotNull(Stages.byId(id)).isTileLocal, "$id must see the whole frame")
@@ -365,8 +367,9 @@ class StagesTest {
             CancellationToken(),
         )
         assertEquals(1, kept.size, "only the 16 unit stroke is longer than 10")
-        assertEquals(1, notes.size)
+        assertEquals(2, notes.size)
         assertEquals("Dropped 2 paths shorter than 10 px, and kept 1 path.", notes[0])
+        assertEquals("Fitted 1 path with 2 nodes, 2.0 nodes per path.", notes[1])
     }
 
     @Test
@@ -376,7 +379,7 @@ class StagesTest {
         val notes = ArrayList<String>()
         val kept = StageOps.vectorise(m, OutputParams(minPathLength = 0f), null, notes, CancellationToken())
         assertEquals(1, kept.size)
-        assertTrue(notes.isEmpty(), "a note was invented for a cap that did not apply: $notes")
+        assertEquals(listOf("Fitted 1 path with 2 nodes, 2.0 nodes per path."), notes, "a note was invented for a cap that did not apply: $notes")
     }
 
     @Test

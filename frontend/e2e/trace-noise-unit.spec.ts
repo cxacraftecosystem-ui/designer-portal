@@ -1,21 +1,22 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { inflateSync } from "node:zlib";
 
-import { RgbaImage } from "@/lib/trace/engine/buffers";
-import { cleanPhoto } from "@/lib/trace/engine/cleanPhoto";
+import { GrayF, RgbaImage } from "@/lib/trace/engine/buffers";
+import * as Chroma from "@/lib/trace/engine/chroma";
+import { CLEAN_PHOTO_CAPABILITIES, cleanPhoto } from "@/lib/trace/engine/cleanPhoto";
+import * as Flatten from "@/lib/trace/engine/flatten";
+import { CLEAN_PHOTO_CAPABILITIES as CLIENT_CAPABILITIES } from "@/lib/trace/cleanPhotoClient";
 import * as Color from "@/lib/trace/engine/color";
+import * as Denoise from "@/lib/trace/engine/denoise";
 import * as Noise from "@/lib/trace/engine/noise";
+import { Xorshift32 } from "@/lib/trace/engine/random";
 import { DenoiseMode, ENGINE_VERSION, NOISE } from "@/lib/trace/engine/spec.generated";
 
 function xorshift(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s ^= s << 13;
-    s >>>= 0;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    s >>>= 0;
-    return s / 4294967296;
-  };
+  const rng = new Xorshift32(seed);
+  return () => rng.next();
 }
 
 function gaussian(next: () => number): number {
@@ -58,7 +59,7 @@ test("the estimate reads zero on a flat image and close to the added sigma on a 
   }
 });
 
-test("the mode table follows the spec rows and a pinned mode still takes its strength from sigma", () => {
+test("the mode table follows the spec rows, a pinned mode takes its strength from sigma and never a heavier rung", () => {
   expect(Noise.plan(DenoiseMode.AUTO, 1, 1.4, 1).mode).toBe(Noise.PLAN_NONE);
   const bilateral = Noise.plan(DenoiseMode.AUTO, 1, 3, 1);
   expect(bilateral.mode).toBe(Noise.PLAN_BILATERAL);
@@ -77,8 +78,34 @@ test("the mode table follows the spec rows and a pinned mode still takes its str
   expect(Noise.plan(DenoiseMode.NONE, 1, 30, 1).mode).toBe(Noise.PLAN_NONE);
   expect(Noise.plan(DenoiseMode.BILATERAL, 1, 20, 1).sigma).toBe(20);
   expect(Noise.plan(DenoiseMode.BILATERAL, 1, 20, 1).sigmaSpace).toBe(1 + 14 / 4);
-  expect(Noise.plan(DenoiseMode.MEDIAN, 1, 3, 2).mode).toBe(Noise.PLAN_MEDIAN_BILATERAL);
+  expect(Noise.plan(DenoiseMode.MEDIAN, 1, 20, 2).mode).toBe(Noise.PLAN_MEDIAN_BILATERAL);
+  expect(Noise.plan(DenoiseMode.MEDIAN, 1, 3, 2).mode).toBe(Noise.PLAN_BILATERAL);
+  expect(Noise.plan(DenoiseMode.MEDIAN, 1, 10, 2).mode).toBe(Noise.PLAN_ANISOTROPIC);
+  expect(Noise.plan(DenoiseMode.ANISOTROPIC, 1, 3, 2).mode).toBe(Noise.PLAN_BILATERAL);
   expect(Noise.plan(DenoiseMode.MEDIAN, 1, 1, 2).mode).toBe(Noise.PLAN_NONE);
+});
+
+test("trace smoothing runs the spec's bilateral at the preset multiplier and skips a pinned none or a zero multiplier", () => {
+  const src = new GrayF(24, 24);
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) src.data[y * 24 + x] = 0.4 + (0.2 * ((x * 7 + y * 13) % 17)) / 16;
+  expect(Noise.traceSmoothing(src, DenoiseMode.NONE, 1)).toBe(src);
+  expect(Noise.traceSmoothing(src, DenoiseMode.AUTO, 0)).toBe(src);
+  const m = Math.fround(1.4);
+  const expected = Denoise.bilateral(
+    src,
+    NOISE.traceSmoothSpaceBase + NOISE.traceSmoothSpacePerStrength * m,
+    NOISE.traceSmoothRangeBase + NOISE.traceSmoothRangePerStrength * m,
+  );
+  const out = Noise.traceSmoothing(src, DenoiseMode.AUTO, 1.4);
+  expect(Array.from(out.data)).toEqual(Array.from(expected.data));
+  let before = 0;
+  let after = 0;
+  for (let y = 0; y < 24; y++)
+    for (let x = 1; x < 24; x++) {
+      before += Math.abs(src.data[y * 24 + x] - src.data[y * 24 + x - 1]);
+      after += Math.abs(out.data[y * 24 + x] - out.data[y * 24 + x - 1]);
+    }
+  expect(after).toBeLessThan(before);
 });
 
 test("blockiness finds an 8-pixel grid and deblocking softens only small steps on it", () => {
@@ -94,12 +121,13 @@ test("blockiness finds an 8-pixel grid and deblocking softens only small steps o
   expect(out.data[3]).toBe(g.data[3]);
 });
 
-test("despeckle sizes scale with the working size and with noise above the knee", () => {
+test("despeckle sizes scale up with the working size, never below the preset, and with noise above the knee", () => {
   expect(Noise.effectiveMinBlobArea(24, 2048, 0)).toBe(96);
   expect(Noise.effectiveMinBlobArea(24, 1024, 12)).toBe(48);
   expect(Noise.effectiveMinBlobArea(24, 1024, 4)).toBe(24);
-  expect(Noise.effectiveLength(12, 512)).toBe(6);
-  expect(Noise.effectiveLength(1, 300)).toBe(0);
+  expect(Noise.effectiveLength(12, 512)).toBe(12);
+  expect(Noise.effectiveLength(1, 300)).toBe(1);
+  expect(Noise.effectiveMinBlobArea(16, 256, 0)).toBe(16);
 });
 
 test("cleanPhoto lowers the noise, leaves a clean photo alone and reports provenance", () => {
@@ -137,4 +165,97 @@ test("cleanPhoto lowers the noise, leaves a clean photo alone and reports proven
     "width",
     "height",
   ]);
+});
+
+function colourNoise(w: number, h: number, sigma: number): RgbaImage {
+  const next = xorshift(0x9e3779b9);
+  const img = new RgbaImage(w, h);
+  const base = [176, 120, 72];
+  for (let i = 0; i < w * h; i++) {
+    const c = base.map((b) => Math.max(0, Math.min(255, Math.round(b + sigma * gaussian(next)))));
+    img.pixels[i] = ((0xff << 24) | (c[0] << 16) | (c[1] << 8) | c[2]) >>> 0;
+  }
+  return img;
+}
+
+function luma(v: number): number {
+  return 0.299 * ((v >>> 16) & 0xff) + 0.587 * ((v >>> 8) & 0xff) + 0.114 * (v & 0xff);
+}
+
+function gradientPage(w: number, h: number, lightOnDark: boolean): GrayF {
+  const g = new GrayF(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const paper = 150 + (90 * x) / (w - 1);
+      const ink = x % 37 === 5 || y % 41 === 9;
+      const v = lightOnDark ? (ink ? 230 : 255 - paper) : ink ? 40 : paper;
+      g.data[y * w + x] = v / 255;
+    }
+  }
+  return g;
+}
+
+test("colour noise is smoothed out of Cb and Cr and brightness is kept", () => {
+  const noisy = colourNoise(96, 80, 9);
+  const before = Noise.estimate(noisy);
+  expect(Chroma.applies(before.sigmaCb, before.sigmaCr)).toBe(true);
+  const r = Chroma.radius(before.sigmaCb, before.sigmaCr);
+  expect(Chroma.halo(r)).toBe(2 * (2 * r + 2));
+  const out = Chroma.denoise(noisy, r);
+  const after = Noise.estimate(out);
+  expect(after.sigmaCb).toBeLessThan(before.sigmaCb / 2);
+  expect(after.sigmaCr).toBeLessThan(before.sigmaCr / 2);
+  let worst = 0;
+  for (let i = 0; i < noisy.pixels.length; i++) worst = Math.max(worst, Math.abs(luma(out.pixels[i]) - luma(noisy.pixels[i])));
+  expect(worst).toBeLessThan(3);
+  expect(Chroma.denoiseBands(noisy, r, 32, () => undefined).width).toBe(96);
+  expect(Chroma.applies(1.9, 1.9)).toBe(false);
+});
+
+test("an unevenly lit page is flattened and an even one is left alone", () => {
+  const page = gradientPage(240, 160, false);
+  const lighting = Flatten.measureGray(page);
+  expect(lighting.lightOnDark).toBe(false);
+  expect(Flatten.uneven(lighting)).toBe(true);
+  const flat = Flatten.applyGray(page, lighting);
+  expect(Math.abs(flat.data[80 * 240 + 20] * 255 - flat.data[80 * 240 + 230] * 255)).toBeLessThan(12);
+  expect(Flatten.measureGray(gradientPage(240, 160, true)).lightOnDark).toBe(true);
+  const even = new GrayF(120, 90);
+  even.data.fill(0.9);
+  expect(Flatten.uneven(Flatten.measureGray(even))).toBe(false);
+});
+
+test("cleanPhoto announces even lighting and reports when it ran", () => {
+  expect(CLEAN_PHOTO_CAPABILITIES.evenLighting).toBe(true);
+  expect(CLIENT_CAPABILITIES).toBe(CLEAN_PHOTO_CAPABILITIES);
+  const noisy = colourNoise(64, 48, 9);
+  expect(cleanPhoto(noisy, { deblock: false }).report.flattened).toBe(false);
+  const even = cleanPhoto(noisy, { deblock: false, evenLighting: true });
+  expect(even.report.flattened).toBe(true);
+  expect(even.report.params.evenLighting).toBe(true);
+});
+
+function conformanceInput(id: string): RgbaImage {
+  const raw = inflateSync(readFileSync(path.resolve(process.cwd(), "..", "trace-engine", "conformance", "inputs", `${id}.rgba.z`)));
+  const width = raw.readUInt32LE(4);
+  const height = raw.readUInt32LE(8);
+  const pixels = new Uint32Array(width * height);
+  for (let i = 0; i < pixels.length; i++) {
+    const o = 12 + 4 * i;
+    pixels[i] = ((raw[o + 3] << 24) | (raw[o] << 16) | (raw[o + 1] << 8) | raw[o + 2]) >>> 0;
+  }
+  return new RgbaImage(width, height, pixels);
+}
+
+test("the lighting fixtures sit where their descriptions say", () => {
+  const below = Flatten.measureGray(Color.toGray(conformanceInput("uneven-just-below")));
+  expect(below.lightOnDark).toBe(false);
+  expect(below.unevenness).toBeGreaterThan(0.08);
+  expect(below.unevenness).toBeLessThan(NOISE.flattenUnevenAbove);
+  const gradient = Flatten.measureGray(Color.toGray(conformanceInput("uneven-gradient")));
+  expect(gradient.lightOnDark).toBe(false);
+  expect(Flatten.uneven(gradient)).toBe(true);
+  const dark = Flatten.measureGray(Color.toGray(conformanceInput("light-on-dark")));
+  expect(dark.lightOnDark).toBe(true);
+  expect(Flatten.uneven(dark)).toBe(true);
 });
