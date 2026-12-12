@@ -542,7 +542,15 @@ export async function run(
   const widthScale = m.meanScale();
   const { finalMask, dt, styled } = colourMode
     ? await traceColour(ctx, working, p, scaledLongEdge, flattened)
-    : await traceLines(ctx, processedGray, p, q, widthScale, measuredProfile?.kind !== 'TEXTURED');
+    : await traceLines(
+        ctx,
+        processedGray,
+        p,
+        q,
+        widthScale,
+        measuredProfile?.kind !== 'TEXTURED',
+        Noise.effectiveMinBlobArea(p.cleanup.minBlobArea, scaledLongEdge, 0),
+      );
 
   await ctx.begin(STAGE_ASSEMBLE);
   const finalShapes: VecShape[] = new Array<VecShape>(styled.length);
@@ -641,6 +649,7 @@ async function traceLines(
   q: TraceParams,
   widthScale: number,
   placeEdges: boolean,
+  dustFloor: number,
 ): Promise<TracedShapes> {
   await ctx.begin(STAGE_EDGE);
   const edge = await runEdgeStage(processedGray, p, ctx);
@@ -664,7 +673,10 @@ async function traceLines(
     let droppedBlobs = 0;
     const keep = new Uint8Array(lab.count + 1);
     for (let l = 1; l <= lab.count; l++) {
+      const bw = lab.bounds[4 * l + 2] - lab.bounds[4 * l] + 1;
+      const bh = lab.bounds[4 * l + 3] - lab.bounds[4 * l + 1] + 1;
       if (lab.area[l] >= q.cleanup.minBlobArea) keep[l] = 1;
+      else if (Noise.keepsStroke(lab.area[l], bw > bh ? bw : bh, dustFloor, q.cleanup.minBlobArea)) keep[l] = 1;
       else droppedBlobs++;
     }
     const data = new Uint8Array(mask.size);

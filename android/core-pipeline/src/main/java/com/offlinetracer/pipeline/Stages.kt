@@ -488,13 +488,30 @@ internal object StageOps {
         p: CleanupParams,
         notes: MutableList<String>,
         cancel: CancellationToken,
+        dustFloor: Int = p.minBlobArea,
     ): Mask {
         var m = mask
         if (p.minBlobArea > 1) {
             val labels = Components.label(m, 8)
             var small = 0
-            for (l in 1..labels.count) if (labels.area[l] < p.minBlobArea) small++
-            m = Components.removeSmallBlobs(m, p.minBlobArea)
+            val keep = BooleanArray(labels.count + 1)
+            for (l in 1..labels.count) {
+                val bw = labels.bounds[4 * l + 2] - labels.bounds[4 * l] + 1
+                val bh = labels.bounds[4 * l + 3] - labels.bounds[4 * l + 1] + 1
+                if (labels.area[l] >= p.minBlobArea) {
+                    keep[l] = true
+                } else if (Noise.keepsStroke(labels.area[l], if (bw > bh) bw else bh, dustFloor, p.minBlobArea)) {
+                    keep[l] = true
+                } else {
+                    small++
+                }
+            }
+            val out = BooleanArray(labels.labels.size)
+            for (i in out.indices) {
+                val v = labels.labels[i]
+                if (v != 0 && keep[v]) out[i] = true
+            }
+            m = Mask(labels.width, labels.height, out)
             if (small > 0) {
                 notes.add("Dropped ${plural(small, "blob", "blobs")} smaller than ${p.minBlobArea} px as dust.")
             }

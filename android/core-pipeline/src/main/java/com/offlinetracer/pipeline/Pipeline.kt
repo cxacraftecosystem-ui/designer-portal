@@ -223,7 +223,13 @@ object Pipeline {
                 StageOps.morphology(binary, cleanupParams, cancel)
             }
             val filtered = stage(Stages.BLOBS, variant = { if (it !== cleaned) "on" else "off" }) {
-                StageOps.blobFilter(cleaned, cleanupParams, notes, cancel)
+                StageOps.blobFilter(
+                    cleaned,
+                    cleanupParams,
+                    notes,
+                    cancel,
+                    Noise.effectiveMinBlobArea(p.cleanup.minBlobArea, max(scaled.width, scaled.height), 0.0),
+                )
             }
 
             val skeletonise = p.output.vectorMode == VectorModeParam.CENTERLINE && p.cleanup.skeletonize

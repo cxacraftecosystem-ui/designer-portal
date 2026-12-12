@@ -15,6 +15,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -60,7 +61,10 @@ class CleanPhotoTest {
         assertEquals(Noise.PLAN_MEDIAN_BILATERAL, strong.mode)
         assertEquals(NoiseSpec.STRONG_MEDIAN_RADIUS, strong.medianRadius)
         assertEquals(20.0, strong.sigma)
-        assertEquals(1 + 14.0 / 4, strong.sigmaSpace)
+        assertEquals(1 + 6.0 / 4, strong.sigmaSpace)
+        assertEquals(14.0 * 2.5 / 255, strong.sigmaRange)
+        assertEquals(1 + 6.0 / 4, Noise.plan("BILATERAL", 1f, 20.0, 1).sigmaSpace)
+        assertEquals(1 + 5.0 / 4, Noise.plan("BILATERAL", 1f, 5.0, 1).sigmaSpace)
         assertEquals(Noise.PLAN_ANISOTROPIC, Noise.plan("AUTO", 2f, 3.0, 1).mode)
         assertEquals(Noise.PLAN_NONE, Noise.plan("AUTO", 0f, 30.0, 1).mode)
         assertEquals(Noise.PLAN_NONE, Noise.plan("NONE", 1f, 30.0, 1).mode)
@@ -78,6 +82,14 @@ class CleanPhotoTest {
         assertEquals(12, Noise.effectiveLength(12, 512))
         assertEquals(1, Noise.effectiveLength(1, 300))
         assertEquals(16, Noise.effectiveMinBlobArea(16, 256, 0.0))
+    }
+
+    @Test
+    fun aLongBlobAboveTheNoiseFreeDustSizeIsAStroke() {
+        assertTrue(Noise.keepsStroke(194, 106, 160, 440))
+        assertFalse(Noise.keepsStroke(194, 83, 160, 440))
+        assertTrue(Noise.keepsStroke(160, 84, 160, 440))
+        assertFalse(Noise.keepsStroke(159, 300, 160, 440))
     }
 
     @Test
