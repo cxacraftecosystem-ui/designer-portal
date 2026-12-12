@@ -15,7 +15,7 @@ def main():
     try:
         npx = "npx.cmd" if os.name == "nt" else "npx"
         web = subprocess.run(
-            [npx, "playwright", "test", "e2e/trace-conformance-unit.spec.ts"],
+            [npx, "playwright", "test", "e2e/trace-conformance-unit.spec.ts", "e2e/trace-exports-unit.spec.ts"],
             cwd=ROOT / "frontend",
             env=dict(os.environ, TRACE_CONFORMANCE_WRITE=str(staging)),
         )
@@ -25,6 +25,7 @@ def main():
         gradlew = str(ROOT / "android" / ("gradlew.bat" if os.name == "nt" else "gradlew"))
         kotlin = subprocess.run(
             [gradlew, ":core-pipeline:test", "--rerun", "--tests", "com.offlinetracer.pipeline.ConformanceTest",
+             "--tests", "com.offlinetracer.pipeline.ExportConformanceTest",
              "-Dorg.gradle.jvmargs=-Xmx1g", "--console=plain"],
             cwd=ROOT / "android",
             env=dict(os.environ, TRACE_CONFORMANCE_EXPECTED=str(staging)),

@@ -7,8 +7,18 @@ import {
   VecShape,
   VecStyle,
 } from './path';
+import { isScale, pointsFromMm } from './trueScale';
 
 const COORD_PRECISION = 3;
+
+const MATRIX_PRECISION = 6;
+
+function matrixNum(v: number): string {
+  if (!Number.isFinite(v)) return '0';
+  let s = v.toFixed(MATRIX_PRECISION);
+  if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  return s === '-0' ? '0' : s;
+}
 
 function num(v: number): string {
   if (!Number.isFinite(v)) return '0';
@@ -86,10 +96,20 @@ function alphaKey(style: VecStyle): string {
   return `${(fa * style.opacity).toFixed(4)},${(sa * style.opacity).toFixed(4)}`;
 }
 
-function buildContent(doc: VecDocument, height: number, gsNames: Map<string, string>): string {
+function buildContent(
+  doc: VecDocument,
+  height: number,
+  gsNames: Map<string, string>,
+  ptPerPx: number | null,
+  pageHeight: number,
+): string {
   const parts: string[] = [];
   parts.push('q');
-  parts.push(`1 0 0 -1 0 ${num(height)} cm`);
+  parts.push(
+    ptPerPx === null
+      ? `1 0 0 -1 0 ${num(height)} cm`
+      : `${matrixNum(ptPerPx)} 0 0 ${matrixNum(-ptPerPx)} 0 ${num(pageHeight)} cm`,
+  );
   if (doc.background !== null) {
     parts.push(
       `${comp(doc.background >>> 16)} ${comp(doc.background >>> 8)} ${comp(doc.background)} rg`,
@@ -131,10 +151,14 @@ const ascii = new TextEncoder();
 
 export function writePdf(
   doc: VecDocument,
-  options: { includeMetadata: boolean; title?: string } = { includeMetadata: true },
+  options: { includeMetadata: boolean; title?: string; mmPerPx?: number | null } = { includeMetadata: true },
 ): Uint8Array {
   const width = Math.max(1, doc.width);
   const height = Math.max(1, doc.height);
+  const mm = isScale(options.mmPerPx) ? options.mmPerPx : null;
+  const ptPerPx = mm === null ? null : pointsFromMm(mm);
+  const pageWidth = mm === null ? width : pointsFromMm(width * mm);
+  const pageHeight = mm === null ? height : pointsFromMm(height * mm);
 
   const gsNames = new Map<string, string>();
   for (const layer of doc.layers) {
@@ -147,7 +171,7 @@ export function writePdf(
       }
     }
   }
-  const content = buildContent(doc, height, gsNames);
+  const content = buildContent(doc, height, gsNames, ptPerPx, pageHeight);
   const contentBytes = ascii.encode(content);
 
   const objects: Uint8Array[] = [];
@@ -181,7 +205,7 @@ export function writePdf(
   push(`<< /Type /Catalog /Pages ${pagesNum} 0 R >>`);
   push(`<< /Type /Pages /Kids [${pageNum} 0 R] /Count 1 >>`);
   push(
-    `<< /Type /Page /Parent ${pagesNum} 0 R /MediaBox [0 0 ${num(width)} ${num(height)}] ` +
+    `<< /Type /Page /Parent ${pagesNum} 0 R /MediaBox [0 0 ${num(pageWidth)} ${num(pageHeight)}] ` +
       `/Resources ${resources} /Contents ${contentNum} 0 R >>`,
   );
   push(`<< /Length ${contentBytes.length} >>\nstream\n${content}\nendstream`);

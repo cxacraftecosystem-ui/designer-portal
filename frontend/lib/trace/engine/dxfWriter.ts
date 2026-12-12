@@ -1,4 +1,7 @@
 import { DEFAULT_FLATTEN_TOLERANCE, VecDocument, VecLayer, VecPoint } from './path';
+import { TRUE_SCALE_FLATTEN_MM, isScale } from './trueScale';
+
+const INSUNITS_MILLIMETRES = '4';
 
 function pair(out: string[], code: number, value: string): void {
   out.push(String(code));
@@ -11,8 +14,14 @@ function num(v: number): string {
   return s;
 }
 
-export function writeDxf(doc: VecDocument, flatten = DEFAULT_FLATTEN_TOLERANCE): Uint8Array {
+export function writeDxf(
+  doc: VecDocument,
+  flatten = DEFAULT_FLATTEN_TOLERANCE,
+  mmPerPx: number | null = null,
+): Uint8Array {
   const height = Math.max(1, doc.height);
+  const mm = isScale(mmPerPx) ? mmPerPx : null;
+  const regionFlatten = mm === null ? flatten : TRUE_SCALE_FLATTEN_MM / mm;
   const out: string[] = [];
 
   const layerNames: string[] = [];
@@ -27,6 +36,10 @@ export function writeDxf(doc: VecDocument, flatten = DEFAULT_FLATTEN_TOLERANCE):
   pair(out, 2, 'HEADER');
   pair(out, 9, '$ACADVER');
   pair(out, 1, 'AC1009');
+  if (mm !== null) {
+    pair(out, 9, '$INSUNITS');
+    pair(out, 70, INSUNITS_MILLIMETRES);
+  }
   pair(out, 9, '$INSBASE');
   pair(out, 10, '0.0');
   pair(out, 20, '0.0');
@@ -36,8 +49,8 @@ export function writeDxf(doc: VecDocument, flatten = DEFAULT_FLATTEN_TOLERANCE):
   pair(out, 20, '0.0');
   pair(out, 30, '0.0');
   pair(out, 9, '$EXTMAX');
-  pair(out, 10, num(doc.width));
-  pair(out, 20, num(height));
+  pair(out, 10, num(mm === null ? doc.width : doc.width * mm));
+  pair(out, 20, num(mm === null ? height : height * mm));
   pair(out, 30, '0.0');
   pair(out, 0, 'ENDSEC');
 
@@ -63,9 +76,9 @@ export function writeDxf(doc: VecDocument, flatten = DEFAULT_FLATTEN_TOLERANCE):
     for (let si = 0; si < layer.shapes.length; si++) {
       const shape = layer.shapes[si];
       const name = names[si];
-      const pts = shape.path.flatten(flatten);
+      const pts = shape.path.flatten(shape.style.fill !== null ? regionFlatten : flatten);
       if (pts.length < 2) continue;
-      writePolyline(out, name, pts, shape.path.closed, height);
+      writePolyline(out, name, pts, shape.path.closed, height, mm);
     }
   }
   pair(out, 0, 'ENDSEC');
@@ -87,6 +100,7 @@ function writePolyline(
   pts: readonly VecPoint[],
   closed: boolean,
   height: number,
+  mm: number | null,
 ): void {
   pair(out, 0, 'POLYLINE');
   pair(out, 8, layer);
@@ -98,8 +112,8 @@ function writePolyline(
   for (let i = 0; i < pts.length; i++) {
     pair(out, 0, 'VERTEX');
     pair(out, 8, layer);
-    pair(out, 10, num(pts[i].x));
-    pair(out, 20, num(height - pts[i].y));
+    pair(out, 10, num(mm === null ? pts[i].x : pts[i].x * mm));
+    pair(out, 20, num(mm === null ? height - pts[i].y : (height - pts[i].y) * mm));
     pair(out, 30, '0.0');
   }
   pair(out, 0, 'SEQEND');
