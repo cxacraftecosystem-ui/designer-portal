@@ -87,6 +87,7 @@ capture("WebNew", "new session", async (page, width, theme) => {
   await page.goto("/questionnaire/sessions/new");
   const sheet = await fillStartSheet(page, [MEERA]);
   await expect(sheet.getByRole("group", { name: S.fieldRecordBy })).toBeVisible();
+  await expect(sheet.locator("[data-instrument-field] [data-provenance]")).toHaveText(S.fromThisWorkshop);
   await shoot(page, "WebNew", width, theme, "", true);
   await shoot(page, "New", width, theme, "", true);
 });

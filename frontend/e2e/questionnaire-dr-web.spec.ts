@@ -23,6 +23,20 @@ async function sessionMenu(page: Page, item: string) {
   await page.locator("[data-session-actions]").getByRole("menuitem", { name: item, exact: true }).click();
 }
 
+async function openSessionMenuAsDialogCloses(page: Page) {
+  await page.evaluate(() => {
+    const dialog = document.querySelector("[role='dialog']");
+    const options = document.querySelector<HTMLButtonElement>("[data-session-options]");
+    if (!dialog || !options) throw new Error("no open dialog or Session options button");
+    new MutationObserver((_, observer) => {
+      if (dialog.isConnected) return;
+      observer.disconnect();
+      options.focus();
+      options.click();
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+}
+
 async function typeAnswer(page: Page, code: string) {
   await page.getByRole("button", { name: `More for ${code}` }).click();
   await page.getByRole("menuitem", { name: "Type an answer" }).click();
@@ -203,11 +217,15 @@ test("@qf:B6 @qf:A17 @qf:B9 a researcher is added, a guest's name corrected, and
 
   await page.locator("[data-session-people] [data-guest='r1']").getByRole("button", { name: "Edit" }).click();
   await page.locator("[data-guest-name-edit]").fill("");
+  await openSessionMenuAsDialogCloses(page);
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect.poll(() => fake.calledWith("PATCH", "/questionnaire/sessions/s-1/respondents/r1").length).toBe(1);
   expect(fake.calledWith("PATCH", "/questionnaire/sessions/s-1/respondents/r1")[0].body).toEqual({ name: "", notes: "" });
 
-  await sessionMenu(page, "Delete session");
+  await expect(page.locator("[data-session-actions]")).toBeVisible();
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(page.getByRole("button", { name: "Session options" })).toHaveAttribute("aria-expanded", "true");
+  await page.locator("[data-session-actions]").getByRole("menuitem", { name: "Delete session", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toContainText("Admins can restore it from Deleted.");
   await page.locator("[data-confirm-delete]").click();
   await expect.poll(() => fake.calledWith("DELETE", "/questionnaire/sessions/s-1").length).toBe(1);
@@ -839,7 +857,7 @@ test("@qf:Q2 @qf:Q5 the session is an accordion of sections that counts question
   await expect(page.getByRole("switch", { name: "Type answers" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Section A actions" })).toBeVisible();
   const offsets = await page.evaluate(() => {
-    const header = document.querySelector("[data-session-header]")!.getBoundingClientRect().height;
+    const header = parseFloat(getComputedStyle(document.querySelector("[data-session-header]")!).height);
     const margin = parseFloat(getComputedStyle(document.querySelector("[data-section='A']")!).scrollMarginTop);
     return { header: Math.ceil(header), margin };
   });

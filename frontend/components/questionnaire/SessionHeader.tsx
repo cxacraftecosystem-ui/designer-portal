@@ -57,9 +57,10 @@ export function SessionHeader({
     const node = ref.current;
     if (!node || typeof ResizeObserver === "undefined") return;
     const root = document.documentElement;
-    const set = () => root.style.setProperty("--session-header-h", `${Math.ceil(node.getBoundingClientRect().height)}px`);
-    set();
-    const observer = new ResizeObserver(set);
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry?.borderBoxSize?.[0]?.blockSize ?? node.offsetHeight;
+      root.style.setProperty("--session-header-h", `${Math.ceil(height)}px`);
+    });
     observer.observe(node);
     return () => {
       observer.disconnect();
