@@ -42,7 +42,7 @@ export function TraceDownloadCard({
               : "inline-flex items-center gap-1.5 rounded-full border border-line-200 bg-card px-3 py-1 text-sm font-medium text-ink-500"
           }
         >
-          <Ruler className={scaled ? "h-4 w-4 text-purple-700 dark:text-purple-300" : "h-4 w-4"} aria-hidden />
+          <Ruler className={scaled ? "h-4 w-4 shrink-0 text-purple-700 dark:text-purple-300" : "h-4 w-4 shrink-0"} aria-hidden />
           {sizeLabel}
         </span>
         {onSetScale ? (
@@ -67,9 +67,9 @@ export function TraceDownloadCard({
             disabled={disabled}
           >
             {running === entry.id ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
             ) : (
-              <Download className="h-4 w-4" aria-hidden />
+              <Download className="h-4 w-4 shrink-0" aria-hidden />
             )}
             {entry.download}
           </button>
