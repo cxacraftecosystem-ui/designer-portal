@@ -14,6 +14,7 @@ SHARED_DIRS = (
     "android/core-vector",
     "android/core-pipeline",
     "android/core-export",
+    "android/core-models",
     "trace-engine",
 )
 SKIPPED_PARTS = {"build", ".gradle", ".kotlin", "__pycache__", "node_modules", ".pytest_cache"}
@@ -31,6 +32,10 @@ SHARED_EXTRA = (
     "frontend/e2e/trace-engine-unit.spec.ts",
     "frontend/e2e/trace-bench-unit.spec.ts",
     "frontend/e2e/trace-resources-unit.spec.ts",
+    "frontend/e2e/trace-models-delivery-unit.spec.ts",
+    "frontend/e2e/trace-models-runtime-unit.spec.ts",
+    "frontend/e2e/trace-models-conformance-unit.spec.ts",
+    "frontend/e2e/trace-models-bench-unit.spec.ts",
     "frontend/e2e/trace-colour-unit.spec.ts",
     "backend/tests/test_trace_engine_parity.py",
 )

@@ -6,6 +6,7 @@ import com.offlinetracer.export.ExportFormat
 import com.offlinetracer.export.ExportOptions
 import com.offlinetracer.export.SvgExport
 import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.models.LearnedEdges
 import com.offlinetracer.pipeline.CancellationToken
 import com.offlinetracer.pipeline.CancelledException
 import com.offlinetracer.pipeline.EdgeEngine
@@ -301,6 +302,7 @@ private suspend fun dwTraceKotlinRunEngine(
                 }
             }
             try {
+                LearnedEdges.prepare(LearnedEdges.wanted(effective.edge)) { token.throwIfCancelled() }
                 Pipeline.run(src, effective, listener, token, classify = !preview)
             } finally {
                 guard.cancel()

@@ -303,6 +303,8 @@ Emitted by `app.main.SecurityHeadersMiddleware`. Defaults are correct for local 
 | Variable | Required | Default | Secret | Notes |
 |---|---|---|---|---|
 | `ASR_MODEL_DIR` | No | **unset** | No | Directory the API reads ASR model files out of, one subdirectory per artifact id. Unset means `/api/asr-models` reports every artifact as unpublished and the byte routes answer **503** — a deployment that has not been given the bytes must say so, never serve a short body. A blank value counts as unset, so `ASR_MODEL_DIR=""` cannot resolve to the process's working directory. A filesystem path rather than an object-storage key **on purpose**: the SHA-256 this endpoint publishes is computed from the file on each change, so there is no stored copy of it to drift, and that is only affordable against a local read. The bytes are not in git (365 MB) — the operator step that places them, and the Kubernetes shapes for it, are in [ASR-MODEL-HOSTING.md](ASR-MODEL-HOSTING.md) §3. |
+| `MODEL_ARTIFACT_DIR` | No | **unset** | No | The model store for `/api/model-artifacts`, speech and image alike, same `<artifactId>/<fileName>` layout. Unset or blank falls back to `ASR_MODEL_DIR`, so one directory can hold both kinds. Image artifacts are copied in from `s3://designrepo-media-626159998512/model-artifacts/` and published by rename; see [ASR-MODEL-HOSTING.md](ASR-MODEL-HOSTING.md) §5. |
+| `TRACE_IMAGE_MODELS_ENABLED` | No | `false` | No | The switch for the learned trace models (TEED, NAFNet). Off: no listing shows them and their routes answer 404, so no client offers them. Turn it on only after the owner confirms the weight licences, risks R2 and R3 (entry D44 in `C:/dev/IIT/docs/DEFERRED_FOR_LAUNCH.md`, added 2026-12-12). |
 
 ### Web origins and CORS
 

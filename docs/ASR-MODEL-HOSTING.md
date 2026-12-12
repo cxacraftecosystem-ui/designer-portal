@@ -386,6 +386,75 @@ on both platforms (measured), and two tests pin it.
 
 ---
 
+## 5. IMAGE MODELS — the same route, generalised, and dark (added 2026-12-12)
+
+The trace engine's learned models travel the same road as the speech model: the same store, the same
+`<artifactId>/<fileName>` layout, the same size-then-SHA-256 check before the first byte of a body, the
+same Range and HEAD answers. The catalogue lives beside the speech rows in
+`backend/app/services/asr_artifacts.py` (`IMAGE_MODEL_ARTIFACTS`), and the routes are
+`backend/app/api/routes/model_artifacts.py`.
+
+| route | what it answers |
+|---|---|
+| `GET /api/model-artifacts` | every model this deployment offers this caller: speech rows (workshop roles only) and image rows (any signed-in account, when switched on) |
+| `GET /api/model-artifacts/{artifactId}` | one, same shape |
+| `GET`/`HEAD` `/api/model-artifacts/{artifactId}/files/{fileName}` | the bytes, resumable |
+
+`/api/asr-models` is unchanged and never lists an image model.
+
+Each row carries `kind` (`speech` or `image`). An image row adds `role` (`edge` or `denoise`),
+`precision`, `minDeviceClass` (the Android `DwDeviceClass` name), `requiredAbis`,
+`web: {minDeviceMemoryGb, requiresWebGpu}` and `licence`. Every file carries `pinnedBytes` and
+`pinnedSha256` from the catalogue beside the computed `bytes` and `sha256`, which stay null until the
+file on disk matches.
+
+As of 2026-12-12 the two image rows are:
+
+| artifact | file | bytes | SHA-256 | minimum |
+|---|---|---|---|---|
+| `teed-biped-5-opset17` | `model.fp32.onnx` | 254,585 | `040cd759d5a59d4718fd69a07bf555c6341e4a54ef39f449847d1526553777be` | Android `SMALL_4GB`; web 2 GB when reported |
+| `nafnet-sidd-width32-opset17` | `model.fp16.onnx` | 58,852,486 | `2ebb2a0b6787aac210c26b7e4fa971bf4bfafa29623d076844b75c3f913f3246` | Android `MID_6_TO_8GB` on arm64-v8a; web needs WebGPU and 8 GB when reported |
+
+### 5.1 Where the bytes come from
+
+`.github/workflows/trace-models-export.yml` exports them and publishes them, with their manifest, to
+`s3://designrepo-media-626159998512/model-artifacts/<artifactId>/<fileName>`: the same layout as the
+directory below, so one artifact is one prefix. The manifest is
+`model-artifacts/trace-models-opset17/manifest.json`; the upstream checkpoints are mirrored at
+`model-artifacts/teed-biped-5-source/5_model.pth` and
+`model-artifacts/nafnet-sidd-width32-source/NAFNet-SIDD-width32.pth`. Published keys are immutable: the
+workflow refuses to overwrite one with different bytes unless dispatched with `replace`.
+
+### 5.2 The operator step
+
+The store root is `MODEL_ARTIFACT_DIR`, falling back to `ASR_MODEL_DIR`, so one directory can hold both
+kinds. Copy each artifact in and publish by rename, as in §3:
+
+```sh
+for id in teed-biped-5-opset17 nafnet-sidd-width32-opset17; do
+  mkdir -p "$MODEL_ARTIFACT_DIR/$id"
+done
+aws s3 cp s3://designrepo-media-626159998512/model-artifacts/teed-biped-5-opset17/model.fp32.onnx   "$MODEL_ARTIFACT_DIR/teed-biped-5-opset17/.model.fp32.onnx.staged"
+mv "$MODEL_ARTIFACT_DIR/teed-biped-5-opset17/.model.fp32.onnx.staged"   "$MODEL_ARTIFACT_DIR/teed-biped-5-opset17/model.fp32.onnx"
+aws s3 cp s3://designrepo-media-626159998512/model-artifacts/nafnet-sidd-width32-opset17/model.fp16.onnx   "$MODEL_ARTIFACT_DIR/nafnet-sidd-width32-opset17/.model.fp16.onnx.staged"
+mv "$MODEL_ARTIFACT_DIR/nafnet-sidd-width32-opset17/.model.fp16.onnx.staged"   "$MODEL_ARTIFACT_DIR/nafnet-sidd-width32-opset17/model.fp16.onnx"
+sha256sum "$MODEL_ARTIFACT_DIR"/*/model.*.onnx
+```
+
+The boxes have no AWS CLI, so run the copy where the CLI is and move the files over, or pull them with
+the reader key (`designrepo-model-artifacts-reader`, keys in SSM under
+`/iit/designer-portal/model-artifacts-reader-*`).
+
+### 5.3 The switch: `TRACE_IMAGE_MODELS_ENABLED`, default off
+
+Unset or false: no listing shows an image row, and an image artifact's routes answer 404 exactly as an
+unknown id does. No client offers what the listing does not return, so nothing appears on any screen.
+Turn it on only after the owner confirms the weight licences, risks R2 (TEED's BIPED checkpoint
+exception) and R3 (NAFNet's weights) in `trace-work/PHASE3_MODELS.md`. It is entry D44 in
+`C:/dev/IIT/docs/DEFERRED_FOR_LAUNCH.md`. Tests: `backend/tests/test_model_artifact_download.py`.
+
+---
+
 ## How this document is kept true
 
 | Claim class | Kept true by |

@@ -259,7 +259,14 @@ Sharpening, Edges, Cleanup, Output, Export and Auto-detect.
 
 Four fields are not on either screen, each with its reason in the spec: `edge.modelId`,
 `output.strokeColor`, `auto.subjectId` and `auto.handTuned`. The style sets the stroke colour and there
-is no free colour control yet.
+is no free colour control yet (2026-12-12).
+
+The edge engine choice gains one option the spec alone does not list (2026-12-12): "Learned edges"
+appears on both screens only when `/api/model-artifacts` offers TEED and its runtime with their pinned
+digests and the device passes the gate. Until the files are stored the screens show a one-tap download
+with its size and progress; afterwards the choice sets `edge.engine` to `MODEL` and `edge.modelId` to
+the TEED id. With the switch off nothing about it appears (see "Learned models in the engine and the
+apps").
 
 Presentation that stays per platform, on purpose:
 
@@ -1316,3 +1323,264 @@ populated separately.
   --check` holds the memory model in `spec.json` to the baseline's sweep.
 - A change of behaviour comes with a new entry under "Reconciliation decisions" or "Still open", in
   the same commit.
+
+## Learned models: runtime and delivery (Phase 3 groundwork, 2026-12-12)
+
+The learned models are delivered and loaded beside the engine, never inside it. Nothing in the web engine (`frontend/lib/trace/engine`), the four Kotlin engine modules or the Python reference (`trace-engine`) names a model or a runtime.
+
+### Exports
+- designer-portal's `trace-models-export.yml` workflow exports TEED (`checkpoints/BIPED/5/5_model.pth`, SHA-256 `0322caf7…`) and NAFNet-SIDD-width32 (SHA-256 `89c70e80…`) to ONNX opset 17. Both checkpoints are hash-checked before `torch.load(weights_only=True)`.
+- Each export is compared in onnxruntime (CPU, basic optimisation) with PyTorch on fixed inputs, and the run fails outside tolerance.
+- The files, a manifest (bytes, SHA-256, opset, tensor names and shapes, source hash, licence note) and the operator config go to `s3://designrepo-media-626159998512/model-artifacts/<artifactId>/<fileName>`. The manifest is `model-artifacts/trace-models-opset17/manifest.json`.
+- Both checkpoints are mirrored under `model-artifacts/<model>-source/`, so the pinned hashes stay reproducible if Google Drive changes.
+
+| Artifact | File | Bytes | SHA-256 |
+|---|---|---|---|
+| `teed-biped-5-opset17` | `model.fp32.onnx` | 254,585 | `040cd759d5a59d4718fd69a07bf555c6341e4a54ef39f449847d1526553777be` |
+| `nafnet-sidd-width32-opset17` | `model.fp16.onnx` (FP16-stored weights, FP32 compute) | 58,852,486 | `2ebb2a0b6787aac210c26b7e4fa971bf4bfafa29623d076844b75c3f913f3246` |
+| `nafnet-sidd-width32-opset17` | `model.fp32.onnx` | 117,101,466 | `0ab10fb8151ba322de8e750c57991e188ed1781459a71277b73640dddafd30e7` |
+| `nafnet-sidd-width32-opset17` | `model.int8.onnx` (dynamic, QUInt8) | 30,657,404 | `f42c034d08b57be5374292ad070e1aee58cd19b21a1bf80f509fb86aeb4868d2` |
+
+The clients offer the first two. The INT8 file lost 0.04 dB PSNR on the fixed synthetic tile, inside the 0.3 dB rule. But that tile is out of distribution for SIDD: the model gains only 0.01 dB on it. The INT8 verdict therefore waits for a real-photo tile.
+
+### Android runtime
+- designer-portal's `trace-ort-android.yml` workflow builds onnxruntime 1.32.0 from source:
+  - only the operators in `required-operators.config` (generated from the exported models), with ONNX-format loading kept;
+  - ABIs arm64-v8a, armeabi-v7a and x86_64.
+- The apps package only arm64-v8a for release. `packaging.jniLibs` drops the armeabi-v7a libraries from every build. A release-only variant filter drops x86_64, which debug builds keep for the emulator tests.
+- It publishes `model-artifacts/onnxruntime-android-reduced-1.32.0/onnxruntime-android-reduced-1.32.0.aar`, with a JSON beside it holding sizes, the release-APK delta and the sherpa-onnx check.
+- Every Android workflow fetches the AAR the way designer-portal fetches sherpa-onnx: `scripts/ci/fetch_trace_runtime.sh` pins its size and SHA-256, reads it with the `MODEL_ARTIFACTS_READ_AWS_*` key, and writes it to the gitignored `android/app/libs/`, where `implementation(":onnxruntime-android-reduced-1.32.0@aar")` picks it up.
+- Sessions must use `OptLevel.BASIC_OPT`. Higher levels add fused contrib operators that the reduced build does not contain.
+- **sherpa-onnx and ONNX Runtime in one process.** The workflow compares the two AARs and records the result in the AAR's JSON.
+  - sherpa-onnx 1.13.8 is the static-link build. For arm64-v8a, armeabi-v7a and x86_64 it ships only `libsherpa-onnx-jni.so`, which exports no `Ort*` symbols, so no library name clashes and no symbol is shared.
+  - For 32-bit x86 only, sherpa ships its own `libonnxruntime.so`. The reduced AAR has no x86 build, so that copy never meets ours. The gate offers learned models only where `Build.SUPPORTED_ABIS` lists arm64-v8a; everywhere else the classical engine stays.
+  - Android loads each JNI library with `RTLD_LOCAL`, so `libonnxruntime4j_jni.so` resolves `OrtGetApiBase` from its own `DT_NEEDED` `libonnxruntime.so`.
+  - The workflow fails if the two AARs ever ship a library under the same ABI path. The instrumented test `DwTraceOrtProbeTest.sherpaAndTheReducedRuntimeShareOneProcess` runs first in its process (name order), so sherpa loads before ONNX Runtime does and TEED runs after both. The other two tests then use the runtime in the same process.
+- Sizes (run 48870812405): the AAR is 14,974,950 B, against 59,335,382 B for the stock 1.32.0 AAR. `libonnxruntime.so` plus the JNI library comes to 13,086,544 B (arm64-v8a), 8,466,416 B (armeabi-v7a) and 13,687,096 B (x86_64). The release-APK delta is at most 21,702,361 B: both release ABIs stored uncompressed, plus 149,401 B of classes before R8. AGP's native strip can only lower it. The stock AAR would add about 62 MB.
+
+### Web runtime
+- `onnxruntime-web` 1.31.1 is the latest on npm; 1.32.x has not been published there. No bundler sees it. `frontend/lib/trace/models/runtime.ts` names it only as a type and, inside a worker, imports `ort.wasm.min.mjs` or `ort.webgpu.min.mjs` from `/ort/1.31.1/` at run time. The package's default entry points would make Next emit both WASM files (about 44 MB) into `.next/static/media`. `frontend/e2e/trace-models-runtime-unit.spec.ts` enforces this.
+- The runtime is self-hosted in two parts (2026-12-12). Whenever Next builds or starts its dev server, `frontend/next.config.ts` copies only the four small loader modules (`ort.wasm.min.mjs`, `ort.webgpu.min.mjs`, `ort-wasm-simd-threaded.mjs`, `ort-wasm-simd-threaded.asyncify.mjs`, about 200 KB) to `/ort/1.31.1/`. The two WASM binaries (14,848,852 B for the CPU build, 28,747,738 B for the WebGPU build) are model artifacts instead: `onnxruntime-web-1.31.1` in `model-artifacts/`, listed beside the models behind the same switch, downloaded through the digest-checked route into the same OPFS store, and handed to ONNX Runtime as `env.wasm.wasmBinary` inside the worker. So no deploy uploads them, and once fetched they work offline from the store. The loader folder is long-cached and gitignored; designer-portal's service worker caches it on first request and precaches nothing.
+- There is no third-party CDN at runtime. Neither portal is cross-origin isolated, so the WASM runs on one thread.
+
+### Delivery and the dark switch
+- `/api/model-artifacts` generalises the speech-model route, with the same size and SHA-256 check before the first byte and Range resume. It is served from `MODEL_ARTIFACT_DIR`, which falls back to `ASR_MODEL_DIR` in designer-portal.
+- Clients offer a model only if the listing has it, its size and digest match their pin, and the device passes the gate:
+  - Android: `dwDeviceClass`. TEED needs `SMALL_4GB`; NAFNet needs `MID_6_TO_8GB`. Both need arm64-v8a, the only ABI the apps package the runtime for.
+  - Web: a probe. TEED needs WebAssembly and at least 2 GB where `deviceMemory` is reported. NAFNet needs a WebGPU adapter and at least 8 GB where reported.
+- `TRACE_IMAGE_MODELS_ENABLED` (backend, default off) keeps both models out of every listing and answers 404 for them. Turn it on only after the owner confirms the weight licences (PHASE3_MODELS.md R2 and R3). While it is off, no screen shows anything about these models.
+
+## Learned models in the engine and the apps (2026-12-12)
+
+Lane P3-engine wires the two models into both engines and all four apps. The classical engines stay the
+default and the fallback everywhere.
+
+### One spec block
+
+`trace-engine/spec.json` has a `learned` block, emitted as `LEARNED` in `spec.generated.ts` and as
+`LearnedSpec` in `core-imaging`:
+
+| | Edges (TEED) | Denoise (NAFNet-SIDD-width32) |
+|---|---|---|
+| Label | Learned edges (the `MODEL` engine) | Learned denoise (Clean photo only) |
+| Artifact | `teed-biped-5-opset17/model.fp32.onnx` | `nafnet-sidd-width32-opset17/model.fp16.onnx` |
+| Tile, overlap, multiple | 512, 32, 8 | 256, 32, 16 |
+| Time budget | none | 20 s on the web, 30 s on Android |
+
+`MODEL` stays `selectable: false` in the enum: no screen lists it from the spec alone. A screen adds
+the "Learned edges" choice only when the listing offers the model with its pinned digest, the device
+passes the gate and the file is downloaded; choosing it sets `edge.engine` to `MODEL` and
+`edge.modelId` to the TEED id.
+
+### The engine stays pure
+
+- The engines keep the `EdgeModel` interface and registry. The TypeScript `infer` may now return a
+  Promise and the web EDGE stage awaits it, because onnxruntime-web runs asynchronously; the Kotlin
+  `infer` stays synchronous. Neither engine imports a runtime.
+- The runtime-specific code lives beside the engine: `frontend/lib/trace/models/` on the web (`tiles.ts`,
+  `teed.ts`, `nafnet.ts`, the worker-only `learned.ts` and `runtime.ts`, and the page-safe `offer.ts`)
+  and the Kotlin module `android/core-models` (`Tiles`, `Teed`/`TeedEdgeModel`, `Nafnet`, `OrtRunner`).
+  `core-models` is synced like the engine modules, so both apps run byte-identical code. It compiles
+  against the ONNX Runtime JVM jar (`compileOnly`, same 1.32.0 API) and the apps supply the classes from
+  the reduced AAR; its tests run on the JVM jar.
+- If the model is missing, not ready, throws, or returns the wrong size, the EDGE stage writes a note and
+  runs FDoG, as before.
+
+### Tiling
+
+Both languages share one plan. An axis no longer than the tile is one tile, padded to the multiple by
+repeating the last row or column. A longer axis gets origins every `tile - overlap` pixels, with the last
+tile flush with the far edge. Each tile's weight along an axis ramps linearly over `overlap` pixels at
+every edge it shares with a neighbour (`(t + 0.5) / overlap`), and the weights are divided by their sum
+at each pixel, so they add up to one whatever the overlap. A pixel's weight is the product of its two
+axis weights, so the normaliser is separable and no weight image is held. The arithmetic rule applies:
+weights and products in double, results stored as 32-bit floats. The denoiser accumulates one band of
+tile rows at a time and flushes the rows no later tile can reach, so a 12 MP photo needs a few MB of
+accumulator, not three full-size float planes.
+
+- TEED input: grey x 255 minus the BIPED mean per channel (B, G, R), in double, stored 32-bit.
+- NAFNet input: each channel / 255; output clamped to 0..1, x 255, rounded half up; alpha is kept.
+
+### The denoiser's time budget
+
+The denoiser is offered only on the high tier (web: WebGPU and 8 GB where reported; Android:
+`MID_6_TO_8GB` and arm64-v8a) and only when a probe passes: one tile is timed and multiplied by the
+photo's tile count. The run times its first real tile again and, if the estimate is over budget, stops
+and runs the classical Clean photo instead (`learnedDenoiseSkipped: BUDGET`). A learned run is NAFNet
+followed by the classical Clean photo with denoise `NONE` and no deblocking, so even lighting still
+applies. The report keeps the noise figures of the original photo and adds `learnedDenoise`: method
+`NAFNET_SIDD_WIDTH32`, model id, file, SHA-256, backend, tiles, the first tile's time, the estimate,
+the budget and the elapsed time. That record goes into the provenance report.
+
+The Clean photo screens live on `feature/clean-photo` (designer-portal #130, documentation-portal #103,
+open on 2026-12-12), not on this branch. The "Learned denoise" option, its download card, the probe and
+the tile progress are built and unit-tested in all four apps (`components/media/LearnedDenoiseOption.tsx`
+on the web, `DwLearnedDenoiseOption` and its documentation-portal twin on Android) and are mounted beside
+"Even out lighting" when that branch merges.
+
+### Web worker flow
+
+- Before every trace the worker checks the params. For `MODEL` with the TEED id it opens (once) an
+  onnxruntime-web session from the OPFS store, after checking the model's and the WASM binary's sizes and
+  digests, and registers the tiled TEED model with the request's cancellation check.
+- `clean` with `learned: true` runs the learned Clean photo and posts `clean-progress` per tile;
+  `probe-denoise` answers `denoise-probe`.
+- Each backend gets its own ONNX Runtime module: TEED runs on the CPU build, NAFNet on the WebGPU build.
+- Main-thread code never imports `runtime.ts` or `learned.ts`; `trace-models-runtime-unit.spec.ts`
+  enforces it.
+
+### Operator note
+
+`model-artifacts/onnxruntime-web-1.31.1/` (published by designer-portal's `trace-ort-web.yml`, run
+48893432944 on 2026-12-12) must be synced into each API's `MODEL_ARTIFACT_DIR` beside the two model
+directories before the switch is turned on, or the web offers neither model (every file of a download
+must be listed).
+
+## Learned models: conformance and benchmark (2026-12-12)
+
+TEED and NAFNet are held to PyTorch on every runtime that ships them, and the engine after the EDGE stage is held to itself across the two languages. Everything in this section was measured on 2026-12-12.
+
+### Inputs and the reference
+- Two fixed inputs, 64x64 and 96x128, come from one integer formula that Python, TypeScript and Kotlin all compute exactly: `v(c,y,x) = (37x + 91y + 53c + 3((x*y) mod 61)) mod 256`.
+  - TEED gets `float32(v - mean[c])`, computed in double, with channels in B, G, R order and the means from `spec.json`'s `learned.edge` block.
+  - NAFNet gets `float32(v / 255)` with channels in R, G, B order.
+- Each runner checks the SHA-256 of its input tensor (float32 little-endian, NCHW) against the reference before it compares any output.
+- designer-portal's trace-models-reference workflow (run 48893743252, 2026-12-12) loads the export builders, runs PyTorch fp32 on both inputs and writes `trace-engine/conformance/models/reference.json`. The toolchain is torch 2.15.0+cpu, onnxruntime 1.32.0, numpy 2.5.5 and Python 3.13.18. The file holds the PyTorch outputs as base64 float32 and Python onnxruntime's deviation from them. It does not re-export or republish any model.
+- `tolerances.json` beside it holds every tolerance below, and `tiles.json` holds seven tile plans: their origins, sizes and padding, with a SHA-256 over the weights as float64. Both runners read these two files.
+
+### Runners
+- **JVM.** `ModelConformanceTest` in `:core-models:test` runs both models through `OrtRunner` (onnxruntime 1.32.0 for the JVM). It reads the models from `TRACE_MODELS_DIR/<artifactId>/<fileName>` after checking their size and digest, and writes its raw outputs to `TRACE_MODELS_OUT`. Without the models the test is skipped; with `TRACE_MODELS_REQUIRED=1` it fails instead. The Android build runs it without models, so it is skipped there.
+- **Web.** `frontend/e2e/trace-models-conformance-unit.spec.ts` runs onnxruntime-web 1.31.1 in Node, on the WASM backend with one thread and basic optimisation, as the product does. It runs through the product's own `tensorRunner`, `teedEdges` and `nafnetDenoise`. When `TRACE_MODELS_OUT` holds the JVM outputs it compares the two runtimes directly. Without models only the input-digest and tile-plan tests run, and those run in Checks.
+- **CI.** `.github/workflows/trace-models-conformance.yml` (both portals) runs on pull requests that touch `lib/trace`, `core-models`, `trace-engine`, the two specs or itself. It fetches both models with the read-only key and checks their pinned size and SHA-256. It then runs the JVM tests, the web spec and the bench with `TRACE_MODELS_REQUIRED=1`, writes the tables to the job summary and uploads the reports.
+
+### Tolerances and why
+- **TEED, max abs 2e-3** against PyTorch and between runtimes. This is the export contract. The model is fp32 everywhere, so the only differences come from operator order and fused kernels.
+- **NAFNet, max abs 2/255 and mean abs 0.25/255** against PyTorch and between runtimes. The shipped file stores its weights in FP16, so it is compared with the fp32 PyTorch model. One 8-bit level is 1/255, so the output may move by at most two levels at any pixel and by a quarter of a level on average.
+- **Tiled NAFNet, web against JVM, at most 1 level** (mean 0.01). Both runtimes round the same blended floats to bytes, so a value that sits on a half level can round either way.
+- **Tiling against one tile** (tile 64, overlap 16 on the 96x128 input, six tiles against one): TEED max 0.45, mean 0.02; NAFNet 128 levels max, 24 mean. These limits only catch gross breakage, for the reasons under Tiling.
+- **Tiled NAFNet against an independent double-precision blend of the same tiles: at most 1 level.** This check holds the tiling code itself.
+
+### Observed deviations (2026-12-12)
+
+Max abs / mean abs, from the trace-models-reference run (48893743252) and the conformance runs on 2026-12-12 (designer-portal 48896770892, documentation-portal 48896762875). The web numbers were identical in both runs. The JVM numbers moved in the seventh decimal between runners, and where they differed the table gives the range.
+
+| Pair | TEED 64x64 | TEED 96x128 | NAFNet 64x64 | NAFNet 96x128 |
+|---|---|---|---|---|
+| Python onnxruntime 1.32.0 vs PyTorch | 1.13e-6 / 1.36e-7 | 1.67e-6 / 1.52e-7 | 5.74e-4 / 1.00e-4 | 2.99e-3 / 5.14e-4 |
+| JVM onnxruntime 1.32.0 (Linux x64) vs PyTorch | 1.13e-6 / 1.35e-7 | 1.67e-6 / 1.52e-7 | 5.73e-4 to 5.74e-4 / 1.00e-4 | 2.99e-3 / 5.14e-4 |
+| onnxruntime-web 1.31.1 (WASM, Node) vs PyTorch | 1.19e-6 / 1.46e-7 | 2.15e-6 / 1.61e-7 | 5.74e-4 / 1.00e-4 | 2.99e-3 / 5.14e-4 |
+| web vs JVM | 1.19e-6 to 1.43e-6 / 1.3e-7 | 2.26e-6 / 1.35e-7 | 5.96e-7 to 8.34e-7 / 1.1e-7 | 3.76e-6 / 3.67e-7 |
+
+- TEED is about 1,000 times inside its 2e-3 tolerance on every pair.
+- All of NAFNet's distance from PyTorch comes from the FP16-stored weights. The three runtimes agree with each other to within 4e-6, yet each sits up to 2.99e-3 from PyTorch, which is 0.76 of an 8-bit level (mean 0.13 of a level). The tolerance is 2 levels max and 0.25 of a level mean.
+- On the Linux runners the JVM matched Python onnxruntime 1.32.0 to the last bit on TEED. On a Windows x64 laptop (2026-12-12) the JVM numbers differed from Linux only in the seventh decimal.
+
+### Tiling (2026-12-12)
+
+- **Plans.** The seven plans in `tiles.json` come out identical in TypeScript and Kotlin, down to the SHA-256 of their float64 weights. The plans cover the two default tiles at 256x192 and at 1000x700, a 4200x240 frieze, a 37x53 image that needs padding, and the 64/16 test plans.
+- **TEED.** Six tiles (64 px, overlap 16) against one tile on the 96x128 grey pattern: max 0.383, mean 0.0115, the same on both runtimes. The tiled maps of the two runtimes agree to 1.9e-6.
+- **NAFNet.** The same split moves the output by up to 102 levels (mean 16.6). That is the model, not the blend. NAFNet's channel attention averages over the whole tile in every block, so a 64-px tile of a noise-like pattern sees different statistics from the whole image. The shipped tile is 256 px with a 32 px overlap (2026-12-12), and this pattern is a worst case.
+- **The blend.** Against an independent double-precision blend of the same tiles, the tiled NAFNet output differs by 0 levels on both runtimes. The two runtimes' tiled outputs differ by at most 1 level (mean 5.4e-5 levels).
+- **Bug fixed (2026-12-12).** Before this check, `nafnetDenoise` and `Nafnet.denoise` flushed a finished band with the plane size of the rows being flushed instead of the band's own. Whenever an image needed more than one row of tiles, the green and blue of every band flushed before the last came from the wrong rows. Both languages are fixed, and the blend check above holds them.
+
+### After EDGE, both engines agree given the same edge map (2026-12-12)
+
+- **Kotlin side.** The Kotlin test registers the real TEED (onnxruntime on the JVM) as the edge model. It traces `lines-clean`, `motif-clean` and `texture-clean` from the bench set (256x192, default style, `edge.engine` MODEL with the TEED model id). For each image it records the EDGE stage's map, every stage summary and the notes.
+- **Web side.** The web spec registers an edge model that returns exactly that map, runs the web pipeline on the same image and compares every stage under `TOLERANCES.json`.
+- **Result, both portals.** Across the 11 stages from EDGE to assemble, all three images had 0 mismatches. Mask hashes, ink counts, components, path and node counts and the notes are identical word for word. Every float field drifted by 0, except the total path length on `lines-clean` and `motif-clean`, which drifted by 2.3e-13 px; that comes from the summaries' own `hypot`, and the contract allows 1e-3. `texture-clean` matched to the last byte of its summary.
+- **Before EDGE too.** The grey image the engine handed to the edge model had the same SHA-256 in both engines on all three images. On that grey, web TEED and JVM TEED agree to 2.4e-6.
+- **Conclusion.** Given identical edge maps, the rest of the pipeline is identical across the two languages, so the only cross-runtime difference a learned trace can carry is the runtime's own deviation in the table above.
+
+### Benchmark: learned against classical (2026-12-12)
+
+`frontend/e2e/trace-models-bench-unit.spec.ts` runs over `trace-engine/bench/set.json`: three families, 256x192, 10 images each. It traces each image with the default style twice: once with classical edges (FDoG) and once with learned edges (TEED through onnxruntime-web). It uses the bench's metric definitions: fidelity is the edge F-score at 2 px against the truth, and stability is the F-score between the clean and the noisy traces. For denoising, it compares classical Clean photo (`cleanPhoto` with its defaults) with NAFNet: alone, and followed by Clean photo with the denoiser off, as the learned Clean photo runs. It covers the 8 noise variants per family (Gaussian 5, 10 and 20, Poisson, JPEG 30, 50 and 70, chroma 10) and measures PSNR and SSIM (7x7) on grey against the clean image. Both conformance runs gave identical tables (2026-12-12).
+
+| Family | Fidelity, classical | Fidelity, learned | Stability, classical | Stability, learned |
+|---|---|---|---|---|
+| lines | 0.948 | 0.938 | 0.954 | 0.985 |
+| motif | 0.636 | 0.738 | 0.797 | 0.756 |
+| texture | 0.510 | 0.436 | 0.945 | 0.946 |
+
+| Family | PSNR noisy | PSNR Clean photo | PSNR NAFNet | PSNR NAFNet + Clean photo | SSIM noisy | SSIM Clean photo | SSIM NAFNet |
+|---|---|---|---|---|---|---|---|
+| lines | 33.56 | 37.92 | 26.46 | 26.46 | 0.814 | 0.980 | 0.964 |
+| motif | 37.32 | 43.46 | 34.23 | 34.23 | 0.776 | 0.984 | 0.972 |
+| texture | 37.04 | 40.38 | 32.50 | 32.50 | 0.880 | 0.987 | 0.961 |
+
+What it says, as of 2026-12-12:
+- **Learned edges.**
+  - Fidelity: learned edges beat the classical default only on motifs (+0.103). They lose on line drawings (-0.010) and on wood texture (-0.074).
+  - Stability: they are better on line drawings (+0.031), level on texture (+0.001) and worse on motifs (-0.042).
+- **NAFNet.**
+  - It does not beat classical Clean photo in PSNR or SSIM on any family.
+  - Its PSNR is below that of the noisy input itself on every family: 3.1 to 7.1 dB lower.
+  - Run on the clean images, it scores only 25.9 dB (lines), 34.8 dB (motif) and 33.7 dB (texture) against them, so it rewrites clean synthetic content (thin strokes and flat colour edges) rather than only removing noise. The mean grey level moves by less than 0.007, so this is not a brightness shift.
+  - The SIDD camera-noise training set is out of distribution for this procedural set, as the export's own sigma-25 check also showed (2026-12-12). Real photographs are the open test.
+- **Time.** One 256x192 NAFNet tile took 1.3 to 1.8 s on one WASM thread on a CI runner (2026-12-12).
+
+#### The NAFNet result is the model, not the pipeline (checked 2026-12-12)
+
+designer-portal's "Trace models denoise check" workflow runs the upstream NAFNet code at `2b4af71e` with its own `LayerNormFunction` and the original checkpoint in PyTorch, next to the shipped `model.fp16.onnx` in onnxruntime 1.32.0. It covers the 27 bench images and three natural photos (`skimage.data` astronaut, coffee and chelsea, used only in CI) with Gaussian 5, 10 and 20 and JPEG 30, 50 and 70.
+- **The pipeline is right.** PyTorch and ORT, both untiled, differ by at most 0.13 of a level wherever both pad the same way. The bench's own web numbers match the Python ORT numbers to 0.01 dB.
+  - Upstream pads with zeros to a multiple of 16; the apps repeat the edge pixel. On sizes that need padding (motif, coffee, chelsea), the two differ by up to 54 levels near the border, and the PSNR moves either way, by up to 1.9 dB.
+  - RGB order is right: BGR scores 0.3 to 1.9 dB lower.
+- **The bench ran one tile.** The images are 256x192, smaller than the 256 px tile, so tiling never touched the bench numbers. The TLC model (NAFNetLocal, local pooling over a 384 px window) equals the global one at this size.
+- **Tiling on photos is fine.** Against TLC run untiled, the 256/32 tiling is 0.4 to 1.3 levels off on average, and it scores 0.0 to 0.5 dB above untiled global pooling. Wider overlap (64, 96, 128) gains at most 0.08 dB and costs 17 to 50% more tiles, so 256/32 stays. The 102-level spread above comes from 64 px tiles on a synthetic pattern.
+- **What NAFNet does.** It softens and lightens hard strokes: 99.9% of its error on the clean line image lies within 2 px of an edge. On clean natural photos it scores only 31.7 to 35.4 dB, so it removes real detail as well as noise. It beats the noisy input only at Gaussian 10 and above, Poisson, and on photos. It never beats classical Clean photo on any bench image, by 4.8 to 17 dB. The likely cause is the domain gap: SIDD is real sensor noise, and the bench is synthetic noise on graphics.
+
+| Family | Variant | Noisy | Clean photo | PyTorch untiled | ORT untiled | ORT tiled 256/32 |
+|---|---|---|---|---|---|---|
+| lines | clean | — | — | 25.94 / 0.974 | 25.94 / 0.974 | 25.94 / 0.974 |
+| lines | gauss-5 | 37.77 / 0.889 | 45.70 / 0.995 | 26.30 / 0.967 | 26.30 / 0.967 | 26.30 / 0.967 |
+| lines | gauss-10 | 32.42 / 0.726 | 40.93 / 0.990 | 28.09 / 0.970 | 28.10 / 0.970 | 28.10 / 0.970 |
+| lines | gauss-20 | 27.32 / 0.535 | 33.48 / 0.978 | 26.47 / 0.954 | 26.47 / 0.954 | 26.47 / 0.954 |
+| lines | jpeg-30 / 50 / 70 | 31.34 / 33.62 / 36.32 | 31.34 / 34.01 / 37.02 | 25.45 / 25.74 / 25.84 | 25.45 / 25.74 / 25.84 | 25.45 / 25.74 / 25.84 |
+| motif | clean | — | — | 34.05 / 0.978 | 34.79 / 0.982 | 34.79 / 0.982 |
+| motif | gauss-5 | 37.63 / 0.863 | 49.32 / 0.993 | 34.65 / 0.977 | 34.74 / 0.979 | 34.74 / 0.979 |
+| motif | gauss-10 | 31.67 / 0.631 | 44.53 / 0.986 | 36.47 / 0.973 | 36.10 / 0.972 | 36.10 / 0.972 |
+| motif | gauss-20 | 26.06 / 0.361 | 38.58 / 0.968 | 33.12 / 0.961 | 31.21 / 0.961 | 31.21 / 0.961 |
+| motif | jpeg-30 / 50 / 70 | 39.43 / 41.75 / 44.51 | 39.45 / 41.79 / 44.58 | 33.68 / 33.76 / 33.80 | 34.27 / 34.41 / 34.49 | 34.27 / 34.41 / 34.49 |
+| texture | clean | — | — | 33.75 / 0.990 | 33.75 / 0.990 | 33.75 / 0.990 |
+| texture | gauss-5 | 37.66 / 0.951 | 41.12 / 0.984 | 33.61 / 0.983 | 33.61 / 0.983 | 33.61 / 0.983 |
+| texture | gauss-10 | 31.59 / 0.837 | 39.52 / 0.989 | 33.43 / 0.956 | 33.44 / 0.956 | 33.44 / 0.956 |
+| texture | gauss-20 | 25.64 / 0.607 | 33.79 / 0.978 | 29.38 / 0.903 | 29.38 / 0.903 | 29.38 / 0.903 |
+| texture | jpeg-30 / 50 / 70 | 36.12 / 38.17 / 40.84 | 36.15 / 38.17 / 40.84 | 32.78 / 33.13 / 33.39 | 32.78 / 33.13 / 33.40 | 32.78 / 33.13 / 33.40 |
+
+Each cell gives PSNR in dB / SSIM, measured on grey against the clean image. The JPEG rows give PSNR only.
+
+| Photo | Variant | Noisy | PyTorch untiled | PyTorch TLC | ORT tiled 256/32 |
+|---|---|---|---|---|---|
+| astronaut 512x512 | clean | — | 33.97 | 34.14 | 34.46 |
+| astronaut 512x512 | gauss-10 | 31.93 | 32.97 | 32.98 | 32.91 |
+| astronaut 512x512 | gauss-20 | 26.05 | 28.75 | 28.91 | 28.85 |
+| coffee 600x400 | gauss-20 | 25.98 | 29.22 | 29.15 | 29.21 |
+| chelsea 451x300 | gauss-10 | 31.64 | 34.77 | 34.77 | 35.01 |
+
+**Offer decision (2026-12-12): built, not offered.** `learned.denoise.offered` in `spec.json` is `false`. While it is false, `learnedOffer("denoise", …)` returns nothing on the web, and `dwLearnedDenoiseStep` and `learnedDenoiseStep` return nothing on Android. No download card, probe or option appears, even when the server lists the model and the device passes the gate. Set it to `true` only after a benchmark run marks the denoiser as beneficial.
+
+**At release, real photos decide.** The private corpus (`s3://designrepo-media-626159998512/trace-bench/v1/`) can be read only by a workflow on `main`. Add a job to the private bench workflow that runs the denoise check's ORT path (tiled 256/32) and classical Clean photo on every corpus photo. Real photos have no clean reference, so score each one three ways:
+- edge F-score stability between the photo and a re-shot of it;
+- noise measured in flat regions before and after;
+- a blind side-by-side.
+
+Flip the flag only if NAFNet wins on most photos with no loss of stroke detail.

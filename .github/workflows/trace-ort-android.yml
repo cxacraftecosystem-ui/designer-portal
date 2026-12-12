@@ -1,0 +1,213 @@
+name: Trace ONNX Runtime for Android, reduced
+
+on:
+  workflow_dispatch:
+    inputs:
+      replace:
+        description: Supersede an AAR already published with a different digest
+        required: false
+        default: false
+        type: boolean
+      rebuild:
+        description: Build from source even when REUSE_RUN names a run whose AAR can be reused
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - feature/trace-models
+    paths:
+      - .github/workflows/trace-ort-android.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-ort-android
+  cancel-in-progress: false
+
+env:
+  ORT_VERSION: 1.32.0
+  AAR_ID: onnxruntime-android-reduced-1.32.0
+  OPS_KEY: model-artifacts/trace-models-opset17/required-operators.config
+  MANIFEST_KEY: model-artifacts/trace-models-opset17/manifest.json
+  SHERPA_AAR: sherpa-onnx-static-link-onnxruntime-1.13.8.aar
+  SHERPA_SHA256: b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471
+  SHERPA_BYTES: "38691998"
+  SHERPA_ASSET_ID: "555212241"
+  REUSE_RUN: "48870812405"
+
+jobs:
+  build:
+    name: Reduced-operator onnxruntime-android AAR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.MODEL_ARTIFACTS_PUBLISH_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.MODEL_ARTIFACTS_PUBLISH_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.MODEL_ARTIFACTS_REGION }}
+      BUCKET: ${{ vars.MODEL_ARTIFACTS_BUCKET }}
+      REPLACE: ${{ inputs.replace && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Free disk space for the native build
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          df -h /
+
+      - name: Fetch the operator config the export published, checked against its manifest
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ops"
+          aws s3 cp "s3://${BUCKET}/${MANIFEST_KEY}" "$RUNNER_TEMP/ops/manifest.json" --only-show-errors
+          aws s3 cp "s3://${BUCKET}/${OPS_KEY}" "$RUNNER_TEMP/ops/required-operators.config" --only-show-errors
+          want="$(jq -r .opsConfig.sha256 "$RUNNER_TEMP/ops/manifest.json")"
+          echo "$want  $RUNNER_TEMP/ops/required-operators.config" | sha256sum -c -
+          cat "$RUNNER_TEMP/ops/required-operators.config"
+
+      - name: Reuse the AAR an earlier run of this workflow built from the same tag and operator config
+        if: env.REUSE_RUN != '' && inputs.rebuild != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dist"
+          gh run download "$REUSE_RUN" -R "$GITHUB_REPOSITORY" -n "$AAR_ID" -D "$RUNNER_TEMP/dist"
+          test -f "$RUNNER_TEMP/dist/${AAR_ID}.aar"
+          echo "Reusing ${AAR_ID}.aar from run $REUSE_RUN ($(stat -c%s "$RUNNER_TEMP/dist/${AAR_ID}.aar") bytes)"
+
+      - name: Check out onnxruntime at the release tag
+        if: env.REUSE_RUN == '' || inputs.rebuild == true
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "v${ORT_VERSION}" https://github.com/microsoft/onnxruntime.git "$RUNNER_TEMP/onnxruntime"
+          cd "$RUNNER_TEMP/onnxruntime"
+          git rev-parse HEAD
+          script=tools/ci_build/github/android/build_aar_package.py
+          sed -i 's/, "--use_vcpkg", "--use_vcpkg_ms_internal_asset_cache"//' "$script"
+          if grep -q 'use_vcpkg_ms_internal_asset_cache' "$script"; then
+            echo "::error::build_aar_package.py still asks for the internal vcpkg asset cache"
+            exit 1
+          fi
+          python -m pip install --quiet ninja==1.13.2 flatbuffers==25.12.19 numpy==2.5.5 packaging==26.4
+          cmake --version | head -1
+
+      - name: Build the AAR for arm64-v8a, armeabi-v7a and x86_64
+        if: env.REUSE_RUN == '' || inputs.rebuild == true
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/aar-settings.json" <<'JSON'
+          {
+            "build_abis": ["arm64-v8a", "armeabi-v7a", "x86_64"],
+            "android_min_sdk_version": 26,
+            "android_target_sdk_version": 34,
+            "build_params": [
+              "--enable_lto",
+              "--android",
+              "--parallel",
+              "--cmake_generator=Ninja",
+              "--build_java",
+              "--build_shared_lib",
+              "--disable_ml_ops",
+              "--compile_no_warning_as_error",
+              "--cmake_extra_defines=onnxruntime_BUILD_UNIT_TESTS=OFF",
+              "--skip_tests"
+            ]
+          }
+          JSON
+          cd "$RUNNER_TEMP/onnxruntime"
+          python tools/ci_build/github/android/build_aar_package.py \
+            --android_sdk_path "$ANDROID_HOME" \
+            --android_ndk_path "$ANDROID_NDK_LATEST_HOME" \
+            --build_dir "$RUNNER_TEMP/ort-build" \
+            --config MinSizeRel \
+            --include_ops_by_config "$RUNNER_TEMP/ops/required-operators.config" \
+            "$RUNNER_TEMP/aar-settings.json"
+          aar="$(find "$RUNNER_TEMP/ort-build/aar_out" -name "onnxruntime-android-*.aar" | head -1)"
+          test -n "$aar"
+          mkdir -p "$RUNNER_TEMP/dist"
+          cp "$aar" "$RUNNER_TEMP/dist/${AAR_ID}.aar"
+
+      - name: Measure, and check sherpa-onnx for native-library clashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/dist"
+          aar="$dist/${AAR_ID}.aar"
+          ours="$RUNNER_TEMP/ours"; theirs="$RUNNER_TEMP/sherpa"
+          mkdir -p "$ours" "$theirs"
+          unzip -q "$aar" -d "$ours"
+          bash scripts/ci/fetch_release_asset.sh k2-fsa/sherpa-onnx v1.13.8 "$SHERPA_AAR" "$RUNNER_TEMP/$SHERPA_AAR" "$SHERPA_SHA256" "$SHERPA_BYTES" "$SHERPA_ASSET_ID"
+          unzip -q "$RUNNER_TEMP/$SHERPA_AAR" -d "$theirs"
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          readelf_bin="$bin/llvm-readelf"
+          nm_bin="$bin/llvm-nm"
+          test -x "$readelf_bin" && test -x "$nm_bin"
+          (cd "$ours" && find jni -name '*.so' | sort) > "$RUNNER_TEMP/ours.txt"
+          (cd "$theirs" && find jni -name '*.so' | sort) > "$RUNNER_TEMP/theirs.txt"
+          clashes="$(comm -12 "$RUNNER_TEMP/ours.txt" "$RUNNER_TEMP/theirs.txt" | tr '\n' ' ')"
+          sherpa_ort_exports="$("$nm_bin" -D --defined-only "$theirs/jni/arm64-v8a/libsherpa-onnx-jni.so" | grep -c ' T Ort' || true)"
+          ours_needed="$("$readelf_bin" -d "$ours/jni/arm64-v8a/libonnxruntime4j_jni.so" | grep NEEDED | sed 's/.*\[\(.*\)\]/\1/' | tr '\n' ' ')"
+          sherpa_needed="$("$readelf_bin" -d "$theirs/jni/arm64-v8a/libsherpa-onnx-jni.so" | grep NEEDED | sed 's/.*\[\(.*\)\]/\1/' | tr '\n' ' ')"
+          align="$("$readelf_bin" -l "$ours/jni/arm64-v8a/libonnxruntime.so" | awk '/LOAD/ {print $NF}' | sort -u | tr '\n' ' ')"
+          so_bytes() { stat -c%s "$ours/jni/$1/libonnxruntime.so" "$ours/jni/$1/libonnxruntime4j_jni.so" | paste -sd+ | bc; }
+          release_abis=$(( $(so_bytes arm64-v8a) + $(so_bytes armeabi-v7a) ))
+          classes="$(stat -c%s "$ours/classes.jar")"
+          jq -n \
+            --arg id "$AAR_ID" --arg ort "$ORT_VERSION" \
+            --arg sha "$(sha256sum "$aar" | cut -d' ' -f1)" --argjson bytes "$(stat -c%s "$aar")" \
+            --arg ops "$(sha256sum "$RUNNER_TEMP/ops/required-operators.config" | cut -d' ' -f1)" \
+            --argjson a64 "$(so_bytes arm64-v8a)" --argjson a32 "$(so_bytes armeabi-v7a)" --argjson x64 "$(so_bytes x86_64)" \
+            --argjson classes "$classes" --argjson apk "$((release_abis + classes))" \
+            --arg clashes "$clashes" --arg exports "$sherpa_ort_exports" \
+            --arg ours_needed "$ours_needed" --arg sherpa_needed "$sherpa_needed" --arg align "$align" \
+            --arg built "${REUSE_RUN:-$GITHUB_RUN_ID}"             --arg ourlibs "$(tr '\n' ' ' < "$RUNNER_TEMP/ours.txt")" --arg theirlibs "$(tr '\n' ' ' < "$RUNNER_TEMP/theirs.txt")" \
+            '{builtInRun:$built, artifactId:$id, fileName:($id + ".aar"), key:("model-artifacts/" + $id + "/" + $id + ".aar"), onnxruntime:$ort,
+              bytes:$bytes, sha256:$sha, opsConfigSha256:$ops, abis:["arm64-v8a","armeabi-v7a","x86_64"],
+              nativeBytes:{"arm64-v8a":$a64, "armeabi-v7a":$a32, "x86_64":$x64}, classesJarBytes:$classes,
+              releaseApkDeltaBytes:$apk, releaseApkDeltaNote:"arm64-v8a + armeabi-v7a .so stored uncompressed (minSdk 26) plus classes.jar before R8; x86_64 is filtered out of release APKs",
+              loadAlignment:$align,
+              sherpa:{libraries:$theirlibs, needed:$sherpa_needed, exportedOrtSymbols:($exports|tonumber), sameNameLibraries:$clashes},
+              ours:{libraries:$ourlibs, jniNeeded:$ours_needed},
+              licence:"onnxruntime MIT (microsoft/onnxruntime v1.32.0), built from source with the trace models operator config"}' \
+            > "$dist/${AAR_ID}.json"
+          cat "$dist/${AAR_ID}.json"
+          if [ -n "${clashes// /}" ]; then
+            echo "::error::these native libraries exist in both AARs and would collide at packaging: $clashes"
+            exit 1
+          fi
+          {
+            echo "## ${AAR_ID}"
+            echo
+            echo '```json'
+            cat "$dist/${AAR_ID}.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the AAR as a run artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ env.AAR_ID }}
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Publish the AAR and its manifest
+        run: |
+          set -euo pipefail
+          for f in "${AAR_ID}.aar" "${AAR_ID}.json"; do
+            bash scripts/trace_models/publish.sh "$RUNNER_TEMP/dist/$f" "model-artifacts/${AAR_ID}/$f" "$REPLACE"
+          done
