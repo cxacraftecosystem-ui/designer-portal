@@ -31,6 +31,12 @@ function comp(v: number): string {
   return num(v / 255);
 }
 
+function rgb(argb: number, masked: boolean): string {
+  return masked
+    ? `${comp((argb >>> 16) & 0xff)} ${comp((argb >>> 8) & 0xff)} ${comp(argb & 0xff)}`
+    : `${comp(argb >>> 16)} ${comp(argb >>> 8)} ${comp(argb)}`;
+}
+
 function pdfString(s: string): string {
   let out = '';
   for (let i = 0; i < s.length; i++) {
@@ -111,31 +117,34 @@ function buildContent(
       : `${matrixNum(ptPerPx)} 0 0 ${matrixNum(-ptPerPx)} 0 ${num(pageHeight)} cm`,
   );
   if (doc.background !== null) {
-    parts.push(
-      `${comp(doc.background >>> 16)} ${comp(doc.background >>> 8)} ${comp(doc.background)} rg`,
-    );
+    parts.push(`${rgb(doc.background, ptPerPx !== null)} rg`);
     parts.push(`0 0 ${num(doc.width)} ${num(doc.height)} re f`);
   }
   for (const layer of doc.layers) {
     if (!layer.visible) continue;
     for (const shape of layer.shapes) {
-      parts.push(shapeOps(shape, layer.opacity, gsNames));
+      parts.push(shapeOps(shape, layer.opacity, gsNames, ptPerPx !== null));
     }
   }
   parts.push('Q');
   return parts.join('\n');
 }
 
-function shapeOps(shape: VecShape, layerOpacity: number, gsNames: Map<string, string>): string {
+function shapeOps(
+  shape: VecShape,
+  layerOpacity: number,
+  gsNames: Map<string, string>,
+  masked: boolean,
+): string {
   const style: VecStyle = { ...shape.style, opacity: shape.style.opacity * layerOpacity };
   const parts: string[] = ['q'];
   const gs = gsNames.get(alphaKey(style));
   if (gs !== undefined) parts.push(`/${gs} gs`);
   if (style.fill !== null) {
-    parts.push(`${comp(style.fill >>> 16)} ${comp(style.fill >>> 8)} ${comp(style.fill)} rg`);
+    parts.push(`${rgb(style.fill, masked)} rg`);
   }
   if (style.stroke !== null) {
-    parts.push(`${comp(style.stroke >>> 16)} ${comp(style.stroke >>> 8)} ${comp(style.stroke)} RG`);
+    parts.push(`${rgb(style.stroke, masked)} RG`);
     parts.push(`${num(style.strokeWidth)} w`);
     parts.push(`${capCode(style.cap)} J`);
     parts.push(`${joinCode(style.join)} j`);

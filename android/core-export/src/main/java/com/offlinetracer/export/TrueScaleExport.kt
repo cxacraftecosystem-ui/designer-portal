@@ -337,7 +337,7 @@ internal object TrueScalePdf {
     private fun comp(v: Long): String = TrueScaleExport.num(v.toDouble() / 255.0)
 
     private fun rgb(argb: Int): String =
-        "${comp((argb ushr 16).toLong())} ${comp((argb ushr 8).toLong())} ${comp(argb.toLong() and 0xFFFFFFFFL)}"
+        "${comp(((argb ushr 16) and 0xFF).toLong())} ${comp(((argb ushr 8) and 0xFF).toLong())} ${comp((argb and 0xFF).toLong())}"
 
     private fun pdfString(s: String): String {
         val out = StringBuilder(s.length)

@@ -758,7 +758,7 @@ A trace can be written at its real size when the photo it came from was measured
 
 - SVG: `width` and `height` are `svgNumber(px · mmPerPx, 2)` followed by `mm`; the viewBox stays in working pixels; coordinates go through the 2.5 hook, so their step is at most 0.01 mm.
 - DXF: `$INSUNITS` is 4 (millimetres), `$EXTMAX` and every vertex are multiplied by `mmPerPx`, and filled shapes (colour regions) are flattened at 0.1 mm, that is `0.1 / mmPerPx` working pixels. Strokes keep the pixel tolerance.
-- PDF and EPS: the page is `pointsFromMm(px · mmPerPx)` with 1 mm = 72/25.4 pt, and the drawing is scaled into it by `k = pointsFromMm(mmPerPx)`, written to 6 decimals so the drawing fills the page to well under 0.01 mm. The EPS `%%BoundingBox` is the page rounded to 3 decimals and then up.
+- PDF and EPS: colour channels are masked to one byte each, and the page is `pointsFromMm(px · mmPerPx)` with 1 mm = 72/25.4 pt, and the drawing is scaled into it by `k = pointsFromMm(mmPerPx)`, written to 6 decimals so the drawing fills the page to well under 0.01 mm. The EPS `%%BoundingBox` is the page rounded to 3 decimals and then up.
 - `ExportOptions.mmPerPx` carries it. Under a scale, `ExportOptions.scale`, `width` and `height` do not apply to vector exports, because the scale already fixes the physical size.
 
 ### Conformance
@@ -1067,6 +1067,7 @@ populated separately.
 
 ## Still open
 
+- **Unscaled web PDF colours.** The unscaled web PDF writer does not mask each channel to a byte, so opaque black is written as `256 65536 16777216 RG` and readers clamp it to white: black line art is invisible on a white page. This dates from 2026-08-23. The scaled path in both engines masks the channels. The unscaled line is kept because unscaled exports must keep their bytes; fix it in a release that may change them, together with the next entry.
 - **Unscaled EPS matrix.** The web EPS writer writes `1 0 0 -1 0 h concat` without the brackets PostScript needs for a matrix. The scaled path writes `[k 0 0 -k 0 H] concat`. The unscaled line is kept because unscaled exports must keep their bytes; fix it in a release that may change them.
 - **Classifier accuracy.** 40 of 43 training items and 16 of 17 held-out items (see "Quality tuning"). The labelled set has no ordinary photographs, so the photograph class is untested.
 - **Stability against Phase 0.** Phase 0 smoothed every image, the clean reference included, with one fixed bilateral filter, so the clean and noisy traces were smoothed alike. Auto leaves a clean image alone and smooths only the noisy copies, so the two traces differ more. Lines are back within tolerance; motif and texture stability and texture fidelity are not (see the benchmark table in "Quality tuning"). Stronger anisotropic diffusion (kappa 3.5 or 5 per sigma), a multiplier capped at 1, and dropping the noise term from the despeckle area were each measured and each made it worse or moved it by less than 0.01.
