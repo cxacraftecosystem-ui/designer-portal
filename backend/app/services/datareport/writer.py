@@ -957,10 +957,9 @@ class _SheetState:
                 if local.year >= 1900:
                     ws.write_datetime(self.row, col, local if kind == "datetime" else local.date(), fmt)
                     return
-            elif isinstance(moment, date):
-                if moment.year >= 1900:
-                    ws.write_datetime(self.row, col, moment, fmt)
-                    return
+            elif isinstance(moment, date) and moment.year >= 1900:
+                ws.write_datetime(self.row, col, moment, fmt)
+                return
             self._text(col, value, fmt, row_kind)
             return
         if kind == "duration_ms":

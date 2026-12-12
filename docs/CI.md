@@ -502,8 +502,8 @@ overnight with no commit behind it.
 **It is compiled for Python 3.15 in a Linux container.** 3.15 because the owner's rule is the newest
 stable release of everything, production included, and because the Python that resolves the lock
 must be the Python that runs it. Since 0.0.7 (2026-11-01) that is 3.15 everywhere: every release venv, built on
-the runner, runs on **upstream CPython 3.15.2**, a python-build-standalone build pinned by URL and
-SHA-256 and installed on the box root-owned under `/opt/cpython/3.15.2+20261026` (`BOX_PYTHON_*` in
+the runner, runs on **upstream CPython 3.15.3**, a python-build-standalone build pinned by URL and
+SHA-256 and installed on the box root-owned under `/opt/cpython/3.15.3+20261211` (`BOX_PYTHON_*` in
 `deploy-backend.yml`, the same four values in `infra/terraform/user_data.sh`, held together by
 `backend/tests/test_box_interpreter_pin.py`) — not Ubuntu 26.04's own Python and not the deadsnakes
 PPA; `backend/Dockerfile` is on `python:3.15-slim-trixie`; CI's backend jobs and `e2e-live.yml` run

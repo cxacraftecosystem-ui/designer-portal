@@ -103,10 +103,10 @@ systemctl enable fieldrepo-queue || true
 mkdir -p /home/ubuntu/app/releases
 chown -R ubuntu:ubuntu /home/ubuntu/app
 
-BOX_PYTHON_VERSION="3.15.2"
-BOX_PYTHON_BUILD="20261026"
-BOX_PYTHON_URL="https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.15.2%2B20261026-x86_64-unknown-linux-gnu-install_only.tar.gz"
-BOX_PYTHON_SHA256="08d4ae9024a7cfbd3b70e559241afa2571cd3208d7bd5f96f88e0080dd4092aa"
+BOX_PYTHON_VERSION="3.15.3"
+BOX_PYTHON_BUILD="20261211"
+BOX_PYTHON_URL="https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.15.3%2B20261211-x86_64-unknown-linux-gnu-install_only.tar.gz"
+BOX_PYTHON_SHA256="26f40486b03841eb86fe056e5e8d264b6f54d9ce7f6159dd50f81e37b5a7684d"
 box_python_home="/opt/cpython/${BOX_PYTHON_VERSION}+${BOX_PYTHON_BUILD}"
 if [ ! -e "$box_python_home" ]; then
   install -d -o root -g root -m 0755 /opt/cpython
