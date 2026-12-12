@@ -40,7 +40,7 @@ every secret it needs. Sister documents:
 > | S3 media bucket | `designrepo-media-626159998512` | `fieldrepo-media-626159998512` |
 > | Vercel project | `designer-repository` · `prj_uRYcc64FRwcrkvMDZg9Gp7ZEtCoc` | `field-repository` · `prj_EzXN8hhGKpMciFBrZRdxpcgUUzN0` |
 > | Vercel production alias | `designer-repository.vercel.app` | `field-repository.vercel.app` |
-> | GitHub repository | `cxacraftecosystem-ui/designer-portal` | not established from this checkout |
+> | GitHub repository | `craftecosystem-ui/designer-portal` | not established from this checkout |
 > | CloudFront | `d3ekigkotd1xa2.cloudfront.net` (origin id `designrepo-ec2-origin`) | `d2b34i3e92al6i.cloudfront.net` |
 >
 > **The CloudFront row was blank until 2026-08-23, and the answer was the uncomfortable one.** Two
