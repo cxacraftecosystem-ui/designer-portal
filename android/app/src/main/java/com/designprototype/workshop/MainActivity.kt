@@ -7874,7 +7874,7 @@ private fun ArtisanForm(
                 if (!fieldLocked(access, editing.name)) values.name?.let { name = it }
                 if (!fieldLocked(access, editing.localName)) values.localName?.let { localName = it }
                 if (!fieldLocked(access, editing.gender)) values.gender?.let { gender = it }
-                if (!fieldLocked(access, editing.pehchanCardAvailable?.toString())) values.pehchanCardAvailable?.let { pehchanAvailable = it }
+                if (!fieldLocked(access, editing.pehchanCardAvailable.toString())) values.pehchanCardAvailable?.let { pehchanAvailable = it }
                 if (!fieldLocked(access, editing.pehchanCardNumber)) values.pehchanCardNumber?.let { pehchanNumber = it }
                 if (!fieldLocked(access, editing.dateOfBirth)) values.dateOfBirth?.let { parseFieldDate(it) }?.let { dateOfBirth = it }
             }
@@ -8917,7 +8917,7 @@ private fun ToolForm(
                 "craftIds" to editing?.craftLinks.orEmpty().map { it.craftId },
                 "artisanIds" to editing?.artisanLinks.orEmpty().map { it.artisanId },
             )
-            if ((!isEdit || editing.id != null) && (forceOffline || !repository.isOnline(context))) {
+            if (forceOffline || !repository.isOnline(context)) {
                 val queued = runCatching {
                     val items = media.uris.mapIndexed { i, uri ->
                         com.designprototype.workshop.data.OfflineMediaSpec(uri = uri, caption = "Field media for ${toolkitName.trim()}", recordName = toolkitName.trim(), batchIndex = i + 1, purpose = media.purposes[uri])
@@ -9528,7 +9528,7 @@ private fun ProcessForm(
                 workshopId = link.workshopId(),
                 workshopName = link.field.workshops.firstOrNull { it.id == link.workshopId() }?.title
             )
-            if ((!isEdit || editing.id != null) && (forceOffline || !repository.isOnline(context))) {
+            if (forceOffline || !repository.isOnline(context)) {
                 val queued = runCatching {
                     val items = mutableListOf<com.designprototype.workshop.data.OfflineMediaSpec>()
                     if (preProcessAvailable) {

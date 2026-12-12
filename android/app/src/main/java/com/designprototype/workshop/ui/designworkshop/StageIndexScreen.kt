@@ -220,7 +220,7 @@ fun StageIndexScreen(
                     it.values.isNotEmpty() || it.rows.isNotEmpty() || it.custom.isNotEmpty()
                 } ?: false
                 if (touchedLocally || !serverScoreUsable) stage
-                else remote.completeness?.get(stage.stageKey)?.let { fromServer(it, stage) } ?: stage
+                else remote.completeness[stage.stageKey]?.let { fromServer(it, stage) } ?: stage
             }
             (remote?.title ?: draft?.title.orEmpty()) to merged
         }.onSuccess { (name, merged) ->
