@@ -16,9 +16,14 @@ jobs:
     name: Changed areas
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       android: ${{ steps.diff.outputs.android }}
       interview: ${{ steps.diff.outputs.interview }}
+      runner: ${{ steps.pick.outputs.runner }}
+      claimant: ${{ steps.pick.outputs.claimant }}
     steps:
       - name: Checkout
         if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/') }}
@@ -59,22 +64,10 @@ jobs:
           echo "android=${verdict}" >> "$GITHUB_OUTPUT"
           echo "interview=${interview}" >> "$GITHUB_OUTPUT"
 
-  pick-runner:
-    name: Pick the runner for the emulator jobs
-    needs: changes
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-    outputs:
-      runner: ${{ steps.pick.outputs.runner }}
-      claimant: ${{ steps.pick.outputs.claimant }}
-    steps:
       - name: Give the owner's runner to one emulator job when it is online and idle
         id: pick
         env:
-          CLAIMANT: ${{ needs.changes.outputs.android != 'false' && 'android' || '' }}
+          CLAIMANT: ${{ steps.diff.outputs.android != 'false' && 'android' || '' }}
           LABEL: ${{ vars.EMULATOR_RUNNER }}
           HOSTED: ubuntu-26.04
           EVENT: ${{ github.event_name }}
@@ -191,9 +184,9 @@ jobs:
 
   android:
     name: Android screens at board size
-    needs: [changes, pick-runner]
+    needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
-    runs-on: ${{ needs.pick-runner.outputs.claimant == 'android' && needs.pick-runner.outputs.runner || 'ubuntu-26.04' }}
+    runs-on: ${{ needs.changes.outputs.claimant == 'android' && needs.changes.outputs.runner || 'ubuntu-26.04' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -512,9 +505,9 @@ jobs:
 
   interview-android:
     name: Take-interview screens on an Android ${{ matrix.device }}
-    needs: [changes, pick-runner]
+    needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
-    runs-on: ${{ needs.pick-runner.outputs.claimant == format('interview-android:{0}', matrix.device) && needs.pick-runner.outputs.runner || 'ubuntu-26.04' }}
+    runs-on: ${{ needs.changes.outputs.claimant == format('interview-android:{0}', matrix.device) && needs.changes.outputs.runner || 'ubuntu-26.04' }}
     timeout-minutes: 75
     strategy:
       fail-fast: false

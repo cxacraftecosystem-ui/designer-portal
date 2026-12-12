@@ -769,8 +769,9 @@ CLI still fetches its `debian-openssl-3.0.x` engine there, which libssl.so.3 run
 `resolute-pgdg` for backup-db's `postgresql-client-17`, and kubectl/kustomize/AWS CLI/gh/jq still
 preinstalled. Moving to the next image is the same one-word change in every job, made deliberately.
 
-**The emulator jobs can borrow the owner's machine.** `android-emulator.yml` and Design fidelity start with a
-`Pick the runner for the emulator jobs` job on `ubuntu-26.04`. It gives the organisation's self-hosted runner
+**The emulator jobs can borrow the owner's machine.** A picker step runs on `ubuntu-26.04` before them: the
+`Pick the runner for the emulator jobs` job in `android-emulator.yml`, and the last step of Design fidelity's
+`Changed areas`, so that workflow waits for no extra hosted job. It gives the organisation's self-hosted runner
 labelled `vars.EMULATOR_RUNNER` (`iit-fast`: one machine with KVM that runs one job at a time) to one emulator
 job of the run, the longest, and only while that runner is online and idle and no other job already waits for
 it. Every other emulator job runs on `ubuntu-26.04`, and so does every emulator job when the variable is unset,
