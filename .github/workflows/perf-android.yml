@@ -68,7 +68,8 @@ jobs:
           set -euo pipefail
           printf 'apiBaseUrl=http://127.0.0.1:8000/api/\nreleaseAllAbis=true\n' > local.properties
           start=$(date +%s)
-          ./gradlew :app:assembleBenchmark :app:assembleBenchmarkR8full :perf:assembleBenchmark :perf:assembleBenchmarkR8full --console=plain --stacktrace
+          ./gradlew -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx5g :app:assembleBenchmark :perf:assembleBenchmark --console=plain --stacktrace
+          ./gradlew -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx5g :app:assembleBenchmarkR8full :perf:assembleBenchmarkR8full --console=plain --stacktrace
           echo "build_seconds=$(( $(date +%s) - start ))" > "$RUNNER_TEMP/build-time.txt"
           mkdir -p "$RUNNER_TEMP/apks"
           cp app/build/outputs/apk/benchmark/app-benchmark.apk "$RUNNER_TEMP/apks/app-benchmark.apk"

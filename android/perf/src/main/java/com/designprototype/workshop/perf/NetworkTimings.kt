@@ -43,7 +43,7 @@ class NetworkTimings {
             return body to marks.lastOrNull()
         }
         val first = runCatching { get("artisans?page=1&pageSize=100").first }.getOrDefault("")
-        val id = Regex("\"id\"\s*:\s*\"([^\"]+)\"").find(first)?.groupValues?.get(1) ?: "missing"
+        val id = Regex("\"id\"[ ]*:[ ]*\"([^\"]+)\"").find(first)?.groupValues?.get(1) ?: "missing"
         val paths = listOf(
             "me",
             "artisans?page=1&pageSize=100",
