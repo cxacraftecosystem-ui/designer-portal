@@ -137,6 +137,26 @@ android {
         debug {
             isMinifyEnabled = false
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+        }
+        create("benchmarkR8full") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            setProguardFiles(listOf(getDefaultProguardFile("proguard-android-optimize.txt"), "perf-r8full-rules.pro"))
+        }
+    }
+
+    sourceSets {
+        getByName("benchmarkR8full") {
+            manifest.srcFile("src/benchmark/AndroidManifest.xml")
+            java.srcDir("src/benchmark/java")
+        }
     }
 
     packaging {

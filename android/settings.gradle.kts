@@ -24,3 +24,5 @@ include(":core-vector")
 include(":core-pipeline")
 include(":core-export")
 include(":core-models")
+
+include(":perf")
