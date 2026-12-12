@@ -96,7 +96,7 @@ test("the theme provider waits for the gate before reading the account's prefere
   expect(THEME).toContain("if (gated.current) heldBack.current = signedIn.current;");
   const effect = THEME.slice(THEME.indexOf("const held = heldBack.current === userId;"));
   expect(effect.indexOf("void persist(latest.current);"), "the held change is sent first").toBeLessThan(
-    effect.indexOf('apiFetch<Partial<Preferences>>("/preferences/me")')
+    effect.indexOf("signedInPreferences(userId)")
   );
 });
 

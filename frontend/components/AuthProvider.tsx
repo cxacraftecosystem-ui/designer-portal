@@ -6,7 +6,7 @@ import { forgetOfflinePages } from "@/components/OfflineAppShell";
 import { startNewReadGeneration } from "@/lib/inFlight";
 import { forgetMyWorkshopPosts } from "@/lib/myWorkshopPosts";
 import { clearReportCache } from "@/lib/offlineReport/reportCache";
-import { clearReviewTrays } from "@/lib/reviewAids";
+import { clearReviewTrays } from "@/lib/reviewTrays";
 
 import {
   ApiError,

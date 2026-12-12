@@ -75,24 +75,27 @@ test.describe("open-task badge — where it is drawn", () => {
   });
 });
 
-test.describe("open-task badge — one poller, shared", () => {
+test.describe("open-task badge — one shared badge call", () => {
   const hook = read("components/hooks/useOpenTaskCount.ts");
+  const store = read("lib/badges.ts");
 
-  test("there is one module-level cache and one in-flight request", () => {
-    expect(hook).toContain("let cached: number | null = null;");
-    expect(hook).toContain("let inFlight: Promise<void> | null = null;");
-    expect(hook).toContain("if (inFlight) return inFlight;");
-    expect(hook).toContain("const subscribers = new Set<Subscriber>();");
+  test("the count is read from the one badge store, never fetched on its own", () => {
+    expect(hook).toContain("useBadges(enabled)?.openTasks ?? null");
+    expect(hook).not.toContain("apiFetch");
+    expect(store).toContain("let inFlight: Promise<Badges | null> | null = null;");
+    expect(store).toContain("if (inFlight && !options.fresh) return inFlight;");
   });
 
   test("a failed count is silent — it leaves the badge absent, not broken", () => {
-    expect(hook).toContain(".catch(() => {");
+    expect(store).toContain(".catch((error: unknown) => {");
+    expect(store).toContain("return current;");
   });
 
-  test("no timer: it refreshes on focus and on a stale mount", () => {
-    expect(hook).not.toContain("setInterval");
-    expect(hook).toContain('window.addEventListener("focus", onFocus);');
-    expect(hook).toContain('window.removeEventListener("focus", onFocus);');
+  test("it refreshes on focus and on a stale mount, and the poll stops after a 401", () => {
+    expect(store).toContain('window.addEventListener("focus", onFocus);');
+    expect(store).toContain('window.removeEventListener("focus", onFocus);');
+    expect(store).toContain("refused = true;");
+    expect(store).toContain("stopPolling();");
   });
 
   test("the tasks page corrects it after a status change", () => {

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, apiFetch } from "@/lib/api";
+import { signedInPreferences } from "@/lib/badges";
 import {
   DARK_MEDIA_QUERY,
   DEFAULT_PREFERENCES,
@@ -90,7 +91,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     let cancelled = false;
-    apiFetch<Partial<Preferences>>("/preferences/me")
+    signedInPreferences(userId)
       .then((remote) => {
         if (cancelled) return;
         if (!remote || typeof remote.theme !== "string") {
