@@ -1843,6 +1843,8 @@ model MediaFile {
   cleanedObjectKey   String?
   cleanedMimeType    String?
   cleanedAt          DateTime?
+  derivedFromId      String?
+  derivation         Json?
   transcribeRequested     Boolean?
   transcribeRequestSource String?
   transcribeRequestedAt   DateTime?
@@ -1887,6 +1889,8 @@ model MediaFile {
   questionnaireInterview QuestionnaireInterview? @relation("QuestionnaireMedia", fields: [questionnaireInterviewId], references: [id], onDelete: SetNull)
   location   Location?             @relation(fields: [locationId], references: [id], onDelete: SetNull)
   processingJobs MediaProcessingJob[]
+  derivedFrom    MediaFile?  @relation("MediaFileDerivedFrom", fields: [derivedFromId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  derivedCopies  MediaFile[] @relation("MediaFileDerivedFrom")
   /// The layers derived FROM this file — the raw rung of both chains. `transcriptText` above stays
   /// exactly as it is and stays the queue's business: this is the copy that carries which model
   /// produced it, which that column has never had room to say. See DwAiLayer.
@@ -1922,6 +1926,7 @@ model MediaFile {
   @@index([workshopId, createdAt])
   @@index([designWorkshopId, createdAt])
   @@index([contentSha256])
+  @@index([derivedFromId])
 }
 
 /// A summary, key quotes and (for a non-English transcript) an English translation of one media
