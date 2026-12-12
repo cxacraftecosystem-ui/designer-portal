@@ -10,7 +10,7 @@
   },
   "raster": { "minIoU": 0.999 },
   "bench": {
-    "exact": ["nodes", "paths", "peakBytes"],
+    "exact": ["nodes", "paths", "svgBytes", "peakBytes"],
     "numeric": {
       "fidelity": { "abs": 1e-3 },
       "stability": { "abs": 1e-3 },
@@ -21,7 +21,7 @@
       "regionIoU": { "abs": 1e-4 },
       "deltaE": { "abs": 1e-4 }
     },
-    "perEngine": ["svgBytes"]
+    "perEngine": []
   },
   "knownDrift": []
 }

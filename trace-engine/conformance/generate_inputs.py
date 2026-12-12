@@ -466,6 +466,68 @@ def fixture_light_on_dark():
     return c
 
 
+def fixture_brush_stroke():
+    c = Canvas(240, 180, PAPER)
+    steps = 160
+    prev = None
+    for k in range(steps + 1):
+        t = k / steps
+        x = 18.0 + 204.0 * t
+        y = 52.0 + 26.0 * math.sin(t * 2.0 * math.pi)
+        if prev is not None:
+            c.segment(prev[0], prev[1], x, y, 2.0 + 9.0 * math.sin(t * math.pi) ** 2, INK)
+        prev = (x, y)
+    prev = None
+    for k in range(steps + 1):
+        a = k / steps * 2.0 * math.pi
+        x = 120.0 + 70.0 * math.cos(a)
+        y = 128.0 + 30.0 * math.sin(a)
+        if prev is not None:
+            c.segment(prev[0], prev[1], x, y, 1.6 + 6.0 * (0.5 + 0.5 * math.cos(2.0 * a)), INK)
+        prev = (x, y)
+    return c
+
+
+def fixture_corners_curves():
+    c = Canvas(240, 180, PAPER)
+    star = []
+    for k in range(10):
+        a = -math.pi / 2.0 + k * math.pi / 5.0
+        r = 52.0 if k % 2 == 0 else 22.0
+        star.append((66.0 + r * math.cos(a), 84.0 + r * math.sin(a)))
+    c.polyline(star, 2.6, INK, closed=True)
+    c.ellipse_outline(178, 56, 42, 28, 2.6, INK)
+    c.polyline([(126, 162), (146, 112), (166, 162), (186, 112), (206, 162), (226, 112)], 2.6, INK)
+    wave = [(14.0 + 2.0 * k, 160.0 + 10.0 * math.sin(k * 0.22)) for k in range(52)]
+    c.polyline(wave, 2.6, INK)
+    return c
+
+
+def fixture_tight_turns():
+    c = Canvas(240, 180, PAPER)
+    meander = []
+    for k in range(10):
+        x = 18.0 + 10.0 * k
+        down = k % 2 == 0
+        meander.append((x, 22.0 if down else 82.0))
+        meander.append((x, 82.0 if down else 22.0))
+        if k < 9:
+            cy = 82.0 if down else 22.0
+            for j in range(1, 6):
+                a = math.pi * j / 6.0
+                meander.append((x + 5.0 - 5.0 * math.cos(a), cy + (5.0 if down else -5.0) * math.sin(a)))
+    c.polyline(meander, 2.0, INK)
+    spiral = []
+    for k in range(150):
+        t = k / 149.0 * 3.0 * 2.0 * math.pi
+        radius = 6.0 + 4.6 * t / math.pi
+        spiral.append((176.0 + radius * math.cos(t), 62.0 + radius * math.sin(t)))
+    c.polyline(spiral, 2.0, INK)
+    saw = [(16.0 + 6.0 * k, 150.0 + (10.0 if k % 2 else 0.0)) for k in range(36)]
+    c.polyline(saw, 1.8, INK)
+    return c
+
+
 FIXTURE_LIST = [
     ("line-clean", fixture_line_clean, "A clean line drawing: open strokes, an ellipse, a spiral and a thick underline.", ["line drawing"], "clean-line", {}),
     ("line-gauss-5", fixture_line_gauss(5.0), "The line drawing with Gaussian noise, sigma 5.", ["noise"], "clean-line", {}),
@@ -497,6 +559,9 @@ FIXTURE_LIST = [
     ("light-on-dark", fixture_light_on_dark, "Light lines on a dark ground that brightens to the right, flattened with an opening.", ["uneven illumination", "flatten", "light on dark"], "clean-line", {}),
     ("uneven-just-below", fixture_uneven_just_below, "Lines on paper losing a tenth of the light across the page, just under the unevenness threshold, so automatic even lighting leaves it alone.", ["uneven illumination", "flatten"], "clean-line", {}),
     ("perspective-page", fixture_perspective_page, "A page photographed at an angle on a dark table, rectified before tracing.", ["perspective"], "clean-line", {"preprocess": {"perspectiveCorrect": True}}),
+    ("brush-stroke", fixture_brush_stroke, "Two brush strokes whose width swells and thins, an open wave and a closed loop, traced with pen pressure as filled outlines.", ["variable width", "pen pressure", "curves"], "calligraphy", {}),
+    ("corners-curves", fixture_corners_curves, "A five-pointed star and a zigzag with sharp corners beside an ellipse and a gentle wave, so corners and smooth joins are told apart.", ["corners", "curves"], "clean-line", {}),
+    ("tight-turns", fixture_tight_turns, "A meander with five-pixel hairpins, a tightening spiral and a fine sawtooth, traced as centre lines.", ["tight turns", "curves", "distance"], "clean-line", {}),
 ]
 
 

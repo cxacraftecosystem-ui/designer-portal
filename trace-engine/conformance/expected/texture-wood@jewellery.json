@@ -310,36 +310,49 @@
     },
     {
       "id": "distance",
-      "kind": "none",
-      "peakBytes": 655360
+      "kind": "gray",
+      "width": 256,
+      "height": 256,
+      "mean": 0.21659765727599734,
+      "std": 0.6453168530975105,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        3
+      ],
+      "peakBytes": 1703936
     },
     {
       "id": "vectorise",
       "kind": "shapes",
       "paths": 143,
-      "nodes": 328,
-      "length": 2424.6498681342464,
+      "nodes": 344,
+      "length": 2400.5368885121848,
       "bbox": [
         -0.01770120950823184,
         0,
         249,
         255
       ],
-      "peakBytes": 928000
+      "peakBytes": 1190656
     },
     {
       "id": "style",
       "kind": "shapes",
       "paths": 143,
-      "nodes": 328,
-      "length": 2424.6498681342464,
+      "nodes": 344,
+      "length": 2400.5368885121848,
       "bbox": [
         -0.01770120950823184,
         0,
         249,
         255
       ],
-      "peakBytes": 610816
+      "peakBytes": 873984
     },
     {
       "id": "assemble",
@@ -347,21 +360,21 @@
       "width": 256,
       "height": 256,
       "paths": 143,
-      "nodes": 328,
-      "length": 2424.6498681342464,
+      "nodes": 344,
+      "length": 2400.5368885121848,
       "bbox": [
         -0.01770120950823184,
         0,
         249,
         255
       ],
-      "peakBytes": 610816
+      "peakBytes": 873984
     }
   ],
   "raster": {
     "width": 256,
     "height": 256,
-    "bits": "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"
+    "bits": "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"
   },
   "notes": [
     "Auto-detection was not sure enough to act — its best guess was textured surface at 52% and it needs 55% — so every setting was left exactly as you had it. Pick a subject by hand if that guess was right.",
@@ -370,7 +383,8 @@
     "That matte removed most of the frame. If part of your artwork is missing, that is where it went, so lower the matte tolerance or turn matting off.",
     "The matte left noise 0.6 on what remains (effective 0.6), so no smoothing was needed.",
     "Colour speckle (about 4 on 0 to 255) was smoothed out of the colour channels; brightness was left alone.",
-    "Dropped 232 paths shorter than 2 px, and kept 143 paths."
+    "Dropped 232 paths shorter than 2 px, and kept 143 paths.",
+    "Fitted 143 paths with 344 nodes, 2.4 nodes per path."
   ],
   "classifier": {
     "kind": "TEXTURED",
@@ -380,8 +394,8 @@
   "outline": {
     "kind": "outline",
     "paths": 143,
-    "nodes": 3301,
-    "length": 5284.90526437787,
+    "nodes": 3120,
+    "length": 5228.6084633805385,
     "bbox": [
       -0.40928911928794565,
       -0.3982472544165385,

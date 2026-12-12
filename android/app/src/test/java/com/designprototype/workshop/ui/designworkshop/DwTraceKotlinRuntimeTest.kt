@@ -55,12 +55,12 @@ class DwTraceKotlinRuntimeTest {
         assertTrue(decoded.svg.contains("standalone=\"no\""))
         assertTrue(decoded.svg.contains("version=\"1.1\""))
         assertTrue("px units, where the portal's writer emits none", decoded.svg.contains("width=\"160px\""))
-        assertTrue("and the vectoriser's own path ids", decoded.svg.contains(" id=\"p"))
-        assertEquals(
-            "one <path> per shape",
-            decoded.shapeCount,
-            Regex("<path ").findAll(decoded.svg).count(),
+        assertTrue(
+            "the engine's compact path data: an absolute start, then relative commands",
+            Regex(" d=\"M-?[0-9.]+[ -][0-9.]+[clqmz]").containsMatchIn(decoded.svg),
         )
+        val written = Regex("<path ").findAll(decoded.svg).count()
+        assertTrue("strokes of one style share a <path>, so there are at most as many as shapes", written in 1..decoded.shapeCount)
 
         assertEquals("every stage is timed", Stages.ALL.size, decoded.stages.size)
         assertEquals(Pipeline.stageIds(), decoded.stages.map { it.id })
@@ -300,7 +300,7 @@ class DwTraceKotlinRuntimeTest {
     }
 
     @Test
-    fun `the SVG carries no branding, no layer group and one path per shape`() {
+    fun `the SVG carries no branding, no layer group, and two strokes of one style share a path`() {
         val svg = dwTraceKotlinSvgOf(twoShapeDocument())
 
         assertEquals(2, svg.shapesWritten)
@@ -309,7 +309,7 @@ class DwTraceKotlinRuntimeTest {
         assertFalse("no title", svg.svg.contains("<title"))
         assertFalse("no desc", svg.svg.contains("<desc"))
         assertFalse("no layer grouping, as the portal's writer emits none", svg.svg.contains("<g "))
-        assertEquals(2, Regex("<path ").findAll(svg.svg).count())
+        assertEquals(1, Regex("<path ").findAll(svg.svg).count())
         assertTrue(svg.svg.contains("width=\"40px\""))
         assertTrue(svg.svg.contains("viewBox=\"0 0 40 30\""))
     }

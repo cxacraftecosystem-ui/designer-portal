@@ -103,6 +103,7 @@ fun dwTraceKotlinGeometryOf(doc: VecDocument): DwTraceGeometry {
     val coordStarts = IntArray(shapes.size + 1)
     val closed = ByteArray(shapes.size)
     val styleIndex = IntArray(shapes.size)
+    val runStart = IntArray(shapes.size)
     val styleTable = ArrayList<DwTraceStyle>()
     val styleKeys = LinkedHashMap<VecStyle, Int>()
 
@@ -113,6 +114,7 @@ fun dwTraceKotlinGeometryOf(doc: VecDocument): DwTraceGeometry {
         verbStarts[s] = v
         coordStarts[s] = c
         closed[s] = if (shape.path.closed) 1 else 0
+        runStart[s] = if (s > 0 && shape.path.id.isNotEmpty() && shapes[s - 1].path.id == shape.path.id) runStart[s - 1] else s
 
         styleIndex[s] = styleKeys.getOrPut(shape.style) {
             styleTable.add(dwTraceKotlinStyleOf(shape.style))
@@ -160,6 +162,7 @@ fun dwTraceKotlinGeometryOf(doc: VecDocument): DwTraceGeometry {
         closed = closed,
         styleTable = styleTable,
         styleIndex = styleIndex,
+        runStart = runStart,
     )
 }
 

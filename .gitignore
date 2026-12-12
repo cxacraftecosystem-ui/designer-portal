@@ -115,6 +115,7 @@ android/core-imaging/build/
 android/core-vector/build/
 android/core-pipeline/build/
 android/core-export/build/
+android/core-models/build/
 local.properties
 
 # Local-only transcription implementation reference (do not commit)

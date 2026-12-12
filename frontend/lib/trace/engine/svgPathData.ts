@@ -389,3 +389,101 @@ export function arcToCubics(
   }
   return out;
 }
+
+const POW10 = [1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000];
+
+const MAX_SVG_COORD = 1e7;
+
+export interface RelativeCursor {
+  started: boolean;
+  x: number;
+  y: number;
+  last: string;
+}
+
+export function svgQuantize(v: number, precision: number): number {
+  let d = Number.isNaN(v) ? 0 : v;
+  if (d > MAX_SVG_COORD) d = MAX_SVG_COORD;
+  if (d < -MAX_SVG_COORD) d = -MAX_SVG_COORD;
+  return Math.round(d * POW10[precision]);
+}
+
+export function svgFixed(q: number, precision: number): string {
+  if (q === 0) return '0';
+  const neg = q < 0;
+  const a = neg ? -q : q;
+  const scale = POW10[precision];
+  const frac = a % scale;
+  let s = String((a - frac) / scale);
+  if (frac !== 0) {
+    let f = String(frac);
+    while (f.length < precision) f = `0${f}`;
+    let end = f.length;
+    while (end > 0 && f.charCodeAt(end - 1) === 48) end--;
+    s += `.${f.slice(0, end)}`;
+  }
+  return neg ? `-${s}` : s;
+}
+
+export function svgNumber(v: number, precision: number): string {
+  return svgFixed(svgQuantize(v, precision), precision);
+}
+
+export function appendRelativeD(path: VecPath, cur: RelativeCursor, precision: number): string {
+  let out = '';
+  const put = (cmd: string, values: readonly number[]): void => {
+    const fresh = cur.last !== cmd;
+    if (fresh) out += cmd;
+    for (let i = 0; i < values.length; i++) {
+      const s = svgFixed(values[i], precision);
+      if (i === 0 && fresh) out += s;
+      else out += s.charCodeAt(0) === 45 ? s : ` ${s}`;
+    }
+    cur.last = cmd;
+  };
+  const sx = svgQuantize(path.start.x, precision);
+  const sy = svgQuantize(path.start.y, precision);
+  cur.last = '';
+  if (!cur.started) {
+    put('M', [sx, sy]);
+    cur.started = true;
+  } else {
+    put('m', [sx - cur.x, sy - cur.y]);
+  }
+  cur.x = sx;
+  cur.y = sy;
+  for (const seg of path.segments) {
+    if (seg.kind === 'line') {
+      const x = svgQuantize(seg.to.x, precision);
+      const y = svgQuantize(seg.to.y, precision);
+      put('l', [x - cur.x, y - cur.y]);
+      cur.x = x;
+      cur.y = y;
+    } else if (seg.kind === 'cubic') {
+      const x1 = svgQuantize(seg.c1.x, precision);
+      const y1 = svgQuantize(seg.c1.y, precision);
+      const x2 = svgQuantize(seg.c2.x, precision);
+      const y2 = svgQuantize(seg.c2.y, precision);
+      const x = svgQuantize(seg.to.x, precision);
+      const y = svgQuantize(seg.to.y, precision);
+      put('c', [x1 - cur.x, y1 - cur.y, x2 - cur.x, y2 - cur.y, x - cur.x, y - cur.y]);
+      cur.x = x;
+      cur.y = y;
+    } else {
+      const x1 = svgQuantize(seg.c.x, precision);
+      const y1 = svgQuantize(seg.c.y, precision);
+      const x = svgQuantize(seg.to.x, precision);
+      const y = svgQuantize(seg.to.y, precision);
+      put('q', [x1 - cur.x, y1 - cur.y, x - cur.x, y - cur.y]);
+      cur.x = x;
+      cur.y = y;
+    }
+  }
+  if (path.closed) {
+    out += 'z';
+    cur.x = sx;
+    cur.y = sy;
+    cur.last = 'z';
+  }
+  return out;
+}

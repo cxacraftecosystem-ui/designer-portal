@@ -635,6 +635,59 @@
       }
     },
     {
+      "id": "brush-stroke",
+      "description": "Two brush strokes whose width swells and thins, an open wave and a closed loop, traced with pen pressure as filled outlines.",
+      "covers": [
+        "variable width",
+        "pen pressure",
+        "curves"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/brush-stroke.rgba.z",
+      "truth": "inputs/brush-stroke.truth.z",
+      "inputSha256": "9474655241b712c8262d52650bc0c03e76dd97c79483ff8d8f41d1d92275e1b6",
+      "truthSha256": "d885cc39e9b5ad03c081e8b068144b513eae8b425be134ed4a8117d48325c7b0",
+      "style": "calligraphy",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "corners-curves",
+      "description": "A five-pointed star and a zigzag with sharp corners beside an ellipse and a gentle wave, so corners and smooth joins are told apart.",
+      "covers": [
+        "corners",
+        "curves"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/corners-curves.rgba.z",
+      "truth": "inputs/corners-curves.truth.z",
+      "inputSha256": "b74a405d4de83cba5c4df8f304e06d268664f44ab26bebaffdcfc61f0bad1aaa",
+      "truthSha256": "c45fc7da2662316ee8964158dc1a677d7006db78cced30232903a885aa31f76a",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
+      "id": "tight-turns",
+      "description": "A meander with five-pixel hairpins, a tightening spiral and a fine sawtooth, traced as centre lines.",
+      "covers": [
+        "tight turns",
+        "curves",
+        "distance"
+      ],
+      "width": 240,
+      "height": 180,
+      "input": "inputs/tight-turns.rgba.z",
+      "truth": "inputs/tight-turns.truth.z",
+      "inputSha256": "f1b438478b0c6cd055ec77a84d469c9ac825a4ac291473d9131d6dd589471878",
+      "truthSha256": "e111cc3149b3ff525884465dce53030a7d936d344dd71773c08c780f077e7102",
+      "style": "clean-line",
+      "subject": null,
+      "overrides": {}
+    },
+    {
       "id": "line-gauss-20@jewellery",
       "description": "The line drawing with Gaussian noise, sigma 20, with the noise removal strength at 0.9 of the measured noise. Traced with the jewellery subject preset: no denoise, CLAHE clip 2.5, a 0.8 px stroke and the subject matte.",
       "covers": [

@@ -157,7 +157,10 @@ test.describe("colour regions", () => {
     const svg = writeSvg(result.document);
     const paths = svg.match(/<path [^>]*>/g) ?? [];
     expect(paths.length).toBe(ids.size);
-    for (const p of paths) expect(p).toMatch(/fill="#[0-9a-f]{6}" fill-rule="evenodd" stroke="none"/);
+    for (const p of paths) {
+      expect(p).toMatch(/fill="#[0-9a-f]{6}" fill-rule="evenodd"/);
+      expect(p).not.toContain("stroke=");
+    }
     const fills = new Set(shapes.map((s) => s.style.fill));
     const dxf = new TextDecoder().decode(writeDxf(result.document));
     const layers = new Set((dxf.match(/\r\n8\r\n[^\r]+/g) ?? []).map((m) => m.split("\r\n")[2]));

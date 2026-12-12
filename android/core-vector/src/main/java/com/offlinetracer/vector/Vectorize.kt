@@ -13,7 +13,7 @@ object Vectorize {
         val mode: VectorMode = VectorMode.CENTERLINE,
         val simplifyEpsilon: Float = 1.0f,
         val fitError: Float = 1.6f,
-        val cornerThresholdDegrees: Float = 100f,
+        val cornerThresholdDegrees: Float = 135f,
         val smoothIterations: Int = 1,
         val minPathLength: Float = 3f,
         val strokeWidth: Float = 1.6f,
@@ -42,7 +42,7 @@ object Vectorize {
         dropped: IntArray? = null,
     ): List<VecShape> {
         val out = ArrayList<VecShape>()
-        val dt = if (params.modulateWidth) distanceTransform else null
+        val dt = distanceTransform
 
         if (params.mode == VectorMode.OUTLINE) {
             val contours = if (params.fillRegions) {
@@ -58,8 +58,8 @@ object Vectorize {
                     holeIndex = 0
                 }
                 val id = if (c.isHole) "r${c.label}h${holeIndex++}" else "r${c.label}"
-                val shape = build(c.points, true, params, null, id, params.fillRegions)
-                if (shape != null) out.add(shape) else if (dropped != null) dropped[0]++
+                val shapes = build(c.points, true, params, null, id, params.fillRegions)
+                if (shapes != null) out.addAll(shapes) else if (dropped != null) dropped[0]++
             }
         } else {
             var lines = SkeletonTrace.trace(mask)
@@ -76,9 +76,9 @@ object Vectorize {
             }
             var index = 0
             for (l in lines) {
-                val shape = build(l.points, l.closed, params, dt, "p$index", false)
+                val shapes = build(l.points, l.closed, params, dt, "p$index", false)
                 index++
-                if (shape != null) out.add(shape) else if (dropped != null) dropped[0]++
+                if (shapes != null) out.addAll(shapes) else if (dropped != null) dropped[0]++
             }
         }
         return out
@@ -117,7 +117,7 @@ object Vectorize {
         dt: GrayF?,
         id: String,
         filled: Boolean,
-    ): VecShape? {
+    ): List<VecShape>? {
         if (source.size < 2) return null
         if (params.minPathLength.isFinite() && params.minPathLength > 0f &&
             polylineLength(source, closed) < params.minPathLength
@@ -143,46 +143,60 @@ object Vectorize {
         if (pts.size < 2) return null
 
         val error = if (params.fitError > 0f && params.fitError.isFinite()) params.fitError else 1.6f
-        var path = BezierFit.fitPath(pts, error, closed && pts.size >= 3, params.cornerThresholdDegrees)
-        if (path.segments.isEmpty()) return null
-
-
-        var widths: FloatArray? = null
-        if (dt != null) {
-            widths = sampleWidths(path, dt, params)
+        val scale = params.widthScale.toDouble()
+        val lo = params.minWidth.toDouble()
+        val hi = params.maxWidth.toDouble()
+        val widthAt: ((Double, Double) -> Double)? = if (dt == null) {
+            null
+        } else {
+            { x: Double, y: Double ->
+                var w = 2.0 * dt[x.roundToInt().coerceIn(0, dt.width - 1), y.roundToInt().coerceIn(0, dt.height - 1)] * scale
+                if (!(w >= lo)) w = lo
+                if (w > hi) w = hi
+                w
+            }
         }
-
-        path = path.copy(id = id, strokeWidths = widths)
+        val fitted = BezierFit.fitPath(pts, error, closed && pts.size >= 3, params.cornerThresholdDegrees, widthAt, true, false)
+        if (fitted.segments.isEmpty()) return null
+        val path = fitted.copy(id = id, strokeWidths = null)
 
         val strokeWidth = if (params.strokeWidth.isFinite() && params.strokeWidth > 0f) {
             params.strokeWidth
         } else {
             1f
         }
-        val style = if (filled) {
-            VecStyle(
-                stroke = null,
-                strokeWidth = strokeWidth,
-                fill = DEFAULT_STROKE,
-                fillRule = FillRule.NONZERO,
-                cap = LineCap.ROUND,
-                join = LineJoin.ROUND,
-                miterLimit = 4f,
-                opacity = 1f,
-            )
-        } else {
-            VecStyle(
-                stroke = DEFAULT_STROKE,
-                strokeWidth = strokeWidth,
-                fill = null,
-                fillRule = FillRule.EVENODD,
-                cap = LineCap.ROUND,
-                join = LineJoin.ROUND,
-                miterLimit = 4f,
-                opacity = 1f,
-            )
-        }
-        return VecShape(path, style)
+        val fillStyle = VecStyle(
+            stroke = null,
+            strokeWidth = strokeWidth,
+            fill = DEFAULT_STROKE,
+            fillRule = FillRule.NONZERO,
+            cap = LineCap.ROUND,
+            join = LineJoin.ROUND,
+            miterLimit = 4f,
+            opacity = 1f,
+        )
+        if (filled) return listOf(VecShape(path, fillStyle))
+        val lineStyle = VecStyle(
+            stroke = DEFAULT_STROKE,
+            strokeWidth = strokeWidth,
+            fill = null,
+            fillRule = FillRule.EVENODD,
+            cap = LineCap.ROUND,
+            join = LineJoin.ROUND,
+            miterLimit = 4f,
+            opacity = 1f,
+        )
+        if (!params.modulateWidth || widthAt == null) return listOf(VecShape(path, lineStyle))
+        val rings = StrokeStyle.penOutline(
+            path,
+            widthAt,
+            1f,
+            params.minWidth,
+            params.maxWidth,
+            params.cornerThresholdDegrees,
+        )
+        if (rings.isEmpty() || rings[0].segments.isEmpty()) return listOf(VecShape(path, lineStyle))
+        return rings.map { VecShape(it, fillStyle) }
     }
 
     private fun polylineLength(points: List<VecPoint>, closed: Boolean): Double {
@@ -198,31 +212,6 @@ object Vectorize {
             total += sqrt(dx * dx + dy * dy)
         }
         return total
-    }
-
-    private fun sampleWidths(path: VecPath, dt: GrayF, params: VectorizeParams): FloatArray? {
-        val anchors = path.points()
-        if (anchors.isEmpty()) return null
-        val scale = if (params.widthScale.isFinite() && params.widthScale > 0f) params.widthScale else 1f
-        var lo = params.minWidth
-        var hi = params.maxWidth
-        if (!lo.isFinite() || lo < 0f) lo = 0f
-        if (!hi.isFinite() || hi < lo) hi = if (lo > 0f) lo else 1f
-        val raw = FloatArray(anchors.size)
-        for (i in anchors.indices) {
-            val p = anchors[i]
-            val d = if (p.x.isFinite() && p.y.isFinite()) {
-                dt[p.x.roundToInt().coerceIn(0, dt.width - 1), p.y.roundToInt().coerceIn(0, dt.height - 1)]
-            } else {
-                0f
-            }
-            var w = 2f * d * scale
-            if (!w.isFinite()) w = lo
-            if (w < lo) w = lo
-            if (w > hi) w = hi
-            raw[i] = w
-        }
-        return StrokeStyle.smoothWidths(raw, 5)
     }
 }
 

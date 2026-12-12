@@ -9,6 +9,7 @@ import { CLEAN_PHOTO_CAPABILITIES, cleanPhoto } from "@/lib/trace/engine/cleanPh
 import * as Flatten from "@/lib/trace/engine/flatten";
 import { CLEAN_PHOTO_CAPABILITIES as CLIENT_CAPABILITIES } from "@/lib/trace/cleanPhotoClient";
 import * as Color from "@/lib/trace/engine/color";
+import * as Denoise from "@/lib/trace/engine/denoise";
 import * as Noise from "@/lib/trace/engine/noise";
 import { Xorshift32 } from "@/lib/trace/engine/random";
 import { DenoiseMode, ENGINE_VERSION, NOISE } from "@/lib/trace/engine/spec.generated";
@@ -82,6 +83,29 @@ test("the mode table follows the spec rows, a pinned mode takes its strength fro
   expect(Noise.plan(DenoiseMode.MEDIAN, 1, 10, 2).mode).toBe(Noise.PLAN_ANISOTROPIC);
   expect(Noise.plan(DenoiseMode.ANISOTROPIC, 1, 3, 2).mode).toBe(Noise.PLAN_BILATERAL);
   expect(Noise.plan(DenoiseMode.MEDIAN, 1, 1, 2).mode).toBe(Noise.PLAN_NONE);
+});
+
+test("trace smoothing runs the spec's bilateral at the preset multiplier and skips a pinned none or a zero multiplier", () => {
+  const src = new GrayF(24, 24);
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) src.data[y * 24 + x] = 0.4 + (0.2 * ((x * 7 + y * 13) % 17)) / 16;
+  expect(Noise.traceSmoothing(src, DenoiseMode.NONE, 1)).toBe(src);
+  expect(Noise.traceSmoothing(src, DenoiseMode.AUTO, 0)).toBe(src);
+  const m = Math.fround(1.4);
+  const expected = Denoise.bilateral(
+    src,
+    NOISE.traceSmoothSpaceBase + NOISE.traceSmoothSpacePerStrength * m,
+    NOISE.traceSmoothRangeBase + NOISE.traceSmoothRangePerStrength * m,
+  );
+  const out = Noise.traceSmoothing(src, DenoiseMode.AUTO, 1.4);
+  expect(Array.from(out.data)).toEqual(Array.from(expected.data));
+  let before = 0;
+  let after = 0;
+  for (let y = 0; y < 24; y++)
+    for (let x = 1; x < 24; x++) {
+      before += Math.abs(src.data[y * 24 + x] - src.data[y * 24 + x - 1]);
+      after += Math.abs(out.data[y * 24 + x] - out.data[y * 24 + x - 1]);
+    }
+  expect(after).toBeLessThan(before);
 });
 
 test("blockiness finds an 8-pixel grid and deblocking softens only small steps on it", () => {

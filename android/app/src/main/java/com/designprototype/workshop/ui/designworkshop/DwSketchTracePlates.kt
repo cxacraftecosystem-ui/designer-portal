@@ -76,9 +76,13 @@ internal object DwSketchTracePlates {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val path = Path()
 
-        for (shape in 0 until geometry.shapeCount) {
+        var shape = 0
+        while (shape < geometry.shapeCount) {
             val style = geometry.styleOf(shape)
+            val end = geometry.runEnd(shape)
             buildPath(geometry, shape, scaleX, scaleY, style.fillRule, path)
+            for (member in shape + 1 until end) buildPath(geometry, member, scaleX, scaleY, style.fillRule, path, append = true)
+            shape = end
 
             val alpha = style.opacity.coerceIn(0f, 1f)
             style.fill?.let { fill ->
@@ -112,8 +116,9 @@ internal object DwSketchTracePlates {
         scaleY: Double,
         fillRule: String,
         into: Path,
+        append: Boolean = false,
     ) {
-        into.reset()
+        if (!append) into.reset()
         into.fillType = if (fillRule == "NONZERO") Path.FillType.WINDING else Path.FillType.EVEN_ODD
 
         val coords = geometry.coords

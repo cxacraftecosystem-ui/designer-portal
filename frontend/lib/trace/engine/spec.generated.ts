@@ -1305,7 +1305,7 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "min": 0.01,
     "max": 64,
     "label": "Curve fit tolerance",
-    "help": "How far, in working pixels, a fitted curve may stray from the traced points. Higher gives fewer, smoother curves.",
+    "help": "How far, in working pixels, a fitted curve may stray from the traced points. Thick strokes allow more. Higher gives fewer, smoother curves.",
     "uiGroup": "Output",
     "control": "slider",
     "tier": "advanced",
@@ -1318,11 +1318,11 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "group": "output",
     "name": "corner",
     "type": "float",
-    "default": 100,
+    "default": 135,
     "min": 0,
     "max": 180,
     "label": "Keep corners",
-    "help": "Higher keeps MORE corners: a vertex survives as a corner when its neighbours subtend a sharper angle than this.",
+    "help": "Higher keeps more corners: a point stays a corner when the line turns by more than 180 minus this. The default, 135, keeps turns sharper than 45 degrees.",
     "uiGroup": "Output",
     "control": "slider",
     "tier": "advanced",
@@ -1370,8 +1370,8 @@ export const SPEC_FIELDS: readonly SpecField[] = [
     "name": "modulateWidth",
     "type": "bool",
     "default": false,
-    "label": "Vary width with the stroke",
-    "help": "Samples the distance transform per node so thick-and-thin brushwork survives. Emitted as a filled outline, because SVG has no variable-width stroke.",
+    "label": "Pen pressure (variable width)",
+    "help": "Follows the width of each stroke along its centre line, so thick-and-thin brushwork survives. Exported as a filled outline, because SVG has no variable-width stroke.",
     "uiGroup": "Output",
     "control": "toggle",
     "tier": "advanced",
@@ -2297,7 +2297,7 @@ export const RESOURCES = {
     },
   },
   "memoryModel": {
-    "fittedOn": "27 conformance fixtures x 6 edge engines, upper envelope",
+    "fittedOn": "30 conformance fixtures x 6 edge engines, upper envelope",
     "perSourcePixel": 4,
     "perProxyPixel": 44,
     "perWorkingPixel": {
@@ -2365,6 +2365,10 @@ export const NOISE = {
   "flattenSurfaceTolerance": 6,
   "flattenSurfaceFit": 0.9,
   "flattenSurfaceMinCells": 12,
+  "traceSmoothSpaceBase": 1,
+  "traceSmoothSpacePerStrength": 1.05,
+  "traceSmoothRangeBase": 0.05,
+  "traceSmoothRangePerStrength": 0.0875,
 } as const;
 
 export const COLOUR = {
@@ -2418,4 +2422,4 @@ export const LEARNED = {
   },
 } as const;
 
-export const ENGINE_VERSION = "1.3.0";
+export const ENGINE_VERSION = "1.5.0";
