@@ -1,7 +1,8 @@
 "use client";
 
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { use, useEffect, useMemo, useState } from "react";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, DraftingCompass, FileClock, FileText, Images, Layers, ListChecks, ListPlus, Loader2, QrCode, Send, SquarePen, Undo2, GitCompareArrows} from "lucide-react";
 
@@ -43,7 +44,7 @@ import {
 } from "@/lib/designWorkshopStore";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { isUnreachable } from "@/lib/offline";
+import { isUnreachable } from "@/lib/failureTriage";
 import { canApproveDesignWorkshops, canRunDesignWorkshops, isAdmin } from "@/lib/permissions";
 import { decisionKindLabel, signOffLines, type DwSignOffFacts } from "@/lib/designWorkshopApprovals";
 import { readinessSummary, workshopReadiness, type WorkshopReadiness } from "@/lib/submissionReadiness";
@@ -115,6 +116,65 @@ function StageRow({
         <StageProgress score={score} />
       </Link>
     </li>
+  );
+}
+
+const LOADING_STAGE_ROWS = 8;
+const REVEAL_GRACE_MS = 2500;
+
+function WorkshopBodySkeleton({ stageRows }: { stageRows: number }) {
+  return (
+    <div aria-hidden data-testid="design-workshop-loading">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <Skeleton className="mt-1 h-10 w-10 shrink-0 rounded-full" />
+          <Skeleton className="mt-1 h-10 w-10 shrink-0 rounded-xl max-sm:hidden" />
+          <span className="grid min-w-0 gap-2">
+            <Skeleton className="h-8 w-56 sm:h-9 md:h-10 md:w-72" />
+            <Skeleton className="h-6 w-48" />
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2 sm:max-w-xl sm:justify-end">
+          <Skeleton className="h-10 w-32 rounded-md" />
+          <Skeleton className="h-10 w-28 rounded-md" />
+          <Skeleton className="h-10 w-40 rounded-md" />
+          <Skeleton className="h-10 w-24 rounded-md" />
+        </div>
+      </div>
+      <section className="panel mb-5 grid gap-4 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Skeleton className="h-6 w-28 rounded-full" />
+          <Skeleton className="h-5 w-48" />
+        </div>
+        <div>
+          <Skeleton className="h-5 w-56" />
+          <Skeleton className="mt-1.5 h-2 w-full rounded-full" />
+        </div>
+        <Skeleton className="h-5 w-2/3" />
+      </section>
+      <section className="panel mb-5 grid gap-4 p-4">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-6 w-3/4" />
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-10 w-36 rounded-md" />
+          <Skeleton className="h-10 w-48 rounded-md" />
+        </div>
+        <Skeleton className="h-10 w-1/2" />
+      </section>
+      <section className="panel overflow-hidden">
+        <ol>
+          {Array.from({ length: stageRows }, (_, index) => (
+            <li key={index} className="flex items-center gap-4 border-b border-line-200 px-4 py-3 last:border-b-0">
+              <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+              <span className="grid min-w-0 flex-1 gap-1.5">
+                <Skeleton className="h-5 w-1/3" />
+                <Skeleton className="h-5 w-2/3" />
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
   );
 }
 
@@ -601,9 +661,17 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
   const [confirmedStatus, setConfirmedStatus] = useState<string | null>(null);
   const [signOff, setSignOff] = useState<DwSignOffFacts | null>(null);
   const [decisions, setDecisions] = useState<DwDecision[]>([]);
+  const [settledFor, setSettledFor] = useState<string | null>(null);
+  const [questionnairesSettledFor, setQuestionnairesSettledFor] = useState<string | null>(null);
+  const [graceFor, setGraceFor] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    const earlyDetail = isLocalWorkshopId(id) ? null : getDesignWorkshop(id);
+    earlyDetail?.catch(() => undefined);
+    const draftRequest = isLocalWorkshopId(id) ? loadDraft(id) : ensureDraft(id);
+    const customRequest = draftRequest.then((stored) => (stored?.remoteId ? loadCustomDefinition(stored) : null));
+    customRequest.catch(() => undefined);
     (async () => {
       let loadedRegistry: DwRegistry | null = null;
       try {
@@ -621,7 +689,7 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
         return;
       }
 
-      const local = isLocalWorkshopId(id) ? await loadDraft(id) : await ensureDraft(id);
+      const local = await draftRequest;
       if (cancelled) return;
       if (local) setDraft(local);
 
@@ -629,8 +697,9 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
         return;
       }
 
+      const remoteId = local?.remoteId ?? id;
       try {
-        const detail = await getDesignWorkshop(local?.remoteId ?? id);
+        const detail = await (earlyDetail && remoteId === id ? earlyDetail : getDesignWorkshop(remoteId));
         if (cancelled) return;
         setServerSchemaVersion(detail.schemaVersion);
         setConsentByName(detail.dictationConsentByName ?? null);
@@ -652,7 +721,11 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
         if (cancelled) return;
         const target = merged ?? local;
         if (target) {
-          void loadCustomDefinition(target).then(async (held) => {
+          const custom =
+            local && target.localId === local.localId
+              ? customRequest.then((early) => early ?? loadCustomDefinition(target))
+              : loadCustomDefinition(target);
+          void custom.then(async (held) => {
             if (cancelled || !held.definition) return;
             const refreshed = await loadDraft(target.localId);
             if (!cancelled && refreshed) setDraft(refreshed);
@@ -673,11 +746,20 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
         }
         setError(err instanceof Error ? err.message : "Unable to load this design workshop");
       }
-    })();
+    })().finally(() => {
+      if (!cancelled) setSettledFor(id);
+    });
     return () => {
       cancelled = true;
     };
   }, [id]);
+
+  const settled = settledFor === id;
+  useEffect(() => {
+    if (!settled) return;
+    const timer = window.setTimeout(() => setGraceFor(id), REVEAL_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [settled, id]);
 
   const stages = registry?.stages ?? [];
   const stageCount = registry ? registry.stages.length : null;
@@ -705,6 +787,12 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
         handedOnAt: signOff?.handedOnAt ?? detail.handedOnAt ?? null
       })
     : null;
+  const serverId = draft?.remoteId ?? (isLocalWorkshopId(id) ? null : id);
+  const questionnairesSettled = useCallback(() => setQuestionnairesSettledFor(serverId), [serverId]);
+  const graceOver = graceFor === id;
+  const ready =
+    settled &&
+    (graceOver || ((postRefusal !== undefined) && (serverId === null || questionnairesSettledFor === serverId)));
 
   if (unopenable) {
     return (
@@ -733,6 +821,7 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
 
   return (
     <>
+      {ready ? (
       <PageHeader
         title={detail?.title ?? "Design workshop"}
         description={
@@ -791,13 +880,17 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
           </>
         }
       />
+      ) : (
+        <WorkshopBodySkeleton stageRows={stageCount ?? LOADING_STAGE_ROWS} />
+      )}
 
-      {error ? (
+      {error && ready ? (
         <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
       ) : null}
 
       <HeldPostNotice refusal={postRefusal} />
 
+      <div hidden={!ready}>
       {frozenReason ? (
         <p className="mb-4 rounded-md border border-line-200 bg-surface-50 px-3 py-2 text-sm leading-6 text-ink-700">
           {frozenReason}
@@ -951,7 +1044,7 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
         />
       ) : null}
 
-      {draft?.remoteId ? <WorkshopQuestionnairesCard designWorkshopId={draft.remoteId} /> : null}
+      {serverId ? <WorkshopQuestionnairesCard designWorkshopId={serverId} onSettled={questionnairesSettled} /> : null}
 
       <WorkshopSearchPanel workshopId={id} index={searchIndex} ready={registry !== null && draft !== null} />
 
@@ -973,9 +1066,9 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
         </p>
       ) : null}
 
-      {draft?.remoteId ? (
+      {serverId ? (
         <div className="mt-5">
-          <FieldVoicesPanel subjectType="WORKSHOP" subjectId={draft.remoteId} />
+          <FieldVoicesPanel subjectType="WORKSHOP" subjectId={serverId} />
         </div>
       ) : null}
 
@@ -987,6 +1080,7 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
           body="Moves this design workshop to Deleted workshops. An admin can restore it."
           confirmBody="An admin can restore it from Deleted workshops."
         />
+      </div>
       </div>
     </>
   );
