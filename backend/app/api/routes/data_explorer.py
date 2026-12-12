@@ -411,9 +411,9 @@ async def _sorted_window(
     return kept, offset + len(window) < len(ordered)
 
 
-async def _folder_transcripts(
+async def _transcript_window(
     scope: Any, norm: str, offset: int = 0, sort: sorting.Sort | None = None
-) -> tuple[dict[str, dict[str, Any]], dict[str, Any], bool]:
+) -> tuple[dict[str, dict[str, Any]], bool]:
     browser = _browser()
     files, truncated = await walk.manifest_files(
         browser._list_level, scope, [(norm, "")], {"transcripts", "audios", "videos"}, fill=False
@@ -440,11 +440,28 @@ async def _folder_transcripts(
         truncated = truncated or more
     elif offset:
         seen = dict(list(seen.items())[offset:])
+    return seen, truncated
+
+
+async def _folder_transcripts(
+    scope: Any, norm: str, offset: int = 0, sort: sorting.Sort | None = None
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any], bool]:
+    seen, truncated = await _transcript_window(scope, norm, offset, sort)
     ids = list(seen)
     rows = await db.mediafile.find_many(
         where=_live_media_where(scope, ids) if ids else {"id": {"in": []}}
     )
     return seen, {str(r.id): r for r in rows}, truncated
+
+
+async def _listed_transcripts(
+    scope: Any, norm: str, offset: int = 0, sort: sorting.Sort | None = None
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any], bool]:
+    seen, truncated = await _transcript_window(scope, norm, offset, sort)
+    ids = list(seen)
+    rows = await slim.find_media(where=_live_media_where(scope, ids)) if ids else []
+    texts = await slim.transcript_texts([str(r.id) for r in rows])
+    return seen, {str(r.id): slim.with_text(r, texts.get(str(r.id))) for r in rows}, truncated
 
 
 @router.get("/transcripts/list")
@@ -474,9 +491,9 @@ async def transcript_list(
     scope = filters.narrow(await download_scope(current_user), flt)
     norm = _browser()._norm(path)
     if chosen == sorting.TRANSCRIPT_DEFAULT:
-        seen, by_id, truncated = await _folder_transcripts(scope, norm, offset)
+        seen, by_id, truncated = await _listed_transcripts(scope, norm, offset)
     else:
-        seen, by_id, truncated = await _folder_transcripts(scope, norm, offset, sort=chosen)
+        seen, by_id, truncated = await _listed_transcripts(scope, norm, offset, sort=chosen)
     window = len(seen)
     words = [w for w in (q or "").lower().split() if w]
     withheld = await transcript_export.withheld_ids(list(by_id))

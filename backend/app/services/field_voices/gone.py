@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.services.concurrency import gather_reads
 from app.services.field_voices import contract, items, ledger, people
 from app.services.field_voices.items import Outcome, Subjects
 
@@ -55,22 +56,28 @@ async def _query(client: Any, sql: str, ids: Iterable[str]) -> list[dict[str, An
     return [dict(r) for r in await client.query_raw(sql, wanted)]
 
 
+async def _no_rows() -> list[dict[str, Any]]:
+    return []
+
+
 async def _gone_facts(client: Any, adapter: Any, stream: str, payloads: dict[str, dict[str, Any]]) -> GoneFacts:
     facts = GoneFacts()
     placed = [x for p in payloads.values() for x in _placements(stream, p)]
     session_ids = {str((p.get("session") or {}).get("id")) for p in payloads.values() if (p.get("session") or {}).get("id")}
     session_ids |= {record for kind, record in placed if kind == SESSION and record}
-    facts.sessions_gone = await _sessions_gone(client, session_ids)
     design_ids = {
         str(p["workshop"]["id"]) for p in payloads.values()
         if (p.get("workshop") or {}).get("kind") == "DESIGN_WORKSHOP"
     }
     design_ids |= {record for kind, record in placed if kind == DESIGN_WORKSHOP and record}
-    facts.designs = await adapter.design_workshops(client, design_ids)
     stage_rows = {r for p in payloads.values() for r in _stage_rows(stream, p)}
-    facts.rows_gone = await adapter.stage_rows_gone(client, stage_rows)
-    facts.present = await _records_present(client, placed)
-    facts.survivors = await adapter.survivors(client)
+    facts.sessions_gone, facts.designs, facts.rows_gone, facts.present, facts.survivors = await gather_reads(
+        _sessions_gone(client, session_ids),
+        adapter.design_workshops(client, design_ids),
+        adapter.stage_rows_gone(client, stage_rows),
+        _records_present(client, placed),
+        adapter.survivors(client),
+    )
     artisan_ids = {a for p in payloads.values() for a in _people(p)[0]}
     artisan_ids |= {record for kind, record in placed if kind == ARTISAN and record}
     facts.resolved = {a: people.resolve(a, facts.survivors) for a in artisan_ids}
@@ -124,10 +131,9 @@ async def _records_present(client: Any, wanted: Iterable[tuple[str, str | None]]
     for kind, record_id in wanted:
         if kind in RECORD_SQL and record_id:
             by_kind.setdefault(kind, set()).add(record_id)
-    present: set[tuple[str, str]] = set()
-    for kind, ids in sorted(by_kind.items()):
-        present |= {(kind, str(r["id"])) for r in await _query(client, RECORD_SQL[kind], ids)}
-    return present
+    kinds = sorted(by_kind)
+    found = await gather_reads(*(_query(client, RECORD_SQL[kind], by_kind[kind]) for kind in kinds))
+    return {(kind, str(r["id"])) for kind, rows in zip(kinds, found, strict=True) for r in rows}
 
 
 def _anchored(placements: list[tuple[str, str | None]], facts: GoneFacts, design_gone: bool) -> bool:
@@ -216,12 +222,14 @@ async def gone_reasons(
     ids = sorted(live)
     if not ids:
         return {}
-    media = {str(r["id"]): r for r in await _query(client, MEDIA_SQL, ids)}
-    recordings = {}
-    if stream == contract.TRANSCRIPTS:
-        recordings = {str(r["mediaFileId"]): r for r in await _query(client, RECORDING_SQL, ids)}
     payloads = {i: (live[i].get("payload") or {}) for i in ids}
-    facts = await _gone_facts(client, adapter, stream, payloads)
+    media_rows, recording_rows, facts = await gather_reads(
+        _query(client, MEDIA_SQL, ids),
+        _query(client, RECORDING_SQL, ids) if stream == contract.TRANSCRIPTS else _no_rows(),
+        _gone_facts(client, adapter, stream, payloads),
+    )
+    media = {str(r["id"]): r for r in media_rows}
+    recordings = {str(r["mediaFileId"]): r for r in recording_rows}
     out: dict[str, tuple[str, str | None]] = {}
     subjects: dict[str, Subjects] = {}
     for item_id in ids:

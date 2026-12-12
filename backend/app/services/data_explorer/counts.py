@@ -72,13 +72,17 @@ async def walked_totals(
     browser = _browser()
     parent = "/".join(segs)
     out: Totals = {}
-    for key in keys:
-        target = (paths or {}).get(key) or f"{parent}/{key}"
-        files, _cut = await walk.manifest_files(
-            browser._list_level, scope, [(target, "")], None, fill=False
-        )
-        shown = [e for e in files if e is not None and (e.get("typeToken") or stats.token_of(e)) != "transcripts"]
-        out[key] = (len(shown), sum(stats.size_of(e) or 0 for e in shown))
+    token = walk.begin(wide=len(keys) > 1)
+    try:
+        for key in keys:
+            target = (paths or {}).get(key) or f"{parent}/{key}"
+            files, _cut = await walk.manifest_files(
+                browser._list_level, scope, [(target, "")], None, fill=False
+            )
+            shown = [e for e in files if e is not None and (e.get("typeToken") or stats.token_of(e)) != "transcripts"]
+            out[key] = (len(shown), sum(stats.size_of(e) or 0 for e in shown))
+    finally:
+        walk.end(token)
     return out
 
 

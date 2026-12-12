@@ -1,0 +1,130 @@
+name: Performance bench
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/perf-bench.yml"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Branch or SHA measured as the before side"
+        required: false
+        default: "feature/trace-engine"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: Hot endpoints, before and after, on production-scale rows
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perf_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PYTHONUTF8: "1"
+      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/perf_bench"
+      JWT_SECRET: "ci-perf-bench-not-a-secret-0123456789abcdef"
+      AWS_ACCESS_KEY_ID: "ci-placeholder"
+      AWS_SECRET_ACCESS_KEY: "ci-placeholder"
+      AWS_S3_BUCKET: "ci-placeholder"
+      MASTER_ADMIN_EMAIL: "ci@example.invalid"
+      BASE_REF: ${{ inputs.base || github.base_ref || 'feature/trace-engine' }}
+
+    steps:
+      - name: Checkout the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
+
+      - name: Checkout the before side
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: base
+          ref: ${{ env.BASE_REF }}
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: head/backend/requirements.lock
+
+      - name: Install the backend dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          pip install -r head/backend/requirements.lock
+
+      - name: Migrate and seed production-scale rows
+        working-directory: head/backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}/head/backend
+        run: |
+          set -euo pipefail
+          python -m prisma py fetch
+          python -m prisma generate --schema prisma/schema.prisma
+          python -m app.prisma_cli migrate deploy --schema prisma/schema.prisma
+          python scripts/perf/seed.py
+
+      - name: Add the production database round trip to the runner
+        run: |
+          set -euo pipefail
+          ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "${{ job.services.postgres.id }}")
+          dev=$(ip route get "$ip" | sed -n 's/.* dev \([^ ]*\).*/\1/p')
+          sudo tc qdisc add dev "$dev" root netem delay 2ms
+          echo "DATABASE_URL=postgresql://postgres:postgres@${ip}:5432/perf_bench" >> "$GITHUB_ENV"
+
+      - name: Measure the before side
+        working-directory: base/backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}/base/backend
+        run: |
+          set -euo pipefail
+          python -m prisma generate --schema prisma/schema.prisma
+          python "$GITHUB_WORKSPACE/head/backend/scripts/perf/bench.py" run --out "$GITHUB_WORKSPACE/base.json"
+
+      - name: Measure the change
+        working-directory: head/backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}/head/backend
+        run: |
+          set -euo pipefail
+          python -m prisma generate --schema prisma/schema.prisma
+          python scripts/perf/bench.py run --out "$GITHUB_WORKSPACE/head.json"
+
+      - name: Compare, and prove the outputs did not change
+        run: |
+          set -euo pipefail
+          python head/backend/scripts/perf/bench.py compare base.json head.json --markdown bench.md
+          cat bench.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the measurements
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-bench
+          path: |
+            base.json
+            head.json
+            bench.md
+          if-no-files-found: ignore
