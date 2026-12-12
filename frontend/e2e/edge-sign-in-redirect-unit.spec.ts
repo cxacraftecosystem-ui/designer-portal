@@ -54,6 +54,10 @@ test("any session cookie, even an expired one, lets the page decide as it always
     const answer = visit("http://192.168.1.20:3000/crafts", cookie);
     expect(answer.headers.get("x-middleware-next"), cookie).toBe("1");
   }
+  for (const cookie of [`${INSECURE_SESSION_MARKER_COOKIE}=marker`, `${SESSION_MARKER_COOKIE}=marker`]) {
+    const answer = visit("http://localhost:3000/crafts", cookie);
+    expect(answer.headers.get("x-middleware-next"), `${cookie} on localhost`).toBe("1");
+  }
 });
 
 test("only page reads are redirected", () => {

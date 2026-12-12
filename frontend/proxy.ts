@@ -5,11 +5,17 @@ import {
   csrfRefusal,
   refuseCrossSite,
   refuseUnconfigured,
-  sessionMarkerOf,
+  readCookie,
   sessionTokenOf,
   upstreamHeaders,
   upstreamUrl
 } from "@/lib/server/apiProxy";
+import {
+  INSECURE_SESSION_COOKIE,
+  INSECURE_SESSION_MARKER_COOKIE,
+  SESSION_COOKIE,
+  SESSION_MARKER_COOKIE
+} from "@/lib/sessionCookie";
 import { signInHref } from "@/lib/sessionReturn";
 
 const SESSION_ROUTES = new Set([
@@ -23,6 +29,12 @@ const SESSION_ROUTES = new Set([
 
 const ROUTER_PARAMS = ["_rsc"];
 
+const SESSION_COOKIE_NAMES = [SESSION_COOKIE, SESSION_MARKER_COOKIE, INSECURE_SESSION_COOKIE, INSECURE_SESSION_MARKER_COOKIE];
+
+function mayHoldSession(request: NextRequest): boolean {
+  return SESSION_COOKIE_NAMES.some((name) => readCookie(request.headers, name) !== null);
+}
+
 function returnPath(request: NextRequest): string {
   const params = new URLSearchParams(request.nextUrl.search);
   ROUTER_PARAMS.forEach((name) => params.delete(name));
@@ -32,7 +44,7 @@ function returnPath(request: NextRequest): string {
 
 export function signInRedirect(request: NextRequest): NextResponse {
   if (request.method !== "GET" && request.method !== "HEAD") return NextResponse.next();
-  if (sessionTokenOf(request) || sessionMarkerOf(request)) return NextResponse.next();
+  if (mayHoldSession(request)) return NextResponse.next();
   return NextResponse.redirect(new URL(signInHref(returnPath(request)), request.url), 307);
 }
 
