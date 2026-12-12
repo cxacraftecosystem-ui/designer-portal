@@ -314,7 +314,7 @@ async def test_a_head_reports_length_and_digest_without_the_body(
     "tamper, refusal",
     [
         (lambda p: p.write_bytes(IMAGE_BYTES[:-1]), "WRONG_SIZE"),
-        (lambda p: p.write_bytes(b"\x00" + IMAGE_BYTES[1:]), "WRONG_DIGEST"),
+        (lambda p: p.write_bytes(bytes([IMAGE_BYTES[0] ^ 0xFF]) + IMAGE_BYTES[1:]), "WRONG_DIGEST"),
         (lambda p: p.unlink(), "NOT_ON_DISK"),
     ],
 )
